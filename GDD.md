@@ -1,0 +1,531 @@
+# Puzzle Mashup: Game Design Document
+
+Version 1.0, 2026-12-21. The owner reviewed and agreed every section. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+
+This is a from-scratch rewrite of the prototype in `ozokuz/ppm`. That repository is kept untouched for reference.
+
+## How to read the numbers
+
+Rules in this document are agreed. Numbers have different levels of confidence:
+
+- **[Tested]**: confirmed by playtesting the prototype.
+- **[Start]**: an agreed starting value that playtests are expected to change.
+- No tag: a rule, or a value carried over from the prototype without specific playtest feedback.
+
+All timings are simulation frames at 60 per second unless stated otherwise.
+
+---
+
+## 1. Vision
+
+Puzzle Mashup is a party game for friends. Players compete in four falling-block and matching games, and each player can choose a different one. Clears send garbage to opponents, translated into something the receiving game can handle.
+
+### Pillars
+
+1. **Each game feels like itself.** Every game keeps its own rules, controls and garbage.
+2. **Fun before competition.** The project is for a group of friends.
+3. **The only way to win is to outlast everyone.** Nothing ends a round except elimination.
+4. **No server to run.** One player hosts from inside the game.
+5. **Built for many players.** Large lobbies must stay smooth.
+6. **Lots of options, good defaults.** The game must be fun without changing a setting.
+7. **Original assets.** Names, art, sound and music are the project's own.
+
+### Out of scope
+
+- Matchmaking, ranks, accounts and persistent stats
+- Accessibility work
+- macOS and mobile
+- CI and release automation
+- Exact emulation of commercial releases
+
+The targets are Linux and Windows desktop.
+
+---
+
+## 2. The four games
+
+The original titles appear only in design notes, never in the game.
+
+| Name in the game | Inspired by |
+| --- | --- |
+| **Tetra** | Tetris |
+| **Blob** | Puyo Puyo |
+| **Capsule** | Dr. Mario |
+| **Panel** | Tetris Attack / Panel de Pon |
+
+Each game has two built-in presets, **Classic** (close to the original) and **Modern** (present-day comforts). There is no preset editor at launch. Each game is a module behind one shared board interface, so more can be added later.
+
+### 2.1 Tetra
+
+**Board:** 10 × 20 visible, plus 2 hidden rows. Locked blocks may stay in the hidden rows. A player loses only when a new piece can't spawn or garbage overflows. **[Tested]**
+
+| Option | Classic | Modern |
+| --- | --- | --- |
+| Randomizer | Uniform random | 7-bag |
+| Next pieces shown | 1 | 5 |
+| Rotation | SRS shapes, no kicks | SRS with kicks, plus 180° |
+| Gravity | 48 frames per row | 42 frames per row |
+| Soft drop | 2 frames per row | 2 frames per row |
+| Lock | On a failed gravity step | 30 grounded frames, up to 15 resets |
+| Sideways repeat (delay / interval) | 16 / 6 | 10 / 2 |
+| Hold, ghost, hard drop | No | Yes |
+| Combo, back-to-back, spins | No | Yes |
+
+**Attack, in garbage rows:**
+
+| Clear | 1 line | 2 lines | 3 lines | 4 lines |
+| --- | --- | --- | --- | --- |
+| Normal | 0 | 1 | 2 | 4 |
+| T-spin (Modern) | 2 | 4 | 6 | n/a |
+| T-spin mini, or a spin with another piece (Modern) **[Start]** | 0 | 1 | 2 | n/a |
+
+Modern adds:
+
+- **Combo:** `min(4, floor(combo index / 2))` rows. The first clear has index 0.
+- **Back-to-back:** consecutive quads or spins send +1 row, plus one more unit for each further one in the streak. **[Tested]** Minis and other spins keep the streak going. A normal clear breaks it; a placement without a clear doesn't.
+- **Perfect clear:** +6 rows.
+
+A spin that clears no lines sends nothing.
+
+### 2.2 Blob
+
+**Board:** 6 × 12 visible, plus 1 hidden row that doesn't match. A player loses when the spawn cell in column 3 is occupied after everything settles, or when garbage overflows.
+
+| Option | Classic | Modern |
+| --- | --- | --- |
+| Colors | 5 | 4 |
+| Next pairs shown | 2 | 3 |
+| Gravity | 36 frames per row | 30 frames per row |
+| Soft drop | 2 frames per row | 2 frames per row |
+| Lock | 30 grounded frames, up to 15 resets | Same |
+| Sideways repeat | 12 / 4 | 10 / 2 |
+| Rotation | Both directions, with kicks | Same, plus 180° |
+| Quick turn | Yes | Yes |
+| Ghost, hard drop | No | Yes |
+
+- Four or more connected blobs of one color pop. Garbage beside a pop also disappears.
+- **Quick turn:** pressing rotate twice flips a pair stuck in a one-wide gap.
+- Board settling takes 18 frames before the first pop and 24 frames between links.
+- **Score:** `10 × blobs × (chain power + color bonus + group bonus)`, with the bracket limited to 1–999.
+  - Chain power: 0, 8, 16, 32, 64, 96, then +32 per link, up to 512.
+  - Color bonus for 1/2/3/4/5 colors: 0/3/6/12/24.
+  - Group bonus: 0 for 4 blobs, 2–7 for 5–10, and 10 for 11 or more.
+- **Attack:** every 70 points sends 1 garbage. The remainder carries over.
+- **All clear (Modern):** adds 30 garbage to the first pop of the next chain. It was tested as working; the amount is a starting value.
+
+### 2.3 Capsule
+
+**Board:** 8 × 16 visible, plus 2 hidden rows. It starts with 12 viruses in the bottom 6 rows and never with a ready-made match. There are 3 colors.
+
+| Option | Classic | Modern |
+| --- | --- | --- |
+| Next capsules shown | 1 | 3 |
+| Gravity | 36 frames per row | 30 frames per row |
+| Lock | On a failed gravity step | 30 grounded frames |
+| Sideways repeat | 12 / 4 | 10 / 2 |
+| Rotation | Basic | Kicks, plus 180° |
+| Ghost, hard drop | No | Yes |
+
+- Four or more of one color in a straight line clear. Capsule halves fall together until one is cleared. Viruses don't fall.
+- Cascades wait 18 frames before the first clear and 24 between clears.
+
+**Viruses are ammunition.** Clearing a virus sends extra garbage, and raising the board brings in more viruses.
+
+- **Raise:** the player can raise the board at any time. Everything moves up together, including the falling capsule. Each raise adds one row with 3–4 viruses and never a ready-made match. There is a 1-second wait between raises. **[Start]** Pushing anything past the top loses.
+- **Emptying the bottle** sends a bonus attack and leaves the board alone, so the player chooses when to raise.
+- **Stall protection:** after about 10 seconds without viruses, the board raises itself one row at a time. It never does this while garbage is waiting or the stack is above half height. **[Start]**
+
+**Attack [Start]:** all lines cleared by one move count together, cascades included.
+
+| Target | 2 lines | 3 lines | 4+ lines | Each virus | Emptied bottle |
+| --- | --- | --- | --- | --- | --- |
+| Another Capsule player (pieces) | 2 | 3 | 4 | +1 | +4 |
+| Any other game (units) | 4 | 8 | 12 | +2 | +12 |
+
+### 2.4 Panel
+
+**Board:** 6 × 12 visible, plus 1 hidden row. It starts with 5 rows. The player moves a cursor and swaps the two panels under it, including into empty space.
+
+| Option | Classic | Modern |
+| --- | --- | --- |
+| Colors | 5 | 4 |
+| New row every | 180 frames | 240 frames |
+| Loses after touching the top for | 60 idle frames | 120 idle frames |
+| Cursor repeat | 12 / 4 | 10 / 2 |
+
+- Three or more of one color in a straight line clear.
+- **The player can keep swapping while panels clear**, which makes it possible to build chains by hand. This is the heart of the game's skill.
+- Clears pause the rise for 60 frames, up to 180. The player can also raise the stack manually.
+
+**Attack:** solid garbage blocks. One cell is one unit.
+
+| Combo size | Blocks sent (width) |
+| --- | --- |
+| 4 / 5 / 6 / 7 | 3 / 4 / 5 / 6 |
+| 8 | 3 + 4 |
+| 9 | 4 + 5 |
+| 10 | 5 + 5 |
+| 11 | 6 + 6 |
+
+A chain sends a full-width block, one row shorter than the chain: ×2 is one row, ×3 is two rows. A clear touching a garbage block turns the block's bottom row into panels, one row at a time.
+
+This table comes from Planet Puzzle League. The original SNES values couldn't be confirmed.
+
+---
+
+## 3. Garbage
+
+### 3.1 Strength and shape
+
+Garbage is measured in **units**. 6 units equal one Tetra row.
+
+- **Same game:** a sender and receiver playing the same game use that game's own garbage. This applies to each pair of players, even when others in the match play something else.
+- **Different games:** the sender's clear decides the **strength**, and the receiver's game decides the **shape**.
+
+| Receiver | What arrives |
+| --- | --- |
+| Tetra | Rows with a hole, 6 units each |
+| Blob | Loose garbage, 1 unit each |
+| Capsule | Loose colored halves, 1 unit each |
+| Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
+
+There are two exceptions to the originals in same-game matches: Blob vs Blob runs at 75%, and Capsule vs Capsule has raising and virus attacks.
+
+### 3.2 Matchup percentages
+
+| Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
+| --- | --- | --- | --- | --- |
+| **Tetra** | 100% | 50% **[Tested]** | 33% **[Start]** | 50% **[Start]** |
+| **Blob** | 100% | 75% **[Start]** | 33% **[Start]** | 50% **[Start]** |
+| **Capsule** | 100% **[Start]** | 100% **[Start]** | 100% **[Start]** | 100% **[Start]** |
+| **Panel** | 100% **[Start]** | 75% **[Start]** | 33% **[Start]** | 100% **[Start]** |
+
+The aim is room to recover and counter after an early attack, while still rewarding stronger play. In early playtests, Tetra overwhelmed Blob, and the first 4-chain usually won Blob vs Blob.
+
+### 3.3 From clear to landing
+
+1. A clear produces an attack at full strength.
+2. The attack first cancels the sender's own waiting garbage, before any scaling.
+3. What's left is multiplied by the overall multiplier and the matchup percentage. Leftover fractions carry over to the sender's next attack.
+4. Attacks that two players send each other on the same frame cancel out.
+5. The rest travels for 20 frames, then waits for a chance to land.
+
+| Receiver | When garbage lands | Most at once |
+| --- | --- | --- |
+| Tetra | After a placement that clears nothing | 8 rows |
+| Blob | After a placement that pops nothing | 24 **[Tested]** |
+| Capsule | After a placement that clears nothing | 4 |
+| Panel | When nothing is clearing | 4 full rows; no limit in Panel vs Panel |
+| Fusion | After a placement that clears nothing, when no chain is active | 16 |
+
+Anything over the limit keeps waiting.
+
+- **Opener protection:** during a player's first 14 placements, defense cancels twice as much when the attack is smaller than the waiting garbage.
+- **Tetra holes:** each attack gets a new hole position, and its rows line up.
+- Pieces, garbage positions and other random choices use separate random streams, so garbage never changes a player's upcoming pieces.
+
+### 3.4 Stopping endless rounds
+
+Two things start after 3 minutes of play:
+
+- Garbage strength grows by 0.008× per second.
+- Falling and rising speed increases by 10% every 30 seconds, up to 4× normal. **[Start]**
+
+Countdowns and pauses stop these clocks.
+
+### 3.5 Match tuning
+
+The host can change five things: the overall multiplier, matchup percentages, how much lands at once, travel time and opener protection. Everyone can see them. The prototype's other garbage options stay fixed in code until a playtest shows a need.
+
+---
+
+## 4. Match types
+
+Versus, Swap and Fusion are all headline modes. In each one, the host chooses **shared** selection (everyone uses the host's games and presets) or **per-player** selection.
+
+### 4.1 Versus
+
+Each player plays one game.
+
+### 4.2 Swap
+
+Each player rotates through 2–4 games, with a separate board for each.
+
+- Everyone swaps at the same moment. The host sets the interval from 10 to 120 seconds; the default is 30. A 3-second warning is shown.
+- **The board you leave** finishes what it's doing and then freezes.
+  - If the player moved, rotated or dropped the falling piece, it keeps falling, locks and can clear.
+  - If the player never touched it, it vanishes when it lands.
+  - If the board ends up blocked, the player loses when it swaps back in, not immediately.
+- **Swap combo:** clears on different boards within 5 seconds of each other form a combo. Each further clear sends 25% more, up to double. **[Start]** For example, a quad that lands after the swap can be extended with a Blob pop.
+- **Garbage** targets the active board. Waiting garbage follows the player and is recalculated for the new game's matchup percentage. Garbage already on a board stays there.
+- A loss on the same frame as a swap is decided before the swap.
+
+### 4.3 Fusion
+
+Each player combines 2–4 games on one shared board. The base is the Fusion mode from the Puyo Puyo Tetris games, extended with Capsule and Panel.
+
+**Board and pieces**
+
+- The board is **8 × 16** for every combination.
+- Pieces come from a shuffled bag with equal shares of each chosen game. Panel's piece is a row of three panels.
+- Every kind of piece can be held.
+- Blobs, capsules and panels share four colors.
+- A player loses when the middle of the top row is blocked.
+- Fusion has one ruleset of its own, with no Classic or Modern.
+
+**How the games interact**
+
+- **Tetra pieces sink** through blobs, capsules and panels until they reach the floor, a Tetra block or a virus. The crushed pieces rain back in from the top.
+- **Only Tetra blocks** count toward a full line.
+- **Color matches** need at least one piece from the game whose rule is used. Same-colored pieces from other games can join in. One panel and two blobs in a row clear as a Panel match; three blobs in a row don't.
+
+| Chosen game | Rule it adds |
+| --- | --- |
+| Tetra | Full lines |
+| Blob | 4 connected |
+| Capsule | 4 in a straight line |
+| Panel | 3 in a straight line |
+
+- **Viruses are solid.** They never fall, tetrominoes land on them, and only a color match removes them. The board starts with a few when Capsule is chosen, and the raise button adds more.
+- **One shared chain:** a clear from any game extends it. It ends after about half a second without a clear.
+
+**Swapping panels**
+
+When Panel is chosen, holding the Swap button freezes the falling piece and shows a cursor for swapping loose pieces. A meter limits this to about 3 seconds and refills with clears. **[Start]** The stack never rises by itself.
+
+**Helpers**
+
+- **Shifter pieces** change between the chosen games' shapes at a button press. About 1 in 10 pieces. **[Start]**
+- **Small fillers** are one or two blocks. About 1 in 10 pieces. **[Start]**
+- Bombs and row clearers may come later if playtests need them.
+
+**Attack and garbage**
+
+- Each clear sends its own game's normal attack, using the mixed-match values for Capsule.
+- Later links in the chain are stronger. Blob uses its chain power table; the other games add 6 units per earlier link. **[Start]**
+- Every Fusion player's attacks start at 100%, whichever games they chose.
+- Garbage arrives as grey pieces. They disappear when crushed or when something clears beside them.
+
+---
+
+## 5. Multiplayer
+
+### 5.1 Lobby
+
+- Up to **99 players**, counting humans and CPUs but not spectators. Everyday play is expected to be 2–8.
+- Any mix of local players, remote players and CPUs. Guests can add local players on their own computer.
+- The host can manage the room without playing.
+- Every seat must be ready before the match starts. Changing the setup clears guests' readiness.
+- People who join during a match watch until the next one starts.
+- The host's last match setup is remembered between sessions.
+
+### 5.2 Targeting
+
+| Strategy | Target |
+| --- | --- |
+| **Even** (default) | The opponent who has received the least garbage |
+| **Eliminations** | The opponent with the tallest stack, relative to board height |
+| **Random** | A random opponent |
+| **Payback** | Whoever attacked you last; random if there is nobody |
+
+A player can also pick a **specific opponent**. That lasts until the player chooses a strategy or the opponent is eliminated, which switches to Random.
+
+Garbage already sent stays in play if its sender is eliminated. It disappears if its receiver is eliminated.
+
+Large lobbies use the same attack rules as small ones.
+
+### 5.3 Scoring
+
+A match is a series of rounds. The last player standing wins a round.
+
+- **First-to:** the first player to win a chosen number of rounds. This is the default for 2 players, at 3 wins. In a true draw, each tied player gets the win.
+- **Placement:** points for finishing position. This is the default for 3 or more players.
+  - It ends after a round limit (default 5) or at a target score.
+  - **Player-count points** (default for 3–8 players): first place gets the number of players, second gets two fewer, then one fewer per place down to 0. Four players get 4, 2, 1 and 0.
+  - **15-point curve** (default for 9 or more): first place gets 15. Everyone else gets `round(12 × ((players − place) / (players − 1))²)`.
+  - A tie for the lead is settled with tiebreak rounds between the leaders. The host can choose a shared victory instead.
+- Players eliminated at exactly the same moment share the position and its points, and the next positions are skipped.
+
+### 5.4 Pausing and disconnects
+
+- Any player can pause. The host can restrict pausing to themselves.
+- A disconnect pauses the round immediately.
+  - Under 5 seconds: play resumes automatically after a 1-second countdown.
+  - 5 seconds or longer: the host resumes play with a 5-second countdown.
+- The host can kick an absent player, who takes the next elimination position.
+- The host can choose to **eliminate disconnected players instead of pausing**, which suits large lobbies.
+
+### 5.5 Spectators
+
+Eliminated players keep watching. Others can join a room as spectators without taking a seat.
+
+### 5.6 CPU players
+
+- CPUs can play every game and every match type. They may be weaker at Fusion at first.
+- There are **5 difficulty levels**, set per seat, with the middle one as the default. Levels change speed, how far ahead the CPU looks and how often it makes mistakes.
+- CPUs use the same inputs as people and see only the visible next pieces.
+
+---
+
+## 6. Controls
+
+Players have named local profiles with separate keyboard and controller bindings for each game and for Fusion. Each action can have up to 8 inputs. Profiles can be imported and exported. Swap uses the active game's bindings.
+
+### 6.1 Keyboard defaults
+
+| Action | Tetra | Blob | Capsule | Panel | Fusion |
+| --- | --- | --- | --- | --- | --- |
+| Move | A / D or ← / → | ← / → | ← / → | Arrows (cursor) | ← / → |
+| Soft drop | S or ↓ | ↓ | ↓ | n/a | ↓ |
+| Rotate clockwise | W, E or ↑ | X | X | n/a | X |
+| Rotate counterclockwise | Q or comma | Z | Z | n/a | Z |
+| Rotate 180° | X | A | A | n/a | n/a |
+| Hard drop | Space or Enter | Space | Space | n/a | Space |
+| Hold | C or Right Shift | n/a | n/a | n/a | C |
+| Swap panels | n/a | n/a | n/a | Z or X | Hold A, then Z or X |
+| Raise | n/a | n/a | Shift | Shift | Shift |
+| Change shifter | n/a | n/a | n/a | n/a | S |
+| Pause | P | P | P | P | P |
+
+### 6.2 Controller defaults
+
+The D-pad and left stick move, and Start pauses.
+
+| Action | Tetra | Blob | Capsule | Panel | Fusion |
+| --- | --- | --- | --- | --- | --- |
+| Rotate clockwise | A | B | A | n/a | A |
+| Rotate counterclockwise | B | A | B | n/a | B |
+| Rotate 180° | Y | Y | X | n/a | n/a |
+| Hard drop | Up or RB | RB | RB | n/a | D-pad up |
+| Hold | X or LB | n/a | n/a | n/a | X |
+| Swap panels | n/a | n/a | n/a | A or B | Hold LB, then A or B |
+| Raise | n/a | n/a | LB | LB or RB | RB |
+| Change shifter | n/a | n/a | n/a | n/a | Y |
+
+### 6.3 Targeting
+
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Even / Eliminations / Random / Payback | 1 / 2 / 3 / 4 | Right trigger cycles |
+| Pick an opponent | Click their board | Right stick moves around the grid |
+| Move around the opponent grid | I / J / K / L | Right stick |
+
+All of these can be rebound. When people share a computer, the mouse belongs to one chosen local player.
+
+### 6.4 Menus
+
+Every menu works with keyboard and controller, and the focused item is always visible. Address and room-code entry has an on-screen keyboard for controllers.
+
+---
+
+## 7. Screens
+
+```
+Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─ Rematch
+       ├─ Join ──► address + room code,         └─ Match setup
+       │           or LAN search ──► Lobby
+       ├─ Options
+       └─ Quit
+```
+
+- **Lobby:** match type at the top, then players, game and preset choices, match tuning, and ready/start. At large sizes, the player list scrolls, readiness is summarized and CPUs can be added in bulk.
+- **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
+- **Beside each local board:** next pieces, hold and active streaks. Waiting garbage appears in the shape it will arrive in, with different colors for "on the way" and "about to land". This display will be judged once it can be seen in play.
+- **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
+- F11 toggles fullscreen, and the choice is remembered.
+
+---
+
+## 8. Art and audio
+
+- Bright, flat shapes with a distinct style for each game, drawn in code at first.
+- Viruses are original creatures. Linked capsule halves are visibly joined.
+- Clear notices are outlined text on the board, without a background box.
+- Synthesized sound effects at first.
+- One original music track per game that intensifies when the player is in danger, added after the gameplay works.
+
+The owner may later replace shapes and sounds with externally generated assets, so both must be easy to swap out.
+
+---
+
+## 9. Technology
+
+**Stack:** TypeScript and Electron, with no separate browser version.
+
+### 9.1 Connecting
+
+- The host's game runs the room. Friends join with an address and room code, over LAN or a VPN such as Tailscale or ZeroTier.
+- LAN discovery is optional and off by default.
+- The room closes when the host leaves.
+
+### 9.2 Simulation
+
+- The simulation is deterministic: the same seed and inputs always give the same result. It uses no wall-clock time and no unseeded randomness.
+- **A player's own board responds instantly**, without waiting for the network.
+- Computers exchange **inputs and garbage events**, not whole boards. The host decides the order of garbage and eliminations.
+- Periodic checksums detect boards that disagree. Full board state is sent only when someone joins, reconnects or falls out of step.
+- Simulation and CPU planning run outside the UI thread.
+
+### 9.3 Performance targets
+
+Measured on the reference machine, an Intel i7-13700H:
+
+- 99 mixed boards simulated in under 4 ms per frame
+- 60 fps with 99 boards on screen
+- Tests with 99 CPU players
+
+All boards are drawn on one WebGL canvas. Small opponent boards use less detail and can update less often.
+
+### 9.4 Lessons from the prototype
+
+- Playtest each feature before building the next. Most of the prototype was never played.
+- Keep the core simulation, networking and interface separate. The prototype's main client file mixed screens, lobby state and input.
+- Keep the randomized tests across every combination of games and presets.
+
+---
+
+## 10. Build order
+
+Each step ends with a playtest.
+
+1. **Tetra** for one player, plus the performance benchmark
+2. **Local Tetra vs Blob** with garbage
+3. **CPU players** for both, with difficulty levels
+4. **Online play** for two players
+5. **Capsule and Panel**
+6. **Rough Fusion prototype** to find out early whether it's fun
+7. **Three or more players:** targeting, scoring, disconnect rules and the 99-CPU test
+8. **Swap**
+9. **Full Fusion**
+10. **Polish:** profile import/export, LAN discovery, music and final art
+
+---
+
+## 11. Details to settle while building
+
+These don't block the start. Each belongs to the build step in brackets.
+
+- The speed-up: does each 10% add to the base speed or multiply the current speed? Multiplying reaches 4× after about 10 minutes in total, adding after about 18. (2)
+- Default keys for Tetra's new 180° rotation. X and controller Y are placeholders. (1)
+- Opener protection for Panel, which has no placements to count. (5)
+- Panel combos of 12 or more, which the reference table doesn't list. (5)
+- How many viruses a Fusion board starts with, and what raising does when Capsule isn't chosen. (6)
+- What removes grey garbage in Fusion beyond nearby clears when Tetra isn't chosen. (6)
+
+## 12. Maybe later
+
+- Knockout bonuses, or garbage scaled by player count, in large lobbies
+- More garbage options for the host
+- Custom presets
+- More games
+- More Fusion helpers
+
+## 13. References
+
+- [Puyo Nexus: Scoring](https://puyonexus.com/wiki/Scoring)
+- [Puyo Nexus: Fusion](https://puyonexus.com/wiki/Fusion)
+- [Puyo Nexus: Swap](https://puyonexus.com/wiki/Swap)
+- [Sega: Puyo Puyo Tetris lessons](https://puyo.sega.com/tetris/mode/lesson/index.html)
+- [Planet Puzzle League](https://en.wikipedia.org/wiki/Planet_Puzzle_League) (garbage block sizes)
+- [Dr. Mario 64 manual](https://archive.org/download/Nintendo64Manuals_201812/Dr.%20Mario%2064%20%28USA%29_text.pdf) (garbage pieces per combo)
+- [Tetris Wiki: Super Rotation System](https://tetris.wiki/Super_Rotation_System)
