@@ -220,7 +220,7 @@ The aim is room to recover and counter after an early attack, while still reward
 
 Anything over the limit keeps waiting.
 
-- **Opener protection:** during a player's first 14 placements, defense cancels twice as much when the attack is smaller than the waiting garbage.
+- **Opener protection:** during a player's first 14 placements (Panel counts swaps instead; its number will be tuned in playtests), defense cancels twice as much when the attack is smaller than the waiting garbage.
 - **Tetra holes:** each attack gets a new hole position, and its rows line up.
 - Pieces, garbage positions and other random choices use separate random streams, so garbage never changes a player's upcoming pieces.
 
@@ -229,7 +229,7 @@ Anything over the limit keeps waiting.
 Two things start after 3 minutes of play:
 
 - Garbage strength grows by 0.008× per second.
-- Falling and rising speed increases by 10% every 30 seconds, up to 4× normal. **[Start]**
+- Falling and rising speed goes up by 10% of normal every 30 seconds, up to 4× normal. That limit is reached after 15 more minutes, 18 minutes into the round. **[Start]**
 
 Countdowns and pauses stop these clocks.
 
@@ -505,12 +505,14 @@ Each step ends with a playtest.
 
 These don't block the start. Each belongs to the build step in brackets.
 
-- The speed-up: does each 10% add to the base speed or multiply the current speed? Multiplying reaches 4× after about 10 minutes in total, adding after about 18. (2)
-- Default keys for Tetra's new 180° rotation. X and controller Y are placeholders. (1)
-- Opener protection for Panel, which has no placements to count. (5)
 - Panel combos of 12 or more, which the reference table doesn't list. (5)
-- How many viruses a Fusion board starts with, and what raising does when Capsule isn't chosen. (6)
-- What removes grey garbage in Fusion beyond nearby clears when Tetra isn't chosen. (6)
+- How many swaps Panel's opener protection lasts. Panel players swap much faster than other players place pieces, so it will probably need more than 14. (5)
+
+These Fusion questions wait until all four games are built and tested:
+
+- How many viruses a Fusion board starts with.
+- What raising does when Capsule isn't chosen.
+- What else removes grey garbage when Tetra isn't chosen.
 
 ## 12. Maybe later
 
