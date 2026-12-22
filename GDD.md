@@ -165,7 +165,7 @@ A spin that clears no lines sends nothing.
 | 8 | 3 + 4 |
 | 9 | 4 + 5 |
 | 10 | 5 + 5 |
-| 11 | 6 + 6 |
+| 11 or more | 6 + 6 |
 
 A chain sends a full-width block, one row shorter than the chain: ×2 is one row, ×3 is two rows. A clear touching a garbage block turns the block's bottom row into panels, one row at a time.
 
@@ -505,7 +505,6 @@ Each step ends with a playtest.
 
 These don't block the start. Each belongs to the build step in brackets.
 
-- Panel combos of 12 or more, which the reference table doesn't list. (5)
 - How many swaps Panel's opener protection lasts. Panel players swap much faster than other players place pieces, so it will probably need more than 14. (5)
 
 These Fusion questions wait until all four games are built and tested:
