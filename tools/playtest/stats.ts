@@ -47,6 +47,14 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
       return raise(counters, "longest chain", event.chain);
     case "virusesRaised":
       return add(counters, "raises");
+    case "panelsSwapped":
+      return add(counters, "swaps");
+    case "panelsCleared":
+      add(counters, "panels cleared", event.panels);
+      if (event.blocks > 0) add(counters, "garbage blocks turned", event.blocks);
+      add(counters, `clears: ${event.panels >= 11 ? "11 or more" : event.panels} panels`);
+      add(counters, `links: ${event.chain}`);
+      return raise(counters, "longest chain", event.chain);
     case "attack":
       return add(counters, "attack", event.units);
     case "garbageCancelled":

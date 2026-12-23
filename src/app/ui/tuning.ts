@@ -1,6 +1,6 @@
 import type { GameMode } from "../../core/gameModes";
 import { GARBAGE_SHAPES, UNITS_PER_ROW } from "../../core/garbage";
-import { matchupPercent, type MatchTuning } from "../../core/tuning";
+import { matchupPercent, openerActions, type MatchTuning } from "../../core/tuning";
 import { GAME_NAMES } from "./names";
 
 export function multiplierText({ multiplierPercent }: MatchTuning): string {
@@ -18,8 +18,13 @@ export function travelText({ travelFrames }: MatchTuning): string {
   return `${travelFrames} frames`;
 }
 
-export function openerText({ openerPlacements }: MatchTuning): string {
-  return openerPlacements === 0 ? "Off" : `${openerPlacements} placements`;
+export function openerText(tuning: MatchTuning, games: readonly GameMode[]): string {
+  const { openerPlacements } = tuning;
+  if (openerPlacements === 0) return "Off";
+  const swaps = `${openerActions(tuning, "panel")} swaps`;
+  const others = `${openerPlacements} placements`;
+  if (!games.includes("panel")) return others;
+  return games.every((game) => game === "panel") ? swaps : `${others}, ${swaps} in Panel`;
 }
 
 /** The settings that count between these games, for everyone in the lobby to see. */
@@ -33,6 +38,6 @@ export function tuningSummary(tuning: MatchTuning, games: readonly GameMode[]): 
     ...new Set(matchups),
     `at once: ${different.map((game) => `${GAME_NAMES[game]} ${limitText(tuning, game)}`).join(", ")}`,
     `travels ${travelText(tuning)}`,
-    `opener protection ${openerText(tuning).toLowerCase()}`,
+    `opener protection ${openerText(tuning, games).replace("Off", "off")}`,
   ].join(" · ");
 }

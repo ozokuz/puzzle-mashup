@@ -59,6 +59,12 @@ function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): 
                   row("Lines", String(summary.lines)),
                   row("Capsules", String(summary.pieces)),
                 ]
+            : board.gameMode === "panel"
+              ? [
+                  row("Panels", String(summary.panels)),
+                  row("Longest chain", String(summary.longestChain)),
+                  row("Swaps", String(summary.swaps)),
+                ]
               : [row("Lines", String(summary.lines)), row("Pieces", String(summary.pieces))]),
         ),
         menu.element,

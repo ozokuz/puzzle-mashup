@@ -7,7 +7,7 @@ import {
 import { speedAt } from "./longRounds";
 import type { MatchSetup } from "./match";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
-import { DEFAULT_TUNING } from "./tuning";
+import { DEFAULT_TUNING, openerActions } from "./tuning";
 
 /**
  * One player's board plus the garbage meant for it. A seat is a pure function of its rules, seeds,
@@ -19,7 +19,7 @@ export interface SeatState {
   scheduled: { units: number; frame: number; readyFrame: number }[];
   waiting: WaitingGarbage[];
   garbageStream: RandomStream;
-  /** Pieces locked so far, for opener protection. */
+  /** Pieces locked so far, or swaps in Panel, for opener protection. */
   placements: number;
   /** Round frame of the top-out, or -1. */
   toppedOutFrame: number;
@@ -32,6 +32,7 @@ export interface SeatRules {
   sameGame: boolean;
   /** The most units that land at once. */
   landingLimit: number;
+  /** Placements, or swaps in Panel. */
   openerPlacements: number;
 }
 
@@ -48,13 +49,14 @@ export function opponentOf(setup: MatchSetup, seat: number): number | null {
 }
 
 export function seatRules(setup: MatchSetup, seat: number): SeatRules {
-  const { landingLimits, openerPlacements } = setup.tuning ?? DEFAULT_TUNING;
+  const tuning = setup.tuning ?? DEFAULT_TUNING;
+  const { landingLimits } = tuning;
   const { board } = setup.seats[seat]!;
   const opponent = opponentOf(setup, seat);
   const sameGame = opponent !== null && setup.seats[opponent]!.board.gameMode === board.gameMode;
   // GDD 3.3: no limit in Panel vs Panel.
   const landingLimit = sameGame && board.gameMode === "panel" ? Infinity : landingLimits[board.gameMode];
-  return { board, sameGame, landingLimit, openerPlacements };
+  return { board, sameGame, landingLimit, openerPlacements: openerActions(tuning, board.gameMode) };
 }
 
 export function createSeat(setup: BoardSetup, seeds: BoardSeeds): SeatState {
@@ -89,7 +91,7 @@ export function stepSeat(
     speed: speedAt(frame),
     emit(event) {
       emit(event);
-      if (event.type === "pieceLocked") seat.placements++;
+      if (event.type === "pieceLocked" || event.type === "panelsSwapped") seat.placements++;
       if (event.type === "toppedOut") {
         seat.toppedOutFrame = frame;
         report.toppedOut = true;

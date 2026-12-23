@@ -29,7 +29,10 @@ async function topOut(press: () => Promise<void>): Promise<void> {
 test("Modern Tetra and every menu work with a controller alone", async () => {
   await app.connectController();
   await app.countTones();
-  while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadDown");
+  // Classic and Modern stand side by side, so Down alone stays with Classic.
+  while ((await app.focusedItem()) !== "Tetra Classic") await app.pressPad("DpadDown");
+  await app.pressPad("DpadRight");
+  expect(await app.focusedItem()).toBe("Tetra Modern");
 
   // Options from the title, using the stick.
   while ((await app.focusedItem()) !== "Options") {

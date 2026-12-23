@@ -12,7 +12,7 @@ export interface MatchTuning {
   /** The most that lands at once, in units. */
   landingLimits: Record<GarbageGame, number>;
   travelFrames: number;
-  /** How many placements opener protection lasts. 0 turns it off. */
+  /** How many placements opener protection lasts, scaled for Panel by `openerActions`. 0 turns it off. */
   openerPlacements: number;
 }
 
@@ -30,6 +30,18 @@ export const DEFAULT_TUNING: MatchTuning = {
   travelFrames: 20,
   openerPlacements: 14,
 };
+
+/**
+ * Opener protection for a Panel player, in swaps (GDD 3.3 and 11). Measured with `pnpm opener-swaps`: what
+ * a level 3 CPU swaps in the median time that other games take for 14 placements, and at least 15.
+ */
+export const PANEL_OPENER_SWAPS = 18;
+
+/** How many placements, or swaps in Panel, are protected. The host's setting changes both alike. */
+export function openerActions({ openerPlacements }: MatchTuning, game: GarbageGame): number {
+  if (game !== "panel") return openerPlacements;
+  return Math.round((openerPlacements * PANEL_OPENER_SWAPS) / DEFAULT_TUNING.openerPlacements);
+}
 
 export function matchupPercent({ matchups }: MatchTuning, sender: GarbageGame, receiver: GarbageGame): number {
   const percent = matchups[sender]?.[receiver];

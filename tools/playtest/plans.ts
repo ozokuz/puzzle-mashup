@@ -100,4 +100,12 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
         boards("tetra", "blob").map((b) => ({ ...against(a, b, `${quality} link`, { kind: "cpu", level: 3 }, 20), link })),
       ),
     ),
+  /** Panel's CPU levels against each other, and Panel alone. The whole of step 5 has its own plan. */
+  panel: () => [
+    ...boards("panel").flatMap((board) => [
+      alone(board, "random buttons under garbage", { kind: "random" }, 50, pressure),
+      alone(board, "careful script under garbage", careful, 50, pressure),
+      ...levels(board, 200),
+    ]),
+  ],
 };

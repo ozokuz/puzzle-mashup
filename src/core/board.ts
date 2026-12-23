@@ -5,6 +5,7 @@ import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
 import { blobBoard } from "./blob/blobBoard";
 import { capsuleBoard } from "./capsule/capsuleBoard";
+import { panelBoard } from "./panel/panelBoard";
 import { tetraBoard } from "./tetra/tetraBoard";
 
 /**
@@ -51,6 +52,7 @@ const BOARDS: Partial<Record<GameMode, BoardModule>> = {
   tetra: tetraBoard,
   blob: blobBoard,
   capsule: capsuleBoard,
+  panel: panelBoard,
 };
 
 export function boardModule(setup: BoardSetup): BoardModule {

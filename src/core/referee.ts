@@ -19,6 +19,7 @@ export interface RefereeState {
 
 export interface Ruling {
   deliveries: GarbageDelivery[];
+  /** One entry for each delivery, so a guest who only hears of deliveries counts the same. */
   sent: { seat: number; to: number; units: number }[];
   /** Null while the round goes on. Alone, nobody wins. */
   winners: number[] | null;
@@ -67,12 +68,14 @@ export function judgeFrame(
 
   const ruling: Ruling = { deliveries: [], sent: [], winners: null };
   for (const { seat, to, parts } of attacks) {
-    const units = sumOf(parts);
-    if (units === 0 || !state.alive[to]) continue;
-    ruling.sent.push({ seat, to, units });
+    if (!state.alive[to]) continue;
     const effective = Math.max(frame + 1, nextFrame(to));
     const readyFrame = Math.max(frame + tuning.travelFrames, effective);
-    for (const part of parts) if (part > 0) ruling.deliveries.push({ seat: to, units: part, frame: effective, readyFrame });
+    for (const units of parts) {
+      if (units === 0) continue;
+      ruling.sent.push({ seat, to, units });
+      ruling.deliveries.push({ seat: to, units, frame: effective, readyFrame });
+    }
   }
 
   // The last player standing wins. Alone, play goes on until the top-out. Falling together is a shared win.

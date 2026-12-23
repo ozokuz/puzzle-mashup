@@ -36,6 +36,15 @@ export interface CapsuleClearDetails {
   emptied: boolean;
 }
 
+/** Panels that clear together. */
+export interface PanelClearDetails {
+  panels: number;
+  /** The clear's place in the chain, from 1. Also 1 for a clear that has nothing to do with the chain. */
+  chain: number;
+  /** Garbage blocks that turn a row into panels. */
+  blocks: number;
+}
+
 /** What a board can report. It knows nothing about opponents: attacks are at full strength and unrouted. */
 export type BoardEvent =
   | { type: "pieceMoved" }
@@ -48,6 +57,9 @@ export type BoardEvent =
   | ({ type: "capsulesCleared" } & CapsuleClearDetails)
   /** A row with this many viruses came in at the bottom of a Capsule board. */
   | { type: "virusesRaised"; viruses: number }
+  /** Two cells traded places. Counts as Panel's placement for opener protection. */
+  | { type: "panelsSwapped" }
+  | ({ type: "panelsCleared" } & PanelClearDetails)
   /**
    * `sameGame` is what an opponent playing the same game gets instead, where that differs. Its parts
    * arrive as separate pieces of garbage.

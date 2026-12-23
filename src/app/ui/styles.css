@@ -331,6 +331,26 @@ body:has(.captions) canvas {
   outline: 3px solid #fff;
 }
 
+/* Games stand two to a row. */
+.title .menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 30rem;
+}
+
+.title .menu > :not(.paired) {
+  grid-column: 1 / -1;
+}
+
+.title .menu-item.paired {
+  justify-content: center;
+}
+
+.title .menu-heading {
+  margin-top: 0;
+  text-align: center;
+}
+
 /* A short window: the title and every item still have to fit. */
 @media (max-height: 850px) {
   .title {
@@ -347,7 +367,7 @@ body:has(.captions) canvas {
   }
 
   .title .menu-item {
-    padding: 0.3rem 1.2rem;
-    font-size: 1.2rem;
+    padding: 0.25rem 1rem;
+    font-size: 1.15rem;
   }
 }

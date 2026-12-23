@@ -47,6 +47,13 @@ export interface BoardView {
   next: PiecePreview[];
   /** Null when the rules have no hold. Not available means it was used for this piece. */
   hold: { piece: PiecePreview | null; available: boolean } | null;
+  /** The cells a cursor covers, for games without a falling piece. */
+  cursor?: { x: number; y: number; width: number };
+  /**
+   * For a stack that rises by itself: how far it is above its place, in sixteenths of a row, and the
+   * row coming in below. That row is left out while none of it shows.
+   */
+  rising?: { sixteenths: number; row: number[] };
   /** Active streaks only, counting every clear in them. */
   streaks: Streak[];
   /** Units accepted but not landed. */

@@ -8,6 +8,7 @@ import type { GameMode } from "../../src/core/gameModes";
 import { createStream, mixSeed, nextInt } from "../../src/core/random";
 import { scriptedBlob } from "./scriptedBlob";
 import { scriptedCapsule } from "./scriptedCapsule";
+import { scriptedPanel } from "./scriptedPanel";
 import { scriptedTetra } from "./scriptedTetra";
 
 /** Plays one seat. It gets what a person gets: the board view and its own board's events. */
@@ -34,6 +35,7 @@ const SCRIPTED: Partial<Record<GameMode, (spec: ScriptedSpec, seed: number) => P
   tetra: scriptedTetra,
   blob: scriptedBlob,
   capsule: scriptedCapsule,
+  panel: scriptedPanel,
 };
 
 export function hasScriptedPlayer(gameMode: GameMode): boolean {

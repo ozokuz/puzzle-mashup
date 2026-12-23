@@ -1,11 +1,11 @@
-// Two players send each other garbage, so every pairing counts, both ways around. In two files, which run side by side.
+// Two players send each other garbage, so every pairing counts, both ways around. In several files, which run side by side.
 import { builtBoards } from "../../src/core/board";
 import type { MatchSetup } from "../../src/core/match";
 import { testDeterminism } from "../support/determinism";
 
 testDeterminism(
   builtBoards()
-    .filter((a) => a.rulePreset === "modern")
+    .filter((a) => a.rulePreset === "modern" && a.gameMode !== "panel")
     .flatMap((a) =>
       builtBoards().map((b): [string, MatchSetup] => [
         `${a.gameMode} ${a.rulePreset} vs ${b.gameMode} ${b.rulePreset}`,

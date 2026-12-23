@@ -5,6 +5,8 @@ import { SpriteBatch } from "./spriteBatch";
 
 const WHITE: Color = [1, 1, 1, 1];
 const GHOST: Color = [1, 1, 1, 0.3];
+/** A row that can't be used until it has come in whole. */
+const INCOMING_ROW: Color = [0.45, 0.45, 0.5, 1];
 /** A held piece that can't be used again yet. */
 const UNAVAILABLE: Color = [1, 1, 1, 0.35];
 const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK", chain: "CHAIN" };
@@ -82,7 +84,8 @@ export class BoardRenderer {
     // Marks where the hidden rows begin.
     batch.rect(x, y + hidden, width, 1, [...colors.boardFrame.slice(0, 3), 0.5] as unknown as Color);
 
-    const bottom = y + view.height * cell;
+    // A rising stack stands a little above its place, and the next row shows below it.
+    const bottom = y + view.height * cell - this.drawRising(view, x, y + view.height * cell, cell, line);
     if (cell >= DETAIL_CELL) this.joins(view, x, bottom, cell);
     for (let i = 0; i < view.cells.length; i++) {
       const tile = view.cells[i]!;
@@ -98,7 +101,29 @@ export class BoardRenderer {
     if (view.alive) {
       this.tiles(view.ghost, x, bottom, cell, GHOST);
       this.tiles(view.falling, x, bottom, cell, WHITE);
+      if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell);
     }
+  }
+
+  private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number): void {
+    const [left, top, width] = [x + cursor.x * cell, bottom - (cursor.y + 1) * cell, cursor.width * cell];
+    if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, this.assets.colors.notice);
+    const pixels = cursor.width * TILE_PIXELS;
+    // Pictures are square, so the cursor is painted in the top part of one.
+    const paint = (context: CanvasRenderingContext2D) => this.assets.drawCursor(context, pixels, TILE_PIXELS);
+    this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, WHITE);
+  }
+
+  /** The part of the next row that has come in already. Returns how far the stack is raised, in pixels. */
+  private drawRising(view: BoardView, x: number, floor: number, cell: number, line: number): number {
+    if (!view.rising) return 0;
+    const raised = Math.round((view.rising.sixteenths * cell) / 16);
+    if (raised === 0) return 0;
+    view.rising.row.forEach((tile, i) => this.tile(tile, x + i * cell, floor - raised, cell, INCOMING_ROW));
+    // Covers what is still below the floor.
+    this.batch.rect(x, floor, view.width * cell, cell - raised, this.assets.colors.background);
+    this.batch.rect(x - line, floor, view.width * cell + line * 2, line, this.assets.colors.boardFrame);
+    return raised;
   }
 
   /** Bridges between equal neighbors, under the tiles. Hidden rows don't match, so nothing joins there. */
@@ -122,6 +147,7 @@ export class BoardRenderer {
     const { colors, font } = this.assets;
     const small = cell * 0.8;
     const width = small * 5;
+    if (view.next.length === 0) return;
     this.batch.text("NEXT", x, y, cell * 0.6, colors.label, { font });
     view.next.forEach((piece, i) => {
       const top = y + cell + i * small * 3.4;

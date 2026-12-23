@@ -70,8 +70,26 @@ const CAPSULE: Table = {
     Raise: ["LB"],
   },
 };
+const PANEL: Table = {
+  keyboard: {
+    Left: ["ArrowLeft"],
+    Right: ["ArrowRight"],
+    Up: ["ArrowUp"],
+    SoftDrop: ["ArrowDown"],
+    Swap: ["KeyZ", "KeyX"],
+    Raise: ["ShiftLeft", "ShiftRight"],
+  },
+  controller: {
+    Left: ["DpadLeft", "StickLeft"],
+    Right: ["DpadRight", "StickRight"],
+    Up: ["DpadUp", "StickUp"],
+    SoftDrop: ["DpadDown", "StickDown"],
+    Swap: ["A", "B"],
+    Raise: ["LB", "RB"],
+  },
+};
 
-const GAMES = [["tetra", TETRA], ["blob", BLOB], ["capsule", CAPSULE]] as const;
+const GAMES = [["tetra", TETRA], ["blob", BLOB], ["capsule", CAPSULE], ["panel", PANEL]] as const;
 
 describe.each(GAMES)("%s", (gameMode, table) => {
   const bindings = DEFAULT_BINDINGS[gameMode]!;

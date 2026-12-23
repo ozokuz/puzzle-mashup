@@ -20,4 +20,11 @@ export const Tile = {
   BlobGarbage: 14,
   /** 18 tiles from here: 3 colors in 6 forms. capsule/capsuleCells.ts tells them apart. */
   CapsuleFirst: 40,
+  PanelRed: 64,
+  PanelGreen: 65,
+  PanelBlue: 66,
+  PanelYellow: 67,
+  PanelPurple: 68,
+  /** The first of 16: see JOINED in panel/panelCells.ts. */
+  PanelGarbage: 72,
 } as const;

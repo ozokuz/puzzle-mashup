@@ -268,3 +268,46 @@ These replace ticket 8's temporary input choices.
 | Colors of garbage | Random, also from another Capsule player. The original sends the colors of the cleared lines. | `capsuleBoard.ts`, `garbageColor` |
 | Lines made by landing garbage | They clear and attack like any others | `capsuleBoard.ts`, `settleStep` |
 | When a CPU raises | With few viruses, a low stack and no waiting garbage. Fewer than 2, 4 or 3 viruses for levels that look at 1, 2 or 3 capsules. | `core/cpu/capsulePlanner.ts` |
+
+## Ticket 16: Panel
+
+The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Both presets use the same ones.
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Timings the GDD doesn't give | Swap 4 frames, hover 9, then one row per frame. A clear lasts 49 frames plus 8 per panel, and 8 more per garbage cell that turns with it. | `panel/panelRules.ts` |
+| **When the 60-frame pause of the rise runs** | After the clear, not during it. A clear of three already takes 73 frames, so a pause that ran at the same time would do nothing. The stack also holds still while a chain is going. | `panel/panelBoard.ts`, `rise` |
+| Which row is the hidden one | The one above the top, where garbage comes in, as in the other games. The rising row is extra. | `panelRules.ts` |
+| What counts as touching the top | A panel or landed garbage in the top visible row or above it. The rise stops then. | `panelBoard.ts`, `reachesTop` |
+| **What counts as an idle frame there** | One in which nothing clears, hovers or falls and no pause is left. A clear holds the count, and an empty top row resets it. | `watchTop` |
+| **Garbage reaching past the top** | Counts as touching the top. It doesn't lose at once, though the glossary calls overflowing garbage a top-out, because GDD 2.4 gives Panel its own rule. | `watchTop` |
+| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause, does nothing during a clear or chain, and never pushes anything past the top. | `rise` |
+| Swaps that aren't possible | With garbage, clearing or hovering panels, under a hovering panel, and between two empty cells. The last don't count for opener protection. | `canSwap`, `swap` |
+| What continues a chain | Panels that fall because of a clear, and panels made from garbage, until they have landed without clearing | `finishClears`, `clearMatches` |
+| When attacks are sent | A combo's at once, a chain's when the chain is over. A clear can count for both. | `clearMatches`, `endChain` |
+| **Garbage blocks touching a block that turns** | They turn a row too, as in the original. GDD 2.4 only speaks of the block a clear touches. | `blocksBeside` |
+| Colors of panels made from garbage | Random, never three alike side by side, from a stream of their own | `turnRow` |
+| How garbage comes in | As one tower: per attack a full-width block, and the rest on top of it at a random place | `bringInGarbage` |
+| **When the next garbage may land** | 60 frames after the last has landed. Panel has no placements to wait for, and without a gap the limit of 4 rows would mean nothing. | `panelRules.ts`, `GARBAGE_GAP_FRAMES` |
+| While the stack touches the top | No garbage comes in | `bringInGarbage` |
+| First panels and rising rows | Random, without a ready-made match. The row coming in shows only as far as it has risen. | `dealRow` |
+
+### Opener protection
+
+- **`PANEL_OPENER_SWAPS` is 18** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
+- Measured on 2026-12-23 with Tetra and Blob: `pnpm opener-swaps`, 40 rounds for each of 8 pairings with Panel, seeds 1–40. The 14 placements took 1086 frames in Tetra Classic, 683 in Tetra Modern, 1437 in Blob Classic and 834 in Blob Modern. The median of all is 989 frames, in which Panel CPUs swapped 18 times (9–26). Capsule wasn't built yet; #17 measures again.
+- The host's setting stays one number. It scales the swaps too: 28 placements are 36 swaps, and 0 turns both off.
+
+### CPU players and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What levels change in Panel besides speed and mistakes | Swaps planned at once: 1, 2, 5, 6 or 6. Level 1 doesn't aim at garbage. From level 3 on, CPUs plan for combos and chains and raise a low stack. Levels 4 and 5 also swap under falling panels to lengthen a chain. | `cpu/levels.ts`, `cpu/panelPlanner.ts` |
+| Whether each level beats the one below | Yes, in 65.5 to 85% of 200 rounds per step and preset, seeds 1–200, every 95% range above half: `pnpm playtest panel` | `tools/playtest/plans.ts` |
+| Title screen with four games | One row per game, Classic left and Modern right. Up and down stay in a column. | `ui/screens/titleScreen.ts`, `ui/menu.ts` |
+| Clear notices | Combos from 4 and chains from 2. Plain threes are too common. | `ui/notices.ts` |
+| Results after playing alone | Time, panels, longest chain and swaps | `ui/screens/soloResultsScreen.ts` |
+| Either Shift raises | GDD 6.1 says only "Shift" | `input/bindings.ts` |
+| A combo of two blocks | Counts as two pieces of garbage sent, so that both computers online count alike | `core/referee.ts` |
