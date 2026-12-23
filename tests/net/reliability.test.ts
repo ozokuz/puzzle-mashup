@@ -4,6 +4,7 @@ import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { createStream, nextInt } from "../../src/core/random";
 import type { GuestRoom } from "../../src/net/guestRoom";
+import { DEFAULT_TUNING } from "../../src/core/tuning";
 import { OnlineRound } from "../../src/net/onlineRound";
 import { readHostMessage } from "../../src/net/protocol";
 import type { LinkQuality } from "../../src/net/simulatedLink";
@@ -68,6 +69,24 @@ describe.each(LINKS)("over a %s link", (_name, quality) => {
       expect(online.rounds.flatMap((round) => round.desyncs)).toHaveLength(found);
     });
   });
+});
+
+test.each(PLACES)("a repair on %s's computer keeps the fraction of the last attack", (_where, side) => {
+  const rows = Array<string>(4).fill("####..####");
+  const twice = { ...EMPTY_TETRA, start: { rows: [...rows, "....##...."], pieces: "OOO" } };
+  const half = { ...DEFAULT_TUNING, matchups: { ...DEFAULT_TUNING.matchups, tetra: { ...DEFAULT_TUNING.matchups.tetra, blob: 25 } } };
+  const online = new OnlinePair({ ...setupOf(twice, blob), tuning: half }, 1, LINKS[2]![1]);
+  // Two doubles of 6 units, 1.5 each to Blob: 1 now and 2 later.
+  const buttons = [(frame: number) => (frame === 10 || frame === 300 ? Button.HardDrop : 0), () => 0] as const;
+  for (let i = 0; i < 100; i++) online.tick(buttons);
+  online.corrupt(side, 0);
+  for (let i = 0; i < 500; i++) online.tick(buttons);
+  for (const round of online.rounds) round.paused = true;
+  online.drain(buttons);
+  expect(online.sent[0].filter((message) => message.type === "state").map((message) => message.seat)).toContain(0);
+  const sent = online.sent[0].filter((message) => message.type === "garbage");
+  expect(sent.map(({ seat, units }) => ({ seat, units }))).toEqual([{ seat: 1, units: 1 }, { seat: 1, units: 2 }]);
+  expect(online.boards()[0]).toEqual(online.boards()[1]);
 });
 
 test("boards travel whole only when they differ", () => {

@@ -1,20 +1,14 @@
 import { sumOf, takeFrom, type GarbageDelivery } from "./garbage";
-import { strengthAt } from "./longRounds";
 import type { MatchSetup } from "./match";
 import { opponentOf, type SeatReport } from "./seat";
-import { DEFAULT_TUNING, matchupPercent } from "./tuning";
-
-/** 1 unit, in the parts that scaling works with: percent × percent × thousandths. */
-const UNIT = 100 * 100 * 1000;
+import { DEFAULT_TUNING } from "./tuning";
 
 /**
- * Everything between players: scaling, cancelling, travel and eliminations. Offline the match asks it
+ * Everything between players: cancelling on the same frame, travel and eliminations. Offline the match asks it
  * after every frame. Online only the host does, once it has every seat's report for that frame.
  */
 export interface RefereeState {
   alive: boolean[];
-  /** Per sender, what scaling left over, in parts of a unit. */
-  fractions: number[];
 }
 
 export interface Ruling {
@@ -26,7 +20,7 @@ export interface Ruling {
 }
 
 export function createReferee(setup: MatchSetup): RefereeState {
-  return { alive: setup.seats.map(() => true), fractions: setup.seats.map(() => 0) };
+  return { alive: setup.seats.map(() => true) };
 }
 
 /**
@@ -47,14 +41,8 @@ export function judgeFrame(
 
   const attacks = before.flatMap((seat) => {
     const to = opponentOf(setup, seat);
-    if (to === null || reports[seat]!.attacks.length === 0) return [];
-    const percent = matchupPercent(tuning, setup.seats[seat]!.board.gameMode, setup.seats[to]!.board.gameMode);
-    const strength = tuning.multiplierPercent * percent * strengthAt(frame);
-    const parts = reports[seat]!.attacks.map((units) => {
-      const scaled = units * strength + state.fractions[seat]!;
-      state.fractions[seat] = scaled % UNIT;
-      return Math.floor(scaled / UNIT);
-    });
+    const parts = reports[seat]!.attacks;
+    if (to === null || parts.length === 0) return [];
     return [{ seat, to, parts }];
   });
 
