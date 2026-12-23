@@ -33,6 +33,8 @@ async function prepare(rows: string[], pieces: string): Promise<void> {
 test("the title shows every game without scrolling, and all of it can be reached", async () => {
   await app.focus("Panel Modern");
   await app.screenshotSizes("title-with-panel");
+  // A real mouse may lie over the window, and items move under it when the size changes.
+  await app.focus("Panel Modern");
   await app.press("ArrowLeft");
   expect(await app.focusedItem()).toBe("Panel Classic");
   await app.press("ArrowUp", "ArrowDown", "ArrowRight", "ArrowUp");

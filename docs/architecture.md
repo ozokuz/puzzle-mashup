@@ -13,6 +13,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `pnpm playtest step-1` | Plays a step's automated playtest on worker threads. Without a name it lists plans and options |
 | `pnpm benchmark` | Builds, then measures 99 boards against GDD 9.3. Run nothing else meanwhile |
 | `pnpm cpu-cost` | Measures how long 99 CPU players think per frame. Run nothing else meanwhile |
+| `pnpm opener-swaps` | Measures `PANEL_OPENER_SWAPS`: how many swaps opener protection lasts in Panel |
 | `pnpm build` | Bundles into `dist/` with esbuild. Downloads the Electron binary the first time |
 
 ## Parts
@@ -42,6 +43,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
 | `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
 | `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
+| `panel/` | Panel's rules as data, attacks, and board. `panelCells.ts` has matching and the garbage tiles, for players that plan ahead |
 
 Rules to keep:
 
@@ -50,6 +52,8 @@ Rules to keep:
 - **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
 - **Garbage goes board → own seat (cancel) → referee (scale, cancel same-frame attacks, stamp) → other seat (wait, land).** Offline, `Match` asks the referee after every frame, so garbage reaches the other seat on the next one. Online, only the host asks it, once it has every seat's report for a frame, and passes `nextFrame` so that nothing is stamped for a frame the receiver has played. A delivery has the `frame` it appears on and the `readyFrame` it can land from.
 - **Attacks have a target only between two seats.** `opponentOf` in `seat.ts` is where targeting goes.
+- **Panel has no falling piece.** Each cell has a phase (still, swapping, hovering, falling, clearing) and may carry the chain flag. Garbage blocks are objects that can reach far above the board, and the cells under them hold a plain garbage tile. Its frame order is fixed: input, finished clears, falling, matches, end of chain, rise, garbage, top-out. `BoardView` shows its `cursor` and `rising` row.
+- **Opener protection counts `pieceLocked`, or `panelsSwapped` in Panel.** `openerActions` in `tuning.ts` turns the host's setting into swaps.
 - **Speed is `context.speed`**, in tenths of normal: 10 for the first 3 minutes and up to 40.
 - **Rows count from the bottom.** Row 0 is the floor; rows from `visibleHeight` up are hidden.
 - **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
@@ -67,6 +71,7 @@ Rules to keep:
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first) and `steer` (the next input towards a plan) |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
 | `tetraPlanner.ts`, `blobPlanner.ts` | How each game rates its boards |
+| `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. Everything in a plan is relative to the cursor, which rises with the stack |
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
@@ -110,7 +115,7 @@ Rules to keep:
 - **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. When another computer changes the lobby, screens get `onRoomChanged`.
 - **CPU seats:** `LobbySetup.cpus` holds a level or null per seat, set with `setCpu`. They are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
 - **Rounds:** `playScreen` plays any `RoundPlan`: who plays and may pause here, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
-- **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
+- **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. An item with `beside` shares a row with the one before it, as Classic and Modern do on the title. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen. `characters` replaces the rows of keys.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
 - **Waiting garbage:** `BoardView.incoming` holds it in the receiver's shapes, from the board module's `garbageShape`. The renderer draws it left of the board.
@@ -152,7 +157,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 ## Tests
 
 - `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame.
-- Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones.
+- Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.

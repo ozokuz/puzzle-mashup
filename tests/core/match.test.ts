@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { soloTetra } from "../support/drive";
+import type { GameMode } from "../../src/core/gameModes";
 
 const board = soloTetra("classic").seats[0]!.board;
 const doomed = { ...board, start: { rows: Array.from({ length: 20 }, () => "....ZZ...."), pieces: "OO" } };
@@ -38,5 +39,5 @@ test("garbage for a frame already played is refused", () => {
 });
 
 test("a game that isn't built yet is refused", () => {
-  expect(() => createMatch(versus({ gameMode: "panel", rulePreset: "modern" }), 1)).toThrow(/Not built/);
+  expect(() => createMatch(versus({ gameMode: "marbles" as GameMode, rulePreset: "modern" }), 1)).toThrow(/Not built/);
 });
