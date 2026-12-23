@@ -6,6 +6,6 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     exclude: ["tests/app/**", "node_modules/**"],
     // Some tests play many rounds. A busy or slow machine is no reason to fail them.
-    testTimeout: 20_000,
+    testTimeout: 60_000,
   },
 });

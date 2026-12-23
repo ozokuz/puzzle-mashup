@@ -1,0 +1,23 @@
+import { expect, test } from "vitest";
+import { builtBoards } from "../../src/core/board";
+import type { GameMode } from "../../src/core/gameModes";
+import { OnlinePair } from "./online";
+
+/** CPUs over a slow and uneven link, with this game as the host against every game. One file per host, which run side by side. */
+export function testOnlinePairs(hostGame: GameMode): void {
+  const boards = builtBoards().filter((board) => board.rulePreset === "modern");
+  const a = boards.find((board) => board.gameMode === hostGame)!;
+  const seed = 1; // The step-5 playtest plays more, on both presets.
+  test.each(boards.map((b) => ({ b })))(`${hostGame} against $b.gameMode`, ({ b }) => {
+    const online = new OnlinePair({ matchType: "versus", seats: [{ board: a }, { board: b }] }, seed, { delay: 5, jitter: 6 });
+    online.finish(online.cpus(4, 4));
+    const [host, guest] = online.rounds;
+    expect(host.winners).toEqual(guest.winners);
+    expect(online.boards()[0]).toEqual(online.boards()[1]);
+    expect([...host.desyncs, ...guest.desyncs]).toEqual([]);
+    for (const type of ["garbageSent", "garbageLanded", "garbageCancelled", "toppedOut"] as const) {
+      expect(online.count(0, type), `${type}, seed ${seed}`).toBe(online.count(1, type));
+    }
+    expect(online.count(0, "garbageLanded")).toBeGreaterThan(0);
+  });
+}

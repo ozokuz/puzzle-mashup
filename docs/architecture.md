@@ -76,7 +76,7 @@ Rules to keep:
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
-- **To add a game,** write a planner and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/core/cpu.test.ts` and its name to the `step-3` plan.
+- **To add a game,** write a planner and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/support/cpu.ts` and its files to `tests/core/cpu/`, `tests/core/pairings/` and `tests/net/pairs/`.
 
 ## Online play
 

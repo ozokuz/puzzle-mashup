@@ -1,13 +1,15 @@
 import { describe, expect, test } from "vitest";
+import { builtBoards } from "../../src/core/board";
+import type { GameMode } from "../../src/core/gameModes";
 import { restoreMatch, type MatchSetup } from "../../src/core/match";
 import { playRandomly, replay } from "./randomPlay";
 
-/** The randomized and determinism tests every setup must pass. */
-export function testDeterminism(setups: [string, MatchSetup][]): void {
+/** The randomized and determinism tests every setup must pass. The step-5 playtest plays more seeds of the pairings. */
+export function testDeterminism(setups: [string, MatchSetup][], seeds = 10): void {
   describe.each(setups)("%s", (_, setup) => {
     test("random inputs never crash or corrupt a board, and a replay ends with the same checksum", () => {
       let topOuts = 0;
-      for (let seed = 1; seed <= 25; seed++) {
+      for (let seed = 1; seed <= seeds; seed++) {
         const { match, recording } = playRandomly(setup, seed, 12_000);
         if (match.phase === "finished") topOuts++;
         expect(replay(recording).checksum(), `seed ${seed}`).toBe(match.checksum());
@@ -16,7 +18,7 @@ export function testDeterminism(setups: [string, MatchSetup][]): void {
     });
 
     test("saving as JSON and restoring partway changes nothing", () => {
-      for (let seed = 1; seed <= 5; seed++) {
+      for (let seed = 1; seed <= Math.min(5, seeds); seed++) {
         const checksums: number[] = [];
         const { recording } = playRandomly(setup, seed, 3000, (m) => checksums.push(m.checksum()));
         let frame = 0;
@@ -28,4 +30,18 @@ export function testDeterminism(setups: [string, MatchSetup][]): void {
       }
     });
   });
+}
+
+/** Two players send each other garbage, so every pairing counts, both ways around. One file per first game, which run side by side. */
+export function testPairings(first: GameMode): void {
+  testDeterminism(
+    builtBoards()
+      .filter((a) => a.gameMode === first)
+      .flatMap((a) =>
+        builtBoards().map((b): [string, MatchSetup] => [
+          `${a.gameMode} ${a.rulePreset} vs ${b.gameMode} ${b.rulePreset}`,
+          { matchType: "versus", seats: [{ board: a }, { board: b }] },
+        ]),
+      ),
+  );
 }

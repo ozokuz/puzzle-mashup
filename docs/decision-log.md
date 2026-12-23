@@ -297,7 +297,7 @@ The timings come from an open-source clone of the original that was tuned agains
 ### Opener protection
 
 - **`PANEL_OPENER_SWAPS` is 18** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
-- Measured on 2026-12-23 with Tetra and Blob: `pnpm opener-swaps`, 40 rounds for each of 8 pairings with Panel, seeds 1–40. The 14 placements took 1086 frames in Tetra Classic, 683 in Tetra Modern, 1437 in Blob Classic and 834 in Blob Modern. The median of all is 989 frames, in which Panel CPUs swapped 18 times (9–26). Capsule wasn't built yet; #17 measures again.
+- Measured on 2026-12-23 with Tetra, Blob and Capsule: `pnpm opener-swaps`, 40 rounds for each of 12 pairings with Panel, seeds 1–40. The 14 placements took these median frames: Tetra 1086 in Classic and 683 in Modern, Blob 1437 and 834, Capsule 1232 and 954. The median of all is 1018 frames, in which Panel CPUs swapped 18 times (9–26). Without Capsule it was 989 frames and also 18 swaps, so ticket 17 changed nothing.
 - The host's setting stays one number. It scales the swaps too: 28 placements are 36 swaps, and 0 turns both off.
 
 ### CPU players and interface
@@ -311,3 +311,13 @@ The timings come from an open-source clone of the original that was tuned agains
 | Results after playing alone | Time, panels, longest chain and swaps | `ui/screens/soloResultsScreen.ts` |
 | Either Shift raises | GDD 6.1 says only "Shift" | `input/bindings.ts` |
 | A combo of two blocks | Counts as two pieces of garbage sent, so that both computers online count alike | `core/referee.ts` |
+
+## Ticket 17: Step 5 playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How the 16 matchups are counted | Every game and preset in the first seat against every one in the second, so 64 pairings. Garbage goes both ways in each. | `tools/playtest/plans.ts`, `step-5` |
+| Rounds per case | 2 per pairing and level, so 4 for each pair of different boards. Levels: 200 per step for Blob and Panel, where neighbors are closest, and 80 for Tetra and Capsule. Fixed before the run. | `plans.ts` |
+| Fewer seeds in `pnpm test` | Random play went from 25 seeds per setup to 10, and online CPU pairings from 2 seeds to 1, because the suite took 105 s. Every pairing is still tested. The `step-5` plan plays 25 random and 2 online rounds of all 64 pairings with the same checks. | `tests/support/determinism.ts`, `onlinePairs.ts` |
+| Time limit per headless test | 60 s instead of 20, because long online rounds took up to 16 s on a busy computer | `vitest.config.ts` |
+| Long test files | Split by game, so that they run side by side. A test fails if a new game lacks its files. | `tests/core/cpu.test.ts` |

@@ -1,0 +1,134 @@
+// GDD 5.6: five levels, the same inputs as people, and only the visible next pieces.
+import { describe, expect, test } from "vitest";
+import { builtBoards, type BoardSetup } from "../../src/core/board";
+import type { BoardView } from "../../src/core/boardView";
+import { Button } from "../../src/core/buttons";
+import { createCpu, type CpuPlayer } from "../../src/core/cpu/cpuPlayer";
+import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import type { GameMode } from "../../src/core/gameModes";
+import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
+import { playRound, type PlaytestCase } from "../../tools/playtest/playRound";
+import type { PlayerSpec } from "../../tools/playtest/players";
+
+const versus = (...boards: BoardSetup[]): MatchSetup => ({ matchType: "versus", seats: boards.map((board) => ({ board })) });
+const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
+const duel = (board: BoardSetup, ...players: PlayerSpec[]): PlaytestCase => ({
+  name: "duel", match: versus(...players.map(() => board)), players, rounds: 1, firstSeed: 1,
+});
+
+/** Buttons that do something in each game, from GDD 6.1. */
+const USED: Partial<Record<GameMode, number>> = {
+  tetra: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Hold,
+  blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
+  capsule: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Raise,
+  panel: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.Swap | Button.Raise,
+};
+
+/** One CPU plays both sides of nothing: a match with a CPU in every seat. */
+function playOn(match: Match, cpus: CpuPlayer[], frames: number, each?: (views: BoardView[], buttons: number[]) => void): void {
+  for (let i = 0; i < frames && match.phase === "playing"; i++) {
+    const views = match.views();
+    const buttons = cpus.map((own, seat) => own.buttons(views[seat]!));
+    each?.(views, buttons);
+    match.step(buttons);
+  }
+}
+
+/** What every game's CPU must do, on both presets. One file per game, which run side by side. */
+export function testCpu(gameMode: GameMode): void {
+  describe.each(builtBoards().filter((board) => board.gameMode === gameMode))("a CPU at $gameMode $rulePreset", (board) => cpuTests(board));
+}
+
+function cpuTests(board: BoardSetup): void {
+  test("outlasts someone pressing random buttons, from the lowest level up", () => {
+    for (const level of CPU_LEVELS) {
+      for (const seed of [1, 2]) {
+        const result = playRound(duel(board, { kind: "random" }, cpu(level)), seed);
+        expect(result.problem?.message).toBeUndefined();
+        expect(result.winners, `level ${level}, seed ${seed}`).toEqual([1]);
+      }
+    }
+  });
+
+  test("presses only this game's buttons, as people do", () => {
+    const setup = versus(board, board);
+    const cpus = [createCpu(board, 1, 7, 0), createCpu(board, 5, 7, 1)];
+    let pressed = 0;
+    playOn(createMatch(setup, 7), cpus, 3000, (_, buttons) => {
+      for (const mask of buttons) {
+        expect(mask & ~USED[board.gameMode]!).toBe(0);
+        pressed |= mask;
+      }
+    });
+    expect(pressed & (Button.Left | Button.Right)).toBe(Button.Left | Button.Right);
+  });
+
+  test("plays the same way from the same seed, and another way from another", () => {
+    const play = (cpuSeed: number) => {
+      const all: number[][] = [];
+      const cpus = [0, 1].map((seat) => createCpu(board, 2, cpuSeed, seat));
+      playOn(createMatch(versus(board, board), 3), cpus, 3000, (_, buttons) => all.push(buttons));
+      return all;
+    };
+    expect(play(3)).toEqual(play(3));
+    expect(play(3)).not.toEqual(play(4));
+  });
+
+  test.each([3, 5] as const)("isn't affected by what level %i can't see", (level) => {
+    const placed = [11, 12, 13].map((seed) => placedAlike(level, seed));
+    expect(Math.max(...placed)).toBeGreaterThan(0);
+  });
+
+  /** Plays on from one board with two different futures until they show. Returns what was placed until then. */
+  function placedAlike(level: CpuLevel, seed: number): number {
+    const original = createMatch(versus(board), seed);
+    const cpu = createCpu(board, level, seed, 0);
+    // Until a new piece has just come into play, so that a whole decision lies ahead.
+    playOn(original, [cpu], 400);
+    // Panel has no next piece. Its stack holds still from the start of a clear, and then no new row shows.
+    const next = () => JSON.stringify(original.view(0).next);
+    const before = next();
+    const isWaiting = () => (board.gameMode === "panel" ? original.view(0).clearing.length === 0 : next() === before);
+    while (isWaiting()) playOn(original, [cpu], 1);
+
+    // The same board, but every piece not shown yet and all later random choices are different.
+    const saved = original.save();
+    const seat = saved.state.round.seats[0]!;
+    const hidden = seat.board as { next: unknown[]; pieceStream: number[]; colorStream?: number[] };
+    // Panel's next row may be showing already.
+    if (board.gameMode !== "panel") hidden.next = hidden.next.slice(0, original.view(0).next.length);
+    hidden.pieceStream = [5, 6, 7, 8];
+    if (hidden.colorStream) hidden.colorStream = [13, 14, 15, 16];
+    seat.garbageStream = [9, 10, 11, 12];
+    const other = restoreMatch(saved);
+
+    // Two CPUs with the same past: one goes on with the original, one with the changed match.
+    const twin = createCpu(board, level, seed, 0);
+    playOn(createMatch(versus(board), seed), [twin], original.roundFrame);
+    let placed = 0;
+    let same = 0;
+    for (; same < 3000; same++) {
+      const [seen, seenOther] = [original.view(0), other.view(0)];
+      if (JSON.stringify(seen) !== JSON.stringify(seenOther)) break;
+      const buttons = cpu.buttons(seen);
+      expect(twin.buttons(seenOther), `frame ${same}`).toBe(buttons);
+      placed += original.step([buttons]).filter(({ type }) => type === "pieceLocked" || type === "panelsSwapped").length;
+      other.step([buttons]);
+    }
+    expect(same, "the hidden difference never came into view").toBeLessThan(3000);
+    return placed;
+  }
+
+  // Both are dealt the same pieces. Playing alike to the frame, they would cancel every attack forever.
+  test("two CPUs of the highest level don't mirror each other", () => {
+    const cpus = [0, 1].map((seat) => createCpu(board, 5, 1, seat));
+    const masks: string[] = ["", ""];
+    playOn(createMatch(versus(board, board), 1), cpus, 600, (_, buttons) => buttons.forEach((mask, i) => (masks[i] += `${mask} `)));
+    expect(masks[0]).not.toBe(masks[1]);
+  });
+
+  test("the highest level beats the lowest", () => {
+    const winners = [1, 2, 3, 4, 5].map((seed) => playRound(duel(board, cpu(1), cpu(5)), seed).winners[0]);
+    expect(winners.filter((seat) => seat === 1).length).toBeGreaterThanOrEqual(4);
+  });
+}
