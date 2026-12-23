@@ -238,6 +238,13 @@ describe("attack", () => {
   });
 
   describe("spins with another piece", () => {
+    test("an S that can't move sends 0 rows for a single", () => {
+      const d = modern([STRAY, "####..####", ".##..#####"], "S");
+      d.tap(Button.RotateCw).tap(Button.Left).lowerTo(1).tap(Button.RotateCw).tap(Button.HardDrop);
+      expect(lastClear(d)).toMatchObject({ lines: 1, spin: "other" });
+      expect(d.sent).toBe(0);
+    });
+
     test("an S that can't move sends 1 row for a double", () => {
       const d = modern([STRAY, "####..####", "###..#####"], "S");
       d.tap(Button.RotateCw).tap(Button.Left).lowerTo(1).tap(Button.RotateCw).tap(Button.HardDrop);
