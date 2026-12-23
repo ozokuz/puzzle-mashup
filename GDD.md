@@ -155,7 +155,9 @@ A spin that clears no lines sends nothing.
 
 - Three or more of one color in a straight line clear.
 - **The player can keep swapping while panels clear**, which makes it possible to build chains by hand. This is the heart of the game's skill.
-- Clears pause the rise for 60 frames, up to 180. The player can also raise the stack manually.
+- **A clear takes 30 frames plus 4 per panel** and 4 per garbage cell that turns with it. **[Start]** The stack stands still while anything clears.
+- Combos (4 or more panels) and chain links from ×2 on also pause the rise for 60 frames, up to 180. A plain clear of three adds no pause.
+- The player can also raise the stack manually. A raise pressed during a clear or chain happens once, right after it, unless the stack is at the top by then.
 
 **Attack:** solid garbage blocks. One cell is one unit.
 

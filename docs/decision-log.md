@@ -271,19 +271,19 @@ These replace ticket 8's temporary input choices.
 
 ## Ticket 16: Panel
 
-The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Both presets use the same ones.
+The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Issue 60 made clears shorter than that. Both presets use the same ones.
 
 ### Rules
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Timings the GDD doesn't give | Swap 4 frames, hover 9, then one row per frame. A clear lasts 49 frames plus 8 per panel, and 8 more per garbage cell that turns with it. | `panel/panelRules.ts` |
-| **When the 60-frame pause of the rise runs** | After the clear, not during it. A clear of three already takes 73 frames, so a pause that ran at the same time would do nothing. The stack also holds still while a chain is going. | `panel/panelBoard.ts`, `rise` |
+| Timings the GDD doesn't give | Swap 4 frames, hover 9, then one row per frame. How long a clear takes is in GDD 2.4 since issue 60. | `panel/panelRules.ts` |
+| **When the 60-frame pause of the rise runs** | After the clear, not during it. A clear of four already takes 46 frames, so most of a pause that ran at the same time would do nothing. The stack also holds still while a chain is going. | `panel/panelBoard.ts`, `rise` |
 | Which row is the hidden one | The one above the top, where garbage comes in, as in the other games. The rising row is extra. | `panelRules.ts` |
 | What counts as touching the top | A panel or landed garbage in the top visible row or above it. The rise stops then. | `panelBoard.ts`, `reachesTop` |
 | **What counts as an idle frame there** | One in which nothing clears, hovers or falls and no pause is left. A clear holds the count, and an empty top row resets it. | `watchTop` |
 | **Garbage reaching past the top** | Counts as touching the top. It doesn't lose at once, though the glossary calls overflowing garbage a top-out, because GDD 2.4 gives Panel its own rule. | `watchTop` |
-| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause, does nothing during a clear or chain, and never pushes anything past the top. | `rise` |
+| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause and never pushes anything past the top. For a press during a clear or chain, see issue 60. | `rise` |
 | Swaps that aren't possible | With garbage, clearing or hovering panels, under a hovering panel, and between two empty cells. The last don't count for opener protection. | `canSwap`, `swap` |
 | What continues a chain | Panels that fall because of a clear, and panels made from garbage, until they have landed without clearing | `finishClears`, `clearMatches` |
 | When attacks are sent | A combo's at once, a chain's when the chain is over. A clear can count for both. | `clearMatches`, `endChain` |
@@ -458,3 +458,19 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 | Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` is 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
 | Panel's opener protection | Not measured again, because the default placements didn't change | `PANEL_OPENER_SWAPS` |
 | Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
+
+## Issue 60: Panel's waits
+
+The numbers before and after are in the [report](reports/spec-58/issue-60.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which garbage cells count towards a clear's length | One row of every block that turns, also of blocks that turn only because they touch another. Those cells become panels, whatever the blocks' height. | `panelBoard.ts`, `clearMatches` |
+| A clear of three beside a chain that isn't a link of it | Adds no pause, like any plain clear | `clearMatches` |
+| **What counts as a press during a clear or chain** | Pressing the button anew. One still held from the row that caused the clear doesn't, or a long press would bring a second row. A button held until the clear is over raises then, as before. | `rise` |
+| Several presses during one clear | One row | `rise` |
+| **A raise under way when a clear starts** | It goes on after the clear. Before, it was dropped. Otherwise a press just before a clear would be lost and one just after its start wouldn't. | `rise` |
+| A remembered raise and the pause of a combo or chain | The raise ends the pause, like any raise | `rise` |
+| Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
+| The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is raised | `net/protocol.ts` |
