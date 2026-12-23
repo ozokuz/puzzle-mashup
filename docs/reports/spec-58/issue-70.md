@@ -36,7 +36,7 @@ Here Blob defends less and Capsule more, as the ticket expects.
 - **Online, before merging #59:** no disagreement in 331 CPU rounds from seed 7060000. 192 were Tetra and Blob over good, average and poor links (`step-4`, 4 rounds per case instead of 20), 128 all Versus games over a poor link (`step-5 --case poor`), and 11 Fusion over a poor link (`step-6 --case poor`).
 - Tuning seeds: none, since nothing was tuned. 7000000–7000040 were used to try out the measurement.
 
-- **After merging #59,** two of its tests needed a change. One pinned cancelling at full strength. The online test, over two links, counted raised rows only on the guest's board. In its Capsule vs Capsule round the rows now land on the host's, so it counts both. The computers agree as before.
+- **The branch now has #59 and #60 merged in.** After #59, two of its tests needed a change. One pinned cancelling at full strength. The online test, over two links, counted raised rows only on the guest's board. In its Capsule vs Capsule round the rows now land on the host's, so it counts both. The computers agree as before.
 
 ## Not run
 
