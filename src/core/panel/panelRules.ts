@@ -22,16 +22,17 @@ export const PANEL_RULES: Record<RulePreset, PanelRules> = {
   modern: { colors: 4, riseFrames: 240, topOutFrames: 120, repeatDelay: 10, repeatInterval: 2 },
 };
 
-/** GDD 2.4: how long one clear pauses the rise, and the most that adds up. */
+/** GDD 2.4: how long a combo or a chain link from the second on pauses the rise, and the most that adds up. */
 export const PAUSE_FRAMES = 60;
 export const MAX_PAUSE_FRAMES = 180;
 
-// The GDD gives no timings for what follows. These are close to the original games'.
+// The GDD gives no timings for the waits below except the clear's. They are close to the original games'.
 export const SWAP_FRAMES = 4;
 /** Between losing its support and falling. After that a panel falls one row per frame. */
 export const HOVER_FRAMES = 9;
-export const CLEAR_FRAMES = 49;
-export const CLEAR_FRAMES_PER_PANEL = 8;
+/** GDD 2.4. Shorter than in the original games, so that players wait less. */
+export const CLEAR_FRAMES = 30;
+export const CLEAR_FRAMES_PER_PANEL = 4;
 /** How long panels made from garbage hover. */
 export const TURNED_HOVER_FRAMES = 21;
 /** For one row, while the player raises the stack. */

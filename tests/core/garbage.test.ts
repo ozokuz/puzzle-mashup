@@ -85,11 +85,43 @@ describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
 });
 
 describe("from clear to landing (GDD 3.3)", () => {
-  test("an attack cancels the sender's waiting garbage before it is scaled", () => {
-    const d = new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 12).drop(0);
+  test("an attack is scaled before it cancels the sender's waiting garbage, and the rest is sent", () => {
+    const d = new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 8).drop(0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 24 }]);
-    expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 12 }]);
-    expect(d.waiting).toEqual([0, 6]); // half of the 12 left over
+    expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 8 }]);
+    expect(d.waiting).toEqual([0, 4]); // half of 24 is 12
+  });
+
+  describe("an attack cancels as much as it would send, for every pair of games", () => {
+    const FOUR_LINES = start("capsule", ["yy......", "yy......", "yy......", "bbb.....", "rrr.....", "yybb...."], "RBYRBYRR");
+    const attackers = { tetra: QUAD, blob: TWO_CHAIN, capsule: FOUR_LINES, panel: panelSetup(["RRRGGG", "BBBYYY"]) };
+    const receivers = { tetra: EMPTY_TETRA, blob: EMPTY_BLOB, capsule: start("capsule", ["R......B"], "RBYRBYRR"), panel: panelSetup(["RGBYRG"]) };
+
+    /** Seat 0 clears once with this much waiting. Returns what it cancelled and sent. */
+    function clear(from: keyof typeof attackers, to: keyof typeof receivers, waiting: number): number[] {
+      const d = new VersusDriver(attackers[from], receivers[to], { multiplierPercent: 300, openerPlacements: 0 });
+      // Panel clears on the first frame. The others need a drop, turned first in Capsule.
+      if (from === "capsule") d.frames(1, Button.RotateCcw).frames(1);
+      if (from === "tetra") d.frames(1, Button.RotateCw);
+      const garbage = waiting > 0 ? [{ seat: 0, units: waiting, frame: d.match.roundFrame }] : [];
+      d.events.push(...d.match.step([from === "panel" ? 0 : Button.HardDrop], garbage));
+      d.until(() => d.of("attack", 0).length > 0);
+      return [d.of("garbageCancelled", 0).reduce((sum, e) => sum + e.units, 0), totalSent(d, 0)];
+    }
+
+    // At three times the strength, so that the small ones count too.
+    test.each([
+      ["tetra", "tetra", 72], ["tetra", "blob", 25], ["tetra", "capsule", 54], ["tetra", "panel", 18], // of 24 units
+      ["blob", "tetra", 6], ["blob", "blob", 1], ["blob", "capsule", 4], ["blob", "panel", 1], // of 5
+      ["capsule", "tetra", 72], ["capsule", "blob", 21], ["capsule", "panel", 14], // of 12
+      ["capsule", "capsule", 33], // of 4 pieces
+      ["panel", "tetra", 36], ["panel", "blob", 14], ["panel", "capsule", 21], ["panel", "panel", 18], // of 12
+    ] as const)("%s against %s: %i", (from, to, units) => {
+      expect(clear(from, to, 0)).toEqual([0, units]);
+      expect(clear(from, to, 100)).toEqual([units, 0]);
+      expect(clear(from, to, units)).toEqual([units, 0]);
+      if (units > 1) expect(clear(from, to, units - 1)).toEqual([units - 1, 1]);
+    });
   });
 
   test("garbage on its way can be cancelled too", () => {
@@ -108,6 +140,33 @@ describe("from clear to landing (GDD 3.3)", () => {
     d.drop(0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 6 }, { units: 6 }]);
     expect(d.waiting).toEqual([0, 3]);
+  });
+
+  test.each([
+    [1, 1, 2], // Cancels 1 of 1. The other half joins the next 1.5.
+    [2, 2, 1], // Cancels 1, then 1 of the next 2.
+    [9, 3, 0],
+  ])("fractions carry over from cancelling too: with %i waiting it cancels %i and sends %i", (waiting, cancelled, sent) => {
+    const rows = Array<string>(4).fill("####..####");
+    const twice: BoardSetup = { ...DOUBLE, start: { rows: [...rows, "....##...."], pieces: "OOO" } };
+    const d = new VersusDriver(twice, EMPTY_BLOB, { ...PLAIN, multiplierPercent: 50, openerPlacements: 0 }).give(0, waiting);
+    d.drop(0).drop(0);
+    expect(d.of("attack", 0)).toMatchObject([{ units: 6 }, { units: 6 }]);
+    expect(d.of("garbageCancelled", 0).reduce((sum, e) => sum + e.units, 0)).toBe(cancelled);
+    expect(totalSent(d, 0)).toBe(sent);
+  });
+
+  test("an attack too small to send anything cancels nothing yet", () => {
+    const d = new VersusDriver(TWO_CHAIN, EMPTY_BLOB).give(0, 5).drop(0); // 10% of 5 units
+    d.until(() => d.of("attack", 0).length > 0);
+    expect(d.of("garbageCancelled", 0)).toEqual([]);
+    expect(d.waiting).toEqual([5, 0]);
+  });
+
+  test("attacks on the same frame cancel out after each has cancelled its sender's waiting garbage", () => {
+    const d = new VersusDriver(QUAD, QUAD, { openerPlacements: 0 }).give(0, 10).drop(0, 1);
+    expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 10 }]);
+    expect(d.waiting).toEqual([10, 0]); // 14 against 24
   });
 
   test("attacks on the same frame cancel out, whoever sits where", () => {
@@ -163,6 +222,14 @@ describe("opener protection (GDD 3.3)", () => {
     expect(new VersusDriver(DOUBLE, EMPTY_TETRA).give(0, 8).drop(0).waiting).toEqual([0, 0]);
   });
 
+  test("the scaled attack is what counts as smaller", () => {
+    // 24 units are 12 to Blob here.
+    expect(new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 30).drop(0).waiting).toEqual([6, 0]);
+    expect(new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 13).drop(0).waiting).toEqual([0, 0]);
+    expect(new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 12).drop(0).waiting).toEqual([0, 0]);
+    expect(new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 11).drop(0).waiting).toEqual([0, 1]);
+  });
+
   test("an attack as large as the waiting garbage cancels normally", () => {
     expect(new VersusDriver(DOUBLE, EMPTY_TETRA).give(0, 6).drop(0).waiting).toEqual([0, 0]);
     expect(new VersusDriver(QUAD, EMPTY_TETRA).give(0, 18).drop(0).waiting).toEqual([0, 6]);
@@ -194,6 +261,15 @@ describe("long rounds (GDD 3.4)", () => {
     [18 * MINUTE, 196], // 24 × 8.2 = 196.8
   ])("a quad %i frames in is %i units", (frame, units) => {
     expect(new VersusDriver(QUAD, EMPTY_TETRA).skipTo(frame).drop(0).waiting).toEqual([0, units]);
+  });
+
+  test("cancelling grows as much as sending", () => {
+    const at = (frame: number) => {
+      const d = new VersusDriver(QUAD, EMPTY_TETRA, { openerPlacements: 0 }).skipTo(frame).give(0, 50).drop(0);
+      return d.of("garbageCancelled", 0).map((e) => e.units);
+    };
+    expect(at(3 * MINUTE)).toEqual([24]);
+    expect(at(4 * MINUTE)).toEqual([35]);
   });
 
   test.each([
