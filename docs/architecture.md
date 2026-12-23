@@ -84,7 +84,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Loose pieces can float** after a raise or on a frozen piece. The next lock lets them fall.
 - **Rows for a new clear rule, piece or attack** go in `CLEAR_RULES`, `KINDS` and `ATTACKS`. Letters go in `tileOf` and `parsePieces` in `fusionBoard.ts`.
 - **A button without an effect so far:** `ChangeShifter` is bound as in GDD 6.
-- **CPUs:** `mayHaveCpus` in `room/lobby.ts` keeps CPUs out of Fusion until `PLANNERS` has a `fusion` entry. Then the lobby offers them by itself.
+- **CPUs:** `cpu/fusionPlanner.ts` makes one planner per combination, because the chosen games decide what clears. It tries placements on copies of the board with the functions of `fusionCells.ts`.
 - **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs, `uvwx` single capsule halves, `RGBY` viruses, `1234` panels and `#` garbage, with colors always red, green, blue, yellow. `pieces` are separated by spaces, such as `"T rg uv 123"`. A prepared board gets no starting viruses. `tests/core/fusionCombinations/` plays random rounds of every combination.
 
 ## CPU players
@@ -98,6 +98,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first) and `steer` (the next input towards a plan) |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
 | `tetraPlanner.ts`, `blobPlanner.ts`, `capsulePlanner.ts` | How each game rates its boards |
+| `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes single swaps that clear at once |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. Everything in a plan is relative to the cursor, which rises with the stack |
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
@@ -164,6 +165,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `pool.ts`, `report.ts` | Worker threads; summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` is the largest plan, with all four games: about 9 minutes on 8 threads.
+- `step-6` plays every Fusion combination. `--case ", level "` plays only the comparison of CPU levels.
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
