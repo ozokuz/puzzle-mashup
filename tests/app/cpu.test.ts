@@ -46,6 +46,8 @@ test("a player beats nobody by waiting: a CPU opponent wins the round, and is re
   expect(await detailOf("Start", "Match")).toBe("");
   await app.focus("CPU level", GUEST);
   await app.screenshotSizes("lobby-cpu");
+  // A fixed round of 23 seconds that the CPU wins. With random seeds, it tops out by itself in about 2% of them.
+  await app.fixSeed(1);
   await app.choose("Start");
   await app.screen("play");
   expect((await captions())[1]).toContain("CPU 2 (level 5)");
