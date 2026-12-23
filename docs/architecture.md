@@ -99,7 +99,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
 | `tetraPlanner.ts`, `blobPlanner.ts`, `capsulePlanner.ts` | How each game rates its boards |
-| `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes single swaps that clear at once |
+| `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. Everything in a plan is relative to the cursor, which rises with the stack |
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
@@ -168,7 +168,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` is the largest plan, with all four games: about 9 minutes on 8 threads.
-- `step-6` plays every Fusion combination: about 10 minutes on 8 threads on a busy machine. `--case ", level "` plays only the comparison of CPU levels.
+- `step-6` plays every Fusion combination: STEP6TIME. `--case ", level "` plays only the comparison of CPU levels.
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
@@ -198,7 +198,8 @@ A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats c
 | `score`, `scoreKind` | An option's score at once. Compare only scores of the same kind and game: a Fusion `swap` counts what it clears, and a `placement` also how the board looks afterwards. Panel's raising and waiting have none. A score of a million or a billion below 0 stands for losing |
 | `ahead` | The best score that looking ahead reached from that option, and after how many pieces. It can put an option first whose own score is lower. Null for options that weren't followed |
 | `board` | For a swap: the rating of the board before it and after everything has settled, with the rating that placements use |
-| `placements` | Fusion only: the best placement without and with hold, by the level's own look-ahead over just those. `considered` says whether the CPU scored it for this decision; it doesn't when it swaps, or never holds. Their `ahead` is what the CPU would have found with only that sort to follow, so it can beat the chosen option's: the CPU may not have looked that far from it. `withHold` is null while the rules don't allow hold |
+| `bestPlacement` | For the one swap that the CPU compared with placing the piece: the best placement's score without it, and after it with what the swap clears included. Both are placement scores, one piece ahead. A swap that was turned down comes after all placements, so it is counted in `optionCount` but seldom among the 6 |
+| `placements` | Fusion only: the best placement without and with hold, by the level's own look-ahead over just those. `considered` says whether the CPU scored it for this decision; it doesn't score hold at level 1, which never holds. Their `ahead` is what the CPU would have found with only that sort to follow, so it can beat the chosen option's: the CPU may not have looked that far from it. `withHold` is null while the rules don't allow hold |
 | `followed` | Clears, the furthest chain link, and garbage sent and cancelled |
 
 In a plan, `x` is where a piece goes: the leftmost column in Tetra, the pivot in Blob, the left or bottom half in Capsule, and the piece's origin in Fusion, which can be outside the board. `rotation` counts clockwise turns. `first` is what comes before moving. With `"raise"`, the option was scored for the board without the new row, and the CPU decides again once the board has risen, so the placement itself rarely happens.

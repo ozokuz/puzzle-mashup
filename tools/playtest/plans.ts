@@ -43,7 +43,7 @@ function evenly(a: BoardSetup, b: BoardSetup, level: CpuLevel, rounds: number): 
 }
 
 /** Each level against the one below it, half of the rounds in each seat. The report adds the halves up. */
-function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number)): PlaytestCase[] {
+function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number), firstSeed = 1): PlaytestCase[] {
   return CPU_LEVELS.slice(1).flatMap((level, i) => {
     const rounds = typeof roundsFor === "number" ? roundsFor : roundsFor(level);
     const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
@@ -52,7 +52,7 @@ function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => nu
       match: { matchType: matchTypeOf(board), seats: [{ board }, { board }] },
       players,
       rounds: rounds / 2,
-      firstSeed: 1 + (seat * rounds) / 2,
+      firstSeed: firstSeed + (seat * rounds) / 2,
     }));
   });
 }
@@ -68,6 +68,13 @@ const LINKS: Record<string, LinkQuality> = {
   good: { delay: 1, jitter: 1 },
   average: { delay: 3, jitter: 3 },
   poor: { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } },
+};
+
+/** Rounds for the level steps nearest to 50%, by board and the higher level. The other steps are far from it. */
+const CLOSE_FUSION_STEPS: Record<string, number> = {
+  "fusion blob+panel 2": 200,
+  "fusion blob+capsule+panel 2": 200,
+  "fusion tetra+capsule 3": 400,
 };
 
 /** One plan per build step, by name. A plan is only data: setups, who plays them, and seeds. */
@@ -140,8 +147,8 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     return [
       ...all.flatMap((board) => CPU_LEVELS.map((level) => evenly(board, board, level, 2))),
       ...all.flatMap((board, i) => CPU_LEVELS.map((level) => evenly(board, next(i), level, 1))),
-      // Levels 1 and 2 are closest.
-      ...all.flatMap((board) => levels(board, (higher) => (higher === 2 ? 40 : 16))),
+      // The seeds weren't used while the CPU was tuned. See the decision log.
+      ...all.flatMap((board) => levels(board, (higher) => CLOSE_FUSION_STEPS[`${describeBoard(board)} ${higher}`] ?? 40, 60_001)),
       ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 20)),
       ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
     ];
