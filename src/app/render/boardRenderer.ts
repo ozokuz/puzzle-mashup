@@ -28,7 +28,18 @@ export class BoardRenderer {
 
   /** Local players' boards, side by side at the largest size that fits. */
   draw(views: readonly BoardView[], notices: readonly (Notice | null)[]): void {
+    this.drawFrame((width, height) => this.drawLocalBoards(views, notices, width, height));
+  }
+
+  /** One picture on the canvas. `paint` gets the canvas size and draws boards into it. */
+  drawFrame(paint: (width: number, height: number) => void): void {
     const { width, height } = this.batch.begin(this.assets.colors.background);
+    paint(width, height);
+    this.batch.end();
+  }
+
+  /** Fills an area at the canvas's top left. */
+  drawLocalBoards(views: readonly BoardView[], notices: readonly (Notice | null)[], width: number, height: number): void {
     const columnWidth = width / Math.max(1, views.length);
     views.forEach((view, i) => {
       const cell = Math.floor(
@@ -43,7 +54,6 @@ export class BoardRenderer {
       const notice = notices[i];
       if (notice) this.drawNotice(notice, x + (view.width * cell) / 2, top + cell * 4, view.width * cell, cell);
     });
-    this.batch.end();
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
