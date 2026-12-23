@@ -69,3 +69,17 @@ test("a half turn happens in one press, and kicks off the floor when it has to",
   const floor = new SoloDriver({ rows: [], pieces: "T" }, 1, "modern").lowerTo(0).tap(Button.Rotate180);
   expect(floor.falling).toEqual(["3,1", "4,0", "4,1", "5,1"]);
 });
+
+test("a T-spin mini double sends 1 row", () => {
+  // The T lies under an overhang no piece could drop past, so it is put there. A kick lifts it into the slot.
+  const rows = ["####.#####", "###..#####", "##...#####"];
+  const d = new SoloDriver({ rows, pieces: "T" }, 1, "modern");
+  const saved = d.match.save();
+  const board = saved.state.round.seats[0]!.board as { falling: { x: number; y: number } };
+  Object.assign(board.falling, { x: 2, y: -1 });
+  (d as { match: unknown }).match = restoreMatch(saved);
+  expect(d.falling).toEqual(["2,0", "3,0", "3,1", "4,0"]);
+  d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+  expect(d.of("linesCleared")).toMatchObject([{ lines: 2, spin: "mini" }]);
+  expect(d.sent).toBe(6);
+});
