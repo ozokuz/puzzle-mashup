@@ -92,7 +92,7 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     ...boards("tetra", "blob").flatMap((board) => levels(board, 200)),
   ],
   /** Capsule's CPU levels alone. Step 5 plays everything. */
-  "capsule-levels": () => boards("capsule").flatMap((board) => levels(board, 200)),
+  "capsule-levels": () => boards("capsule").flatMap((board) => levels(board, 80)),
   /** Two computers. Every game and preset hosts against every other, because the host's side works differently. */
   "step-4": () =>
     Object.entries(LINKS).flatMap(([quality, link]) =>

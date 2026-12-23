@@ -17,9 +17,18 @@ const LAST_TILE = Tile.CapsuleFirst + CAPSULE_COLORS * FORMS - 1;
 /** `color` counts from 0: red, yellow, blue. */
 export const capsuleTile = (color: number, form: number): number => Tile.CapsuleFirst + color * FORMS + form;
 export const isCapsuleTile = (tile: number): boolean => tile >= Tile.CapsuleFirst && tile <= LAST_TILE;
-export const colorOf = (tile: number): number => Math.floor((tile - Tile.CapsuleFirst) / FORMS);
-export const formOf = (tile: number): number => (tile - Tile.CapsuleFirst) % FORMS;
-export const isVirus = (tile: number): boolean => isCapsuleTile(tile) && formOf(tile) === Form.Virus;
+
+/** By tile, because planning players ask for these constantly. No color, or no form, is NONE. */
+const NONE = 255;
+const COLORS = new Uint8Array(256).fill(NONE);
+const FORMS_OF = new Uint8Array(256).fill(NONE);
+for (let tile = Tile.CapsuleFirst; tile <= LAST_TILE; tile++) {
+  COLORS[tile] = Math.floor((tile - Tile.CapsuleFirst) / FORMS);
+  FORMS_OF[tile] = (tile - Tile.CapsuleFirst) % FORMS;
+}
+export const colorOf = (tile: number): number => COLORS[tile]!;
+export const formOf = (tile: number): number => FORMS_OF[tile]!;
+export const isVirus = (tile: number): boolean => FORMS_OF[tile] === Form.Virus;
 
 const WIDTH = CAPSULE_WIDTH;
 const VISIBLE_CELLS = WIDTH * CAPSULE_VISIBLE_HEIGHT;
@@ -68,21 +77,20 @@ function markLines(cells: CapsuleCells, rows: number, columns: number, alongRow:
   let lines = 0;
   for (let row = 0; row < rows; row++) {
     let length = 0;
-    let color = -1;
-    for (let i = 0; i <= columns; i++) {
-      const at = row * acrossRow + i * alongRow;
-      const tile = i < columns ? cells[at]! : Tile.Empty;
-      const here = tile === Tile.Empty ? -1 : colorOf(tile);
-      if (here >= 0 && here === color) {
+    let color = NONE;
+    let at = row * acrossRow;
+    for (let i = 0; i <= columns; i++, at += alongRow) {
+      const here = i < columns ? COLORS[cells[at]!]! : NONE;
+      if (here === color) {
         length++;
         continue;
       }
-      if (length >= LINE) {
+      if (length >= LINE && color !== NONE) {
         lines++;
         for (let back = 1; back <= length; back++) marked[at - back * alongRow] = 1;
       }
       color = here;
-      length = here >= 0 ? 1 : 0;
+      length = 1;
     }
   }
   return lines;

@@ -16,7 +16,7 @@ interface Placement {
 const GIVE_UP_FRAMES = 90;
 /** Fewer viruses than this on a low board are worth a raise. */
 const FEW_VIRUSES = 5;
-const LOW_STACK = 6;
+const LOW_STACK = 8;
 const LOST = -1e9;
 
 const PLACEMENTS: readonly Placement[] = [false, true].flatMap((upright) =>

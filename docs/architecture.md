@@ -132,6 +132,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
 | `pool.ts`, `report.ts` | Worker threads; summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
+- The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
 - Reports hold no times or machine details, so the same code and plan give the same bytes.

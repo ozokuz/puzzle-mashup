@@ -34,9 +34,9 @@ const HIGH_STACK = 10;
 const UNIT_VALUE = 14;
 const TILE_VALUE = 10;
 
-/** Raise when fewer viruses than this are left and the stack is at most this high, by pieces looked at. */
+/** Raise when fewer viruses than this are left and the stack is at most this high, by pieces looked at. More viruses than that only cost room. */
 function raiseLimits({ lookAhead }: CpuSkill): { viruses: number; height: number } {
-  return lookAhead === 1 ? { viruses: 2, height: 6 } : lookAhead === 2 ? { viruses: 4, height: 7 } : { viruses: 6, height: 7 };
+  return lookAhead === 1 ? { viruses: 2, height: 6 } : lookAhead === 2 ? { viruses: 4, height: 7 } : { viruses: 3, height: 7 };
 }
 
 const topsOf = (cells: Uint8Array) => Array.from({ length: CAPSULE_WIDTH }, (_, x) => columnTop(cells, x));
