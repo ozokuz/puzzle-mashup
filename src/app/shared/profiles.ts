@@ -43,7 +43,7 @@ const SECOND_KEYBOARD: ActionInputs = {
 /** What a new player starts with: the GDD's defaults, and an ordinary profile already rebound for a friend at the same keyboard. */
 export const DEFAULT_PROFILES: Profile[] = [
   { id: "p1", name: "Standard", changes: {} },
-  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((mode) => [mode, { keyboard: SECOND_KEYBOARD }])) },
+  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: SECOND_KEYBOARD }])) },
 ];
 
 /** The binding sets a player can change now. */

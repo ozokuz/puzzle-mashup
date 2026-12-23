@@ -5,14 +5,14 @@ import type { Action, BindingSet } from "../input/bindings";
 import type { DeviceKind } from "../input/device";
 import type { DeviceChoice } from "../shared/localPlayers";
 
-const MODE_NAMES: Record<GameMode, string> = {
+const GAME_MODE_NAMES: Record<GameMode, string> = {
   tetra: "Tetra",
   blob: "Blob",
   capsule: "Capsule",
   panel: "Panel",
 };
 
-export const GAME_NAMES: Record<BoardGame, string> = { ...MODE_NAMES, fusion: "Fusion" };
+export const GAME_NAMES: Record<BoardGame, string> = { ...GAME_MODE_NAMES, fusion: "Fusion" };
 
 export const MATCH_TYPE_NAMES: Record<MatchType, string> = { versus: "Versus", fusion: "Fusion" };
 
