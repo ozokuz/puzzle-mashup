@@ -350,7 +350,7 @@ The values in #3's table (gravity, lock delay, repeat, next pieces, removing gar
 | Question | Choice | Where |
 | --- | --- | --- |
 | Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
-| CPUs | Not offered until ticket 20. Choosing Fusion gives a CPU's seat back to a person. | `mayHaveCpus` |
+| CPUs | Offered since ticket 20. A CPU keeps its seat and level when the match type changes. | `room/lobby.ts` |
 | Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Shifting does nothing yet. | `input/bindings.ts` |
 | Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
 | Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
@@ -390,3 +390,15 @@ GDD 11 leaves these three open until all games are built. The values below come 
 | Moving the cursor up | ↑, and D-pad up or the stick. GDD 6 gives Fusion no key for it. On the D-pad it shares hard drop's button, which only works when the piece isn't frozen. | `input/bindings.ts` |
 | Opener protection | Counts only locked pieces in Fusion, not swaps | `core/seat.ts` |
 | The meter's place | Under the hold. It turns red in the last quarter. | `boardRenderer.ts` |
+
+## Ticket 20: Fusion CPUs
+
+GDD 5.6 allows CPUs to be weaker at Fusion at first.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Is knowing the combination visible information? | Yes. The lobby shows everyone's games, so the planner is told them. Everything else comes from the board's view. | `fusionPlanner(games)` |
+| Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
+| Swapping | One swap at a time, only if it clears something at once and at least 30% of the meter is left | `bestSwap` |
+| Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
+| Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |

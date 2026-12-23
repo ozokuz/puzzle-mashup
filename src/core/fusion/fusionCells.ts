@@ -131,8 +131,9 @@ const BLOB_GROUP = 4;
 function fullLines(cells: FusionCells): FusionMatch[] {
   const lines: FusionMatch[] = [];
   for (let start = 0; start < cells.length; start += FUSION_WIDTH) {
-    const row = Array.from({ length: FUSION_WIDTH }, (_, x) => start + x);
-    if (row.every((at) => fusionTile(cells[at]!)?.game === "tetra")) lines.push({ game: "tetra", cells: row, color: -1 });
+    let filled = 0;
+    while (filled < FUSION_WIDTH && fusionTile(cells[start + filled]!)?.game === "tetra") filled++;
+    if (filled === FUSION_WIDTH) lines.push({ game: "tetra", cells: Array.from({ length: FUSION_WIDTH }, (_, x) => start + x), color: -1 });
   }
   return lines;
 }
@@ -143,17 +144,17 @@ const hasPieceOf = (cells: FusionCells, match: number[], game: GameMode) => matc
 
 function connectedGroups(cells: FusionCells): FusionMatch[] {
   const groups: FusionMatch[] = [];
-  const seen = new Set<number>();
+  const seen = new Uint8Array(VISIBLE_CELLS);
   for (let start = 0; start < VISIBLE_CELLS; start++) {
     const color = colorAt(cells, start);
-    if (color < 0 || seen.has(start)) continue;
+    if (color < 0 || seen[start]) continue;
     const group = [start];
-    seen.add(start);
+    seen[start] = 1;
     // `group` grows while the loop runs.
     for (const at of group) {
       for (const next of neighbors(at)) {
-        if (next >= VISIBLE_CELLS || seen.has(next) || colorAt(cells, next) !== color) continue;
-        seen.add(next);
+        if (next >= VISIBLE_CELLS || seen[next] || colorAt(cells, next) !== color) continue;
+        seen[next] = 1;
         group.push(next);
       }
     }
@@ -166,17 +167,17 @@ function connectedGroups(cells: FusionCells): FusionMatch[] {
 function straightLines(cells: FusionCells, game: GameMode, shortest: number): FusionMatch[] {
   const lines: FusionMatch[] = [];
   const scan = (start: number, length: number, stride: number) => {
-    let run: number[] = [];
+    let from = 0;
     let color = -1;
     for (let i = 0; i <= length; i++) {
-      const at = start + i * stride;
-      const here = i < length ? colorAt(cells, at) : -1;
-      if (here !== color) {
-        if (color >= 0 && run.length >= shortest && hasPieceOf(cells, run, game)) lines.push({ game, cells: run, color });
-        run = [];
-        color = here;
+      const here = i < length ? colorAt(cells, start + i * stride) : -1;
+      if (here === color) continue;
+      if (color >= 0 && i - from >= shortest) {
+        const run = Array.from({ length: i - from }, (_, j) => start + (from + j) * stride);
+        if (hasPieceOf(cells, run, game)) lines.push({ game, cells: run, color });
       }
-      run.push(at);
+      from = i;
+      color = here;
     }
   };
   for (let y = 0; y < FUSION_VISIBLE_HEIGHT; y++) scan(y * FUSION_WIDTH, FUSION_WIDTH, 1);

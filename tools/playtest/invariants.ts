@@ -197,15 +197,18 @@ function checkFusionFrame(before: BoardView, after: BoardView, events: readonly 
   cells.forEach((tile, at) => {
     if (tile === Tile.Empty) return;
     if (!fusionTile(tile)) throw new Error(`Unknown tile ${tile}`);
-    const where = `${at % width}, ${Math.floor(at / width)}`;
+    const where = () => `${at % width}, ${Math.floor(at / width)}`;
     const partner = partnerOf(cells, at);
-    if (partner !== null && partnerOf(cells, partner) !== at) throw new Error(`The half at ${where} lost its partner`);
+    if (partner !== null && partnerOf(cells, partner) !== at) throw new Error(`The half at ${where()} lost its partner`);
     const hangs = (cell: number) => cell >= width && cells[cell - width] === Tile.Empty;
-    if (isSettled && isLoose(tile) && hangs(at) && (partner === null || partner === at + width || hangs(partner))) throw new Error(`A loose piece floats at ${where}`);
+    if (isSettled && isLoose(tile) && hangs(at) && (partner === null || partner === at + width || hangs(partner))) throw new Error(`A loose piece floats at ${where()}`);
   });
   // Viruses never fall, and only a color match removes them.
   const rise = has("virusesRaised") ? width : 0;
-  const gone = Array.from(before.cells.keys()).filter((at) => isVirus(before.cells[at]!) && after.cells[at + rise] !== before.cells[at]).length;
+  let gone = 0;
+  before.cells.forEach((tile, at) => {
+    if (after.cells[at + rise] !== tile && isVirus(tile)) gone++;
+  });
   let expected = 0;
   for (const event of events) {
     if (event.type === "virusesRaised" && (event.viruses < 3 || event.viruses > 4)) throw new Error(`${event.viruses} viruses came in at once`);

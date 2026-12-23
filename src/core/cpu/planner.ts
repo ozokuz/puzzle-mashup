@@ -5,6 +5,8 @@ import type { CpuSkill } from "./levels";
 export interface CpuInput {
   buttons: number;
   held: boolean;
+  /** After a tap: what stays down until the next input. */
+  between?: number;
 }
 
 /**

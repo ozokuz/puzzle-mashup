@@ -1,4 +1,4 @@
-import { builtBoards, describeBoard, type BoardSetup } from "../../src/core/board";
+import { builtBoards, describeBoard, fusionBoards, type BoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import type { PlaytestCase, Pressure } from "./playRound";
@@ -23,11 +23,13 @@ function alone(board: BoardSetup, style: string, player: PlayerSpec, rounds: num
   };
 }
 
+const matchTypeOf = (board: BoardSetup) => (board.gameMode === "fusion" ? "fusion" as const : "versus" as const);
+
 /** Two of the same kind of player against each other. */
 function against(a: BoardSetup, b: BoardSetup, style: string, player: PlayerSpec, rounds: number): PlaytestCase {
   return {
     name: `${describeBoard(a)} vs ${describeBoard(b)}, ${style}`,
-    match: { matchType: "versus", seats: [{ board: a }, { board: b }] },
+    match: { matchType: matchTypeOf(a), seats: [{ board: a }, { board: b }] },
     players: [player, player],
     rounds,
     firstSeed: 1,
@@ -40,12 +42,13 @@ function evenly(a: BoardSetup, b: BoardSetup, level: CpuLevel, rounds: number): 
 }
 
 /** Each level against the one below it, half of the rounds in each seat. The report adds the halves up. */
-function levels(board: BoardSetup, rounds: number): PlaytestCase[] {
+function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number)): PlaytestCase[] {
   return CPU_LEVELS.slice(1).flatMap((level, i) => {
+    const rounds = typeof roundsFor === "number" ? roundsFor : roundsFor(level);
     const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
     return [pair, [...pair].reverse()].map((players, seat) => ({
       name: `${describeBoard(board)}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
-      match: { matchType: "versus" as const, seats: [{ board }, { board }] },
+      match: { matchType: matchTypeOf(board), seats: [{ board }, { board }] },
       players,
       rounds: rounds / 2,
       firstSeed: 1 + (seat * rounds) / 2,
@@ -126,4 +129,20 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       ...levels(board, 200),
     ]),
   ],
+  /**
+   * Fusion: every combination of 2–4 games at every level, then each level against the one below. Different
+   * combinations meet in a ring, so that each plays in both seats against another one.
+   */
+  "step-6": () => {
+    const all = fusionBoards();
+    const next = (i: number) => all[(i + 1) % all.length]!;
+    return [
+      ...all.flatMap((board) => CPU_LEVELS.map((level) => evenly(board, board, level, 2))),
+      ...all.flatMap((board, i) => CPU_LEVELS.map((level) => evenly(board, next(i), level, 1))),
+      // Levels 1 and 2 are closest.
+      ...all.flatMap((board) => levels(board, (higher) => (higher === 2 ? 40 : 16))),
+      ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 20)),
+      ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
+    ];
+  },
 };

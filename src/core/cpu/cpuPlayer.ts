@@ -1,16 +1,20 @@
-import type { BoardSetup } from "../board";
+import type { BoardSetup, FusionBoardSetup } from "../board";
 import type { BoardView } from "../boardView";
-import type { BoardGame } from "../gameModes";
+import type { GameMode } from "../gameModes";
 import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
 import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
+import { fusionPlanner } from "./fusionPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
 import type { CpuPlanner } from "./planner";
 import { panelPlanner } from "./panelPlanner";
 import { tetraPlanner } from "./tetraPlanner";
 
+/** What a CPU needs to know about its board besides the view. In Fusion, that is the chosen games. */
+type CpuBoard = Pick<Exclude<BoardSetup, FusionBoardSetup>, "gameMode"> | Pick<FusionBoardSetup, "gameMode" | "games">;
+
 /** Add a game's planner here. */
-const PLANNERS: Partial<Record<BoardGame, CpuPlanner<unknown>>> = {
+const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
   tetra: tetraPlanner as CpuPlanner<unknown>,
   blob: blobPlanner as CpuPlanner<unknown>,
   capsule: capsulePlanner as CpuPlanner<unknown>,
@@ -37,6 +41,8 @@ export class CpuPlayer {
   /** Frames until the next press. */
   private wait = 0;
   private presses = 0;
+  /** Held until the next press. */
+  private between = 0;
 
   constructor(
     private readonly planner: CpuPlanner<unknown>,
@@ -59,7 +65,7 @@ export class CpuPlayer {
     }
     if (this.wait > 0) {
       this.wait--;
-      return 0;
+      return this.between;
     }
     if (!this.plan) return 0;
     const input = this.planner.steer(view, this.plan.value, this.presses);
@@ -69,6 +75,7 @@ export class CpuPlayer {
     }
     if (!input.held) {
       this.presses++;
+      this.between = input.between ?? 0;
       this.wait = this.skill.inputFrames - 1;
     }
     return input.buttons;
@@ -77,6 +84,7 @@ export class CpuPlayer {
   private decide(view: BoardView): void {
     this.search = this.planner.search(view, this.skill);
     this.plan = null;
+    this.between = 0;
     this.thinking = this.unevenly(this.skill.thinkFrames);
     this.presses = 0;
   }
@@ -103,13 +111,8 @@ export class CpuPlayer {
   }
 }
 
-export function hasCpu(gameMode: BoardGame): boolean {
-  return PLANNERS[gameMode] !== undefined;
-}
-
 /** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
-export function createCpu({ gameMode }: Pick<BoardSetup, "gameMode">, level: CpuLevel, roundSeed: number, seat: number): CpuPlayer {
-  const planner = PLANNERS[gameMode];
-  if (!planner) throw new Error(`No CPU for ${gameMode} yet`);
+export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number): CpuPlayer {
+  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode];
   return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat));
 }

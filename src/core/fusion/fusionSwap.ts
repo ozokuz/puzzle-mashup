@@ -33,7 +33,7 @@ export function moveCursor(swap: SwapState, buttons: number, pressed: number): v
  * Trades the two cells under the cursor. Only loose pieces move, into each other's place or an empty
  * one. A capsule half leaves its partner, unless both are under the cursor. False means nothing moved.
  */
-export function swapCells(cells: FusionCells, { x, y }: SwapState): boolean {
+export function swapCells(cells: FusionCells, { x, y }: Pick<SwapState, "x" | "y">): boolean {
   const left = y * FUSION_WIDTH + x;
   const right = left + 1;
   const pair = [cells[left]!, cells[right]!];
