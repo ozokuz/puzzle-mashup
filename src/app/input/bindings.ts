@@ -42,6 +42,28 @@ export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
       Pause: ["Start"],
     },
   },
+  blob: {
+    keyboard: {
+      Left: ["ArrowLeft"],
+      Right: ["ArrowRight"],
+      SoftDrop: ["ArrowDown"],
+      RotateCw: ["KeyX"],
+      RotateCcw: ["KeyZ"],
+      Rotate180: ["KeyA"],
+      HardDrop: ["Space"],
+      Pause: ["KeyP"],
+    },
+    controller: {
+      Left: ["DpadLeft", "StickLeft"],
+      Right: ["DpadRight", "StickRight"],
+      SoftDrop: ["DpadDown", "StickDown"],
+      RotateCw: ["B"],
+      RotateCcw: ["A"],
+      Rotate180: ["Y"],
+      HardDrop: ["RB"],
+      Pause: ["Start"],
+    },
+  },
 };
 
 function inputsFor(bindings: Bindings, device: DeviceKind, action: Action): readonly string[] {

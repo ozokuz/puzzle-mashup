@@ -3,6 +3,7 @@ import type { BoardContext, BoardModule, BoardSetup } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { UNITS_PER_ROW } from "../garbage";
+import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -42,15 +43,6 @@ export interface TetraState {
   streaks: TetraStreaks;
 }
 
-/** Progress towards locking, for rules that count grounded frames. */
-interface LockDelay {
-  /** The piece has been on the ground since it last reached a new lowest row. */
-  touched: boolean;
-  frames: number;
-  resets: number;
-  lowestRow: number;
-}
-
 function rulesOf(state: TetraState): TetraRules {
   return TETRA_RULES[state.rulePreset];
 }
@@ -68,7 +60,7 @@ function create(setup: BoardSetup, seeds: { pieces: number }): TetraState {
     fallProgress: 0,
     held: null,
     holdUsed: false,
-    lockDelay: { touched: false, frames: 0, resets: 0, lowestRow: TETRA_HEIGHT },
+    lockDelay: newLockDelay(TETRA_HEIGHT),
     lastTurn: "none",
     streaks: { combo: 0, backToBack: 0 },
   };
@@ -138,7 +130,7 @@ function enter(state: TetraState, piece: number): boolean {
   };
   state.fallProgress = 0;
   state.lastTurn = "none";
-  state.lockDelay = { touched: false, frames: 0, resets: 0, lowestRow: lowestRow(state) };
+  state.lockDelay = newLockDelay(lowestRow(state));
   return fits(state, piece, 0, state.falling.x, state.falling.y);
 }
 
@@ -233,47 +225,20 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   const grounded = !canMove(state, 0, -1);
   if (grounded) state.fallProgress = 0;
   else if (gravityStep(state, buttons, context.speed)) tryMove(state, 0, -1);
-  if (lockDelayOver(state, rules.lock, startedGrounded || grounded, acted)) lock(state, context);
+  const over = lockDelayOver(state.lockDelay, rules.lock, {
+    row: lowestRow(state),
+    wasGrounded: startedGrounded || grounded,
+    acted,
+    grounded: !canMove(state, 0, -1),
+  });
+  if (over) lock(state, context);
 }
 
-/**
- * Counts grounded frames, but not the one the piece landed on or one that reset the count. A piece
- * that a kick lifts still pays for the frame, so kicks can't keep it up forever.
- */
-function lockDelayOver(
-  state: TetraState,
-  { groundedFrames, maxResets }: { groundedFrames: number; maxResets: number },
-  onGround: boolean,
-  acted: boolean,
-): boolean {
-  const delay = state.lockDelay;
-  const row = lowestRow(state);
-  if (row < delay.lowestRow) {
-    delay.lowestRow = row;
-    delay.touched = false;
-    delay.frames = 0;
-    delay.resets = 0;
-    onGround = false;
-  } else if (acted && delay.touched && delay.resets < maxResets) {
-    delay.resets++;
-    delay.frames = 0;
-  } else if (onGround) {
-    delay.frames++;
-  }
-  const grounded = !canMove(state, 0, -1);
-  delay.touched ||= grounded;
-  return grounded && delay.frames >= groundedFrames;
-}
-
-/** Advances the fall clock. True means the piece is due to fall one row. */
 function gravityStep(state: TetraState, buttons: number, speed: number): boolean {
   const rules = rulesOf(state);
   const softDropping = (buttons & Button.SoftDrop) !== 0;
   const framesPerRow = softDropping ? Math.min(rules.softDrop, rules.gravity) : rules.gravity;
-  state.fallProgress += speed;
-  if (state.fallProgress < framesPerRow * 10) return false;
-  state.fallProgress = Math.min(state.fallProgress - framesPerRow * 10, speed - 1);
-  return true;
+  return fallDue(state, framesPerRow, speed);
 }
 
 /** Judges the piece where it is about to lock, before any line disappears. */
@@ -382,6 +347,7 @@ export const tetraBoard: BoardModule<TetraState> = {
       cells: Uint8Array.from(state.cells),
       falling,
       ghost: holdGhostHardDrop ? falling.map((c) => ({ ...c, y: c.y - drop })) : [],
+      clearing: [],
       next: state.next.slice(0, nextShown).map(preview),
       hold: holdGhostHardDrop
         ? { piece: state.held === null ? null : preview(state.held), available: !state.holdUsed }

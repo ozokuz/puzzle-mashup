@@ -1,10 +1,12 @@
-// GDD 6.1 and 6.2, Tetra columns, typed from the GDD.
-import { expect, test } from "vitest";
+// GDD 6.1 and 6.2, typed from the GDD.
+import { describe, expect, test } from "vitest";
 import { DEFAULT_BINDINGS, heldButtons, isBoundTo } from "../../src/app/input/bindings";
 import type { DeviceKind } from "../../src/app/input/device";
 import { Button, type ButtonName } from "../../src/core/buttons";
 
-const TETRA: Record<DeviceKind, Partial<Record<ButtonName, string[]>>> = {
+type Table = Record<DeviceKind, Partial<Record<ButtonName, string[]>>>;
+
+const TETRA: Table = {
   keyboard: {
     Left: ["KeyA", "ArrowLeft"],
     Right: ["KeyD", "ArrowRight"],
@@ -26,21 +28,46 @@ const TETRA: Record<DeviceKind, Partial<Record<ButtonName, string[]>>> = {
     Hold: ["X", "LB"],
   },
 };
-const tetra = DEFAULT_BINDINGS.tetra!;
+const BLOB: Table = {
+  keyboard: {
+    Left: ["ArrowLeft"],
+    Right: ["ArrowRight"],
+    SoftDrop: ["ArrowDown"],
+    RotateCw: ["KeyX"],
+    RotateCcw: ["KeyZ"],
+    Rotate180: ["KeyA"],
+    HardDrop: ["Space"],
+  },
+  controller: {
+    Left: ["DpadLeft", "StickLeft"],
+    Right: ["DpadRight", "StickRight"],
+    SoftDrop: ["DpadDown", "StickDown"],
+    RotateCw: ["B"],
+    RotateCcw: ["A"],
+    Rotate180: ["Y"],
+    HardDrop: ["RB"],
+  },
+};
 
-test.each(["keyboard", "controller"] as const)("each default Tetra %s input presses its one button", (kind) => {
-  for (const [name, inputs] of Object.entries(TETRA[kind])) {
-    for (const input of inputs) {
-      const device = { kind, isDown: (i: string) => i === input, releaseAll: () => {} };
-      expect(heldButtons(tetra, [device]), input).toBe(Button[name as ButtonName]);
+const GAMES = [["tetra", TETRA], ["blob", BLOB]] as const;
+
+describe.each(GAMES)("%s", (gameMode, table) => {
+  const bindings = DEFAULT_BINDINGS[gameMode]!;
+
+  test.each(["keyboard", "controller"] as const)("each default %s input presses its one button", (kind) => {
+    for (const [name, inputs] of Object.entries(table[kind])) {
+      for (const input of inputs) {
+        const device = { kind, isDown: (i: string) => i === input, releaseAll: () => {} };
+        expect(heldButtons(bindings, [device]), input).toBe(Button[name as ButtonName]);
+      }
     }
-  }
-  const bound = Object.entries(tetra[kind]).flatMap(([action, inputs]) => (action === "Pause" ? [] : inputs));
-  expect(bound.sort(), "nothing else is bound").toEqual(Object.values(TETRA[kind]).flat().sort());
-});
+    const bound = Object.entries(bindings[kind]).flatMap(([action, inputs]) => (action === "Pause" ? [] : inputs));
+    expect(bound.sort(), "nothing else is bound").toEqual(Object.values(table[kind]).flat().sort());
+  });
 
-test("P and Start pause", () => {
-  expect(tetra.keyboard.Pause).toEqual(["KeyP"]);
-  expect(tetra.controller.Pause).toEqual(["Start"]);
-  expect(isBoundTo(tetra, "Pause", { device: "controller", input: "Start" })).toBe(true);
+  test("P and Start pause", () => {
+    expect(bindings.keyboard.Pause).toEqual(["KeyP"]);
+    expect(bindings.controller.Pause).toEqual(["Start"]);
+    expect(isBoundTo(bindings, "Pause", { device: "controller", input: "Start" })).toBe(true);
+  });
 });

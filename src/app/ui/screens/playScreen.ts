@@ -17,6 +17,9 @@ export interface RoundSummary {
   frames: number;
   lines: number;
   pieces: number;
+  /** Blob only. */
+  points: number;
+  longestChain: number;
 }
 
 export interface RoundPlan {
@@ -34,7 +37,7 @@ export interface RoundPlan {
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
 export function playScreen(app: App, { setup, seed, controls, captions, mayPause, onOver }: RoundPlan): Screen {
   const notices = new Notices();
-  const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0 };
+  const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0 };
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
@@ -62,6 +65,10 @@ export function playScreen(app: App, { setup, seed, controls, captions, mayPause
     for (const event of frame.events) {
       if (event.type === "pieceLocked") summary.pieces++;
       if (event.type === "linesCleared") summary.lines += event.lines;
+      if (event.type === "blobsPopped") {
+        summary.points += event.points;
+        summary.longestChain = Math.max(summary.longestChain, event.chain);
+      }
       if (event.type === "roundOver") {
         over = true;
         overTimer = setTimeout(() => onOver(event.winners, summary), RESULTS_DELAY_MS);

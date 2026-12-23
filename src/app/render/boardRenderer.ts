@@ -7,11 +7,13 @@ const WHITE: Color = [1, 1, 1, 1];
 const GHOST: Color = [1, 1, 1, 0.3];
 /** A held piece that can't be used again yet. */
 const UNAVAILABLE: Color = [1, 1, 1, 0.35];
-const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK" };
+const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK", chain: "CHAIN" };
 const TILE_PIXELS = 64;
 /** Below this many pixels per cell, tiles are flat colors. */
 const DETAIL_CELL = 10;
 const MARGIN = 24;
+/** Thickness of the bridge between joined tiles, in cells. */
+const JOIN = 0.56;
 /** Width of the column beside a board, in cells. */
 const SIDE_CELLS = 5;
 
@@ -78,14 +80,38 @@ export class BoardRenderer {
     batch.rect(x, y + hidden, width, 1, [...colors.boardFrame.slice(0, 3), 0.5] as unknown as Color);
 
     const bottom = y + view.height * cell;
+    if (cell >= DETAIL_CELL) this.joins(view, x, bottom, cell);
     for (let i = 0; i < view.cells.length; i++) {
       const tile = view.cells[i]!;
       if (tile === 0) continue;
       this.tile(tile, x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell, cell, WHITE);
     }
+    if (cell >= DETAIL_CELL) {
+      for (const c of view.clearing) {
+        const paint = (context: CanvasRenderingContext2D) => this.assets.drawClearing(context, TILE_PIXELS);
+        this.batch.picture("clearing", TILE_PIXELS, paint, x + c.x * cell, bottom - (c.y + 1) * cell, cell, cell, WHITE);
+      }
+    }
     if (view.alive) {
       this.tiles(view.ghost, x, bottom, cell, GHOST);
       this.tiles(view.falling, x, bottom, cell, WHITE);
+    }
+  }
+
+  /** Bridges between equal neighbors, under the tiles. Hidden rows don't match, so nothing joins there. */
+  private joins(view: BoardView, x: number, bottom: number, cell: number): void {
+    const { width, cells } = view;
+    const visible = width * view.visibleHeight;
+    const thick = cell * JOIN;
+    const inset = (cell - thick) / 2;
+    for (let i = 0; i < visible; i++) {
+      const tile = cells[i]!;
+      if (tile === 0 || !this.assets.joins(tile)) continue;
+      const left = x + (i % width) * cell;
+      const top = bottom - (Math.floor(i / width) + 1) * cell;
+      const color = this.assets.tileColor(tile);
+      if (i % width < width - 1 && cells[i + 1] === tile) this.batch.rect(left + cell / 2, top + inset, cell, thick, color);
+      if (i + width < visible && cells[i + width] === tile) this.batch.rect(left + inset, top - cell / 2, thick, cell, color);
     }
   }
 

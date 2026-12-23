@@ -34,7 +34,9 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
 | `room/series.ts` | `MatchSeries`: the rounds, round wins and winners of one match. `currentRound` gives the next seed, `recordRound` adds a result |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
+| `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
 | `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
+| `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
 
 Rules to keep:
 
@@ -53,9 +55,9 @@ Rules to keep:
 
 - **Simulation:** `sim/simWorker.ts` steps the match at 60 frames per second and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed and buttons.
 - **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.drawBoard(view, x, y, cell)` draws any board at any size, using flat colors when cells are tiny. Menus are HTML above the canvas.
-- **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
+- **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
 - **Sounds:** `sound/matchSounds.ts` maps match events to sound names; `SoundPlayer` plays them.
-- **Clear notices:** `ui/notices.ts` turns `linesCleared` events into words. The renderer draws them, and hold and streaks from the `BoardView`.
+- **Clear notices:** `ui/notices.ts` turns `linesCleared` and `blobsPopped` events into words. The renderer draws them, and hold and streaks from the `BoardView`.
 - **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. `SeatControls` in `input/seatControls.ts` is one seat's bindings and devices. `app.localControls(seat, gameMode)` and `app.soloControls(gameMode)` make them from the current profiles, and `sharedInputs` finds overlaps. Each controller is its own device.
 - **Profiles:** `shared/profiles.ts` holds `Profile` and the functions that change one. A profile stores only rebound actions, so `bindingsOf(profile, set)` follows the defaults for the rest, and a new game needs nothing there. A binding set is a game mode or `fusion`; the screens list every set that has defaults. `shared/localPlayers.ts` says which device and profile each local player uses. Change them through `app.saveProfiles`, `updateProfile` and `setLocalPlayer`.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
@@ -99,8 +101,8 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 ## Tests
 
 - `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame.
-- Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. `pieces` are dealt before the random ones.
-- `playRandomly` in `tests/support/randomPlay.ts` prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
+- Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones.
+- `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.

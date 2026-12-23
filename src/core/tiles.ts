@@ -12,4 +12,10 @@ export const Tile = {
   TetraT: 6,
   TetraZ: 7,
   TetraGarbage: 8,
+  BlobRed: 9,
+  BlobGreen: 10,
+  BlobBlue: 11,
+  BlobYellow: 12,
+  BlobPurple: 13,
+  BlobGarbage: 14,
 } as const;

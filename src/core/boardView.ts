@@ -14,7 +14,7 @@ export interface PiecePreview {
 }
 
 export interface Streak {
-  kind: "combo" | "backToBack";
+  kind: "combo" | "backToBack" | "chain";
   length: number;
 }
 
@@ -31,8 +31,11 @@ export interface BoardView {
   visibleHeight: number;
   /** Locked tiles, bottom row first. */
   cells: Uint8Array;
+  /** The piece in play. Empty while the board settles. Blob lists the pivot first. */
   falling: PlacedTile[];
   ghost: PlacedTile[];
+  /** Locked tiles about to clear. */
+  clearing: PlacedTile[];
   next: PiecePreview[];
   /** Null when the rules have no hold. Not available means it was used for this piece. */
   hold: { piece: PiecePreview | null; available: boolean } | null;

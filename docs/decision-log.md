@@ -66,7 +66,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | --- | --- | --- |
 | "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
 | Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
-| What Options holds | Fullscreen and sound volume (0–10, default 7). Controls join when they can be rebound. | `ui/screens/optionsScreen.ts` |
+| What Options holds | Fullscreen and sound volume (0–10, default 7). Player profiles joined in ticket 9. | `ui/screens/optionsScreen.ts` |
 | Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
 | Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
 | A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |
@@ -81,6 +81,28 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
 | Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
 | Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
+
+## Ticket 7: Blob
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Pair colors | Each blob is random on its own, evenly over the preset's colors | `blob/blobBoard.ts`, `spawn` |
+| Where pairs appear | Upright in column 3, the pivot in the top visible row and the other blob in the hidden row | `spawn` |
+| Kicks | A blocked turn moves the pair one cell away from what blocks it: a wall, a blob, the floor or the top of the hidden row | `turnTo` |
+| How long a quick turn waits for its second press | Until the pair turns or locks. The second press may be either direction. | `tryTurn` |
+| Lock delay | Counted as in Tetra. The pair is on the ground when either half is. | `core/falling.ts` |
+| Halves that fall after the lock | They land at once. The 18 settling frames follow. | `lock` |
+| Settling when nothing pops | Also 18 frames before the next pair. After the last pop, the next pair comes 24 frames later. | `settleStep` |
+| Holding a direction while the board settles | Keeps its repeat going, so the next pair moves at once. Other buttons do nothing. | `step` |
+| Hidden row and garbage | Garbage there isn't beside a pop either | `blobCells.ts` |
+| All clear | The hidden row and garbage must be gone too. A second all clear before the bonus is used doesn't add to it. The bonus is 30 units at full strength, sent with the first pop even if its points are worth none. | `popLink` |
+| Garbage columns | Everything landing together fills whole rows first. What's left goes to different random columns. | `landGarbage` |
+| After garbage lands | 18 settling frames, then the top-out check and the next pair | `settleStep` |
+| Points for soft or hard drops | None. GDD 2.2 lists none. | `blobScore.ts` |
+| Showing chains | Blobs about to pop are ringed. Each link gets a notice, and the chain counts beside the board from 2. | `ui/notices.ts`, `render/boardRenderer.ts` |
+| Results after playing Blob alone | Time, score, longest chain and pairs | `ui/screens/soloResultsScreen.ts` |
+| Testing the 512 and 999 limits and 3 to 5 colors | On the score function itself, because a real board can't reach the limits | `tests/core/blobChains.test.ts` |
+| Blob's playtest | Started as plan `step-2`, Blob alone. Matchups join it with ticket 10. | `tools/playtest/plans.ts` |
 
 ## Ticket 8: Local two-player Versus
 

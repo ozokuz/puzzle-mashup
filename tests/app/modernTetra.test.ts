@@ -32,9 +32,10 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
   while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadDown");
 
   // Options from the title, using the stick.
-  await app.setStick(0, 1);
-  await app.setStick(0, 0);
-  expect(await app.focusedItem()).toBe("Options");
+  while ((await app.focusedItem()) !== "Options") {
+    await app.setStick(0, 1);
+    await app.setStick(0, 0);
+  }
   await app.pressPad("A");
   await app.screen("options");
   await app.pressPad("DpadDown", "DpadLeft");
@@ -43,7 +44,8 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
   while ((await app.focusedItem()) !== "Back") await app.pressPad("DpadDown");
   await app.pressPad("A");
   await gone("options");
-  await app.pressPad("DpadUp", "A");
+  while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadUp");
+  await app.pressPad("A");
 
   // B turns the piece here. It must not go back or pause.
   await app.screen("play");

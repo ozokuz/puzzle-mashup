@@ -30,4 +30,12 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       alone(board, "sloppy script", sloppy, 200),
       alone(board, "careful script under garbage", careful, 200, pressure),
     ]),
+  /** Blob alone. The matchups join it when garbage goes between players. */
+  "step-2": () =>
+    boards("blob").flatMap((board) => [
+      alone(board, "random buttons", { kind: "random" }, 300),
+      alone(board, "random buttons under garbage", { kind: "random" }, 300, pressure),
+      alone(board, "sloppy script", sloppy, 40),
+      alone(board, "careful script under garbage", careful, 100, pressure),
+    ]),
 };

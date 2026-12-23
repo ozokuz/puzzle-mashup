@@ -4,18 +4,20 @@ import { ALL_BUTTONS, Button } from "../../src/core/buttons";
 import type { GarbageDelivery } from "../../src/core/garbage";
 import { createMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { createStream, nextInt } from "../../src/core/random";
+import type { MatchEvent } from "../../src/core/events";
 import type { Recording } from "../../tools/playtest/recording";
 
-export { checkBoard, checkTetra } from "../../tools/playtest/invariants";
+import { checkFrame } from "../../tools/playtest/invariants";
 export { replay, type Recording } from "../../tools/playtest/recording";
 
 const FOLDER = resolve(import.meta.dirname, "../../test-results/recordings");
 
 /**
- * Plays random buttons, held for random times, plus random garbage. `check` runs after each frame.
+ * Plays random buttons, held for random times, plus random garbage. Every frame must keep the
+ * rules in `checkFrame`, and `check` runs after it.
  * Any failure prints the setup and seed and saves the recording.
  */
-export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number, check: (match: Match) => void) {
+export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number, check: (match: Match) => void = () => {}) {
   const recording: Recording = { setup, seed, buttons: [], garbage: [] };
   const random = createStream(seed ^ 0x5eed);
   const held = setup.seats.map(() => 0);
@@ -34,7 +36,10 @@ export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number,
       }
       recording.buttons.push([...held]);
       recording.garbage.push(...garbage);
-      match.step(held, garbage);
+      const before = match.views();
+      const events = match.step(held, garbage);
+      const own = (seat: number): MatchEvent[] => events.filter((e) => "seat" in e && e.seat === seat);
+      match.views().forEach((view, seat) => checkFrame(before[seat]!, view, own(seat)));
       check(match);
     }
   } catch (cause) {

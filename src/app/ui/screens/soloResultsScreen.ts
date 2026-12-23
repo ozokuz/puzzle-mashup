@@ -46,8 +46,13 @@ function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): 
           "dl",
           { class: "stats" },
           row("Time", clock(summary.frames)),
-          row("Lines", String(summary.lines)),
-          row("Pieces", String(summary.pieces)),
+          ...(board.gameMode === "blob"
+            ? [
+                row("Score", String(summary.points)),
+                row("Longest chain", String(summary.longestChain)),
+                row("Pairs", String(summary.pieces)),
+              ]
+            : [row("Lines", String(summary.lines)), row("Pieces", String(summary.pieces))]),
         ),
         menu.element,
       ),

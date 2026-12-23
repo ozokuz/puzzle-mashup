@@ -20,6 +20,7 @@ export interface WaitingGarbage {
 /** GDD 3.3, "Most at once", in units. A game mode is added here when it is built. */
 export const LANDING_LIMIT: Partial<Record<GameMode, number>> = {
   tetra: 8 * UNITS_PER_ROW,
+  blob: 24,
 };
 
 export function acceptGarbage(waiting: WaitingGarbage[], units: number, stream: RandomStream): void {
