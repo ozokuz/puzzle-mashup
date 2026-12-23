@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { PlaytestCase, RoundResult } from "../../tools/playtest/playRound";
 import { buildReport, summarize, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
@@ -34,6 +35,14 @@ test("a failed round fails the playtest and shows its seed; a long one is only r
     expect(bad.passed).toBe(false);
     expect(toMarkdown(bad)).toContain(`| duel | 77 | ${outcome} | what happened |`);
   }
+});
+
+test("a problem's inputs are named from the project folder, so that a report says nothing about the machine", () => {
+  const long = round(10, 1800, [], "overLimit");
+  long.problem!.file = resolve("test-results/problems/duel-seed-10.json");
+  const report = buildReport("p", [summarize(duel, [long])]);
+  expect(report.cases[0]!.problems[0]!.file).toBe("test-results/problems/duel-seed-10.json");
+  expect(toMarkdown(report)).not.toContain(resolve("."));
 });
 
 test("a playtest that played nothing hasn't passed", () => {

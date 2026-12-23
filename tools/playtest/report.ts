@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import { FRAMES_PER_SECOND } from "../../src/core/match";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
 import { describePlayer } from "./players";
@@ -55,7 +56,10 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
       wins: finished.filter((r) => r.winners.length === 1 && r.winners[0] === seat).length,
       totals: mergeCounters(rounds.map((r) => r.seats[seat]!)),
     })),
-    problems: rounds.flatMap(({ seed, outcome, problem }) => (problem ? [{ seed, outcome, ...problem }] : [])),
+    problems: rounds.flatMap(({ seed, outcome, problem }) =>
+      // From the working folder, with "/" on Windows too, so the report is the same on every machine.
+      problem ? [{ seed, outcome, ...problem, file: relative("", problem.file).replaceAll("\\", "/") }] : [],
+    ),
   };
 }
 
