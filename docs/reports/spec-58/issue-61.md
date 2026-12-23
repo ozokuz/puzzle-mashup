@@ -1,0 +1,75 @@
+# Issue 61: The Panel CPU keeps playing
+
+"Before" is the CPU of `799df73`, which already has the shorter waits of #60.
+
+| Level 5 on Classic / Modern | Before | After |
+| --- | --- | --- |
+| Panel vs Panel: time in gaps of 0.5 s or more without a press | 57.0% / 58.7% | **7.1% / 10.5%** |
+| In gaps over 2 s | 43.8% / 45.2% | 0.0% / 0.6% |
+| Longest gap | 11.0 s / 13.2 s | 2.1 s / 4.5 s |
+| **Gaps over 2 s with something useful to do all that time** | Not counted | **0 / 0** |
+| Against Tetra: gaps of 0.5 s or more | 32.2% / 59.7% | 4.6% / 9.4% |
+| Against Tetra: longest gap | 10.6 s / 13.4 s | 1.6 s / 4.9 s |
+
+20 rounds each, seeds 6154001–6154020. "Before" played with its own rules, so without the cancelling of #70. 40 rounds with the same garbage rules for both, seeds 6152001–6152040 and before the last small fix, gave Panel vs Panel 51.5% / 52.1% before and 6.9% / 10.0% after.
+
+**Something useful** means a raise that stays below the top row, or up to 5 swaps that make a clear. A separate search that shares no code with the CPU looked for these every quarter second. The gaps that remain are waits for a clear, or too few panels under garbage that is too high to raise. The longest useful stretch in any of them was 1.25 s.
+
+## The cause
+
+Boards from `pnpm inspect balance --case "panel modern vs panel modern, CPU level 5"`, or `classic` for the last one:
+
+| Seed, frame | Seat | What the CPU had to choose from | Gap |
+| --- | --- | --- | --- |
+| 6100038, 1500 | 2 | "press buttons=none" only. Seven panels under 6 rows of garbage | 13.2 s |
+| 6100010, 3300 | 1 | The same, with nine panels in uneven columns under garbage | 12.8 s |
+| 6100035, 1100 | 1 | The same, with 16 panels under garbage | 10.6 s |
+
+1. **It only planned swaps that clear at once.** Under garbage the columns are uneven, so often none does.
+2. **`flatten` gave up** if the highest thing in the stack was garbage.
+3. **It didn't raise,** because garbage counted towards the height, and waiting garbage forbade it altogether.
+
+## New against old
+
+300 rounds per preset, fixed beforehand, with the rules of the new version for both.
+
+| Seeds | State | Classic | Modern |
+| --- | --- | --- | --- |
+| **6156001–6156300** | **Final** | **94.3%** (91.1–96.4) | **96.3%** (93.6–97.9) |
+| 6153001–6153300 | Before the last fix, see below | 95.0% (91.9–96.9) | 94.3% (91.1–96.4) |
+| 6150001–6150300 | Also before #70 and the new opener protection | 96.0% (93.1–97.7) | 94.7% (91.5–96.7) |
+
+The old CPU against itself won 42 of 100 (32.8–51.8), so the tool doesn't favor a side. The size of the effect fits a CPU that did nothing for half of the time.
+
+The last fix came from a check of whole rounds: 14 of 5617 raises were pressed after the stack had risen or garbage had arrived since the decision, and could reach the top. The CPU now checks again when it presses. In the same 48 rounds (levels 1, 3 and 5, seeds 6155001–6155008), 0 of 6071 raises could.
+
+## Levels
+
+`pnpm playtest panel --case level --seed 6151001`: 200 rounds per step, 100 in each seat, without a rule problem. "Before" is from #60, with other seeds.
+
+| Higher level's wins | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
+| --- | --- | --- | --- | --- |
+| Classic before | 73% | 79.5% | 78% | 80.5% |
+| **Classic after** | 95.5% | 94% | 86% | 77.5% |
+| Modern before | 69.5% | 80% | 76.5% | 76.5% |
+| **Modern after** | 91% | 72.5% | 80.5% | 80.5% |
+
+The lowest end of a 95% range is 65.9%, for level 3 against 2 on Modern.
+
+## Side effects
+
+- **Rounds take longer,** because CPUs survive more. In Panel vs Panel at level 5, seeds 6152001–6152040, 40 rounds took 194 instead of 58 minutes of play for both players together on Classic, and 188 instead of 61 on Modern: about 2.4 minutes per round instead of 0.7. Lower levels take longest: level 3 against 2 on Modern has a median of 5:21. #67 and #68 have to measure Panel's matchups again.
+- **Capsule vs Panel on Classic at level 3 got much longer.** The shortest round of seeds 1–40 takes 130 seconds, and none of seeds 41–220 ends within 100. The app test uses seed 14, the one with 130.
+- **Opener protection is 23 swaps instead of 18.** `pnpm opener-swaps`, seeds 1–40: the other games' 14 placements take 1033 frames, in which level 3 swaps 23 times (15–32). `PROTOCOL_VERSION` is 12.
+- **Thinking:** a search takes 1.38 frames on average at level 5, before 1.16, and at most 5. Level 5 thinks for at least 6, so the first press isn't delayed. One frame of search takes 0.24 ms on average, before 0.15.
+
+## Seeds
+
+- Tuning and looking: 6100001–6106005.
+- Final: the ones above, and 6151001–6151100 for the levels.
+
+## Not run
+
+- `pnpm test:app` apart from `capsuleVsPanel.test.ts`, `panel.test.ts` and `cpu.test.ts`, which pass.
+- Panel against Blob and Capsule, except to find the app test's seed. #67 measures all matchups.
+- People playing against it.

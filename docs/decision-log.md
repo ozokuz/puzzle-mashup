@@ -296,9 +296,9 @@ The timings come from an open-source clone of the original that was tuned agains
 
 ### Opener protection
 
-- **`PANEL_OPENER_SWAPS` is 18** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
+- **`PANEL_OPENER_SWAPS` was 18, and is 23 since issue 61** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
 - Measured on 2026-12-23 with Tetra, Blob and Capsule: `pnpm opener-swaps`, 40 rounds for each of 12 pairings with Panel, seeds 1–40. The 14 placements took these median frames: Tetra 1086 in Classic and 683 in Modern, Blob 1437 and 834, Capsule 1232 and 954. The median of all is 1018 frames, in which Panel CPUs swapped 18 times (9–26). Without Capsule it was 989 frames and also 18 swaps, so ticket 17 changed nothing.
-- The host's setting stays one number. It scales the swaps too: 28 placements are 36 swaps, and 0 turns both off.
+- The host's setting stays one number. It scales the swaps too: 28 placements are 46 swaps, and 0 turns both off.
 
 ### CPU players and interface
 
@@ -506,6 +506,24 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
 | Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
+
+## Issue 61: The Panel CPU keeps playing
+
+The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All new numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What counts as panels to work with | The panels in each column. Garbage counts only for how close the stack is to the top. | `cpu/panelPlanner.ts`, `panelHeights` |
+| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. | `search` |
+| How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
+| Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
+| Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |
+| Panels carried over gaps | They may slide over a gap with something right below it, such as along the floor | `carries` |
+| When it still waits | While something clears and no swap helps, and with too few panels under garbage that is too high to raise | `search` |
+| Do higher levels do more? | Levels 1 and 2 only even out and raise. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
+| Thinking time | The longer search never delays the first input: at most 5 frames, and level 5 thinks for at least 6 | `STEPS_PER_FRAME` |
+| Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
 
 ## Ticket 63: Tetra CPUs play for quads
 
