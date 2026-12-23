@@ -28,7 +28,8 @@ _Avoid_: rule preset
 
 **Top-out**: losing because a board overflows or a new piece can't spawn.
 
-**Raise**: a player-controlled upward shift that adds a row at the bottom, in Capsule, Panel and Fusion.
+**Raise**: an upward shift that adds a row at the bottom, in Capsule, Panel and Fusion. The player asks for it. Only Capsule's stall protection makes one by itself.
+_Avoid_: rise, which is Panel's stack moving up by itself; garbage row
 
 **Virus**: a fixed colored cell in Capsule and Fusion. Clearing one strengthens the attack.
 
@@ -46,6 +47,9 @@ _Avoid_: virus clear, win
 **Waiting garbage**: garbage sent to a player that hasn't landed. It can still be cancelled.
 
 **Received garbage**: all garbage accepted into a player's waiting garbage during a round, including garbage cancelled later.
+
+**Garbage row**: in Capsule, garbage that lands as a row of viruses at the bottom and moves the stack up. It isn't a raise.
+_Avoid_: raised row
 
 **Travel time**: the delay before sent garbage can land.
 
