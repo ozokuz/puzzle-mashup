@@ -125,6 +125,8 @@ export class DesktopApp {
       if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth || box.height === 0) {
         throw new Error("The focused item is off screen");
       }
+      const list = items[0]!.closest(".menu")?.getBoundingClientRect();
+      if (list && (box.top < list.top || box.bottom > list.bottom)) throw new Error("The focused item is scrolled out of its list");
       return items[0]!.firstChild!.textContent!;
     });
   }

@@ -8,7 +8,8 @@ const BUTTONS = [
 ] as const;
 const STICK = ["StickUp", "StickDown", "StickLeft", "StickRight"] as const;
 
-export type ControllerInput = (typeof BUTTONS)[number] | (typeof STICK)[number];
+export const CONTROLLER_INPUTS = [...BUTTONS, ...STICK] as const;
+export type ControllerInput = (typeof CONTROLLER_INPUTS)[number];
 
 const NAV: Partial<Record<ControllerInput, NavCommand>> = {
   DpadUp: "up", DpadDown: "down", DpadLeft: "left", DpadRight: "right",

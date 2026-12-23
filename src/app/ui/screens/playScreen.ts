@@ -1,7 +1,7 @@
 import type { MatchSetup } from "../../../core/match";
 import type { App } from "../../app";
 import type { Press } from "../../input/device";
-import { heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
+import { escapeMayPause, heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
 import type { SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
@@ -22,8 +22,8 @@ export interface RoundSummary {
 export interface RoundPlan {
   setup: MatchSetup;
   seed: number;
-  /** One per seat. */
-  controls: readonly SeatControls[];
+  /** One per seat. Asked again each time, because profiles can change while the round is paused. */
+  controls(): readonly SeatControls[];
   /** Shown in a strip above the boards, one per seat. */
   captions?: readonly HTMLElement[];
   mayPause(seat: number): boolean;
@@ -38,8 +38,8 @@ export function playScreen(app: App, { setup, seed, controls, captions, mayPause
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
-  const sendButtons = () => controls.forEach((own, seat) => app.sim.setButtons(seat, heldOn(own)));
-  const isPause = (press: Press) => controls.some((own, seat) => mayPause(seat) && isPausePress(own, press));
+  const sendButtons = () => controls().forEach((own, seat) => app.sim.setButtons(seat, heldOn(own)));
+  const isPause = (press: Press) => controls().some((own, seat) => mayPause(seat) && isPausePress(own, press));
 
   const pause = () => {
     if (over) return;
@@ -78,7 +78,7 @@ export function playScreen(app: App, { setup, seed, controls, captions, mayPause
     onOpen: () => app.sim.start(setup, seed, onFrame),
     onNav: () => {}, // menu commands share buttons with play, such as a controller's B
     onPress: (press) => {
-      if (press.input === "Escape" || isPause(press)) pause();
+      if (press.input === "Escape" ? escapeMayPause(controls(), mayPause) : isPause(press)) pause();
     },
     onHeldChanged: sendButtons,
     onClose: () => {

@@ -100,9 +100,27 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Separate inputs for two local players until profiles exist | Each picks the keyboard, a second set of keys, or one controller. The keyboard has the GDD's defaults unchanged. No two players can have the same input: taking one swaps them. The choice is remembered. | `shared/inputChoices.ts` |
-| The second set of keys | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. It shares no key with any game's defaults in GDD 6.1. It does use I J K L, which GDD 6.3 gives to targeting in step 7. | `input/seatControls.ts` |
-| Escape when only the host may pause | It pauses, because it belongs to the host's computer | `ui/screens/playScreen.ts` |
 | Who moves through the lobby | Any device can change and ready either seat | `ui/screens/lobbyScreen.ts` |
 | Title screen | "Host" comes first, as in GDD 7. Playing alone stays below it. | `ui/screens/titleScreen.ts` |
 | Game and preset | One lobby item goes through every built pair | `lobbyScreen.ts` |
+
+## Ticket 9: Player profiles
+
+These replace ticket 8's temporary input choices.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How two people at one keyboard get going | There are two profiles at first. "Standard" has the GDD's defaults. "Shared keyboard" is an ordinary profile already rebound, and player 2 starts with it. It can be changed, renamed or deleted, and restoring its defaults gives the GDD's. | `shared/profiles.ts`, `DEFAULT_PROFILES` |
+| Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting in step 7. It has no Fusion keys yet. | `profiles.ts`, `SECOND_KEYBOARD` |
+| Device and profile | Chosen separately per player. Two players may choose the same device, and the lobby then warns if they share inputs. | `shared/localPlayers.ts` |
+| Playing alone | Uses player 1's profile, on every device at once | `app.ts`, `soloControls` |
+| What counts as an overlap | The same input on the same device for both players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
+| Escape when only the host may pause | It pauses only if the host is the only one at the keyboard. Otherwise the host uses their own pause input. | `seatControls.ts`, `escapeMayPause` |
+| One input for two actions of the same game | Allowed, and shown beside the input. GDD 6.1 itself does this in Fusion. | `ui/screens/bindingsScreen.ts` |
+| Actions without any input | Allowed, except pausing, which keeps at least one | `profiles.ts`, `canRemoveInput` |
+| Inputs that can't be bound | Escape and F11, which the app uses, and Ctrl, Alt and Meta, because the app leaves key combinations to the system | `profiles.ts`, `input/keyboard.ts` |
+| Canceling while the game waits for a new input | Escape, or 5 seconds without a press, since any controller button may be the one wanted | `bindingsScreen.ts` |
+| Names | 1 to 16 characters. A name already taken gets a number. | `profiles.ts`, `freeName` |
+| Deleting | Asks first. Players using the profile get the first one, and the last profile can't be deleted. | `profilesScreen.ts` |
+| Key names on screen | As on a US keyboard, because bindings are key positions | `ui/names.ts` |
+| Rebinding during a pause | Counts as soon as play goes on | `ui/screens/playScreen.ts` |

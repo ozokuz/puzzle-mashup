@@ -1,0 +1,158 @@
+import { Button, type ButtonName } from "../../core/buttons";
+import { GAME_MODES } from "../../core/gameModes";
+import { BINDING_SETS, DEFAULT_BINDINGS, type Action, type Bindings, type BindingSet } from "../input/bindings";
+import { CONTROLLER_INPUTS } from "../input/controllers";
+import type { DeviceKind } from "../input/device";
+
+type ActionInputs = Partial<Record<Action, readonly string[]>>;
+
+/** A player profile. Plain data, which the functions here replace and never change. */
+export interface Profile {
+  id: string;
+  name: string;
+  /** Only the actions that were rebound. Everything else follows the defaults, so new games need nothing here. */
+  changes: Partial<Record<BindingSet, Partial<Record<DeviceKind, ActionInputs>>>>;
+}
+
+/** GDD 6. */
+export const MAX_INPUTS = 8;
+export const MAX_NAME_LENGTH = 16;
+/** Used by the app itself, on every screen. */
+const RESERVED_KEYS = ["Escape", "F11"];
+
+const ACTIONS: readonly Action[] = [...(Object.keys(Button) as ButtonName[]), "Pause"];
+const DEVICE_KINDS: readonly DeviceKind[] = ["keyboard", "controller"];
+
+/** Keys for a second player at the same keyboard. No GDD default for any game uses them. */
+const SECOND_KEYBOARD: ActionInputs = {
+  Left: ["KeyJ"],
+  Right: ["KeyL"],
+  Up: ["KeyI"],
+  SoftDrop: ["KeyK"],
+  RotateCw: ["KeyI"],
+  RotateCcw: ["KeyU"],
+  Rotate180: ["KeyO"],
+  HardDrop: ["Semicolon"],
+  Hold: ["KeyH"],
+  Swap: ["KeyU", "KeyO"],
+  Raise: ["KeyM"],
+  Pause: ["Backspace"],
+};
+
+/** What a new player starts with: the GDD's defaults, and an ordinary profile already rebound for a friend at the same keyboard. */
+export const DEFAULT_PROFILES: Profile[] = [
+  { id: "p1", name: "Standard", changes: {} },
+  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(GAME_MODES.map((mode) => [mode, { keyboard: SECOND_KEYBOARD }])) },
+];
+
+/** The binding sets a player can change now. */
+export function boundSets(): BindingSet[] {
+  return BINDING_SETS.filter((set) => DEFAULT_BINDINGS[set]);
+}
+
+/** The actions of a binding set, in the GDD's order. */
+export function actionsOf(set: BindingSet, device: DeviceKind): Action[] {
+  return Object.keys(DEFAULT_BINDINGS[set]![device]) as Action[];
+}
+
+export function bindingsOf(profile: Profile, set: BindingSet): Bindings {
+  const own = (device: DeviceKind) =>
+    Object.fromEntries(actionsOf(set, device).map((action) => [action, inputsOf(profile, set, device, action)]));
+  return { keyboard: own("keyboard"), controller: own("controller") } as Bindings;
+}
+
+export function inputsOf(profile: Profile, set: BindingSet, device: DeviceKind, action: Action): readonly string[] {
+  return profile.changes[set]?.[device]?.[action] ?? DEFAULT_BINDINGS[set]?.[device][action] ?? [];
+}
+
+/** Does nothing if the action has it already or has no room. */
+export function addInput(profile: Profile, set: BindingSet, device: DeviceKind, action: Action, input: string): Profile {
+  const inputs = inputsOf(profile, set, device, action);
+  if (inputs.includes(input) || inputs.length >= MAX_INPUTS || !isBindable(device, input)) return profile;
+  return withInputs(profile, set, device, action, [...inputs, input]);
+}
+
+export function canRemoveInput(profile: Profile, set: BindingSet, device: DeviceKind, action: Action): boolean {
+  return action !== "Pause" || inputsOf(profile, set, device, action).length > 1;
+}
+
+export function removeInput(profile: Profile, set: BindingSet, device: DeviceKind, action: Action, input: string): Profile {
+  if (!canRemoveInput(profile, set, device, action)) return profile;
+  return withInputs(profile, set, device, action, inputsOf(profile, set, device, action).filter((own) => own !== input));
+}
+
+export function restoreDefaults(profile: Profile, set: BindingSet, device: DeviceKind): Profile {
+  return { ...profile, changes: { ...profile.changes, [set]: { ...profile.changes[set], [device]: {} } } };
+}
+
+function withInputs(profile: Profile, set: BindingSet, device: DeviceKind, action: Action, inputs: string[]): Profile {
+  const { changes } = profile;
+  return { ...profile, changes: { ...changes, [set]: { ...changes[set], [device]: { ...changes[set]?.[device], [action]: inputs } } } };
+}
+
+export function isBindable(device: DeviceKind, input: string): boolean {
+  if (device === "controller") return (CONTROLLER_INPUTS as readonly string[]).includes(input);
+  return /^\w{1,32}$/.test(input) && !RESERVED_KEYS.includes(input);
+}
+
+/** Adds a profile with the default bindings at the end. */
+export function createProfile(profiles: readonly Profile[], name: string): Profile[] {
+  let number = profiles.length + 1;
+  while (profiles.some(({ id }) => id === `p${number}`)) number++;
+  return [...profiles, { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes: {} }];
+}
+
+/** An empty name keeps the old one. */
+export function renameProfile(profiles: readonly Profile[], id: string, name: string): Profile[] {
+  const free = freeName(profiles.filter((profile) => profile.id !== id), name);
+  return profiles.map((profile) => (profile.id === id && free ? { ...profile, name: free } : profile));
+}
+
+/** The last profile stays. */
+export function deleteProfile(profiles: readonly Profile[], id: string): Profile[] {
+  return profiles.length > 1 ? profiles.filter((profile) => profile.id !== id) : [...profiles];
+}
+
+/** The name, with a number after it if another profile has it. */
+export function freeName(profiles: readonly Profile[], wanted: string): string {
+  const name = wanted.trim().slice(0, MAX_NAME_LENGTH).trim();
+  let free = name;
+  for (let i = 2; profiles.some((profile) => profile.name === free); i++) {
+    const suffix = ` ${i}`;
+    free = name.slice(0, MAX_NAME_LENGTH - suffix.length).trim() + suffix;
+  }
+  return free;
+}
+
+/** Reads saved profiles from untrusted JSON, leaving out what is damaged. */
+export function readProfiles(raw: unknown): Profile[] {
+  const profiles: Profile[] = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    const { id, name, changes } = fields(entry);
+    if (typeof id !== "string" || typeof name !== "string" || profiles.some((profile) => profile.id === id)) continue;
+    const free = freeName(profiles, name);
+    if (free) profiles.push({ id, name: free, changes: readChanges(changes) });
+  }
+  return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
+}
+
+function readChanges(raw: unknown): Profile["changes"] {
+  return pick(BINDING_SETS, raw, (set) =>
+    pick(DEVICE_KINDS, set, (actions, device) =>
+      pick(ACTIONS, actions, (inputs) =>
+        Array.isArray(inputs) ? [...new Set(inputs)].filter((i) => typeof i === "string" && isBindable(device, i)).slice(0, MAX_INPUTS) : [],
+      ),
+    ),
+  );
+}
+
+/** The known fields of an untrusted object, each read by `read`. */
+function pick<K extends string, T>(keys: readonly K[], raw: unknown, read: (value: unknown, key: K) => T): Partial<Record<K, T>> {
+  const source = fields(raw);
+  const known = keys.filter((key) => source[key] !== undefined).map((key) => [key, read(source[key], key)]);
+  return Object.fromEntries(known) as Partial<Record<K, T>>;
+}
+
+function fields(raw: unknown): Record<string, unknown> {
+  return (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+}

@@ -1,7 +1,6 @@
 import type { BoardSetup } from "../../../core/board";
 import { FRAMES_PER_SECOND } from "../../../core/match";
 import type { App } from "../../app";
-import { soloControls } from "../../input/seatControls";
 import { randomSeed } from "../../room/randomSeed";
 import { el } from "../dom";
 import { delayedNav, Menu } from "../menu";
@@ -15,7 +14,7 @@ export function playAlone(app: App, board: BoardSetup): void {
     playScreen(app, {
       setup: { matchType: "versus", seats: [{ board }] },
       seed: randomSeed(),
-      controls: [soloControls(board.gameMode, app.devices)],
+      controls: () => [app.soloControls(board.gameMode)],
       mayPause: () => true,
       onOver: (_winners, summary) => app.screens.push(soloResultsScreen(app, board, summary)),
     }),

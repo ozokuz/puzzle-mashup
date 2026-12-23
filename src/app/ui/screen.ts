@@ -4,13 +4,15 @@ import type { NavCommand, Press } from "../input/device";
 export interface Screen {
   readonly element: HTMLElement;
   onNav(command: NavCommand): void;
-  /** A raw press, for screens that need more than menu commands. Comes before its onNav. */
-  onPress?(press: Press): void;
+  /** A raw press, for screens that need more than menu commands. Comes before its onNav, which is skipped if this returns true. */
+  onPress?(press: Press, nav?: NavCommand): boolean | void;
   /** What is held on some device changed. */
   onHeldChanged?(): void;
   onSettingsChanged?(): void;
   /** Called when the screen appears, after any screen it replaces has closed. Start things here, not while building. */
   onOpen?(): void;
+  /** Called when a screen opened over this one has closed. */
+  onReturn?(): void;
   /** Called when the screen is removed. */
   onClose?(): void;
 }
@@ -47,6 +49,7 @@ export class ScreenStack {
   pop(): void {
     this.removeTop();
     this.onSwitch();
+    this.top?.onReturn?.();
   }
 
   private removeTop(): void {

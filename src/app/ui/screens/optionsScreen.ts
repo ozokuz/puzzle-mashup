@@ -3,6 +3,7 @@ import { MAX_VOLUME } from "../../shared/settings";
 import { el } from "../dom";
 import { Menu } from "../menu";
 import type { Screen } from "../screen";
+import { profilesScreen } from "./profilesScreen";
 
 /** Opens over any screen and returns to it. */
 export function optionsScreen(app: App): Screen {
@@ -22,6 +23,7 @@ export function optionsScreen(app: App): Screen {
         detail: () => `${app.settings.soundVolume} / ${MAX_VOLUME}`,
         adjust: (direction) => app.setSoundVolume(app.settings.soundVolume + direction),
       },
+      { label: "Player profiles", detail: "Controls", run: () => app.screens.push(profilesScreen(app)) },
       { label: "Back", run: close },
     ],
     close,

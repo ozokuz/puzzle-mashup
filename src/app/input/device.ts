@@ -7,6 +7,8 @@ export type NavCommand = "up" | "down" | "left" | "right" | "confirm" | "back";
 export interface Press {
   device: DeviceKind;
   input: string;
+  /** The character a key types, if any. */
+  text?: string;
   /** Which controller, counted from 0. */
   pad?: number;
 }
