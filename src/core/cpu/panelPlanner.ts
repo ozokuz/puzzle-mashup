@@ -3,6 +3,7 @@ import { Button, type ButtonName } from "../buttons";
 import { chainUnits, comboBlocks } from "../panel/panelAttack";
 import { isPanel, isPanelGarbage, matchedCells } from "../panel/panelCells";
 import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH } from "../panel/panelRules";
+import { UNITS_PER_ROW } from "../garbage";
 import { Tile } from "../tiles";
 import type { CpuSkill } from "./levels";
 import { tap, type CpuPlanner, type ReportOptions } from "./planner";
@@ -32,6 +33,14 @@ const FLAT = 2;
 const HIGH = 9;
 /** A CPU that looks ahead brings in more panels while its stack is no higher than this. */
 const LOW_STACK = 4;
+/** No raise lifts the stack higher than this, waiting garbage included. The top row is the 12th. */
+const RAISE_LIMIT = 11;
+/** A raise for more panels, although there is something to clear, stays below this. */
+const EAGER_RAISE_LIMIT = 9;
+/** Boards on the way to a clear that are looked at per frame. Each costs about as much as a few whole plans. */
+const STEPS_PER_FRAME = 6;
+/** Frames until panels have dropped, before the next swap can use them. */
+const DROP_FRAMES = 16;
 
 const cellAt = (x: number, y: number) => y * PANEL_WIDTH + x;
 
@@ -117,14 +126,18 @@ function carry(from: number, to: number, y: number): Spot[] {
   return Array.from({ length: Math.abs(to - from) }, (_, i) => ({ x: from + i * step - (step < 0 ? 1 : 0), y }));
 }
 
+/** Whether a panel carried along row `y` stays in it at `x`: it takes a panel's place, or something is below. */
+function carries(cells: Uint8Array, x: number, y: number): boolean {
+  const tile = cells[cellAt(x, y)]!;
+  return isPanel(tile) || (tile === Tile.Empty && (y === 0 || cells[cellAt(x, y - 1)] !== Tile.Empty));
+}
+
 /** Every way worth trying: all single swaps, and bringing three of a color together over longer ways. */
 function* waysOf(cells: Uint8Array, reach: number): Generator<Spot[]> {
   const isFree = (x: number, y: number) => cells[cellAt(x, y)] === Tile.Empty || isPanel(cells[cellAt(x, y)]!);
   /** Whether a panel can be carried there without dropping. */
   const isOpen = (from: number, to: number, y: number) => {
-    for (let x = Math.min(from, to); x <= Math.max(from, to); x++) {
-      if (!isFree(x, y) || cells[cellAt(x, y)] === Tile.Empty) return false;
-    }
+    for (let x = Math.min(from, to); x <= Math.max(from, to); x++) if (!carries(cells, x, y)) return false;
     return true;
   };
   for (let y = 0; y < PANEL_VISIBLE_HEIGHT; y++) {
@@ -162,17 +175,73 @@ function* waysOf(cells: Uint8Array, reach: number): Generator<Spot[]> {
   }
 }
 
-/** Takes the top panel of the highest column over to where it drops. */
+/** The fewest swaps that make something clear, or null. */
+function leastSwaps(cells: Uint8Array, reach: number): number | null {
+  if (hasLine(cells)) return 0;
+  let least: number | null = null;
+  for (const swaps of waysOf(cells, reach)) {
+    if (least !== null && swaps.length >= least) continue;
+    const after = swapped(cells, swaps);
+    settle(after);
+    if (hasLine(after)) least = swaps.length;
+  }
+  return least;
+}
+
+interface Drop {
+  from: number;
+  to: number;
+  swaps: Spot[];
+}
+
+/** Every way to carry a panel along its row to where it drops. */
+function* dropsOf(cells: Uint8Array): Generator<Drop> {
+  for (let y = 0; y < PANEL_VISIBLE_HEIGHT; y++) {
+    for (let from = 0; from < PANEL_WIDTH; from++) {
+      if (!isPanel(cells[cellAt(from, y)]!)) continue;
+      for (const step of [-1, 1]) {
+        let to = from + step;
+        while (to >= 0 && to < PANEL_WIDTH && carries(cells, to, y)) to += step;
+        if (to >= 0 && to < PANEL_WIDTH && cells[cellAt(to, y)] === Tile.Empty) yield { from, to, swaps: carry(from, to, y) };
+      }
+    }
+  }
+}
+
+/** Takes the top panel of the column with the most panels over to where it drops. Garbage may lie on it. */
 function flatten(cells: Uint8Array, heights: readonly number[]): Spot[] | null {
   const highest = Math.max(...heights);
-  const from = heights.indexOf(highest);
-  const y = highest - 1;
-  if (y < 0 || y >= PANEL_VISIBLE_HEIGHT || !isPanel(cells[cellAt(from, y)]!)) return null;
-  const edges = heights.flatMap((height, x) => (height <= highest - FLAT ? [x] : []));
-  const to = edges.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))[0];
-  if (to === undefined) return null;
-  const swaps = carry(from, to, y);
-  return swaps.every(({ x }) => [x, x + 1].every((at) => cells[cellAt(at, y)] === Tile.Empty || isPanel(cells[cellAt(at, y)]!))) ? swaps : null;
+  for (let from = 0; from < PANEL_WIDTH; from++) {
+    if (heights[from] !== highest) continue;
+    let y = PANEL_VISIBLE_HEIGHT - 1;
+    while (y >= 0 && !isPanel(cells[cellAt(from, y)]!)) y--;
+    const edges = heights.flatMap((height, x) => (height <= highest - FLAT ? [x] : []));
+    for (const to of edges.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))) {
+      const swaps = carry(from, to, y);
+      if (swaps.every(({ x }) => [x, x + 1].every((at) => cells[cellAt(at, y)] === Tile.Empty || isPanel(cells[cellAt(at, y)]!)))) return swaps;
+    }
+  }
+  return null;
+}
+
+/** The drop that evens the columns out the most, or null. It never undoes another, so it can't go back and forth. */
+function evenOut(cells: Uint8Array, heights: readonly number[]): Spot[] | null {
+  let best: Drop | null = null;
+  const gain = ({ from, to }: Drop) => heights[from]! - heights[to]!;
+  for (const drop of dropsOf(cells)) {
+    if (gain(drop) < 2) continue;
+    if (!best || gain(drop) > gain(best) || (gain(drop) === gain(best) && drop.swaps.length < best.swaps.length)) best = drop;
+  }
+  return best && best.swaps;
+}
+
+function swapped(cells: Uint8Array, swaps: readonly Spot[]): Uint8Array {
+  const after = cells.slice();
+  for (const { x, y } of swaps) {
+    const at = cellAt(x, y);
+    [after[at], after[at + 1]] = [after[at + 1]!, after[at]!];
+  }
+  return after;
 }
 
 /** Moves the cursor to each spot in turn and swaps there. */
@@ -197,21 +266,27 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
   const chain = skill.extendsChains && isClearing ? (view.streaks.find((streak) => streak.kind === "chain")?.length ?? 1) : 0;
   const heights = Array.from({ length: PANEL_WIDTH }, (_, x) => heightOf(cells, x));
   const highest = Math.max(...heights);
+  /** Garbage is nothing to work with, so only panels count here. */
+  const panelHeights = Array.from({ length: PANEL_WIDTH }, (_, x) => {
+    let panels = 0;
+    for (let at = x; at < cells.length; at += PANEL_WIDTH) if (isPanel(cells[at]!)) panels++;
+    return panels;
+  });
+  const mostPanels = Math.max(...panelHeights);
 
   const options: { plan: Plan; score: number }[] = [];
-  const add = (swaps: readonly Spot[], value: number) => {
+  /** `later` is the frames that it takes after the plan until it is worth its value. */
+  const add = (swaps: readonly Spot[], value: number, later = 0) => {
     const plan = pressesFor(cursor, swaps);
-    options.push({ plan, score: Math.floor((value * 10_000) / (skill.thinkFrames + plan.length * skill.inputFrames)) });
+    options.push({ plan, score: Math.floor((value * 10_000) / (skill.thinkFrames + plan.length * skill.inputFrames + later)) });
   };
   /** What happens anyway doesn't count for a plan. */
   const anyway = playOut(cells.slice(), chain);
+  /** Includes a match that the last swap has made and that the board hasn't noticed yet. */
+  const isBusy = isClearing || anyway.panels > 0;
   let boards = 0;
   for (const swaps of waysOf(cells, skill.reach)) {
-    const after = cells.slice();
-    for (const { x, y } of swaps) {
-      const at = cellAt(x, y);
-      [after[at], after[at + 1]] = [after[at + 1]!, after[at]!];
-    }
+    const after = swapped(cells, swaps);
     const outcome = playOut(after, chain);
     const panels = outcome.panels - anyway.panels;
     const units = looksAhead && highest < HIGH ? outcome.units - anyway.units : 0;
@@ -220,17 +295,34 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
     if (panels > 0 && value > 0) add(swaps, value);
     if (++boards % BOARDS_PER_FRAME === 0) yield;
   }
-  const spread = highest - Math.min(...heights);
+  // Nothing clears yet: drop a panel so that the next plan clears.
+  if (options.length === 0 && anyway.panels === 0 && skill.reach > 2) {
+    let steps = 0;
+    for (const drop of dropsOf(cells)) {
+      if (++steps % STEPS_PER_FRAME === 0) yield;
+      const after = swapped(cells, drop.swaps);
+      settle(after);
+      const swaps = leastSwaps(after, skill.reach);
+      if (swaps !== null) add(drop.swaps, 3, DROP_FRAMES + skill.thinkFrames + 2 * swaps * skill.inputFrames);
+    }
+  }
+  const spread = mostPanels - Math.min(...panelHeights);
   if (spread > FLAT) {
-    const swaps = flatten(cells, heights);
+    const swaps = flatten(cells, panelHeights);
     if (swaps) add(swaps, (spread - FLAT) * FLATTEN_VALUE * (highest >= HIGH ? 3 : 1));
   }
   options.sort((a, b) => b.score - a.score);
   const plans = options.map(({ plan }) => plan);
-  const mayRaise = !isClearing && view.waitingGarbage === 0;
-  if (looksAhead && mayRaise && highest <= LOW_STACK + skill.lookAhead - 2) plans.unshift([Button.Raise]);
-  // Nothing to do: look again a little later.
-  if (plans.length === 0) plans.push(mayRaise && highest < LOW_STACK ? [Button.Raise] : [0]);
+  const raised = highest + Math.ceil(view.waitingGarbage / UNITS_PER_ROW) + 1;
+  if (looksAhead && !isBusy && view.waitingGarbage === 0 && raised <= EAGER_RAISE_LIMIT && mostPanels <= LOW_STACK + skill.lookAhead - 2) {
+    plans.unshift([Button.Raise]);
+  }
+  if (plans.length === 0) {
+    const even = evenOut(cells, panelHeights);
+    if (even) plans.push(pressesFor(cursor, even));
+    // Nothing to do: look again a little later.
+    else plans.push(!isBusy && raised <= RAISE_LIMIT ? [Button.Raise] : [0]);
+  }
   if (report) {
     const unscored = plans.slice(0, plans.length - options.length);
     report([
