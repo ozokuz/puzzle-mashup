@@ -509,7 +509,7 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 
 ## Issue 66: Blob CPUs choose their attack
 
-All numbers are **[Start]**, tuned only against the CPU before this change. Before and after are in the [report](reports/spec-58/issue-66.md).
+All numbers are **[Start]**, tuned mostly against the CPU before this change. Before and after are in the [report](reports/spec-58/issue-66.md).
 
 | Question | Choice | Where |
 | --- | --- | --- |
