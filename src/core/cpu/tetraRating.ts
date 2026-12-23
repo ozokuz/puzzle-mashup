@@ -173,37 +173,47 @@ export function rateForQuads(waitingRows: number): number {
     if (heights[x]! <= heights[well]!) well = x;
     highest = Math.max(highest, heights[x]!);
   }
-  let score = 0;
   let covered = 0;
+  /** Every column with a hole so far. */
+  let holed = 0;
   let holes = 0;
+  let cover = 0;
+  let rowChanges = 0;
   for (let y = highest - 1; y >= 0; y--) {
     const row = scratch[y]!;
     covered |= row;
     const open = covered & ~row;
-    score += TACTICS.hole * BIT_COUNT[open]!;
-    for (let fresh = open & ~holes; fresh !== 0; fresh &= fresh - 1) {
-      const x = 31 - Math.clz32(fresh & -fresh);
-      score += TACTICS.cover * Math.min(MAX_COVER, heights[x]! - y - 1);
+    if (open !== 0) {
+      holes += BIT_COUNT[open]!;
+      for (let fresh = open & ~holed; fresh !== 0; fresh &= fresh - 1) {
+        const x = 31 - Math.clz32(fresh & -fresh);
+        cover += Math.min(MAX_COVER, heights[x]! - y - 1);
+      }
+      holed |= open;
     }
-    holes |= open;
     const walled = (row << 1) | 1 | (1 << (TETRA_WIDTH + 1));
-    score += TACTICS.rowChange * BIT_COUNT[(walled ^ (walled >> 1)) & ((1 << (TETRA_WIDTH + 1)) - 1)]!;
+    rowChanges += BIT_COUNT[(walled ^ (walled >> 1)) & ((1 << (TETRA_WIDTH + 1)) - 1)]!;
   }
+  let bumps = 0;
+  let bumpsSquared = 0;
   let left = -1;
   for (let x = 0; x < TETRA_WIDTH; x++) {
     if (x === well) continue;
     if (left >= 0) {
       const step = Math.abs(heights[x]! - heights[left]!);
-      score += TACTICS.bump * step + TACTICS.bumpSquared * step * step;
+      bumps += step;
+      bumpsSquared += step * step;
     }
     left = x;
   }
   let depth = 0;
   while (depth < TACTICS.wellDepth && (scratch[heights[well]! + depth]! | (1 << well)) === FULL_ROW) depth++;
-  if (well === 0 || well === TETRA_WIDTH - 1) score += TACTICS.wellAtWall;
+  const atWall = well === 0 || well === TETRA_WIDTH - 1;
   const height = highest + waitingRows;
   return (
-    score + TACTICS.wellRow * depth + TACTICS.height * height +
+    TACTICS.hole * holes + TACTICS.cover * cover + TACTICS.rowChange * rowChanges +
+    TACTICS.bump * bumps + TACTICS.bumpSquared * bumpsSquared +
+    TACTICS.wellRow * depth + (atWall ? TACTICS.wellAtWall : 0) + TACTICS.height * height +
     TACTICS.highRow * Math.max(0, height - TETRA_VISIBLE_HEIGHT / 2) +
     TACTICS.topRow * Math.max(0, height - (TETRA_VISIBLE_HEIGHT * 3) / 4)
   );

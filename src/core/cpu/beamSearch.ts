@@ -33,7 +33,7 @@ export function* beamSearch<Plan, Node>(
       for (const next of expand(candidate.open(), depth)) further.push({ candidate: next, first: index });
     }
     if (further.length === 0) break;
-    beam = further.sort((a, b) => b.candidate.score - a.candidate.score).slice(0, breadth);
+    beam = bestOf(further, breadth);
     if (ahead) {
       const reached = new Map<number, number>();
       for (const { candidate, first: index } of further) reached.set(index, Math.max(reached.get(index) ?? -Infinity, candidate.score));
@@ -48,4 +48,18 @@ export function* beamSearch<Plan, Node>(
     return { plan, score, scoreKind: "placement", ahead: ahead!.get(first.indexOf(candidate)) ?? null };
   }));
   return ranked.map(({ plan }) => plan);
+}
+
+/** The best few, best first, and in their given order where they are equal. Quicker than sorting all of them. */
+function bestOf<Entry extends { candidate: { score: number } }>(entries: readonly Entry[], count: number): Entry[] {
+  const best: Entry[] = [];
+  for (const entry of entries) {
+    const { score } = entry.candidate;
+    if (best.length === count && score <= best[count - 1]!.candidate.score) continue;
+    let at = best.length;
+    while (at > 0 && best[at - 1]!.candidate.score < score) at--;
+    best.splice(at, 0, entry);
+    if (best.length > count) best.pop();
+  }
+  return best;
 }
