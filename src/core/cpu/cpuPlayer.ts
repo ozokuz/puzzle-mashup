@@ -1,0 +1,102 @@
+import type { BoardSetup } from "../board";
+import type { BoardView } from "../boardView";
+import type { GameMode } from "../gameModes";
+import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
+import { blobPlanner } from "./blobPlanner";
+import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
+import type { CpuPlanner } from "./planner";
+import { tetraPlanner } from "./tetraPlanner";
+
+/** Add a game's planner here. */
+const PLANNERS: Partial<Record<GameMode, CpuPlanner<unknown>>> = {
+  tetra: tetraPlanner as CpuPlanner<unknown>,
+  blob: blobPlanner as CpuPlanner<unknown>,
+};
+
+/** A mistake takes one of this many options after the best one. */
+const MISTAKE_OPTIONS = 5;
+/** Keeps a CPU's random choices apart from every stream of the match. */
+const CPU_STREAM = 0xc90;
+
+/**
+ * Plays one seat with the buttons a person has. It is given only its own board's view, once for every
+ * frame, and the same views always get the same buttons. Those are ordinary per-frame masks, so
+ * whoever runs the CPU can send them like any other player's.
+ */
+export class CpuPlayer {
+  private readonly random: RandomStream;
+  private before: BoardView | null = null;
+  private search: Generator<void, unknown[]> | null = null;
+  private plan: { value: unknown } | null = null;
+  /** Frames until the first input of this decision. */
+  private thinking = 0;
+  /** Frames until the next press. */
+  private wait = 0;
+  private presses = 0;
+
+  constructor(
+    private readonly planner: CpuPlanner<unknown>,
+    private readonly skill: CpuSkill,
+    seed: number,
+  ) {
+    this.random = createStream(seed);
+  }
+
+  /** The buttons to hold on the next frame. `view` is the board as it is before that frame. */
+  buttons(view: BoardView): number {
+    const { before } = this;
+    this.before = view;
+    if (!view.alive) return 0;
+    if (this.planner.decides(before, view)) this.decide(view);
+    this.think();
+    if (this.thinking > 0) {
+      this.thinking--;
+      return 0;
+    }
+    if (this.wait > 0) {
+      this.wait--;
+      return 0;
+    }
+    if (!this.plan) return 0;
+    const input = this.planner.steer(view, this.plan.value, this.presses);
+    if (!input) {
+      this.decide(view);
+      return 0;
+    }
+    if (!input.held) {
+      this.presses++;
+      this.wait = this.skill.inputFrames - 1;
+    }
+    return input.buttons;
+  }
+
+  private decide(view: BoardView): void {
+    this.search = this.planner.search(view, this.skill);
+    this.plan = null;
+    this.thinking = this.skill.thinkFrames;
+    this.presses = 0;
+  }
+
+  /** One frame's share of the search. */
+  private think(): void {
+    const step = this.search?.next();
+    if (!step?.done) return;
+    this.search = null;
+    const plans = step.value;
+    if (plans.length === 0) return;
+    const others = Math.min(MISTAKE_OPTIONS, plans.length - 1);
+    const mistaken = nextInt(this.random, 100) < this.skill.mistakePercent && others > 0;
+    this.plan = { value: plans[mistaken ? 1 + nextInt(this.random, others) : 0] };
+  }
+}
+
+export function hasCpu(gameMode: GameMode): boolean {
+  return PLANNERS[gameMode] !== undefined;
+}
+
+/** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
+export function createCpu({ gameMode }: Pick<BoardSetup, "gameMode">, level: CpuLevel, roundSeed: number, seat: number): CpuPlayer {
+  const planner = PLANNERS[gameMode];
+  if (!planner) throw new Error(`No CPU for ${gameMode} yet`);
+  return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat));
+}

@@ -14,6 +14,7 @@ export function playAlone(app: App, board: BoardSetup): void {
     playScreen(app, {
       setup: { matchType: "versus", seats: [{ board }] },
       seed: randomSeed(),
+      cpus: [null],
       controls: () => [app.soloControls(board.gameMode)],
       mayPause: () => true,
       onOver: (_winners, summary) => app.screens.push(soloResultsScreen(app, board, summary)),

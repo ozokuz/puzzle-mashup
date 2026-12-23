@@ -1,9 +1,11 @@
 import type { BoardView } from "../../core/boardView";
+import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchEvent } from "../../core/events";
 import type { MatchPhase, MatchSetup } from "../../core/match";
 
 export type SimCommand =
-  | { type: "start"; setup: MatchSetup; seed: number }
+  /** `cpus` has one entry per seat: the level of the CPU that plays it, or null for a person. */
+  | { type: "start"; setup: MatchSetup; seed: number; cpus: readonly (CpuLevel | null)[] }
   | { type: "buttons"; seat: number; held: number }
   | { type: "pause" }
   | { type: "resume" }

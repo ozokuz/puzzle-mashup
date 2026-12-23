@@ -1,10 +1,11 @@
 // GDD 4.1, 5.1, 5.3 and 5.4.
 import { expect, test } from "vitest";
 import { builtBoards, type BoardSetup } from "../../../src/core/board";
+import { DEFAULT_CPU_LEVEL } from "../../../src/core/cpu/levels";
 import { createMatch } from "../../../src/core/match";
 import { DEFAULT_TUNING, setLandingLimit, setMatchup } from "../../../src/core/tuning";
 import {
-  boardOf, canStart, changeSetup, chooseBoard, createLobby, matchSetupOf, mayPause, readLobbySetup, setReady,
+  boardOf, canStart, changeSetup, chooseBoard, createLobby, matchSetupOf, mayPause, readLobbySetup, setCpu, setReady,
   type Lobby,
 } from "../../../src/core/room/lobby";
 
@@ -117,4 +118,39 @@ test("a damaged or outdated saved setup falls back to defaults", () => {
     expect(readLobbySetup(raw), JSON.stringify(raw)).toEqual(defaults);
   }
   expect(readLobbySetup({ boards: [{ gameMode: "none" }, CLASSIC] }).boards).toEqual([defaults.boards[0], CLASSIC]);
+});
+
+test("a CPU can take either seat or both, is always ready, and starts at the middle level", () => {
+  const people = createLobby();
+  expect(people.setup.cpus).toEqual([null, null]);
+  const one = setCpu(people, GUEST, DEFAULT_CPU_LEVEL);
+  expect(one.seats[GUEST]).toEqual({ player: { kind: "cpu", level: 3, name: "CPU 2 (level 3)" }, ready: true });
+  expect(canStart(one)).toBe(false);
+  expect(canStart(setReady(one, HOST, true))).toBe(true);
+  expect(canStart(setCpu(one, HOST, 5))).toBe(true);
+  // CPUs stay ready whatever the host changes.
+  expect(readiness(changeSetup(one, { hostOnlyPause: true }))).toEqual([false, true]);
+});
+
+test("a person who takes a CPU's seat back has to get ready", () => {
+  const cpus = setCpu(setCpu(createLobby(), HOST, 1), GUEST, 2);
+  const lobby = setCpu(setCpu(cpus, GUEST, null), HOST, null);
+  expect(readiness(lobby)).toEqual([false, false]);
+  expect(lobby.seats.map((seat) => seat.player)).toEqual(createLobby().seats.map((seat) => seat.player));
+});
+
+test("a CPU gets no other rules than a person", () => {
+  expect(matchSetupOf(setCpu(createLobby(), GUEST, 5))).toEqual(matchSetupOf(createLobby()));
+});
+
+test("someone can always pause, even if the host only watches", () => {
+  const watching = changeSetup(setCpu(createLobby(), HOST, 3), { hostOnlyPause: true });
+  expect(mayPause(watching, GUEST)).toBe(true);
+});
+
+test("CPU seats and their levels are remembered, and wrong ones are left out", () => {
+  const lobby = setCpu(setCpu(createLobby(), HOST, 1), GUEST, 5);
+  expect(createLobby(readLobbySetup(JSON.parse(JSON.stringify(lobby.setup))))).toEqual(lobby);
+  for (const cpus of [undefined, 3, [6, 0], [1.5, "3"], [{}]]) expect(readLobbySetup({ cpus }).cpus).toEqual([null, null]);
+  expect(readLobbySetup({ cpus: ["x", 4] }).cpus).toEqual([null, 4]);
 });

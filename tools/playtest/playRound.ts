@@ -1,7 +1,6 @@
 import type { MatchEvent } from "../../src/core/events";
 import type { GarbageDelivery } from "../../src/core/garbage";
 import { createMatch, FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
-import { mixSeed } from "../../src/core/random";
 import { checkFrame, type FrameCheck } from "./invariants";
 import { createPlayer, type PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
@@ -72,7 +71,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   let frame = 0;
   try {
     const match = createMatch(setup, seed);
-    const players = test.players.map((spec, i) => createPlayer(spec, setup.seats[i]!.board, mixSeed(seed, 0x9147, i)));
+    const players = test.players.map((spec, i) => createPlayer(spec, setup.seats[i]!.board, seed, i));
     let views = match.views();
     let events: MatchEvent[][] = seats.map(() => []);
     while (match.phase === "playing" && match.roundFrame < frameLimit) {

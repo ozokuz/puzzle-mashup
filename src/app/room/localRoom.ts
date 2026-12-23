@@ -50,6 +50,7 @@ export class LocalRoom {
       playScreen(app, {
         setup: matchSetupOf(lobby),
         seed: currentRound(series).seed,
+        cpus: lobby.setup.cpus,
         controls: () => this.controls(),
         captions: scoreCaptions(lobby, series),
         mayPause: (seat) => mayPause(lobby, seat),

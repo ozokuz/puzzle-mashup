@@ -14,6 +14,7 @@
     "start": "pnpm build && electron .",
     "test:app": "pnpm build && vitest run --config vitest.app.config.ts",
     "playtest": "node scripts/tool.ts playtest",
+    "cpu-cost": "node scripts/tool.ts cpu-cost",
     "benchmark": "pnpm build && node scripts/tool.ts benchmark"
   },
   "devDependencies": {

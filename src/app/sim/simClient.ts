@@ -1,3 +1,4 @@
+import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchSetup } from "../../core/match";
 import type { SimCommand, SimFrame, SimMessage } from "./simProtocol";
 
@@ -14,9 +15,9 @@ export class SimClient {
     this.worker.onerror = (event) => console.error(`Simulation worker failed: ${event.message}`);
   }
 
-  start(setup: MatchSetup, seed: number, listener: (frame: SimFrame) => void): void {
+  start(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[], listener: (frame: SimFrame) => void): void {
     this.listener = listener;
-    this.send({ type: "start", setup, seed });
+    this.send({ type: "start", setup, seed, cpus });
   }
 
   setButtons(seat: number, held: number): void {

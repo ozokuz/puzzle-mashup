@@ -1,4 +1,5 @@
 import { builtBoards, type BoardSetup } from "../board";
+import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
 import type { GameMode, RulePreset } from "../gameModes";
 import type { MatchSetup } from "../match";
 import { checksumPlain } from "../plainData";
@@ -24,6 +25,8 @@ export interface LobbySetup {
   selection: Selection;
   /** One per seat. Under shared selection only the host's counts, and the others are kept for later. */
   boards: BoardChoice[];
+  /** One per seat: the level of the CPU that plays there, or null for a person. */
+  cpus: (CpuLevel | null)[];
   scoring: Scoring;
   hostOnlyPause: boolean;
   tuning: MatchTuning;
@@ -31,7 +34,8 @@ export interface LobbySetup {
 
 export interface LobbySeat {
   /** Who plays here. Other kinds of player get their own `kind`. */
-  player: { kind: "local"; name: string };
+  player: { kind: "local"; name: string } | { kind: "cpu"; level: CpuLevel; name: string };
+  /** CPUs always are. */
   ready: boolean;
 }
 
@@ -45,26 +49,38 @@ export const DEFAULT_LOBBY_SETUP: LobbySetup = {
   matchType: "versus",
   selection: "perPlayer",
   boards: Array.from({ length: SEATS }, () => ({ gameMode: "tetra", rulePreset: "modern" })),
+  cpus: Array.from({ length: SEATS }, () => null),
   scoring: DEFAULT_SCORING,
   hostOnlyPause: false,
   tuning: DEFAULT_TUNING,
 };
 
 export function createLobby(setup: LobbySetup = DEFAULT_LOBBY_SETUP): Lobby {
-  const seats = setup.boards.map((_, i): LobbySeat => ({ player: { kind: "local", name: `Player ${i + 1}` }, ready: false }));
-  return { setup, seats };
+  return { setup, seats: setup.cpus.map((level, seat) => newSeat(level, seat)) };
+}
+
+function newSeat(level: CpuLevel | null, seat: number): LobbySeat {
+  if (level === null) return { player: { kind: "local", name: `Player ${seat + 1}` }, ready: false };
+  return { player: { kind: "cpu", level, name: `CPU ${seat + 1} (level ${level})` }, ready: true };
 }
 
 /** Clears guests' readiness if anything really changed (GDD 5.1). The host keeps theirs. */
 export function changeSetup(lobby: Lobby, changes: Partial<LobbySetup>): Lobby {
   const setup = { ...lobby.setup, ...changes };
   if (checksumPlain(setup) === checksumPlain(lobby.setup)) return lobby;
-  return { setup, seats: lobby.seats.map((seat, i) => (i === HOST_SEAT ? seat : { ...seat, ready: false })) };
+  return { setup, seats: lobby.seats.map((seat, i) => (i === HOST_SEAT || seat.player.kind === "cpu" ? seat : { ...seat, ready: false })) };
 }
 
 export function chooseBoard(lobby: Lobby, seat: number, { gameMode, rulePreset }: BoardChoice): Lobby {
   if (lobby.setup.selection === "shared" && seat !== HOST_SEAT) throw new Error("Under shared selection the host chooses");
   return changeSetup(lobby, { boards: lobby.setup.boards.map((own, i) => (i === seat ? { gameMode, rulePreset } : own)) });
+}
+
+/** Gives a seat to a CPU of this level, or back to a person. */
+export function setCpu(lobby: Lobby, seat: number, level: CpuLevel | null): Lobby {
+  if (lobby.setup.cpus[seat] === level) return lobby;
+  const changed = changeSetup(lobby, { cpus: lobby.setup.cpus.map((own, i) => (i === seat ? level : own)) });
+  return { ...changed, seats: changed.seats.map((own, i) => (i === seat ? newSeat(level, seat) : own)) };
 }
 
 /** What a seat will play. */
@@ -80,8 +96,9 @@ export function canStart(lobby: Lobby): boolean {
   return lobby.seats.every((seat) => seat.ready);
 }
 
+/** With a CPU in the host's seat, the host isn't tied to one, so the limit falls away. */
 export function mayPause({ setup }: Lobby, seat: number): boolean {
-  return !setup.hostOnlyPause || seat === HOST_SEAT;
+  return !setup.hostOnlyPause || seat === HOST_SEAT || setup.cpus[HOST_SEAT] !== null;
 }
 
 export function matchSetupOf(lobby: Lobby): MatchSetup {
@@ -91,13 +108,14 @@ export function matchSetupOf(lobby: Lobby): MatchSetup {
 
 /** Reads a saved setup from untrusted JSON. Anything missing, wrong or no longer playable falls back to its default. */
 export function readLobbySetup(raw: unknown): LobbySetup {
-  const { selection, boards, scoring, hostOnlyPause, tuning } = fields(raw);
+  const { selection, boards, cpus, scoring, hostOnlyPause, tuning } = fields(raw);
   const { wins } = fields(scoring);
   const winsFit = Number.isInteger(wins) && Number(wins) >= 1 && Number(wins) <= MAX_WINS;
   return {
     matchType: "versus",
     selection: selection === "shared" || selection === "perPlayer" ? selection : DEFAULT_LOBBY_SETUP.selection,
     boards: DEFAULT_LOBBY_SETUP.boards.map((fallback, i) => readBoard(Array.isArray(boards) ? boards[i] : null) ?? fallback),
+    cpus: DEFAULT_LOBBY_SETUP.cpus.map((_, i) => CPU_LEVELS.find((level) => Array.isArray(cpus) && cpus[i] === level) ?? null),
     scoring: winsFit ? { mode: "firstTo", wins: Number(wins) } : DEFAULT_LOBBY_SETUP.scoring,
     hostOnlyPause: typeof hostOnlyPause === "boolean" ? hostOnlyPause : DEFAULT_LOBBY_SETUP.hostOnlyPause,
     tuning: readTuning(tuning),

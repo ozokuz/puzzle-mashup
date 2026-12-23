@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { PlaytestCase, RoundResult } from "../../tools/playtest/playRound";
-import { buildReport, summarize, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
+import { buildReport, compareLevels, summarize, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
 
 const duel: PlaytestCase = {
   name: "duel",
@@ -47,4 +47,29 @@ test("a problem's inputs are named from the project folder, so that a report say
 
 test("a playtest that played nothing hasn't passed", () => {
   expect(buildReport("p", []).passed).toBe(false);
+});
+
+test("CPU levels are compared over both seats, and must be clearly apart to pass", () => {
+  const board = { gameMode: "tetra", rulePreset: "classic" } as const;
+  const case_ = (higherSeat: number): PlaytestCase => ({
+    ...duel,
+    match: { matchType: "versus", seats: [{ board }, { board }] },
+    players: [0, 1].map((seat) => ({ kind: "cpu", level: seat === higherSeat ? 3 : 2 })),
+  });
+  const rounds = (winner: number, wins: number) =>
+    Array.from({ length: 50 }, (_, i) => round(i + 1, 30, [i < wins ? winner : 1 - winner]));
+  const judge = (wins: number) => {
+    const cases = [case_(0), case_(1)];
+    const summaries = cases.map((c, higherSeat) => summarize(c, rounds(higherSeat, wins)));
+    return buildReport("p", summaries, compareLevels(cases, summaries));
+  };
+
+  // 80 of 100. The interval is Wilson's, from a published calculator.
+  expect(judge(40).levels).toEqual([
+    { board: "tetra classic", higher: 3, lower: 2, decided: 100, wins: 80, draws: 0, winRate: { percent: 80, low: 71.1, high: 86.7 } },
+  ]);
+  expect(judge(40).passed).toBe(true);
+  expect(toMarkdown(judge(40))).toContain("| tetra classic | 3 vs 2 | 80% | 71.1–86.7% | 100 | 0 |");
+  // 54 of 100 could easily be luck.
+  expect(judge(27).passed).toBe(false);
 });

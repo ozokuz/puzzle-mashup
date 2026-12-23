@@ -1,4 +1,5 @@
 import { builtBoards, type BoardSetup } from "../../src/core/board";
+import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { PlaytestCase, Pressure } from "./playRound";
 import type { PlayerSpec } from "./players";
 
@@ -32,6 +33,25 @@ function against(a: BoardSetup, b: BoardSetup, style: string, player: PlayerSpec
   };
 }
 
+/** Two CPUs of the same level. */
+function evenly(a: BoardSetup, b: BoardSetup, level: CpuLevel, rounds: number): PlaytestCase {
+  return against(a, b, `CPU level ${level}`, { kind: "cpu", level }, rounds);
+}
+
+/** Each level against the one below it, half of the rounds in each seat. The report adds the halves up. */
+function levels(board: BoardSetup, rounds: number): PlaytestCase[] {
+  return CPU_LEVELS.slice(1).flatMap((level, i) => {
+    const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
+    return [pair, [...pair].reverse()].map((players, seat) => ({
+      name: `${board.gameMode} ${board.rulePreset}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
+      match: { matchType: "versus" as const, seats: [{ board }, { board }] },
+      players,
+      rounds: rounds / 2,
+      firstSeed: 1 + (seat * rounds) / 2,
+    }));
+  });
+}
+
 /** Every pairing of these boards once, a board against itself included. */
 const pairings = (all: BoardSetup[]) => all.flatMap((a, i) => all.slice(i).map((b) => [a, b] as const));
 
@@ -57,5 +77,10 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       against(a, b, "sloppy scripts", sloppy, 40),
       against(a, b, "careful scripts", careful, 40),
     ]),
+  ],
+  /** CPUs: every pairing at every level, then each level against the one below. */
+  "step-3": () => [
+    ...pairings(boards("tetra", "blob")).flatMap(([a, b]) => CPU_LEVELS.map((level) => evenly(a, b, level, 40))),
+    ...boards("tetra", "blob").flatMap((board) => levels(board, 400)),
   ],
 };

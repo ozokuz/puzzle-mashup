@@ -8,7 +8,7 @@ import { checkFrame } from "./invariants";
 import { PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
 import { replay, type Recording } from "./recording";
-import { buildReport, summarize, toMarkdown } from "./report";
+import { buildReport, compareLevels, summarize, toMarkdown } from "./report";
 
 const USAGE = `pnpm playtest <plan> [options]     plans: ${Object.keys(PLANS).join(", ")}
   --case <text>     only cases with this in their name
@@ -49,7 +49,8 @@ async function main(): Promise<number> {
   const out = resolve(values.out ?? `test-results/playtest/${name}`);
   const started = performance.now();
   const rounds = await playAll(cases, join(out, "problems"), workers);
-  const report = buildReport(name, cases.map((c, i) => summarize(c, rounds[i]!)));
+  const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
+  const report = buildReport(name, summaries, compareLevels(cases, summaries));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));

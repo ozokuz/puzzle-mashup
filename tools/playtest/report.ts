@@ -29,9 +29,24 @@ export interface CaseSummary {
   problems: { seed: number; outcome: RoundOutcome; message: string; file: string }[];
 }
 
+/** One CPU level against the one below it at the same game, over both seats. */
+export interface LevelStep {
+  board: string;
+  higher: number;
+  lower: number;
+  /** Finished rounds with one winner. */
+  decided: number;
+  wins: number;
+  draws: number;
+  /** The higher level's share of decided rounds in percent, with its 95% confidence interval. */
+  winRate: { percent: number; low: number; high: number };
+}
+
 export interface PlaytestReport {
   plan: string;
   passed: boolean;
+  /** Only in plans where CPU levels play each other. */
+  levels?: LevelStep[];
   cases: CaseSummary[];
 }
 
@@ -64,9 +79,41 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
 }
 
 /** Rounds over the limit don't fail a playtest by themselves: #3 has them investigated and reported. */
-export function buildReport(plan: string, cases: CaseSummary[]): PlaytestReport {
+export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = []): PlaytestReport {
   const clean = cases.every((c) => c.rounds > 0 && c.outcomes.failed + c.outcomes.replayDiffered === 0);
-  return { plan, passed: cases.length > 0 && clean, cases };
+  // #3: each level wins most rounds against the one below, and luck isn't a likely explanation.
+  const ordered = levels.every(({ winRate }) => winRate.low > 50);
+  return { plan, passed: cases.length > 0 && clean && ordered, ...(levels.length > 0 ? { levels } : {}), cases };
+}
+
+/** Adds up the cases in which two CPU levels play the same game and preset. `cases` and `summaries` go together. */
+export function compareLevels(cases: readonly PlaytestCase[], summaries: readonly CaseSummary[]): LevelStep[] {
+  const steps = new Map<string, Omit<LevelStep, "winRate">>();
+  cases.forEach(({ match, players }, i) => {
+    const [a, b] = players;
+    const [first, second] = match.seats.map(({ board }) => `${board.gameMode} ${board.rulePreset}`);
+    if (a?.kind !== "cpu" || b?.kind !== "cpu" || a.level === b.level || first !== second) return;
+    const [higher, lower] = [Math.max(a.level, b.level), Math.min(a.level, b.level)];
+    const key = `${first} ${higher} ${lower}`;
+    const step = steps.get(key) ?? { board: first!, higher, lower, decided: 0, wins: 0, draws: 0 };
+    const { seats, draws } = summaries[i]!;
+    step.decided += seats[0]!.wins + seats[1]!.wins;
+    step.wins += seats[a.level === higher ? 0 : 1]!.wins;
+    step.draws += draws;
+    steps.set(key, step);
+  });
+  return [...steps.values()].map((step) => ({ ...step, winRate: winRate(step.wins, step.decided) }));
+}
+
+/** Wilson's 95% interval, which also holds near 0 and 100%. */
+function winRate(wins: number, rounds: number): LevelStep["winRate"] {
+  if (rounds === 0) return { percent: 0, low: 0, high: 100 };
+  const z = 1.96;
+  const rate = wins / rounds;
+  const center = rate + (z * z) / (2 * rounds);
+  const spread = z * Math.sqrt((rate * (1 - rate) + (z * z) / (4 * rounds)) / rounds);
+  const percent = (value: number) => Math.round((1000 * value) / (1 + (z * z) / rounds)) / 10;
+  return { percent: Math.round(1000 * rate) / 10, low: percent(center - spread), high: percent(center + spread) };
 }
 
 const table = (head: string[], rows: (string | number)[][]) =>
@@ -94,6 +141,13 @@ export function toMarkdown(report: PlaytestReport): string {
       ]),
     ),
   ];
+
+  if (report.levels) {
+    lines.push("", "## CPU levels", "", "The higher level's share of the rounds with one winner. The range is a 95% confidence interval.", "", table(
+      ["Game", "Levels", "Won by the higher", "95% range", "Rounds", "Draws"],
+      report.levels.map((l) => [l.board, `${l.higher} vs ${l.lower}`, `${l.winRate.percent}%`, `${l.winRate.low}–${l.winRate.high}%`, l.decided, l.draws]),
+    ));
+  }
 
   const versus = cases.filter((c) => c.seats.length > 1);
   if (versus.length > 0) {

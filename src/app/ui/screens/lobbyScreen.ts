@@ -1,6 +1,7 @@
 import { builtBoards } from "../../../core/board";
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL } from "../../../core/cpu/levels";
 import {
-  boardOf, canStart, changeSetup, chooseBoard, HOST_SEAT, MAX_WINS, setReady, type LobbySetup,
+  boardOf, canStart, changeSetup, chooseBoard, HOST_SEAT, MAX_WINS, setCpu, setReady, type LobbySetup,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
@@ -21,6 +22,7 @@ const SHARED_SHOWN = 6;
 
 /** Says when one press would act for two players. Empty if none does. It never stops anyone. */
 function overlapWarning(room: LocalRoom): string {
+  if (room.lobby.setup.cpus.some((level) => level !== null)) return "";
   const [first, second] = room.controls();
   const shared = sharedInputs(first!, second!).map(inputName);
   if (shared.length === 0) return "";
@@ -52,6 +54,19 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
       const { gameMode, rulePreset } = boardOf(room.lobby, seat);
       const at = built.findIndex((b) => b.gameMode === gameMode && b.rulePreset === rulePreset);
       room.update(chooseBoard(room.lobby, seat, cycle(built, at, direction)));
+    });
+  const cpuLevel = (seat: number) => room.lobby.setup.cpus[seat] ?? null;
+  const isCpu = (seat: number) => cpuLevel(seat) !== null;
+  /** A seat that was a CPU before gets the same level back. */
+  const lastLevels = room.lobby.seats.map((_, seat) => cpuLevel(seat) ?? DEFAULT_CPU_LEVEL);
+  const playedBy = (seat: number) =>
+    choice("Played by", () => (isCpu(seat) ? "CPU" : "Person"), () =>
+      room.update(setCpu(room.lobby, seat, isCpu(seat) ? null : lastLevels[seat]!)),
+    );
+  const level = (seat: number) =>
+    choice("CPU level", () => `${cpuLevel(seat)} of ${CPU_LEVELS.length}`, (direction) => {
+      lastLevels[seat] = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(lastLevels[seat]!), direction);
+      room.update(setCpu(room.lobby, seat, lastLevels[seat]!));
     });
   const input = (seat: number) =>
     choice(
@@ -100,11 +115,13 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
         detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
         run: () => app.screens.push(tuningScreen(app, room)),
       },
-      ...room.lobby.seats.flatMap(({ player }, seat): MenuItem[] => [
-        { ...input(seat), heading: seat === HOST_SEAT ? `${player.name} (host)` : player.name },
-        profile(seat),
+      ...room.lobby.seats.flatMap((_, seat): MenuItem[] => [
+        { ...playedBy(seat), heading: `Player ${seat + 1}${seat === HOST_SEAT ? " (host)" : ""}` },
+        { ...level(seat), hidden: () => !isCpu(seat) },
+        { ...input(seat), hidden: () => isCpu(seat) },
+        { ...profile(seat), hidden: () => isCpu(seat) },
         { ...game(seat), hidden: isShared },
-        ready(seat),
+        { ...ready(seat), hidden: () => isCpu(seat) },
       ]),
       {
         heading: "Match",

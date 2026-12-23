@@ -1,0 +1,36 @@
+import type { CpuSkill } from "./levels";
+
+/** One way to place one piece. */
+export interface Candidate<Plan, Node> {
+  plan: Plan;
+  /** Everything gained on the way here, plus how good the board looks now. */
+  score: number;
+  /** The board afterwards. Built only for candidates that are followed further. */
+  open(): Node;
+}
+
+/**
+ * Looks several pieces ahead, following only the best few placements at each step. `expand` lists every
+ * placement of the piece at this depth, or nothing where no further piece is visible. One expansion is one
+ * frame of thinking. The plans are for the first piece, best first.
+ */
+export function* beamSearch<Plan, Node>(
+  root: Node,
+  { lookAhead, breadth }: CpuSkill,
+  expand: (node: Node, depth: number) => Candidate<Plan, Node>[],
+): Generator<void, Plan[]> {
+  const first = expand(root, 0).sort((a, b) => b.score - a.score);
+  let beam = first.slice(0, breadth).map((candidate, index) => ({ candidate, first: index }));
+  for (let depth = 1; depth < lookAhead; depth++) {
+    const further: typeof beam = [];
+    for (const { candidate, first: index } of beam) {
+      yield;
+      for (const next of expand(candidate.open(), depth)) further.push({ candidate: next, first: index });
+    }
+    if (further.length === 0) break;
+    beam = further.sort((a, b) => b.candidate.score - a.candidate.score).slice(0, breadth);
+  }
+  // The placement that leads to the best end comes first, and the rest stay in their first order.
+  const best = beam[0]?.first ?? 0;
+  return [...first.slice(best, best + 1), ...first.slice(0, best), ...first.slice(best + 1)].map(({ plan }) => plan);
+}

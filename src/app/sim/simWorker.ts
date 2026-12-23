@@ -1,4 +1,5 @@
-// Runs the match at 60 frames per second away from the UI thread.
+// Runs the match and its CPU players at 60 frames per second away from the UI thread.
+import { createCpu, type CpuPlayer } from "../../core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, FRAMES_PER_SECOND, type Match } from "../../core/match";
 import type { SimCommand, SimCrash, SimMessage } from "./simProtocol";
@@ -8,6 +9,8 @@ const FRAME_MS = 1000 / FRAMES_PER_SECOND;
 const MAX_CATCH_UP_FRAMES = 6;
 
 let match: Match | null = null;
+/** One per seat. People's seats have none. */
+let cpus: (CpuPlayer | null)[] = [];
 let held: number[] = [];
 /** Buttons pressed since the last frame, so a tap shorter than a frame still counts. */
 let tapped: number[] = [];
@@ -35,7 +38,10 @@ function run(): void {
   let stepped = false;
   try {
     while (nextFrameAt <= now && match.phase === "playing") {
-      const buttons = held.map((mask, seat) => (mask | tapped[seat]!) & ~repressed[seat]!);
+      const current = match;
+      const buttons = held.map(
+        (mask, seat) => cpus[seat]?.buttons(current.view(seat)) ?? (mask | tapped[seat]!) & ~repressed[seat]!,
+      );
       tapped = repressed;
       repressed = held.map(() => 0);
       recorded.push(buttons);
@@ -57,6 +63,10 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
   switch (data.type) {
     case "start":
       match = createMatch(data.setup, data.seed);
+      cpus = data.setup.seats.map(({ board }, seat) => {
+        const level = data.cpus[seat] ?? null;
+        return level === null ? null : createCpu(board, level, data.seed, seat);
+      });
       held = data.setup.seats.map(() => 0);
       tapped = [...held];
       repressed = [...held];
