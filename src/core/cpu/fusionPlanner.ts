@@ -47,7 +47,7 @@ const TILE_VALUE = 10;
 /** A virus is in the way of full lines and never falls. */
 const VIRUS_VALUE = 50;
 /** Every two neighbors of a color, by how long their row or column of that color is so far. */
-const RUN_VALUE = [0, 7, 14, 21] as const;
+const RUN_VALUE = [0, 10, 24, 40] as const;
 const LONGEST_RUN = RUN_VALUE.length - 1;
 /** Swap only with this much of the meter left, in percent, so that the cursor gets there. */
 const SWAP_METER_PERCENT = 30;
@@ -180,7 +180,7 @@ function rate(cells: Uint8Array): number {
       if (IS_SOLID[tile]) {
         if (solid === 0) solid = y + 1;
         if (!IS_TETRA[tile]) score -= 12 + covering * 4;
-      } else if (solid > 0) score -= 30;
+      } else if (solid > 0) score -= 60;
       const color = COLOR[tile]!;
       if (color < 0 || color !== COLOR[cells[at - FUSION_WIDTH] ?? 0]) covering++;
       run = color >= 0 && COLOR[cells[at + FUSION_WIDTH] ?? 0] === color ? Math.min(run + 1, LONGEST_RUN) : 0;
@@ -188,7 +188,7 @@ function rate(cells: Uint8Array): number {
       score += RUN_VALUE[run]! + RUN_VALUE[across[y]!]!;
     }
     score -= solid * 4;
-    if (x > 0) score -= Math.abs(solid - solidBefore) * 5;
+    if (x > 0) score -= Math.abs(solid - solidBefore) * 14;
     solidBefore = solid;
   }
   return score;
