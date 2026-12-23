@@ -25,6 +25,8 @@ await Promise.all([
     platform: "node",
     format: "esm",
     external: ["electron"],
+    // ws is CommonJS and calls require for Node's own modules.
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
   }),
   build({
     ...shared,
@@ -37,7 +39,7 @@ await Promise.all([
   }),
   build({
     ...shared,
-    entryPoints: { app: `${app}/app.ts`, simWorker: `${app}/sim/simWorker.ts`, styles: `${app}/ui/styles.css` },
+    entryPoints: { app: `${app}/app.ts`, simWorker: `${app}/sim/simWorker.ts`, roomWorker: `${app}/sim/roomWorker.ts`, styles: `${app}/ui/styles.css` },
     outdir: `${dist}/renderer`,
     platform: "browser",
     format: "esm",

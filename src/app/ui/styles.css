@@ -200,6 +200,19 @@ dd {
   border-radius: 0.6rem;
 }
 
+/* What the host reads out to a friend. */
+.invitation {
+  padding: 0.35rem 0.9rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  text-align: center;
+  white-space: pre-line;
+  user-select: text;
+  background: #171432;
+  border-radius: 0.6rem;
+}
+
+.invitation:empty,
 .warning:empty {
   display: none;
 }

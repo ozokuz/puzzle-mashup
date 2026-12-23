@@ -7,6 +7,10 @@ export interface TextEntry {
   title: string;
   initial: string;
   maxLength: number;
+  /** The rows of keys on the screen. Left out, they suit a name. */
+  characters?: readonly string[];
+  /** Capitals only, and no space. */
+  capitals?: boolean;
   /** Called with trimmed text, never empty, just before the screen closes. */
   onDone(text: string): void;
 }
@@ -21,14 +25,14 @@ interface Key {
 }
 
 /** Text from a keyboard, typed directly, or from any other device through keys on the screen. */
-export function textEntryScreen(app: App, { title, initial, maxLength, onDone }: TextEntry): Screen {
+export function textEntryScreen(app: App, { title, initial, maxLength, onDone, characters = CHARACTERS, capitals = false }: TextEntry): Screen {
   let text = initial;
   let upper = true;
   const shown = el("p", { class: "entry" });
   const close = () => app.screens.pop();
 
   const type = (added: string) => {
-    if ([...text].length < maxLength) text += added;
+    if ([...text].length < maxLength) text += capitals ? added.toUpperCase().trim() : added;
     draw();
   };
   const erase = () => {
@@ -44,10 +48,12 @@ export function textEntryScreen(app: App, { title, initial, maxLength, onDone }:
   };
   const cased = (letter: string) => (upper ? letter : letter.toLowerCase());
   const keys: Key[][] = [
-    ...CHARACTERS.map((row) => [...row].map((letter): Key => ({ label: letter, letter: true, run: () => type(cased(letter)) }))),
+    ...characters.map((row) => [...row].map((letter): Key => ({ label: letter, letter: true, run: () => type(cased(letter)) }))),
     [
-      { label: "a / A", run: () => { upper = !upper; draw(); } },
-      { label: "Space", run: () => type(" ") },
+      ...(capitals ? [] : [
+        { label: "a / A", run: () => { upper = !upper; draw(); } },
+        { label: "Space", run: () => type(" ") },
+      ]),
       { label: "Erase", run: erase },
       { label: "Cancel", run: close },
       { label: "Done", run: done },

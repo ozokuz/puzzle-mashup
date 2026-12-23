@@ -7,7 +7,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | Command | Does |
 | --- | --- |
 | `pnpm start` | Builds and opens the game |
-| `pnpm typecheck` | Checks the core alone (no DOM or Node types), then everything |
+| `pnpm typecheck` | Checks the core and `src/net/*.ts` alone (no DOM or Node types), then everything |
 | `pnpm test` | Headless tests, as in CI |
 | `pnpm test:app` | Builds and drives the real app. Needs a display. Screenshots go to `test-results/screenshots/` |
 | `pnpm playtest step-1` | Plays a step's automated playtest on worker threads. Without a name it lists plans and options |
@@ -20,7 +20,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 - **`src/core/`**: the simulation. It imports nothing from the other parts and uses no DOM, Node, clock or `Math.random`.
 - **`src/app/`**: Electron, screens, input, drawing and the simulation worker.
 - **`tools/`**: the playtest and the benchmark. They may import from `src/`, never the other way round. `scripts/tool.ts` bundles and runs `tools/<name>/cli.ts`.
-- **`src/net/`**: doesn't exist yet. Networking goes here and may import `core`, not `app`.
+- **`src/net/`**: online rooms and rounds. It may import `core`, not `app`. Only `net/node/` uses Node. See [Online play](#online-play).
 
 ## Core
 
@@ -72,11 +72,31 @@ Rules to keep:
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
 - **To add a game,** write a planner and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/core/cpu.test.ts` and its name to the `step-3` plan.
 
+## Online play
+
+| File in `src/net/` | Holds |
+| --- | --- |
+| `onlineRound.ts` | `OnlineRound`, one computer's copy of a round. Used by both sides, with `isHost` for the one that judges |
+| `hostRoom.ts`, `guestRoom.ts` | The two sides of a room: joining, lobby, pausing, rounds and results. Both are an `OnlineRoom` (`room.ts`) with a `RoomState`, `act(action)` and `tick(buttons)` |
+| `protocol.ts` | Every message with its fields and limits, `PROTOCOL_VERSION`, and `readGuestMessage` / `readHostMessage`, which return null for anything malformed |
+| `link.ts`, `simulatedLink.ts` | `Link`, a connection. The simulated one has delay and jitter in ticks, and repeats exactly |
+| `address.ts`, `node/sockets.ts` | Typed addresses; the WebSocket server and client as `Link`s |
+
+- **How a round works.** Each computer steps its own seat every tick and sends the buttons. It reproduces the other seat from the buttons that arrive, so that board runs some frames behind. The host judges frame N with `judgeFrame` once both seats have played N. That is why attacks and top-outs of the same frame still meet, however far apart the computers are.
+- **Garbage.** The host sends deliveries in its order, stamped no earlier than the receiver's next frame as far as it knows. The receiver may have played on by then. So the receiver's computer lets garbage in at its next frame and says so in `inputs.garbage`. The other computer lets it in on the same frame.
+- **Messages arrive in order, and a seat's copy never has to wait:** the garbage that inputs mention was sent before them. Inputs that skip a frame, or take garbage nobody sent, are refused.
+- **End of a round.** The host's `roundOver` stops both. A board that had played past the deciding frame stays as it is. Inputs still on their way are played, so both computers end with the same two boards.
+- **Pausing** stops each seat at the frame it has reached, and both computers learn both frames from the inputs. A guest's own board stops at once and goes on when the host says so.
+- **Keeping level.** `lead` in `inputs` tells how far each is really ahead. That computer then skips a frame now and again. With 5 seconds of nothing from the other side, play waits (`isWaiting`).
+- **Checksums** go out every 60 frames with the sender's own board. A mismatch lands in `OnlineRound.desyncs`. Nothing repairs it yet: ticket 14.
+- **Raise `PROTOCOL_VERSION`** when a message changes, and also when any game's rules do.
+- **In the app,** sockets are in the main process (`main/roomBridge.ts`) and the room is in `sim/roomWorker.ts`. Each connection is a `MessagePort` between them, so the UI thread never carries play. `room/onlineRoom.ts` turns `RoomState` into screens.
+
 ## App
 
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
-- **Simulation:** `sim/simWorker.ts` steps the match at 60 frames per second and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed and buttons.
+- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `HeldButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed and buttons.
 - **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.drawBoard(view, x, y, cell)` draws any board at any size, using flat colors when cells are tiny. Menus are HTML above the canvas.
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
 - **Sounds:** `sound/matchSounds.ts` maps match events to sound names; `SoundPlayer` plays them.
@@ -84,11 +104,11 @@ Rules to keep:
 - **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. `SeatControls` in `input/seatControls.ts` is one seat's bindings and devices. `app.localControls(seat, gameMode)` and `app.soloControls(gameMode)` make them from the current profiles, and `sharedInputs` finds overlaps. Each controller is its own device.
 - **Profiles:** `shared/profiles.ts` holds `Profile` and the functions that change one. A profile stores only rebound actions, so `bindingsOf(profile, set)` follows the defaults for the rest, and a new game needs nothing there. A binding set is a game mode or `fusion`; the screens list every set that has defaults. `shared/localPlayers.ts` says which device and profile each local player uses. Change them through `app.saveProfiles`, `updateProfile` and `setLocalPlayer`.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
-- **Rooms:** `room/localRoom.ts` holds the `Lobby`, saves its setup, and takes players from the lobby through rounds to results. The lobby and results screens only draw the room and call it.
+- **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. When another computer changes the lobby, screens get `onRoomChanged`.
 - **CPU seats:** `LobbySetup.cpus` holds a level or null per seat, set with `setCpu`. They are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
-- **Rounds:** `playScreen` plays any `RoundPlan`: setup, seed, CPU levels and controls per seat, who may pause, captions, and what happens after. Playing alone is in `soloResultsScreen.ts`.
+- **Rounds:** `playScreen` plays any `RoundPlan`: who plays and may pause here, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
-- **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen.
+- **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen. `characters` replaces the rows of keys.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
 - **Waiting garbage:** `BoardView.incoming` holds it in the receiver's shapes, from the board module's `garbageShape`. The renderer draws it left of the board.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
@@ -133,5 +153,6 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
+- `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests. `tests/support/twoApps.ts` launches two real apps.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.
 - `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.

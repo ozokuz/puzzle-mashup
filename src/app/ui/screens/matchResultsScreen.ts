@@ -1,17 +1,22 @@
 import type { MatchSeries } from "../../../core/room/series";
 import type { App } from "../../app";
-import type { LocalRoom } from "../../room/localRoom";
+import type { Room } from "../../room/room";
 import { el } from "../dom";
 import { delayedNav, Menu } from "../menu";
 import { scoreTable, winnersText } from "../score";
 import type { Screen } from "../screen";
 
-export function matchResultsScreen(app: App, room: LocalRoom, series: MatchSeries): Screen {
+export function matchResultsScreen(app: App, room: Room, series: MatchSeries): Screen {
   const menu = new Menu(app.sounds, [
-    { label: "Rematch", run: () => room.startMatch() },
-    { label: "Match setup", run: () => room.openLobby() },
+    // The host decides for everyone.
+    ...(room.isHost
+      ? [
+          { label: "Rematch", run: () => room.startMatch() },
+          { label: "Match setup", run: () => room.openLobby() },
+        ]
+      : []),
     { label: "Options", run: () => app.openOptions() },
-    { label: "Title screen", run: () => app.showTitle() },
+    { label: room.leaveLabel, run: () => app.showTitle() },
   ]);
   return {
     element: el(
@@ -23,6 +28,7 @@ export function matchResultsScreen(app: App, room: LocalRoom, series: MatchSerie
         el("h2", {}, winnersText(room.lobby, series.winners, "match")),
         scoreTable(room.lobby, series),
         menu.element,
+        ...(room.isHost ? [] : [el("p", { class: "hint" }, "Waiting for the host to choose a rematch or a new setup")]),
       ),
     ),
     onNav: delayedNav(menu),

@@ -1,6 +1,6 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchSetup } from "../../core/match";
-import type { SimCommand, SimFrame, SimMessage } from "./simProtocol";
+import type { RoundPlay, SimCommand, SimFrame, SimMessage } from "./simProtocol";
 
 /** The UI's handle on the simulation worker. */
 export class SimClient {
@@ -15,26 +15,29 @@ export class SimClient {
     this.worker.onerror = (event) => console.error(`Simulation worker failed: ${event.message}`);
   }
 
-  start(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[], listener: (frame: SimFrame) => void): void {
-    this.listener = listener;
-    this.send({ type: "start", setup, seed, cpus });
-  }
-
-  setButtons(seat: number, held: number): void {
-    this.send({ type: "buttons", seat, held });
-  }
-
-  pause(): void {
-    this.send({ type: "pause" });
-  }
-
-  resume(): void {
-    this.send({ type: "resume" });
-  }
-
-  stop(): void {
-    this.listener = null;
-    this.send({ type: "stop" });
+  /** A round with everyone at this computer. `cpus` has a CPU's level or null per seat. */
+  round(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[]): RoundPlay {
+    let onPaused = (_by: number | null) => {};
+    return {
+      start: (onFrame, paused) => {
+        this.listener = onFrame;
+        onPaused = paused;
+        this.send({ type: "start", setup, seed, cpus });
+      },
+      setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
+      pause: (by) => {
+        this.send({ type: "pause" });
+        onPaused(by);
+      },
+      resume: () => {
+        onPaused(null);
+        this.send({ type: "resume" });
+      },
+      stop: () => {
+        this.listener = null;
+        this.send({ type: "stop" });
+      },
+    };
   }
 
   private send(command: SimCommand): void {

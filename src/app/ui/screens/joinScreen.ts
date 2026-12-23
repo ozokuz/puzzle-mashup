@@ -1,0 +1,90 @@
+import type { App } from "../../app";
+import { CODE_LENGTH } from "../../room/onlineRoom";
+import { el } from "../dom";
+import { Menu } from "../menu";
+import type { Screen } from "../screen";
+import { textEntryScreen } from "./textEntryScreen";
+
+const ADDRESS_KEYS = ["1234567890", "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ.:-_"];
+const CODE_KEYS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"];
+const MAX_ADDRESS_LENGTH = 60;
+
+export interface JoinScreen extends Screen {
+  /** Why it didn't work. The player can change something and try again. */
+  fail(message: string): void;
+}
+
+/** Asks for the address and room code that the host sees in their lobby. */
+export function joinScreen(app: App): JoinScreen {
+  let address = "";
+  let code = "";
+  let connecting = false;
+  const warning = el("p", { class: "warning", role: "status" });
+
+  const change = (run: () => void) => () => {
+    warning.textContent = "";
+    run();
+  };
+  const menu = new Menu(
+    app.sounds,
+    [
+      {
+        label: "Address",
+        detail: () => address || "Not set",
+        dimmed: () => connecting,
+        run: change(() =>
+          app.screens.push(
+            textEntryScreen(app, {
+              title: "The host's address", initial: address, maxLength: MAX_ADDRESS_LENGTH, characters: ADDRESS_KEYS,
+              onDone: (text) => (address = text),
+            }),
+          ),
+        ),
+      },
+      {
+        label: "Room code",
+        detail: () => code || "Not set",
+        dimmed: () => connecting,
+        run: change(() =>
+          app.screens.push(
+            textEntryScreen(app, {
+              title: "Room code", initial: code, maxLength: CODE_LENGTH, characters: CODE_KEYS, capitals: true, onDone: (text) => (code = text),
+            }),
+          ),
+        ),
+      },
+      {
+        label: "Join",
+        detail: () => (connecting ? "Connecting…" : address && code ? "" : "Needs an address and a code"),
+        dimmed: () => connecting || !address || !code,
+        run: change(() => {
+          connecting = true;
+          void app.join(address, code);
+        }),
+      },
+      { label: "Back", run: () => app.showTitle() },
+    ],
+    () => app.showTitle(),
+  );
+  return {
+    element: el(
+      "section",
+      { class: "screen compact", "data-screen": "join" },
+      el(
+        "div",
+        { class: "card" },
+        el("h2", {}, "Join a friend"),
+        warning,
+        menu.element,
+        el("p", { class: "hint" }, "The host sees both in the lobby, with Player 2 played by an online friend"),
+      ),
+    ),
+    onNav: (command) => menu.onNav(command),
+    onReturn: () => menu.refresh(),
+    fail(message) {
+      connecting = false;
+      warning.textContent = message;
+      menu.refresh();
+    },
+  };
+}

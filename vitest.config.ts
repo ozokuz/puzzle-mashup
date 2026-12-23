@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Headless tests only: no window, no network. App tests have vitest.app.config.ts.
+// Headless tests only: no window, and sockets only within this computer. App tests have vitest.app.config.ts.
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],

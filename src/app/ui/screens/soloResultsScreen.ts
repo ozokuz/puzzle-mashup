@@ -12,9 +12,9 @@ import { playScreen, type RoundSummary } from "./playScreen";
 export function playAlone(app: App, board: BoardSetup): void {
   app.screens.show(
     playScreen(app, {
-      setup: { matchType: "versus", seats: [{ board }] },
-      seed: randomSeed(),
-      cpus: [null],
+      play: app.sim.round({ matchType: "versus", seats: [{ board }] }, randomSeed(), [null]),
+      people: [0],
+      pausers: [0],
       controls: () => [app.soloControls(board.gameMode)],
       mayPause: () => true,
       onOver: (_winners, summary) => app.screens.push(soloResultsScreen(app, board, summary)),

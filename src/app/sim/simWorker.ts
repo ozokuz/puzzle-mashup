@@ -1,25 +1,16 @@
 // Runs the match and its CPU players at 60 frames per second away from the UI thread.
 import { createCpu, type CpuPlayer } from "../../core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../core/events";
-import { createMatch, FRAMES_PER_SECOND, type Match } from "../../core/match";
+import { createMatch, type Match } from "../../core/match";
+import { FrameClock } from "./frameClock";
+import { HeldButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimMessage } from "./simProtocol";
-
-const FRAME_MS = 1000 / FRAMES_PER_SECOND;
-/** After a stall longer than this, play continues from now instead of racing to catch up. */
-const MAX_CATCH_UP_FRAMES = 6;
 
 let match: Match | null = null;
 /** One per seat. People's seats have none. */
 let cpus: (CpuPlayer | null)[] = [];
-let held: number[] = [];
-/** Buttons pressed since the last frame, so a tap shorter than a frame still counts. */
-let tapped: number[] = [];
-/** Let go and pressed again since the last frame. The match sees them up for one frame, so the press counts. */
-let repressed: number[] = [];
+let held: HeldButtons[] = [];
 let recorded: number[][] = [];
-let paused = false;
-let nextFrameAt = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
 
 function send(message: SimMessage): void {
   postMessage(message);
@@ -29,35 +20,26 @@ function sendFrame(current: Match, events: MatchEvent[]): void {
   send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views(), events });
 }
 
-function run(): void {
-  clearTimeout(timer);
-  if (!match || paused) return;
-  const now = performance.now();
-  if (now - nextFrameAt > MAX_CATCH_UP_FRAMES * FRAME_MS) nextFrameAt = now;
+const clock = new FrameClock((due) => {
+  if (!match) return;
+  const current = match;
   const events: MatchEvent[] = [];
-  let stepped = false;
   try {
-    while (nextFrameAt <= now && match.phase === "playing") {
-      const current = match;
-      const buttons = held.map(
-        (mask, seat) => cpus[seat]?.buttons(current.view(seat)) ?? (mask | tapped[seat]!) & ~repressed[seat]!,
-      );
-      tapped = repressed;
-      repressed = held.map(() => 0);
+    for (let i = 0; i < due && current.phase === "playing"; i++) {
+      const buttons = held.map((own, seat) => cpus[seat]?.buttons(current.view(seat)) ?? own.next());
       recorded.push(buttons);
-      events.push(...match.step(buttons));
-      nextFrameAt += FRAME_MS;
-      stepped = true;
+      events.push(...current.step(buttons));
     }
-    if (stepped) sendFrame(match, events);
+    sendFrame(current, events);
   } catch (error) {
-    const recording: SimCrash["recording"] = { setup: match.setup, seed: match.seed, buttons: recorded, garbage: [] };
+    const recording: SimCrash["recording"] = { setup: current.setup, seed: current.seed, buttons: recorded, garbage: [] };
     match = null;
+    clock.stop();
     send({ type: "crash", message: String(error), recording });
     return;
   }
-  if (match.phase === "playing") timer = setTimeout(run, nextFrameAt - performance.now());
-}
+  if (current.phase !== "playing") clock.stop();
+});
 
 onmessage = ({ data }: MessageEvent<SimCommand>) => {
   switch (data.type) {
@@ -67,34 +49,23 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
         const level = data.cpus[seat] ?? null;
         return level === null ? null : createCpu(board, level, data.seed, seat);
       });
-      held = data.setup.seats.map(() => 0);
-      tapped = [...held];
-      repressed = [...held];
+      held = data.setup.seats.map(() => new HeldButtons());
       recorded = [];
-      paused = false;
-      nextFrameAt = performance.now();
       sendFrame(match, []);
-      run();
+      clock.start();
       break;
-    case "buttons": {
-      const pressed = data.held & ~(held[data.seat] ?? 0);
-      tapped[data.seat] = (tapped[data.seat] ?? 0) | pressed;
-      repressed[data.seat] = (repressed[data.seat] ?? 0) | (pressed & (recorded.at(-1)?.[data.seat] ?? 0));
-      held[data.seat] = data.held;
+    case "buttons":
+      held[data.seat]?.set(data.held);
       break;
-    }
     case "pause":
-      paused = true;
-      clearTimeout(timer);
+      clock.stop();
       break;
     case "resume":
-      paused = false;
-      nextFrameAt = performance.now();
-      run();
+      if (match?.phase === "playing") clock.start();
       break;
     case "stop":
       match = null;
-      clearTimeout(timer);
+      clock.stop();
       break;
   }
 };

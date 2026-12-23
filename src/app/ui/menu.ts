@@ -27,6 +27,11 @@ export function choice(label: string, detail: () => string, adjust: (direction: 
   return { label, detail, adjust, run: () => adjust(1) };
 }
 
+/** The same item as something to look at, for people who may not change it. */
+export function readOnly({ adjust: _adjust, run: _run, ...item }: MenuItem): MenuItem {
+  return { ...item, dimmed: () => true };
+}
+
 /** A vertical list with exactly one focused item. Focus is ours, not the browser's, so any device can move it. */
 export class Menu {
   readonly element = el("ul", { class: "menu", role: "menu" });
@@ -91,6 +96,14 @@ export class Menu {
       row.classList.toggle("dimmed", dimmed?.() ?? false);
     });
     this.onRefresh?.();
+    // Somebody on another computer may have changed what the list shows.
+    if (this.rows[this.focused]?.row.hidden) this.focus(this.nextShown(1));
+  }
+
+  /** Focuses an item by its label and the heading it stands under. */
+  focusItem(label: string, group: string): void {
+    const index = this.items.findIndex((item, i) => item.label === label && this.rows[i]!.row.dataset.group === group);
+    if (index >= 0) this.focus(index);
   }
 
   private nextShown(direction: -1 | 1): number {

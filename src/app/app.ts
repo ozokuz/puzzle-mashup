@@ -7,8 +7,10 @@ import type { DeviceHandlers, InputDevice } from "./input/device";
 import { Keyboard } from "./input/keyboard";
 import { controlsFor, type SeatControls } from "./input/seatControls";
 import { BoardRenderer } from "./render/boardRenderer";
+import type { LeaveReason } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
-import "./shared/bridge";
+import { OnlineRoom } from "./room/onlineRoom";
+import { ROOM_LINK } from "./shared/bridge";
 import { readLocalPlayers, type LocalPlayer } from "./shared/localPlayers";
 import { bindingsOf, type Profile } from "./shared/profiles";
 import { MAX_VOLUME, type Settings } from "./shared/settings";
@@ -16,9 +18,19 @@ import { SimClient } from "./sim/simClient";
 import { SoundPlayer } from "./sound/soundPlayer";
 import type { Notice } from "./ui/notices";
 import { ScreenStack } from "./ui/screen";
+import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
+import type { LobbyFocus } from "./ui/screens/lobbyScreen";
 import { optionsScreen } from "./ui/screens/optionsScreen";
 import { playAlone } from "./ui/screens/soloResultsScreen";
 import { titleScreen } from "./ui/screens/titleScreen";
+
+const LEAVE_MESSAGES: Record<LeaveReason, string> = {
+  version: "The host has a different version of the game. You both need the same one.",
+  code: "That room code is wrong. Check it with the host.",
+  full: "The room is full.",
+  hostLeft: "The host closed the room.",
+  hostBroke: "The connection to the host failed.",
+};
 
 /** Wires the parts together. Screens get this and nothing global. */
 export class App {
@@ -29,6 +41,7 @@ export class App {
   /** What the canvas shows, one entry per board. */
   views: readonly BoardView[] = [];
   notices: readonly (Notice | null)[] = [];
+  private onlineRoom: OnlineRoom | null = null;
 
   constructor(
     root: HTMLElement,
@@ -59,12 +72,24 @@ export class App {
       renderer.draw(this.views, this.notices);
       requestAnimationFrame(draw);
     };
+    window.addEventListener("message", ({ data, source, ports }) => {
+      if (data !== ROOM_LINK || source !== window || !ports[0]) return;
+      if (this.onlineRoom) this.onlineRoom.addConnection(ports[0]);
+      else ports[0].postMessage(null);
+    });
     this.showTitle();
     draw();
   }
 
-  showTitle(): void {
-    this.screens.show(titleScreen(this));
+  /** Leaves an online room, if there is one. */
+  showTitle(message = ""): void {
+    this.leaveOnlineRoom();
+    this.screens.show(titleScreen(this, message));
+  }
+
+  private leaveOnlineRoom(): void {
+    this.onlineRoom?.leave();
+    this.onlineRoom = null;
   }
 
   openOptions(): void {
@@ -104,9 +129,41 @@ export class App {
     playAlone(this, board);
   }
 
-  /** Opens a room with a lobby on this computer. */
-  host(): void {
-    new LocalRoom(this).openLobby();
+  /** Opens the lobby with the last setup, for players at this computer. */
+  hostHere(focus?: LobbyFocus): void {
+    this.leaveOnlineRoom();
+    new LocalRoom(this).openLobby(focus);
+  }
+
+  /** Opens the lobby to a friend at another computer. */
+  hostOnline(): void {
+    this.leaveOnlineRoom();
+    this.onlineRoom = new OnlineRoom(this, true, () => {});
+    void this.onlineRoom.host(this.settings.lobbySetup);
+  }
+
+  openJoin(): void {
+    this.screens.show(joinScreen(this));
+  }
+
+  /** Tries to enter a room. The join screen stays until the lobby can be shown, and says what went wrong. */
+  async join(address: string, code: string): Promise<void> {
+    const screen = this.screens.top as JoinScreen;
+    const fail = (message: string) => {
+      this.leaveOnlineRoom();
+      screen.fail(message);
+    };
+    this.leaveOnlineRoom();
+    const room = new OnlineRoom(this, false, (reason, wasIn) => {
+      if (wasIn) this.showTitle(LEAVE_MESSAGES[reason]);
+      else fail(reason === "hostLeft" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
+    });
+    this.onlineRoom = room;
+    room.join(code);
+    const result = await window.desktop.joinRoom(address);
+    if (this.onlineRoom !== room) return;
+    if (result === "badAddress") fail("That isn't an address. It looks like 192.168.1.5 or 192.168.1.5:47600.");
+    if (result === "unreachable") fail("Nobody answers at that address. Check it, and that the host's room is open.");
   }
 
   async toggleFullscreen(): Promise<void> {

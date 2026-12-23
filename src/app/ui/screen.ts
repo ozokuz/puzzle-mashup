@@ -9,6 +9,8 @@ export interface Screen {
   /** What is held on some device changed. */
   onHeldChanged?(): void;
   onSettingsChanged?(): void;
+  /** Someone changed the lobby on another computer. Screens below the top one hear it too. */
+  onRoomChanged?(): void;
   /** Called when the screen appears, after any screen it replaces has closed. Start things here, not while building. */
   onOpen?(): void;
   /** Called when a screen opened over this one has closed. */
@@ -50,6 +52,16 @@ export class ScreenStack {
     this.removeTop();
     this.onSwitch();
     this.top?.onReturn?.();
+  }
+
+  /** Closes everything above a screen that is open. */
+  returnTo(screen: Screen): void {
+    if (!this.stack.includes(screen)) return;
+    while (this.top !== screen) this.pop();
+  }
+
+  roomChanged(): void {
+    for (const screen of this.stack) screen.onRoomChanged?.();
   }
 
   private removeTop(): void {

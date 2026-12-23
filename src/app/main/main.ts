@@ -1,6 +1,7 @@
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, net, protocol } from "electron";
+import { serveRooms } from "./roomBridge";
 import { SettingsStore } from "./settingsStore";
 
 const RENDERER = resolve(import.meta.dirname, "renderer");
@@ -48,6 +49,7 @@ function openWindow(settings: SettingsStore): void {
     return fullscreen;
   });
   ipcMain.handle("app:quit", () => app.quit());
+  serveRooms(ipcMain, window.webContents);
   void window.loadURL(PAGE);
 }
 

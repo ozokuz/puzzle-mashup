@@ -28,3 +28,14 @@ export interface SimCrash {
 }
 
 export type SimMessage = SimFrame | SimCrash;
+
+/** A round as a screen sees it, wherever it is decided. */
+export interface RoundPlay {
+  /** `onPaused` gets the seat that paused, or null when play goes on. */
+  start(onFrame: (frame: SimFrame) => void, onPaused: (by: number | null) => void): void;
+  setButtons(seat: number, held: number): void;
+  /** Takes effect, with a call of `onPaused`, at once or when the host agrees. */
+  pause(by: number): void;
+  resume(): void;
+  stop(): void;
+}

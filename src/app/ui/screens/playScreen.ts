@@ -1,9 +1,7 @@
-import type { CpuLevel } from "../../../core/cpu/levels";
-import type { MatchSetup } from "../../../core/match";
 import type { App } from "../../app";
 import type { Press } from "../../input/device";
 import { escapeMayPause, heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
-import type { SimFrame } from "../../sim/simProtocol";
+import type { RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
 import { Notices } from "../notices";
@@ -24,51 +22,55 @@ export interface RoundSummary {
 }
 
 export interface RoundPlan {
-  setup: MatchSetup;
-  seed: number;
-  /** One per seat: a CPU's level, or null for a person. */
-  cpus: readonly (CpuLevel | null)[];
-  /** One per seat, though a CPU's seat ignores them. Asked again each time, because profiles can change while the round is paused. */
+  play: RoundPlay;
+  /** The seats that people at this computer play. */
+  people: readonly number[];
+  /** The seats whose pause input counts here. It works even if a CPU plays there. */
+  pausers: readonly number[];
+  /** One per seat, though only people's and pausers' matter. Asked again each time, because profiles can change while the round is paused. */
   controls(): readonly SeatControls[];
   /** Shown in a strip above the boards, one per seat. */
   captions?: readonly HTMLElement[];
   mayPause(seat: number): boolean;
+  /** What the pause screen says when this seat pauses. Left out, just that the game is paused. */
+  pausedBy?(seat: number): string;
+  /** The pause screen's way out. */
+  quitLabel?: string;
   /** Called a moment after the round ends. */
   onOver(winners: readonly number[], summary: RoundSummary): void;
 }
 
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
-export function playScreen(app: App, { setup, seed, cpus, controls, captions, mayPause, onOver }: RoundPlan): Screen {
+export function playScreen(app: App, { play, people, pausers, controls, captions, mayPause, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0 };
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
-  const people = cpus.flatMap((level, seat) => (level === null ? [seat] : []));
-  // Whoever watches two CPUs can pause with either player's inputs.
-  const pausers = people.length > 0 ? people : cpus.map((_, seat) => seat);
   const pauseControls = () => {
     const all = controls();
     return pausers.map((seat) => all[seat]!);
   };
-  const pauserMay = (index: number) => people.length === 0 || mayPause(pausers[index]!);
+  const pauserMay = (index: number) => mayPause(pausers[index]!);
 
   const sendButtons = () => {
     const all = controls();
-    for (const seat of people) app.sim.setButtons(seat, heldOn(all[seat]!));
+    for (const seat of people) play.setButtons(seat, heldOn(all[seat]!));
   };
   const isPause = (press: Press) => pauseControls().some((own, i) => pauserMay(i) && isPausePress(own, press));
 
-  const pause = () => {
-    if (over) return;
-    app.sim.pause();
-    app.screens.push(
-      pauseScreen(app, isPause, () => {
-        app.screens.pop();
-        sendButtons();
-        app.sim.resume();
-      }),
-    );
+  let paused = false;
+  /** Also when someone at another computer pauses or resumes. */
+  const onPaused = (by: number | null) => {
+    if (paused === (by !== null)) return;
+    paused = by !== null;
+    if (by === null) {
+      app.screens.returnTo(screen);
+      sendButtons();
+      return;
+    }
+    const resume = pausers.some(mayPause) ? () => play.resume() : null;
+    app.screens.push(pauseScreen(app, { isPause, resume, title: pausedBy?.(by) ?? "Paused", ...(quitLabel ? { quitLabel } : {}) }));
   };
 
   const onFrame = (frame: SimFrame) => {
@@ -91,23 +93,25 @@ export function playScreen(app: App, { setup, seed, cpus, controls, captions, ma
     }
   };
 
-  return {
+  const screen: Screen = {
     element: el(
       "section",
       { class: "screen play", "data-screen": "play" },
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
     ),
-    onOpen: () => app.sim.start(setup, seed, cpus, onFrame),
+    onOpen: () => play.start(onFrame, onPaused),
     onNav: () => {}, // menu commands share buttons with play, such as a controller's B
     onPress: (press) => {
-      if (press.input === "Escape" ? escapeMayPause(pauseControls(), pauserMay) : isPause(press)) pause();
+      if (over) return;
+      if (press.input === "Escape" ? escapeMayPause(pauseControls(), pauserMay) : isPause(press)) play.pause(pausers[0]!);
     },
     onHeldChanged: sendButtons,
     onClose: () => {
       clearTimeout(overTimer);
-      app.sim.stop();
+      play.stop();
       app.views = [];
       app.notices = [];
     },
   };
+  return screen;
 }

@@ -1,20 +1,19 @@
 import { builtBoards } from "../../../core/board";
-import { changeSetup } from "../../../core/room/lobby";
 import {
   DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES, type MatchTuning,
 } from "../../../core/tuning";
 import type { App } from "../../app";
-import type { LocalRoom } from "../../room/localRoom";
-import { choice, cycle, Menu, type MenuItem } from "../menu";
+import type { Room } from "../../room/room";
+import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
 import { GAME_NAMES } from "../names";
 import type { Screen } from "../screen";
 import { limitText, multiplierText, openerText, travelText } from "../tuning";
 import { menuCard } from "./menuCard";
 
 /** The five garbage settings of GDD 3.5. Opens over the lobby. */
-export function tuningScreen(app: App, room: LocalRoom): Screen {
+export function tuningScreen(app: App, room: Room): Screen {
   const tuning = () => room.lobby.setup.tuning;
-  const set = (changed: MatchTuning) => room.update(changeSetup(room.lobby, { tuning: changed }));
+  const set = (changed: MatchTuning) => room.changeSetup({ tuning: changed });
   const close = () => app.screens.pop();
   const games = [...new Set(builtBoards().map((board) => board.gameMode))];
 
@@ -24,7 +23,10 @@ export function tuningScreen(app: App, room: LocalRoom): Screen {
     choices: readonly number[],
     get: () => number,
     change: (value: number) => MatchTuning,
-  ): MenuItem => choice(label, text, (direction) => set(change(cycle(choices, choices.indexOf(get()), direction))));
+  ): MenuItem => {
+    const item = choice(label, text, (direction) => set(change(cycle(choices, choices.indexOf(get()), direction))));
+    return room.isHost ? item : readOnly(item);
+  };
 
   const menu = new Menu(
     app.sounds,
@@ -48,10 +50,11 @@ export function tuningScreen(app: App, room: LocalRoom): Screen {
           () => tuning().landingLimits[game], (units) => setLandingLimit(tuning(), game, units)),
         ...(i === 0 ? { heading: "Most that lands at once" } : {}),
       })),
-      { heading: "Match tuning", label: "Restore defaults", run: () => set(DEFAULT_TUNING) },
+      { heading: "Match tuning", label: "Restore defaults", hidden: () => !room.isHost, run: () => set(DEFAULT_TUNING) },
       { label: "Back", run: close },
     ],
     close,
   );
-  return menuCard("tuning", "Match tuning", menu, "← → change · Everyone sees these in the lobby");
+  const hint = room.isHost ? "← → change · Everyone sees these in the lobby" : "Only the host changes these";
+  return { ...menuCard("tuning", "Match tuning", menu, hint), onRoomChanged: () => menu.refresh() };
 }

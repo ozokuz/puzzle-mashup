@@ -199,3 +199,35 @@ These replace ticket 8's temporary input choices.
 | Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
 | Names | "CPU 2 (level 3)", numbered by seat | `lobby.ts` |
 | What "clearly stronger" means in the playtest | The 95% interval of the higher level's win rate lies above 50%. Draws are left out. | `tools/playtest/report.ts` |
+
+## Ticket 13: Online play
+
+### Rounds
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Who stamps garbage for a receiver who has already played on** | The host decides the order and the earliest frame. The receiver's computer lets it in at its next unplayed frame and reports that frame with its inputs. The host can't know the exact frame without making the receiver wait. | `net/onlineRound.ts`, `play` |
+| Attacks and top-outs on the same frame | Compared by round frame, not by when they arrive. A top-out one frame later wins, even if the host hears of it first. | `onlineRound.ts`, `judge` |
+| Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
+| Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
+| A computer that gets ahead of the other | Skips every 15th frame until level, or every 3rd when 30 or more ahead. This keeps garbage from arriving ever later after a stall. | `onlineRound.ts`, `holdsBack` |
+| Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
+
+### Rooms
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How a room is opened to others | "Host" opens the lobby. Setting player 2 to "Online friend" starts listening and shows the address and code. Players who only play here never open a port. | `ui/screens/lobbyScreen.ts` |
+| Whether the room is online again next time | No. The setup is remembered, but the host opens the room anew. | `room/localRoom.ts` |
+| Port | 47600, or any free one if it is taken. The address shows a port only when it isn't 47600. | `net/address.ts` |
+| Address shown | Every IPv4 address of the computer, since only the players know which network or VPN they share | `net/node/sockets.ts` |
+| Room code | 4 letters without I and O, new for each room. Capitals don't matter when typing it. | `room/onlineRoom.ts` |
+| Names | "Player 1" and "Player 2", as offline, with "(you)" for the own seat. Profile names aren't sent. | `core/room/lobby.ts` |
+| Device and profile online | The first local player's, whichever seat they have | `room/onlineRoom.ts`, `controls` |
+| Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
+| Removing a guest | Only by closing the room. Kicking comes with step 7. | `lobbyScreen.ts`, `playedBy` |
+| Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
+| Resuming | Anyone who may pause may also resume. It closes any Options screen that is open on the other computer. | `ui/screens/playScreen.ts`, `onPaused` |
+| "Only the host pauses" with a CPU in the host's seat | Online the host can still pause, so the guest can't | `core/room/lobby.ts`, `mayPauseOnline` |
+| A malformed or impossible message | Ends the connection, and the room goes on | `net/hostRoom.ts`, `drop` |
+| WebSocket library | `ws`, since Node has no WebSocket server of its own | `net/node/sockets.ts` |
