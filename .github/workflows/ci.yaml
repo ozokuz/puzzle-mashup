@@ -1,0 +1,58 @@
+name: ci
+
+on: pull_request
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # One job for both paths: GitHub counts a skipped job as passing
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TRUSTED: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    steps:
+      # Trusted: Forgejo runs the tests
+      - name: Wait for Forgejo
+        if: env.TRUSTED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "Waiting for forgejo/test on $SHA"
+          while true; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
+              --jq '.statuses[] | select(.context == "forgejo/test") | .state' || true)
+            case "$state" in
+              success) echo "Forgejo CI passed"; exit 0 ;;
+              failure|error) echo "Forgejo CI failed: $state"; exit 1 ;;
+            esac
+            sleep 15
+          done
+
+      # Untrusted: run the tests here
+      - name: Check out
+        if: env.TRUSTED != 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: env.TRUSTED != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Test
+        if: env.TRUSTED != 'true'
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
