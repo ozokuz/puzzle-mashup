@@ -71,6 +71,11 @@ export function compareMatchups(cases: readonly PlaytestCase[], results: readonl
 
 function judge(games: string[], rulePreset: string, rounds: Played[]): MatchupResult {
   const isMirror = games[0] === games[1];
+  /** Whether the first game's share of the decided rounds is within the range. Not rounded, unlike a `WinRate`. */
+  const sharesWithin = (played: Played[], range: readonly [number, number]) => {
+    const decided = played.filter(({ winner }) => winner !== null);
+    return within((100 * decided.filter(({ winner }) => winner === games[0]).length) / decided.length, range);
+  };
   const measure = (played: Played[]) => {
     const decided = played.filter(({ winner }) => winner !== null);
     return {
@@ -83,13 +88,14 @@ function judge(games: string[], rulePreset: string, rounds: Played[]): MatchupRe
     const { winRate, seconds } = measure(rounds.filter(({ level }) => level === own));
     return { level: own, winRate, seconds };
   });
-  const all = measure(rounds.filter(({ level }) => isJudged(level)));
+  const judged = rounds.filter(({ level }) => isJudged(level));
+  const all = measure(judged);
   return {
     matchup: games.join(" vs "),
     rulePreset,
     ...all,
-    meetsWins: all.winRate && within(all.winRate.percent, TARGETS.share)
-      && levels.every(({ level, winRate }) => !isJudged(level) || within(winRate!.percent, TARGETS.levelShare)),
+    meetsWins: isMirror ? null : sharesWithin(judged, TARGETS.share)
+      && TARGETS.levels.every((own) => sharesWithin(judged.filter(({ level }) => level === own), TARGETS.levelShare)),
     meetsLength: within(all.seconds / 60, TARGETS.minutes),
     levels,
   };

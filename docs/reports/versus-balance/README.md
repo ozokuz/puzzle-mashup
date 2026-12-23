@@ -11,7 +11,7 @@ These are CPU results. CPUs don't play like people, so every value is still a st
 
 ## Results
 
-CPUs of equal level on the same preset, levels 3–5 together, 600 rounds per row. Wins are the first game's share of rounds with one winner, with a 95% interval. The targets are 35–65% together and 20–80% at each level, and a median of 1–5 minutes. The measured share decides, not the interval.
+CPUs of equal level on the same preset, levels 3–5 together, 600 rounds per row. Wins are the first game's share of rounds with one winner, with a 95% interval. The targets are 35–65% together and 20–80% at each level, and a median of 1–5 minutes. The intervals treat all rounds as independent, but levels 3–5 play the same seeds. If results on a seed are alike across levels, the real intervals are wider. The targets are judged by the shares, not the intervals. The measured share decides, not the interval.
 
 ### Classic
 
@@ -339,7 +339,7 @@ Neither range was played before this was committed. There is one attempt with th
 
 ## Checks
 
-All of these ran on `373bb6c`, the last commit that changes code. Later commits change only documents.
+All of these ran on the code of `391dea8` in #56, the last commit that changes the game. After it, only how the `balance` report judges changed: a matchup needs both seat orders at each level, and shares are compared with the targets before they are rounded. Neither changes a verdict here, so the rounds weren't played again. `pnpm typecheck` and `pnpm test` were repeated on the final code: clean, and 1,012 passed.
 
 | Check | Result |
 | --- | --- |
@@ -352,4 +352,4 @@ All of these ran on `373bb6c`, the last commit that changes code. Later commits 
 | Step 5's rounds with random buttons | Passed, 1,600 rounds |
 | `pnpm playtest step-6` | Passed, 2,836 rounds. The report is identical to the one from before this work, so Fusion didn't change. |
 
-The balance plan and the level checks first ran on `d696963`, which was the final attempt. Playing the same seeds again on `373bb6c` gave the same results.
+The balance plan and the level checks first ran on the code of `93bd867`, which was the final attempt. Playing the same seeds again on that of `391dea8` gave the same results.

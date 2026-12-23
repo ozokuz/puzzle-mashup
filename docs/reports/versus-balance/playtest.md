@@ -690,4 +690,4 @@ Play one again with `pnpm playtest --replay <file>`.
 
 | Case | Seed | Outcome | Message | Inputs |
 | --- | --- | --- | --- | --- |
-| tetra classic vs capsule classic, CPU level 5 | 700057 | overLimit | Still going after 108000 frames | `test-results/final/problems/tetra-classic-vs-capsule-classic-CPU-level-5-seed-700057.json` |
+| tetra classic vs capsule classic, CPU level 5 | 700057 | overLimit | Still going after 108000 frames | `test-results/playtest/balance/problems/tetra-classic-vs-capsule-classic-CPU-level-5-seed-700057.json` |

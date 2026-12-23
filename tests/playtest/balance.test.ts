@@ -33,10 +33,10 @@ const round = (seconds: number, winner: number): ReportedRound => ({
 /** Every round of these cases, won by the first seat. */
 const played = (cases: readonly PlaytestCase[]) => cases.map(({ rounds }) => Array.from({ length: rounds }, () => round(100, 0)));
 
-/** One matchup of the balance plan with made-up rounds: per level the share that Tetra wins, and every round's length. */
-function judgeBalance(tetraWins: Record<number, number>, seconds: (level: number) => number, games = "tetra modern vs blob modern") {
+/** One matchup of the balance plan with made-up rounds: per level the share that Tetra wins, and every round's length. `perCase` replaces the plan's rounds. */
+function judgeBalance(tetraWins: Record<number, number>, seconds: (level: number) => number, games = "tetra modern vs blob modern", perCase?: number) {
   const [a, b] = games.split(" vs ") as [string, string];
-  const cases = PLANS.balance!().filter(({ name }) => name.startsWith(`${a} vs ${b},`) || name.startsWith(`${b} vs ${a},`));
+  const cases = chooseCases(PLANS.balance!(), { rounds: perCase?.toString() }).filter(({ name }) => name.startsWith(`${a} vs ${b},`) || name.startsWith(`${b} vs ${a},`));
   const rounds = cases.map((c) => {
     const level = Number(c.name.at(-1));
     const tetraSeat = c.match.seats.findIndex(({ board }) => board.gameMode === "tetra");
@@ -64,6 +64,24 @@ test("a matchup is judged over both seat orders and levels 3 to 5, by wins and b
   expect(judgeBalance(fair, (level) => (level < 3 ? 900 : 100))[0]).toMatchObject({ seconds: 100, meetsLength: true });
   // A game against itself has only a length to meet.
   expect(judgeBalance({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, () => 60, "tetra classic vs tetra classic")[0]).toMatchObject({ winRate: null, meetsWins: null, meetsLength: true });
+});
+
+test("win shares are compared with the targets before they are rounded", () => {
+  const judged = (wins: [number, number, number], perCase: number) => {
+    // Half a win less, so that rounding errors can't add a round.
+    const [low, middle, high] = wins.map((own) => (own - 0.5) / perCase) as [number, number, number];
+    return judgeBalance({ 1: 1, 2: 1, 3: low, 4: middle, 5: high }, () => 60, undefined, perCase)[0];
+  };
+  // 422 of 1206 is 34.99%.
+  expect(judged([70, 70, 71], 201)).toMatchObject({ winRate: { percent: 35 }, meetsWins: false });
+  // 400 of 2002 at level 3 is 19.98%.
+  const level = judged([200, 500, 500], 1001);
+  expect(level!.levels[2]!.winRate!.percent).toBe(20);
+  expect(level).toMatchObject({ meetsWins: false });
+  // The limits themselves are allowed.
+  expect(judged([35, 35, 35], 100)).toMatchObject({ meetsWins: true });
+  expect(judged([65, 65, 65], 100)).toMatchObject({ meetsWins: true });
+  expect(judged([20, 50, 80], 100)).toMatchObject({ meetsWins: true });
 });
 
 test("only the balance plan is judged by the targets: other plans have too few rounds, or other pairings", () => {
