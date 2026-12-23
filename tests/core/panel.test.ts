@@ -1,6 +1,7 @@
 // GDD 2.4. Timings the GDD doesn't give are in the decision log.
 import { describe, expect, test } from "vitest";
 import { builtBoards } from "../../src/core/board";
+import { PANEL_OPENER_SWAPS } from "../../src/core/tuning";
 import { Button } from "../support/drive";
 import { PanelDriver, panelSetup, printPanels } from "../support/panel";
 import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, VersusDriver } from "../support/versus";
@@ -339,6 +340,31 @@ describe("garbage between Panel and other games (GDD 3)", () => {
     d.give(0, 12);
     expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 5 }]);
     expect(d.waiting).toEqual([7, 0]);
+  });
+});
+
+describe("opener protection counts swaps", () => {
+  /** Swaps this often, then clears six panels (5 units) against 20 waiting. */
+  function cancelledAfter(swaps: number, tuning = {}): number {
+    const d = new VersusDriver(panelSetup(["RRGRGG", "GBYBYG"]), EMPTY_TETRA, tuning);
+    // The cursor goes to the bottom row, where these swaps change nothing for the row above.
+    for (let i = 0; i < 4; i++) d.frames(1, Button.SoftDrop).frames(1);
+    for (let i = 0; i < swaps - 1; i++) d.frames(1, Button.Swap).frames(5);
+    if ((swaps - 1) % 2 === 1) throw new Error("Use an odd number of swaps");
+    d.frames(1, Button.Up).frames(1);
+    d.give(0, 20).frames(1, Button.Swap).frames(6);
+    return d.of("garbageCancelled", 0).reduce((sum, e) => sum + e.units, 0);
+  }
+
+  test("a smaller attack cancels twice as much up to the measured number of swaps", () => {
+    expect(PANEL_OPENER_SWAPS).toBeGreaterThanOrEqual(15);
+    const last = PANEL_OPENER_SWAPS - (1 - (PANEL_OPENER_SWAPS % 2));
+    const once = cancelledAfter(last + 2);
+    expect(once).toBeGreaterThan(0);
+    expect(cancelledAfter(last)).toBe(2 * once);
+    expect(cancelledAfter(1, { openerPlacements: 0 })).toBe(once);
+    // The host's setting works for Panel too: twice the placements, twice the swaps.
+    expect(cancelledAfter(last + 2, { openerPlacements: 28 })).toBe(2 * once);
   });
 });
 

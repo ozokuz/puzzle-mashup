@@ -5,12 +5,14 @@ import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
 import { blobPlanner } from "./blobPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
 import type { CpuPlanner } from "./planner";
+import { panelPlanner } from "./panelPlanner";
 import { tetraPlanner } from "./tetraPlanner";
 
 /** Add a game's planner here. */
 const PLANNERS: Partial<Record<GameMode, CpuPlanner<unknown>>> = {
   tetra: tetraPlanner as CpuPlanner<unknown>,
   blob: blobPlanner as CpuPlanner<unknown>,
+  panel: panelPlanner as CpuPlanner<unknown>,
 };
 
 /** A mistake takes one of this many options after the best one. */

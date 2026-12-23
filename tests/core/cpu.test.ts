@@ -20,6 +20,7 @@ const duel = (board: BoardSetup, ...players: PlayerSpec[]): PlaytestCase => ({
 const USED: Partial<Record<GameMode, number>> = {
   tetra: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Hold,
   blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
+  panel: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.Swap | Button.Raise,
 };
 
 test("there are five levels, and the middle one is the default", () => {
@@ -73,25 +74,34 @@ describe.each(builtBoards())("a CPU at $gameMode $rulePreset", (board) => {
   });
 
   test.each([3, 5] as const)("isn't affected by what level %i can't see", (level) => {
-    const original = createMatch(versus(board), 11);
-    const cpu = createCpu(board, level, 11, 0);
+    const placed = [11, 12, 13].map((seed) => placedAlike(level, seed));
+    expect(Math.max(...placed)).toBeGreaterThan(0);
+  });
+
+  /** Plays on from one board with two different futures until they show. Returns what was placed until then. */
+  function placedAlike(level: CpuLevel, seed: number): number {
+    const original = createMatch(versus(board), seed);
+    const cpu = createCpu(board, level, seed, 0);
     // Until a new piece has just come into play, so that a whole decision lies ahead.
     playOn(original, [cpu], 400);
-    const next = () => JSON.stringify(original.view(0).next);
+    // In Panel, rows that rise are what comes next.
+    const next = () => JSON.stringify([original.view(0).next, original.view(0).rising?.row]);
     for (const before = next(); next() === before; ) playOn(original, [cpu], 1);
 
     // The same board, but every piece not shown yet and all later random choices are different.
     const saved = original.save();
     const seat = saved.state.round.seats[0]!;
-    const hidden = seat.board as { next: unknown[]; pieceStream: number[] };
-    hidden.next = hidden.next.slice(0, original.view(0).next.length);
+    const hidden = seat.board as { next: unknown[]; pieceStream: number[]; colorStream?: number[] };
+    // Panel's next row may be showing already.
+    if (board.gameMode !== "panel") hidden.next = hidden.next.slice(0, original.view(0).next.length);
     hidden.pieceStream = [5, 6, 7, 8];
+    if (hidden.colorStream) hidden.colorStream = [13, 14, 15, 16];
     seat.garbageStream = [9, 10, 11, 12];
     const other = restoreMatch(saved);
 
     // Two CPUs with the same past: one goes on with the original, one with the changed match.
-    const twin = createCpu(board, level, 11, 0);
-    playOn(createMatch(versus(board), 11), [twin], original.roundFrame);
+    const twin = createCpu(board, level, seed, 0);
+    playOn(createMatch(versus(board), seed), [twin], original.roundFrame);
     let placed = 0;
     let same = 0;
     for (; same < 3000; same++) {
@@ -99,12 +109,12 @@ describe.each(builtBoards())("a CPU at $gameMode $rulePreset", (board) => {
       if (JSON.stringify(seen) !== JSON.stringify(seenOther)) break;
       const buttons = cpu.buttons(seen);
       expect(twin.buttons(seenOther), `frame ${same}`).toBe(buttons);
-      placed += original.step([buttons]).filter((event) => event.type === "pieceLocked").length;
+      placed += original.step([buttons]).filter(({ type }) => type === "pieceLocked" || type === "panelsSwapped").length;
       other.step([buttons]);
     }
-    expect(placed).toBeGreaterThan(0);
     expect(same, "the hidden difference never came into view").toBeLessThan(3000);
-  });
+    return placed;
+  }
 
   // Both are dealt the same pieces. Playing alike to the frame, they would cancel every attack forever.
   test("two CPUs of the highest level don't mirror each other", () => {

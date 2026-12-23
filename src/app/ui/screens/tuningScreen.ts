@@ -35,7 +35,7 @@ export function tuningScreen(app: App, room: Room): Screen {
         (multiplierPercent) => ({ ...tuning(), multiplierPercent })),
       number("Travel time", () => travelText(tuning()), TUNING_CHOICES.travelFrames, () => tuning().travelFrames,
         (travelFrames) => ({ ...tuning(), travelFrames })),
-      number("Opener protection", () => openerText(tuning()), TUNING_CHOICES.openerPlacements, () => tuning().openerPlacements,
+      number("Opener protection", () => openerText(tuning(), games), TUNING_CHOICES.openerPlacements, () => tuning().openerPlacements,
         (openerPlacements) => ({ ...tuning(), openerPlacements })),
       ...games.flatMap((sender) =>
         games.map((receiver, i): MenuItem => ({

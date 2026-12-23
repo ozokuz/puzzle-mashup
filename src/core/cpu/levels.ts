@@ -18,12 +18,16 @@ export interface CpuSkill {
   breadth: number;
   /** Chance per decision of taking one of the next best options instead of the best. */
   mistakePercent: number;
+  /** Panel only: the most swaps it plans at once. With 1, it doesn't aim at garbage either. */
+  reach: number;
+  /** Panel only: whether it swaps panels under falling ones, to lengthen a chain that is still clearing. */
+  extendsChains: boolean;
 }
 
 export const CPU_SKILLS: Record<CpuLevel, CpuSkill> = {
-  1: { thinkFrames: 48, inputFrames: 12, lookAhead: 1, breadth: 1, mistakePercent: 30 },
-  2: { thinkFrames: 34, inputFrames: 9, lookAhead: 1, breadth: 1, mistakePercent: 16 },
-  3: { thinkFrames: 24, inputFrames: 6, lookAhead: 2, breadth: 3, mistakePercent: 8 },
-  4: { thinkFrames: 15, inputFrames: 4, lookAhead: 2, breadth: 5, mistakePercent: 3 },
-  5: { thinkFrames: 8, inputFrames: 2, lookAhead: 3, breadth: 4, mistakePercent: 0 },
+  1: { thinkFrames: 48, inputFrames: 12, lookAhead: 1, breadth: 1, mistakePercent: 30, reach: 1, extendsChains: false },
+  2: { thinkFrames: 34, inputFrames: 9, lookAhead: 1, breadth: 1, mistakePercent: 16, reach: 2, extendsChains: false },
+  3: { thinkFrames: 24, inputFrames: 6, lookAhead: 2, breadth: 3, mistakePercent: 8, reach: 5, extendsChains: false },
+  4: { thinkFrames: 15, inputFrames: 4, lookAhead: 2, breadth: 5, mistakePercent: 3, reach: 6, extendsChains: true },
+  5: { thinkFrames: 8, inputFrames: 2, lookAhead: 3, breadth: 4, mistakePercent: 0, reach: 6, extendsChains: true },
 };
