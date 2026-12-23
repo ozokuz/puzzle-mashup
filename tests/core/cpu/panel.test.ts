@@ -90,3 +90,24 @@ describe.each(["classic", "modern"] as const)("two CPUs of level 5 in %s", (rule
     expect(longest).toBeLessThanOrEqual(120);
   });
 });
+
+// Between deciding on a raise and pressing it, the stack can rise or garbage can arrive. Both happen on these seeds.
+test.each([{ rulePreset: "classic", seed: 6155007 }, { rulePreset: "modern", seed: 6155003 }] as const)("two CPUs of level 3 in $rulePreset never raise into the top row", ({ rulePreset, seed }) => {
+  const board: BoardSetup = { gameMode: "panel", rulePreset };
+  const match = createMatch({ matchType: "versus", seats: [{ board }, { board }] }, seed);
+  const cpus = [0, 1].map((seat) => createCpu(board, 3, seed, seat));
+  let raises = 0;
+  while (match.phase === "playing") {
+    const views = match.views();
+    const buttons = cpus.map((cpu, seat) => cpu.buttons(views[seat]!));
+    buttons.forEach((mask, seat) => {
+      if (!(mask & Button.Raise)) return;
+      raises++;
+      const { cells, waitingGarbage } = views[seat]!;
+      const rows = Math.floor(cells.findLastIndex((tile) => tile !== 0) / 6) + 1;
+      expect(rows + Math.ceil(waitingGarbage / 6), `frame ${match.roundFrame}`).toBeLessThan(11);
+    });
+    match.step(buttons);
+  }
+  expect(raises).toBeGreaterThan(10);
+});

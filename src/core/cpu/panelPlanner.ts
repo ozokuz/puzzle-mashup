@@ -256,6 +256,12 @@ function pressesFor(cursor: Spot, swaps: readonly Spot[]): number[] {
   return presses;
 }
 
+/** How high the stack gets if the player raises it now and all waiting garbage lands. */
+function heightAfterRaise({ cells, waitingGarbage }: BoardView): number {
+  const highest = Math.max(...Array.from({ length: PANEL_WIDTH }, (_, x) => heightOf(cells, x)));
+  return highest + Math.ceil(waitingGarbage / UNITS_PER_ROW) + 1;
+}
+
 function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>): Generator<void, Plan[]> {
   const cells = view.cells.slice();
   const cursor = view.cursor!;
@@ -313,7 +319,7 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
   }
   options.sort((a, b) => b.score - a.score);
   const plans = options.map(({ plan }) => plan);
-  const raised = highest + Math.ceil(view.waitingGarbage / UNITS_PER_ROW) + 1;
+  const raised = heightAfterRaise(view);
   if (looksAhead && !isBusy && view.waitingGarbage === 0 && raised <= EAGER_RAISE_LIMIT && mostPanels <= LOW_STACK + skill.lookAhead - 2) {
     plans.unshift([Button.Raise]);
   }
@@ -339,7 +345,12 @@ const nameOf = (mask: number) => (Object.keys(Button) as ButtonName[]).find((nam
 export const panelPlanner: CpuPlanner<Plan> = {
   decides: (before) => before === null,
   search,
-  steer: (_view, plan, presses) => (presses < plan.length ? tap(plan[presses]!) : null),
+  steer(view, plan, presses) {
+    if (presses >= plan.length) return null;
+    // The stack may have risen, or garbage arrived, since the CPU decided.
+    if (plan[presses] === Button.Raise && heightAfterRaise(view) > RAISE_LIMIT) return null;
+    return tap(plan[presses]!);
+  },
   // No button at all is waiting.
   describe: (plan) => ({ kind: "press", buttons: plan.filter((mask) => mask !== 0).map(nameOf) }),
 };
