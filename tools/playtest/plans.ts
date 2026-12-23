@@ -1,5 +1,6 @@
 import { builtBoards, type BoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import type { LinkQuality } from "../../src/net/simulatedLink";
 import type { PlaytestCase, Pressure } from "./playRound";
 import type { PlayerSpec } from "./players";
 
@@ -55,6 +56,13 @@ function levels(board: BoardSetup, rounds: number): PlaytestCase[] {
 /** Every pairing of these boards once, a board against itself included. */
 const pairings = (all: BoardSetup[]) => all.flatMap((a, i) => all.slice(i).map((b) => [a, b] as const));
 
+/** One way, in frames of 17 ms. "Poor" also holds up every hundredth message for half a second. */
+const LINKS: Record<string, LinkQuality> = {
+  good: { delay: 1, jitter: 1 },
+  average: { delay: 3, jitter: 3 },
+  poor: { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } },
+};
+
 /** One plan per build step, by name. A plan is only data: setups, who plays them, and seeds. */
 export const PLANS: Record<string, () => PlaytestCase[]> = {
   "step-1": () =>
@@ -83,4 +91,11 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     ...pairings(boards("tetra", "blob")).flatMap(([a, b]) => CPU_LEVELS.map((level) => evenly(a, b, level, 20))),
     ...boards("tetra", "blob").flatMap((board) => levels(board, 200)),
   ],
+  /** Two computers. Every game and preset hosts against every other, because the host's side works differently. */
+  "step-4": () =>
+    Object.entries(LINKS).flatMap(([quality, link]) =>
+      boards("tetra", "blob").flatMap((a) =>
+        boards("tetra", "blob").map((b) => ({ ...against(a, b, `${quality} link`, { kind: "cpu", level: 3 }, 20), link })),
+      ),
+    ),
 };

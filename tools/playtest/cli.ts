@@ -7,6 +7,7 @@ import { createMatch } from "../../src/core/match";
 import { checkFrame } from "./invariants";
 import { PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
+import { replayOnline, type OnlineRecording } from "./playOnline";
 import { replay, type Recording } from "./recording";
 import { buildReport, compareLevels, summarize, toMarkdown } from "./report";
 
@@ -67,7 +68,15 @@ function wholeNumber(name: string, text: string): number {
 
 /** Runs the same checks, so a broken rule breaks again at the same frame, under a debugger if you like. */
 function replayFile(file: string): number {
-  const recording = JSON.parse(readFileSync(file, "utf8")) as Recording;
+  const recording = JSON.parse(readFileSync(file, "utf8")) as Recording | OnlineRecording;
+  if ("link" in recording) {
+    const rounds = replayOnline(recording, checkFrame);
+    rounds.forEach((round, i) => console.log(
+      `Seed ${recording.seed}, ${i === 0 ? "host" : "guest"}: winners ${round.winners?.join(", ") ?? "none yet"}, frames ${round.framesPlayed(0)} and ${round.framesPlayed(1)}, ` +
+        `checksums ${round.checksum(0)} and ${round.checksum(1)}, fell out of step ${round.desyncs.length} times`,
+    ));
+    return 0;
+  }
   let before = createMatch(recording.setup, recording.seed).views();
   const match = replay(recording, (m, events) => {
     const after = m.views();

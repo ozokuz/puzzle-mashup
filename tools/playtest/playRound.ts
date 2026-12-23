@@ -1,7 +1,9 @@
 import type { MatchEvent } from "../../src/core/events";
 import type { GarbageDelivery } from "../../src/core/garbage";
 import { createMatch, FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
+import type { LinkQuality } from "../../src/net/simulatedLink";
 import { checkFrame, type FrameCheck } from "./invariants";
+import { playOnlineRound } from "./playOnline";
 import { createPlayer, type PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
 import { countEvent, type Counters } from "./stats";
@@ -29,6 +31,8 @@ export interface PlaytestCase {
   /** Rounds use this seed and the ones after it. */
   firstSeed: number;
   pressure?: Pressure;
+  /** Plays online: seat 1 is the host's computer, seat 2 the guest's, over this connection. */
+  link?: LinkQuality;
 }
 
 export type RoundOutcome =
@@ -60,6 +64,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   const { frameLimit = ROUND_LIMIT_FRAMES, check = checkFrame } = options;
   const { match: setup, pressure } = test;
   if (test.players.length !== setup.seats.length) throw new Error(`${test.name}: one player per seat, please`);
+  if (test.link) return playOnlineRound(test, test.link, seed, frameLimit, check);
   const recording: Recording = { setup, seed, buttons: [], garbage: [] };
   const seats: Counters[] = setup.seats.map(() => ({}));
   const checksums: number[] = [];

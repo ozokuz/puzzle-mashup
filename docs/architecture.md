@@ -79,7 +79,7 @@ Rules to keep:
 | `onlineRound.ts` | `OnlineRound`, one computer's copy of a round. Used by both sides, with `isHost` for the one that judges |
 | `hostRoom.ts`, `guestRoom.ts` | The two sides of a room: joining, lobby, pausing, rounds and results. Both are an `OnlineRoom` (`room.ts`) with a `RoomState`, `act(action)` and `tick(buttons)` |
 | `protocol.ts` | Every message with its fields and limits, `PROTOCOL_VERSION`, and `readGuestMessage` / `readHostMessage`, which return null for anything malformed |
-| `link.ts`, `simulatedLink.ts` | `Link`, a connection. The simulated one has delay and jitter in ticks, and repeats exactly |
+| `link.ts`, `simulatedLink.ts` | `Link`, a connection. The simulated one has delay, jitter and hiccups in ticks, can be `cut`, and repeats exactly |
 | `address.ts`, `node/sockets.ts` | Typed addresses; the WebSocket server and client as `Link`s |
 
 - **How a round works.** Each computer steps its own seat every tick and sends the buttons. It reproduces the other seat from the buttons that arrive, so that board runs some frames behind. The host judges frame N with `judgeFrame` once both seats have played N. That is why attacks and top-outs of the same frame still meet, however far apart the computers are.
@@ -87,8 +87,11 @@ Rules to keep:
 - **Messages arrive in order, and a seat's copy never has to wait:** the garbage that inputs mention was sent before them. Inputs that skip a frame, or take garbage nobody sent, are refused.
 - **End of a round.** The host's `roundOver` stops both. A board that had played past the deciding frame stays as it is. Inputs still on their way are played, so both computers end with the same two boards.
 - **Pausing** stops each seat at the frame it has reached, and both computers learn both frames from the inputs. A guest's own board stops at once and goes on when the host says so.
-- **Keeping level.** `lead` in `inputs` tells how far each is really ahead. That computer then skips a frame now and again. With 5 seconds of nothing from the other side, play waits (`isWaiting`).
-- **Checksums** go out every 60 frames with the sender's own board. A mismatch lands in `OnlineRound.desyncs`. Nothing repairs it yet: ticket 14.
+- **Keeping level.** `lead` in `inputs` tells how far each is really ahead. That computer then skips a frame now and again. With 5 seconds of nothing from the other side, play waits (`isWaiting`, `SimFrame.waiting`).
+- **Checksums** go out every 60 frames with the sender's own board. A mismatch is listed in `OnlineRound.desyncs`.
+- **Repair.** The host settles every mismatch. It plays the board again from the inputs and garbage it recorded, corrects its own copy if that was the wrong one, and sends the whole board in `state`. The guest puts it in place and replays what it has played since then. A guest that finds a mismatch asks with `outOfStep`. The host never takes a board from a guest.
+- **What the host refuses:** see `readGuestMessage` for shape and size, and `OnlineRound.receive` for seat, frame order and garbage. `lead` also says which of the host's messages had arrived, so a guest can hold back garbage for 5 seconds at most.
+- **Lost connections.** `Link.onClose(lost)` tells a broken connection from one that was closed. `node/sockets.ts` pings every second and gives up after 10 unanswered pings. Its `ServerLimits` cover silent callers, repeated tries at the room code and the number of connections.
 - **Raise `PROTOCOL_VERSION`** when a message changes, and also when any game's rules do.
 - **In the app,** sockets are in the main process (`main/roomBridge.ts`) and the room is in `sim/roomWorker.ts`. Each connection is a `MessagePort` between them, so the UI thread never carries play. `room/onlineRoom.ts` turns `RoomState` into screens.
 
@@ -123,6 +126,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
+| `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
 | `pool.ts`, `report.ts` | Worker threads; summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
@@ -153,6 +157,6 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
-- `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests. `tests/support/twoApps.ts` launches two real apps.
+- `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests. `reliability.test.ts` has poor links, damaged boards, bad data and lost connections. `tests/support/twoApps.ts` launches two real apps.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.
 - `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.

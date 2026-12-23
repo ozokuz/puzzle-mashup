@@ -54,3 +54,13 @@ test("growing pressure ends a careful player's round", () => {
   expect(result.outcome).toBe("finished");
   expect(result.seats[0]!["garbage landed"]).toBeGreaterThan(0);
 });
+
+test("an online round over a poor link ends alike on both computers and in its replay", () => {
+  const cpu: PlayerSpec = { kind: "cpu", level: 3 };
+  const online: PlaytestCase = { ...tetra("modern", cpu, cpu), link: { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } } };
+  online.match.seats[1] = { board: { gameMode: "blob", rulePreset: "modern" } };
+  const result = playRound(online, 2);
+  expect(result.problem?.message).toBeUndefined();
+  expect(result.outcome).toBe("finished");
+  expect(playRound(online, 2)).toEqual(result);
+});

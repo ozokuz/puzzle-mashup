@@ -231,3 +231,17 @@ These replace ticket 8's temporary input choices.
 | "Only the host pauses" with a CPU in the host's seat | Online the host can still pause, so the guest can't | `core/room/lobby.ts`, `mayPauseOnline` |
 | A malformed or impossible message | Ends the connection, and the room goes on | `net/hostRoom.ts`, `drop` |
 | WebSocket library | `ws`, since Node has no WebSocket server of its own | `net/node/sockets.ts` |
+
+## Ticket 14: Online play on poor connections
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Which copy counts when a board differs** | The host's, played again from its record of inputs and garbage. So damage on either computer is repaired, and a guest can't send a made-up board. | `net/onlineRound.ts`, `fellOut` |
+| Attacks that a damaged copy has already sent | They stay. Only frames the host hasn't judged yet are judged by the repaired board. | `onlineRound.ts`, `playAgain` |
+| What a player sees of a repair | Only the corrected board. What they played since then is played again on it, so no time is lost. | `onlineRound.ts`, `adopt` |
+| A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveInputs` |
+| **When a silent connection counts as lost** | After 10 seconds without an answer. From 5 seconds on, play waits and says so. GDD 5.4 pauses at once and lets players return, which comes with step 7. | `net/node/sockets.ts`, `MAX_MISSED_PINGS` |
+| Words for leaving and losing the connection | Different ones. Closing the game's window counts as losing it, because no goodbye is sent. | `app/room/onlineRoom.ts`, `app/app.ts` |
+| Someone who connects and says nothing | Cut off after 5 seconds. At most 16 connections are open at once. | `sockets.ts`, `ServerLimits` |
+| Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
+| Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
