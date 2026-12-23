@@ -1,0 +1,404 @@
+# Decision log
+
+Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of them. Each entry says where to change it.
+
+## Ticket 4: Classic Tetra and foundations
+
+### Game
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Delay between a lock, a line clear and the next piece | None. The next piece appears on the frame the last one locks. GDD 2.1 lists no delay, though it gives settling times for other games. | `tetra/tetraBoard.ts`, `lock` |
+| Where pieces appear | In the two hidden rows, centered, rounding left | `tetraBoard.ts`, `spawn` |
+| Showing the hidden rows | Drawn as a dim area above the board, so a new piece and any blocks there are visible | `render/boardRenderer.ts` |
+| Full lines in the hidden rows | They clear like any other | `tetraBoard.ts`, `clearLines` |
+| Soft drop on a grounded Classic piece | Its next step fails and locks the piece, because soft drop is faster gravity | `tetraBoard.ts`, `step` |
+| Left and right held together | The one pressed last wins. Releasing it hands over to the other. | `core/repeat.ts` |
+| Sideways repeat when a new piece appears | A held direction keeps its repeat | `core/repeat.ts` |
+| Order within a frame | Rotate, move sideways, then fall | `tetraBoard.ts`, `step` |
+| Clockwise and counterclockwise pressed on the same frame | They cancel out | `tetraBoard.ts`, `step` |
+| Pieces dealt to players of the same game | The same sequence for everyone. Garbage positions differ per seat. | `core/random.ts`, `seedsForSeat` |
+| Under 6 units waiting for a Tetra board | They wait for a full row, as #3 settles. They join the next attack and use its hole. | `core/garbage.ts`, `takeGarbage` |
+| Garbage that pushes blocks past the hidden rows | The player tops out at once | `tetraBoard.ts`, `landGarbage` |
+
+### Interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen until a lobby exists | `ui/screens/titleScreen.ts` |
+| Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
+| Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
+| Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
+| Results after playing alone | Time, lines and pieces, shown 0.9 seconds after the top-out. Input is ignored for the first 0.4 seconds, so mashed keys don't pick an item. | `ui/screens/resultsScreen.ts` |
+| Keyboard layouts | Bindings name physical key positions, so the letters in GDD 6.1 are where they sit on a US keyboard | `input/bindings.ts` |
+
+### Technology
+
+| Question | Choice |
+| --- | --- |
+| Build tooling | esbuild alone, run by one script. App tests use `playwright-core`'s Electron driver through Vitest. |
+| Electron download | On the first `pnpm build`, not on install, so CI doesn't fetch it |
+| After a stall of more than 6 frames | Play continues from now instead of racing to catch up |
+| Pause, fullscreen and settings storage | Ticket 5 lists these, but GDD 6.1 and 7 are in ticket 4's scope too, so ticket 4 built a minimal version. Ticket 5 added Options. |
+
+## Ticket 5: Modern Tetra and full controls
+
+### Game
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| 180° kicks, which SRS doesn't define | The table most current games use. Its values come from a third-party source. | `tetra/tetraKicks.ts` |
+| Rotating or kicking above the hidden rows | Not possible. The board ends at row 22. | `tetraBoard.ts`, `fits` |
+| What the 30 grounded frames count | Frames on the ground after the one it landed on. A successful move or turn restarts them. A new lowest row gives all 15 resets back. After the 15th, moves still work but restart nothing. | `tetraBoard.ts`, `lockDelayOver` |
+| Turns that kick a grounded piece upward | They use up the lock time too, so a piece can't be kept up forever | `lockDelayOver` |
+| Soft drop on a grounded Modern piece | Doesn't lock it sooner | `tetraBoard.ts`, `step` |
+| Order within a frame | Hold, rotate, move sideways, then hard drop or fall | `step` |
+| Hold | Once per piece. The piece comes back in its spawn orientation. If the new piece has no room, the player tops out. | `tetraBoard.ts`, `hold` |
+| Full T-spin or mini | Three corners, as #3 settles. It is full if both corners beside the point are filled, or a quarter turn used its fifth kick. The space above the board counts as empty. | `tetraBoard.ts`, `spinOf` |
+| A T that fails the three-corner rule but can't move | Not a spin | `spinOf` |
+| **Two readings: do minis and other spins get the back-to-back bonus?** GDD 2.1 gives it to "consecutive quads or spins", then says minis and other spins "keep the streak going". | They count as spins: they lengthen the streak and get its bonus. The other reading is that they only keep it alive. | `tetra/tetraAttack.ts` |
+| Back-to-back size | The 2nd in a row adds 6 units, the 3rd 7, the 4th 8. "One more unit" is a garbage unit, not a row. | `tetraAttack.ts` |
+| Perfect clear | The hidden rows must be empty too. The 6 rows add to everything else, and it doesn't affect back-to-back by itself. | `tetraAttack.ts` |
+
+### Controls and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
+| Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
+| What Options holds | Fullscreen, and player profiles since ticket 9. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
+| Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
+| Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
+| A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |
+
+## Ticket 6: Benchmark and step 1 playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When 99 boards count as "under 4 ms per frame" | 99% of frames must be under it, not only the average. Only the simulation counts, not building views for the screen. | `tools/benchmark/results.ts` |
+| When the screen counts as 60 fps | At least 59.5 on average, and at most 1% of pictures over 25 ms after the last | `results.ts` |
+| Which GPU | The one the app gets by default, the integrated one on the reference machine | `tools/benchmark/screen.ts` |
+| What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
+| Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
+| Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
+
+## Ticket 7: Blob
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Pair colors | Each blob is random on its own, evenly over the preset's colors | `blob/blobBoard.ts`, `spawn` |
+| Where pairs appear | Upright in column 3, the pivot in the top visible row and the other blob in the hidden row | `spawn` |
+| Kicks | A blocked turn moves the pair one cell away from what blocks it: a wall, a blob, the floor or the top of the hidden row | `turnTo` |
+| How long a quick turn waits for its second press | Until the pair turns or locks. The second press may be either direction. | `tryTurn` |
+| Lock delay | Counted as in Tetra. The pair is on the ground when either half is. | `core/falling.ts` |
+| Halves that fall after the lock | They land at once. The 18 settling frames follow. | `lock` |
+| Settling when nothing pops | Also 18 frames before the next pair. After the last pop, the next pair comes 24 frames later. | `settleStep` |
+| Holding a direction while the board settles | Keeps its repeat going, so the next pair moves at once. Other buttons do nothing. | `step` |
+| Hidden row and garbage | Garbage there isn't beside a pop either | `blobCells.ts` |
+| All clear | The hidden row and garbage must be gone too. A second all clear before the bonus is used doesn't add to it. The bonus is 30 units at full strength, sent with the first pop even if its points are worth none. | `popLink` |
+| Garbage columns | Everything landing together fills whole rows first. What's left goes to different random columns. | `landGarbage` |
+| After garbage lands | 18 settling frames, then the top-out check and the next pair | `settleStep` |
+| Points for soft or hard drops | None. GDD 2.2 lists none. | `blobScore.ts` |
+| Showing chains | Blobs about to pop are ringed. Each link gets a notice, and the chain counts beside the board from 2. | `ui/notices.ts`, `render/boardRenderer.ts` |
+| Results after playing Blob alone | Time, score, longest chain and pairs | `ui/screens/soloResultsScreen.ts` |
+| Testing the 512 and 999 limits and 3 to 5 colors | On the score function itself, because a real board can't reach the limits | `tests/core/blobChains.test.ts` |
+| Blob's playtest | Started as plan `step-2`, Blob alone. Ticket 10 added the matchups. | `tools/playtest/plans.ts` |
+
+## Ticket 8: Local two-player Versus
+
+### Match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| A draw that takes both players to the winning number | They share the match win. GDD 5.3 gives each tied player the round win and has tiebreaks only for Placement. | `core/room/series.ts` |
+| How many wins can be chosen | 1 to 9 | `core/room/lobby.ts`, `MAX_WINS` |
+| Defaults the GDD doesn't give | Per-player selection, and Tetra Modern for both | `lobby.ts`, `DEFAULT_LOBBY_SETUP` |
+| What counts as changing the setup | Selection, a game or preset, the number of wins, and who may pause. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
+| The guest's choice while selection is shared | Kept, and back when selection is per player again | `lobby.ts`, `boardOf` |
+| Between rounds | The score shows for 2.2 seconds, then the next round starts by itself. It can't be paused there. | `ui/screens/roundResultScreen.ts` |
+| Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. | `room/localRoom.ts` |
+
+### Controls and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Who moves through the lobby | Any device can change and ready either seat | `ui/screens/lobbyScreen.ts` |
+| Title screen | "Host" comes first, as in GDD 7. Playing alone stays below it. | `ui/screens/titleScreen.ts` |
+| Game and preset | One lobby item goes through every built pair | `lobbyScreen.ts` |
+
+## Ticket 9: Player profiles
+
+These replace ticket 8's temporary input choices.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How two people at one keyboard get going | There are two profiles at first. "Standard" has the GDD's defaults. "Shared keyboard" is an ordinary profile already rebound, and player 2 starts with it. It can be changed, renamed or deleted, and restoring its defaults gives the GDD's. | `shared/profiles.ts`, `DEFAULT_PROFILES` |
+| Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting in step 7. It has no Fusion keys yet. | `profiles.ts`, `SECOND_KEYBOARD` |
+| Device and profile | Chosen separately per player. Two players may choose the same device, and the lobby then warns if they share inputs. | `shared/localPlayers.ts` |
+| Playing alone | Uses player 1's profile, on every device at once | `app.ts`, `soloControls` |
+| What counts as an overlap | The same input on the same device for both players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
+| Escape when only the host may pause | It pauses only if the host is the only one at the keyboard. Otherwise the host uses their own pause input. | `seatControls.ts`, `escapeMayPause` |
+| One input for two actions of the same game | Allowed, and shown beside the input. GDD 6.1 itself does this in Fusion. | `ui/screens/bindingsScreen.ts` |
+| Actions without any input | Allowed, except pausing, which keeps at least one | `profiles.ts`, `canRemoveInput` |
+| Inputs that can't be bound | Escape and F11, which the app uses, and Ctrl, Alt and Meta, because the app leaves key combinations to the system | `profiles.ts`, `input/keyboard.ts` |
+| Canceling while the game waits for a new input | Escape, or 5 seconds without a press, since any controller button may be the one wanted | `bindingsScreen.ts` |
+| Names | 1 to 16 characters. A name already taken gets a number. | `profiles.ts`, `freeName` |
+| Deleting | Asks first. Players using the profile get the first one, and the last profile can't be deleted. | `profilesScreen.ts` |
+| Key names on screen | As on a US keyboard, because bindings are key positions | `ui/names.ts` |
+| Rebinding during a pause | Counts as soon as play goes on | `ui/screens/playScreen.ts` |
+
+## Ticket 10: Garbage between players
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When an attack reaches the other player | On the next frame, still on the way. It can be cancelled from then on, and can land 20 frames after the clear. | `core/referee.ts` |
+| Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/garbage.ts`, `cancelGarbage` |
+| **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `defend` |
+| When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `defend` |
+| Growing garbage strength | It multiplies the other scaling, so it comes after cancelling. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
+| Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
+| Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `referee.ts` |
+| Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
+| More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
+
+### Match tuning and display
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Values the host can pick | Multiplier 0.25–3 in steps of 0.25. Percentages 5–200 in steps of 5, plus the default. Most at once: 1–20 rows, or 6–120 in steps of 6 for Blob. Travel 0–120 frames in steps of 5. Opener protection 0–40 placements, where 0 is off. | `core/tuning.ts`, `TUNING_CHOICES` |
+| Where everyone sees them | The lobby always shows the ones that count for the chosen games. All of them are under "Match tuning", for the games that are built. | `ui/tuning.ts`, `ui/screens/tuningScreen.ts` |
+| Colors of waiting garbage | Blue while on the way, red when about to land. The soonest is at the bottom. | `assets/drawnAssets.ts` |
+| Holes of waiting Tetra rows | Shown where they will be, as part of the shape | `tetra/tetraBoard.ts`, `garbageShape` |
+| Units that don't make a row yet | A number beside the word "GARBAGE", such as +4 | `render/boardRenderer.ts` |
+
+## Ticket 11: Step 2 playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Whether Blob's short rounds are a bug | No. Cancelling, scaling, carry-over and landing matched a separate model of GDD 3.3 in about 1,000 rounds, so no number was changed. See the [step 2 report](reports/step-2/README.md). | `core/referee.ts`, `core/seat.ts` |
+| Whether to make the scripted Blob player more cautious | No. It survives steady garbage longer but attacks less, and most Modern Blob rounds still end within a minute. | `tools/playtest/scriptedBlob.ts` |
+| Garbage that lands while the attacker's chain is still going | Allowed, because GDD 3.3 lets it land 20 frames after each clear. The original game holds it until the chain ends. | `core/referee.ts` |
+
+## Ticket 12: CPU players
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What each level does | Thinks for 48, 34, 24, 15 or 8 frames, presses every 12, 9, 6, 4 or 2 frames, looks at 1, 1, 2, 2 or 3 pieces, and makes mistakes in 30, 16, 8, 3 or 0% of decisions. These are starting values, tested only against each other. | `core/cpu/levels.ts` |
+| Uneven thinking time | Up to a quarter shorter or longer, at random per decision. Otherwise two level 5 CPUs with the same pieces mirror each other and no round ends. | `cpu/cpuPlayer.ts`, `unevenly` |
+| Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown | `core/cpu/beamSearch.ts` |
+| What a mistake is | One of the next five options after the best, never a random placement | `core/cpu/cpuPlayer.ts` |
+| Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
+| Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |
+| Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
+| Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose | `tetraPlanner.ts` |
+| Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
+| "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
+| Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
+| Names | "CPU 2 (level 3)", numbered by seat | `lobby.ts` |
+| What "clearly stronger" means in the playtest | The 95% interval of the higher level's win rate lies above 50%. Draws are left out. | `tools/playtest/report.ts` |
+
+## Ticket 13: Online play
+
+### Rounds
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Who stamps garbage for a receiver who has already played on** | The host decides the order and the earliest frame. The receiver's computer lets it in at its next unplayed frame and reports that frame with its inputs. The host can't know the exact frame without making the receiver wait. | `net/onlineRound.ts`, `play` |
+| Attacks and top-outs on the same frame | Compared by round frame, not by when they arrive. A top-out one frame later wins, even if the host hears of it first. | `onlineRound.ts`, `judge` |
+| Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
+| Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
+| A computer that gets ahead of the other | Skips every 15th frame until level, or every 3rd when 30 or more ahead. This keeps garbage from arriving ever later after a stall. | `onlineRound.ts`, `holdsBack` |
+| Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
+
+### Rooms
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How a room is opened to others | "Host" opens the lobby. Setting player 2 to "Online friend" starts listening and shows the address and code. Players who only play here never open a port. | `ui/screens/lobbyScreen.ts` |
+| Whether the room is online again next time | No. The setup is remembered, but the host opens the room anew. | `room/localRoom.ts` |
+| Port | 47600, or any free one if it is taken. The address shows a port only when it isn't 47600. | `net/address.ts` |
+| Address shown | Every IPv4 address of the computer, since only the players know which network or VPN they share | `net/node/sockets.ts` |
+| Room code | 4 letters without I and O, new for each room. Capitals don't matter when typing it. | `room/onlineRoom.ts` |
+| Names | "Player 1" and "Player 2", as offline, with "(you)" for the own seat. Profile names aren't sent. | `core/room/lobby.ts` |
+| Device and profile online | The first local player's, whichever seat they have | `room/onlineRoom.ts`, `controls` |
+| Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
+| Removing a guest | Only by closing the room. Kicking comes with step 7. | `lobbyScreen.ts`, `playedBy` |
+| Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
+| Resuming | Anyone who may pause may also resume. It closes any Options screen that is open on the other computer. | `ui/screens/playScreen.ts`, `onPaused` |
+| "Only the host pauses" with a CPU in the host's seat | Online the host can still pause, so the guest can't | `core/room/lobby.ts`, `mayPauseOnline` |
+| A malformed or impossible message | Ends the connection, and the room goes on | `net/hostRoom.ts`, `drop` |
+| WebSocket library | `ws`, since Node has no WebSocket server of its own | `net/node/sockets.ts` |
+
+## Ticket 14: Online play on poor connections
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Which copy counts when a board differs** | The host's, played again from its record of inputs and garbage. So damage on either computer is repaired, and a guest can't send a made-up board. | `net/onlineRound.ts`, `fellOut` |
+| Attacks that a damaged copy has already sent | They stay. Only frames the host hasn't judged yet are judged by the repaired board. | `onlineRound.ts`, `playAgain` |
+| What a player sees of a repair | Only the corrected board. What they played since then is played again on it, so no time is lost. | `onlineRound.ts`, `adopt` |
+| A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveInputs` |
+| **When a silent connection counts as lost** | After 10 seconds without an answer. From 5 seconds on, play waits and says so. GDD 5.4 pauses at once and lets players return, which comes with step 7. | `net/node/sockets.ts`, `MAX_MISSED_PINGS` |
+| Words for leaving and losing the connection | Different ones. Closing the game's window counts as losing it, because no goodbye is sent. | `app/room/onlineRoom.ts`, `app/app.ts` |
+| Someone who connects and says nothing | Cut off after 5 seconds. At most 16 connections are open at once. | `sockets.ts`, `ServerLimits` |
+| Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
+| Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
+
+## Ticket 15: Capsule
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **"Basic" rotation in Classic** | Turns both ways without kicks, except that a capsule lying down against something on its right moves one cell left, as in the original. Otherwise it could never lie down at the right wall. | `core/capsule/capsuleBoard.ts`, `tryTurn` |
+| Kicks in Modern | Standing up tries right, down, then both. Lying down tries left, up, then both. A 180° turn swaps the colors in place. | `capsuleBoard.ts` |
+| Where capsules appear | Columns 4 and 5 of the top visible row. A capsule standing there can still be raised without passing the top. | `capsuleRules.ts` |
+| Soft drop, which GDD 2.3 leaves out | 2 frames per row, as in Blob | `capsuleRules.ts` |
+| Lock resets in Modern, also left out | None. Moving buys no time, and only falling further starts the 30 frames again. | `capsuleRules.ts` |
+| Lines in the hidden rows | They don't clear, as in Blob | `capsuleCells.ts` |
+| What counts as a line | Each straight run of 4 or more is one, however long. Crossing runs are two. | `capsuleCells.ts`, `findLines` |
+| One line with a virus | Sends the virus bonus alone | `capsuleRules.ts`, `capsuleAttack` |
+| Starting viruses | 4 of each color, never with the same color two cells apart, which is the original's rule. Players of the same game get the same ones. | `capsule/viruses.ts` |
+| **Halves above the gaps of a raised row** | They move up with everything else and stay up until the next capsule locks. Then they fall, and lines they make count for that move. | `capsuleBoard.ts`, `raise` |
+| Raising while the board settles | Happens when the next capsule appears | `capsuleBoard.ts`, `raiseAsked` |
+| Holding the raise button | Raises once a second | `capsuleBoard.ts`, `step` |
+| "Pushing anything past the top" | Includes the falling capsule | `capsuleBoard.ts`, `raise` |
+| Stall protection's "one row at a time" | One row brings viruses, so the 10 seconds start over once those are gone | `capsuleBoard.ts`, `hasStalled` |
+| Columns of landing halves | As in the original: 4 or 3 are two columns apart, 2 are four apart. A single one lands anywhere. | `capsuleBoard.ts`, `garbageColumns` |
+| Colors of garbage | Random, also from another Capsule player. The original sends the colors of the cleared lines. | `capsuleBoard.ts`, `garbageColor` |
+| Lines made by landing garbage | They clear and attack like any others | `capsuleBoard.ts`, `settleStep` |
+| When a CPU raises | With few viruses, a low stack and no waiting garbage. Fewer than 2, 4 or 3 viruses for levels that look at 1, 2 or 3 capsules. | `core/cpu/capsulePlanner.ts` |
+
+## Ticket 16: Panel
+
+The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Both presets use the same ones.
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Timings the GDD doesn't give | Swap 4 frames, hover 9, then one row per frame. A clear lasts 49 frames plus 8 per panel, and 8 more per garbage cell that turns with it. | `panel/panelRules.ts` |
+| **When the 60-frame pause of the rise runs** | After the clear, not during it. A clear of three already takes 73 frames, so a pause that ran at the same time would do nothing. The stack also holds still while a chain is going. | `panel/panelBoard.ts`, `rise` |
+| Which row is the hidden one | The one above the top, where garbage comes in, as in the other games. The rising row is extra. | `panelRules.ts` |
+| What counts as touching the top | A panel or landed garbage in the top visible row or above it. The rise stops then. | `panelBoard.ts`, `reachesTop` |
+| **What counts as an idle frame there** | One in which nothing clears, hovers or falls and no pause is left. A clear holds the count, and an empty top row resets it. | `watchTop` |
+| **Garbage reaching past the top** | Counts as touching the top. It doesn't lose at once, though the glossary calls overflowing garbage a top-out, because GDD 2.4 gives Panel its own rule. | `watchTop` |
+| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause, does nothing during a clear or chain, and never pushes anything past the top. | `rise` |
+| Swaps that aren't possible | With garbage, clearing or hovering panels, under a hovering panel, and between two empty cells. The last don't count for opener protection. | `canSwap`, `swap` |
+| What continues a chain | Panels that fall because of a clear, and panels made from garbage, until they have landed without clearing | `finishClears`, `clearMatches` |
+| When attacks are sent | A combo's at once, a chain's when the chain is over. A clear can count for both. | `clearMatches`, `endChain` |
+| **Garbage blocks touching a block that turns** | They turn a row too, as in the original. GDD 2.4 only speaks of the block a clear touches. | `blocksBeside` |
+| Colors of panels made from garbage | Random, never three alike side by side, from a stream of their own | `turnRow` |
+| How garbage comes in | As one tower: per attack a full-width block, and the rest on top of it at a random place | `bringInGarbage` |
+| **When the next garbage may land** | 60 frames after the last has landed. Panel has no placements to wait for, and without a gap the limit of 4 rows would mean nothing. | `panelRules.ts`, `GARBAGE_GAP_FRAMES` |
+| While the stack touches the top | Garbage still comes in, on top of everything there, because GDD 3.3 only makes it wait for clears | `bringInGarbage` |
+| First panels and rising rows | Random, without a ready-made match. The row coming in shows only as far as it has risen. | `dealRow` |
+
+### Opener protection
+
+- **`PANEL_OPENER_SWAPS` is 18** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
+- Measured on 2026-12-23 with Tetra, Blob and Capsule: `pnpm opener-swaps`, 40 rounds for each of 12 pairings with Panel, seeds 1–40. The 14 placements took these median frames: Tetra 1086 in Classic and 683 in Modern, Blob 1437 and 834, Capsule 1232 and 954. The median of all is 1018 frames, in which Panel CPUs swapped 18 times (9–26). Without Capsule it was 989 frames and also 18 swaps, so ticket 17 changed nothing.
+- The host's setting stays one number. It scales the swaps too: 28 placements are 36 swaps, and 0 turns both off.
+
+### CPU players and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What levels change in Panel besides speed and mistakes | Swaps planned at once: 1, 2, 5, 6 or 6. Level 1 doesn't aim at garbage. From level 3 on, CPUs plan for combos and chains and raise a low stack. Levels 4 and 5 also swap under falling panels to lengthen a chain. | `cpu/levels.ts`, `cpu/panelPlanner.ts` |
+| Whether each level beats the one below | Yes, in 65.5 to 85% of 200 rounds per step and preset, seeds 1–200, every 95% range above half: `pnpm playtest panel` | `tools/playtest/plans.ts` |
+| Title screen with four games | One row per game, Classic left and Modern right. Up and down stay in a column. | `ui/screens/titleScreen.ts`, `ui/menu.ts` |
+| Clear notices | Combos from 4 and chains from 2. Plain threes are too common. | `ui/notices.ts` |
+| Results after playing alone | Time, panels, longest chain and swaps | `ui/screens/soloResultsScreen.ts` |
+| Either Shift raises | GDD 6.1 says only "Shift" | `input/bindings.ts` |
+| A combo of two blocks | Counts as two pieces of garbage sent, so that both computers online count alike | `core/referee.ts` |
+
+## Ticket 17: Step 5 playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How the 16 matchups are counted | Every game and preset in the first seat against every one in the second, so 64 pairings. Garbage goes both ways in each. | `tools/playtest/plans.ts`, `step-5` |
+| Rounds per case | 2 per pairing and level, so 4 for each pair of different boards. Levels: 200 per step for Blob and Panel, where neighbors are closest, and 80 for Tetra and Capsule. Fixed before the run. | `plans.ts` |
+| Fewer seeds in `pnpm test` | Random play went from 25 seeds per setup to 10, and online CPU pairings from 2 seeds to 1, because the suite took 105 s. Every pairing is still tested. The `step-5` plan plays 25 random and 2 online rounds of all 64 pairings with the same checks. | `tests/support/determinism.ts`, `onlinePairs.ts` |
+| Time limit per headless test | 60 s instead of 20, because long online rounds took up to 16 s on a busy computer | `vitest.config.ts` |
+| Long test files | Split by game, so that they run side by side. A test fails if a new game lacks its files. | `tests/core/cpu.test.ts` |
+
+## Ticket 18: Fusion with Tetra and Blob
+
+The values in #3's table (gravity, lock delay, repeat, next pieces, removing garbage) are used as given.
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where pieces appear | In 2 hidden rows above the 16. Blocks left there stay, as in Tetra. They take no part in color matches. | `fusion/fusionRules.ts` |
+| The middle of the top row | Columns 4 and 5 of row 16, checked once everything has settled. A new or held piece without room is a top-out too. | `FUSION_LOSS_COLUMNS` |
+| Equal shares of a bag | 7 pieces per game: one of each Tetra shape, and 7 blob pairs with random colors | `fusion/fusionPieces.ts` |
+| Turning | Tetra pieces kick as in Modern. Blob pairs turn and quick-turn as in Blob. No half turns, since GDD 6 gives Fusion none. | `fusionPieces.ts` |
+| When a Tetra piece sinks | After it locks on whatever it touches first. The ghost shows that place, not where it ends up. | `fusionBoard.ts` |
+| Sinking speed | 2 frames per row, or at once after a hard drop | `FUSION_RULES.sinkFrames` |
+| How crushed pieces come back | Each in its own column and in the same order, before anything is checked for clears. They land at once, as Blob's garbage does. What has no room is lost. | `rain` |
+| When the next piece comes | After sinking, rain and clears are over. The original lets the player go on meanwhile. | `settleStep` |
+| Pauses | Blob's 18 frames before the first check and 24 between links | `blob/blobRules.ts` |
+| The chain's half second | 30 frames, counted on every frame once the last clear has settled, also while later pieces settle. A piece that locks in time can still extend the chain when it has settled. | `FUSION_RULES.chainFrames` |
+| Several games in one link | One link. Each game's own attack counts, and the 6 units per earlier link are added once. Blob uses its power table instead. | `fusion/fusionAttack.ts` |
+| Tetra's combo, back-to-back, spins and perfect clear, and Blob's all clear | Left out. They belong to a rule preset, and the shared chain already rewards clears in a row. | `fusionAttack.ts` |
+| Garbage that finds a column full | It is lost. Only the middle of the top row decides a loss. | `landGarbage` |
+| Fusion against single games | Can't happen: the match type holds for everyone, so only Fusion → Fusion has a percentage | `core/tuning.ts` |
+
+### Setup and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
+| CPUs | Offered since ticket 20. A CPU keeps its seat and level when the match type changes. | `room/lobby.ts` |
+| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Shifting does nothing yet. | `input/bindings.ts` |
+| Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
+| Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
+
+## Ticket 19: Capsule and Panel in Fusion
+
+### Open questions for the owner
+
+GDD 11 leaves these three open until all games are built. The values below come from #3 and exist only so that the prototype runs.
+
+| Question in GDD 11 | Provisional value | Where |
+| --- | --- | --- |
+| How many viruses does a Fusion board start with? | 4, one of each color, in the bottom 6 rows | `FUSION_RULES.startingViruses` |
+| What does raising do when Capsule isn't chosen? | Nothing | `fusionBoard.ts`, `step` |
+| What else removes grey garbage when Tetra isn't chosen? | Nothing else: only a clear beside it | `fusionCells.ts`, `cellsRemoved` |
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Does a virus count as Capsule's piece? | Yes. Three pieces of any game and a virus in a line clear by Capsule's rule. | `CLEAR_RULES` |
+| Panel's piece | It always stays a row. Turning clockwise moves the right end to the left. The panels fall apart when they land. | `fusionPieces.ts` |
+| Turning a capsule | As in Modern Capsule, without a half turn | `fusionPieces.ts` |
+| A crushed capsule | Its halves come back as single ones, and a half that wasn't crushed is single too | `sinkRow` |
+| A virus above a line that clears | It stays, since viruses never fall, and holds up what is on it | `removeMatches` |
+| Raising | As in Capsule: 3–4 viruses, no ready-made match, 1 second between raises, and pushing the stack past the top loses. A press during the wait or while the piece is frozen is remembered. | `raise` |
+| Raising while the piece is in the top hidden row | The piece stays and only the stack moves up. Losing for it would punish a raise right after a piece appears. | `raise` |
+| Capsule's stall protection | Left out: GDD 4.3 says the stack never rises by itself | |
+| Capsule's attack | Per link, not per move, because the shared chain rewards later links. Virus and emptied-bottle units need a Capsule match; other games' matches remove viruses for no extra units. | `ATTACKS` |
+| Panel's attack | Its combo table, counting every cell of the link's Panel matches. Its chain blocks are left out, since the 6 units per earlier link are worth the same. | `ATTACKS` |
+| What can be swapped | Blobs, capsule halves and panels, also with an empty cell. Not garbage, viruses, Tetra blocks, the frozen piece, or what is about to clear. | `swapCells` |
+| Swapping a capsule half | It leaves its partner. With both halves under the cursor, they trade colors and stay linked. | `swapCells` |
+| The meter | 180 frames, full at the start. It runs down while Swap is held, and every link gives back 45 frames. | `FUSION_RULES` |
+| Time while the piece is frozen | Gravity and lock delay stop. The chain's half second goes on, so freezing doesn't keep a chain alive. | `step` |
+| Swap still held with an empty meter | The piece falls and can be moved, but turning and hard drop do nothing, so that a button meant for the cursor doesn't drop it | `step` |
+| A swap that makes a match | Clears after the usual pauses while the piece stays frozen. The player can go on swapping. No garbage lands, as nothing was placed. | `Settling.afterSwap` |
+| Moving the cursor up | ↑, and D-pad up or the stick. GDD 6 gives Fusion no key for it. On the D-pad it shares hard drop's button, which only works when the piece isn't frozen. | `input/bindings.ts` |
+| Opener protection | Counts only locked pieces in Fusion, not swaps | `core/seat.ts` |
+| The meter's place | Under the hold. It turns red in the last quarter. | `boardRenderer.ts` |
+
+## Ticket 20: Fusion CPUs
+
+GDD 5.6 allows CPUs to be weaker at Fusion at first.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Is knowing the combination visible information? | Yes. The lobby shows everyone's games, so the planner is told them. Everything else comes from the board's view. | `fusionPlanner(games)` |
+| Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
+| Swapping | One swap at a time, only if it clears something at once and at least 30% of the meter is left | `bestSwap` |
+| Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
+| Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |

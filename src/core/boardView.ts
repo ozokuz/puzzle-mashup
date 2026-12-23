@@ -1,0 +1,67 @@
+import type { BoardGame, RulePreset } from "./gameModes";
+
+/** A tile at a position. x counts from the left, y from the bottom row. */
+export interface PlacedTile {
+  x: number;
+  y: number;
+  tile: number;
+}
+
+export interface PiecePreview {
+  width: number;
+  height: number;
+  cells: PlacedTile[];
+}
+
+export interface Streak {
+  kind: "combo" | "backToBack" | "chain";
+  length: number;
+}
+
+/** Waiting garbage as it will arrive. */
+export interface IncomingGarbage {
+  units: number;
+  /** Otherwise it lands at the next chance. */
+  onTheWay: boolean;
+  shape: PiecePreview;
+}
+
+/**
+ * Everything a person can see of one board, in the same form for every game. The renderer and CPUs
+ * read this and nothing else, so nothing hidden (random state, unseen pieces) may be added here.
+ */
+export interface BoardView {
+  gameMode: BoardGame;
+  /** Null in Fusion, which has one ruleset of its own. */
+  rulePreset: RulePreset | null;
+  width: number;
+  /** All rows, hidden ones included. Rows from visibleHeight up are hidden rows. */
+  height: number;
+  visibleHeight: number;
+  /** Locked tiles, bottom row first. */
+  cells: Uint8Array;
+  /** The piece in play. Empty while the board settles. Blob lists the pivot first. */
+  falling: PlacedTile[];
+  ghost: PlacedTile[];
+  /** Locked tiles about to clear. */
+  clearing: PlacedTile[];
+  next: PiecePreview[];
+  /** Null when the rules have no hold. Not available means it was used for this piece. */
+  hold: { piece: PiecePreview | null; available: boolean } | null;
+  /** The cells a cursor covers, for games without a falling piece, and in Fusion while swapping. */
+  cursor?: { x: number; y: number; width: number };
+  /** With Panel in Fusion: the frames left for swapping, of how many. */
+  swapMeter?: { left: number; full: number };
+  /**
+   * For a stack that rises by itself: how far it is above its place, in sixteenths of a row, and the
+   * row coming in below. That row is left out while none of it shows.
+   */
+  rising?: { sixteenths: number; row: number[] };
+  /** Active streaks only, counting every clear in them. */
+  streaks: Streak[];
+  /** Units accepted but not landed. */
+  waitingGarbage: number;
+  /** The same garbage in the shapes it will land in, soonest first. Too little for any shape is left out. */
+  incoming: IncomingGarbage[];
+  alive: boolean;
+}

@@ -1,0 +1,72 @@
+import type { NavCommand, Press } from "../input/device";
+
+/** One screen or overlay. Only the top one receives input. */
+export interface Screen {
+  readonly element: HTMLElement;
+  onNav(command: NavCommand): void;
+  /** A raw press, for screens that need more than menu commands. Comes before its onNav, which is skipped if this returns true. */
+  onPress?(press: Press, nav?: NavCommand): boolean | void;
+  /** What is held on some device changed. */
+  onHeldChanged?(): void;
+  onSettingsChanged?(): void;
+  /** Someone changed the lobby on another computer. Screens below the top one hear it too. */
+  onRoomChanged?(): void;
+  /** Called when the screen appears, after any screen it replaces has closed. Start things here, not while building. */
+  onOpen?(): void;
+  /** Called when a screen opened over this one has closed. */
+  onReturn?(): void;
+  /** Called when the screen is removed. */
+  onClose?(): void;
+}
+
+/** The screens on show, bottom to top. */
+export class ScreenStack {
+  private readonly stack: Screen[] = [];
+
+  constructor(
+    private readonly root: HTMLElement,
+    /** Runs whenever another screen starts receiving input. */
+    private readonly onSwitch: () => void,
+  ) {}
+
+  get top(): Screen | undefined {
+    return this.stack.at(-1);
+  }
+
+  /** Closes everything and shows this screen. */
+  show(screen: Screen): void {
+    while (this.stack.length > 0) this.removeTop();
+    this.push(screen);
+  }
+
+  /** Opens a screen over the current one, which stays visible. */
+  push(screen: Screen): void {
+    this.stack.push(screen);
+    this.root.append(screen.element);
+    this.onSwitch();
+    screen.onOpen?.();
+  }
+
+  /** Closes the top screen and returns to the one below. */
+  pop(): void {
+    this.removeTop();
+    this.onSwitch();
+    this.top?.onReturn?.();
+  }
+
+  /** Closes everything above a screen that is open. */
+  returnTo(screen: Screen): void {
+    if (!this.stack.includes(screen)) return;
+    while (this.top !== screen) this.pop();
+  }
+
+  roomChanged(): void {
+    for (const screen of this.stack) screen.onRoomChanged?.();
+  }
+
+  private removeTop(): void {
+    const screen = this.stack.pop();
+    screen?.element.remove();
+    screen?.onClose?.();
+  }
+}

@@ -1,0 +1,323 @@
+{
+ "plan": "step-1",
+ "passed": true,
+ "cases": [
+  {
+   "name": "tetra classic, random buttons",
+   "seeds": {
+    "first": 1,
+    "last": 300
+   },
+   "rounds": 300,
+   "outcomes": {
+    "finished": 300,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 5.7,
+    "p10": 8.1,
+    "median": 11.3,
+    "p90": 15.1,
+    "longest": 20.5
+   },
+   "endedInFirstMinute": 300,
+   "simulatedMinutes": 57,
+   "seats": [
+    {
+     "label": "tetra classic (random)",
+     "wins": 0,
+     "totals": {
+      "pieces": 4354
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, random buttons under garbage",
+   "seeds": {
+    "first": 1,
+    "last": 300
+   },
+   "rounds": 300,
+   "outcomes": {
+    "finished": 300,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 5.7,
+    "p10": 8.1,
+    "median": 10.7,
+    "p90": 13.3,
+    "longest": 19.5
+   },
+   "endedInFirstMinute": 300,
+   "simulatedMinutes": 54,
+   "seats": [
+    {
+     "label": "tetra classic (random)",
+     "wins": 0,
+     "totals": {
+      "garbage landed": 2400,
+      "pieces": 4077
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, sloppy script",
+   "seeds": {
+    "first": 1,
+    "last": 200
+   },
+   "rounds": 200,
+   "outcomes": {
+    "finished": 200,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 35.5,
+    "p10": 53.5,
+    "median": 89.4,
+    "p90": 158.8,
+    "longest": 356.6
+   },
+   "endedInFirstMinute": 37,
+   "simulatedMinutes": 336,
+   "seats": [
+    {
+     "label": "tetra classic (scripted, 12% mistakes)",
+     "wins": 0,
+     "totals": {
+      "clears: double": 922,
+      "clears: quad": 4,
+      "clears: single": 5897,
+      "clears: triple": 67,
+      "garbage sent": 6432,
+      "lines": 7958,
+      "pieces": 27701
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, careful script under garbage",
+   "seeds": {
+    "first": 1,
+    "last": 200
+   },
+   "rounds": 200,
+   "outcomes": {
+    "finished": 200,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 36.2,
+    "p10": 48.9,
+    "median": 61.7,
+    "p90": 83.4,
+    "longest": 125.2
+   },
+   "endedInFirstMinute": 73,
+   "simulatedMinutes": 217,
+   "seats": [
+    {
+     "label": "tetra classic (scripted, 3% mistakes)",
+     "wins": 0,
+     "totals": {
+      "clears: double": 980,
+      "clears: quad": 77,
+      "clears: single": 4652,
+      "clears: triple": 152,
+      "garbage landed": 25452,
+      "garbage sent": 9552,
+      "lines": 7376,
+      "pieces": 17897
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, random buttons",
+   "seeds": {
+    "first": 1,
+    "last": 300
+   },
+   "rounds": 300,
+   "outcomes": {
+    "finished": 300,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 2.3,
+    "p10": 5.2,
+    "median": 7.7,
+    "p90": 10.8,
+    "longest": 15.6
+   },
+   "endedInFirstMinute": 300,
+   "simulatedMinutes": 39,
+   "seats": [
+    {
+     "label": "tetra modern (random)",
+     "wins": 0,
+     "totals": {
+      "clears: single": 1,
+      "holds": 3011,
+      "lines": 1,
+      "longest combo": 1,
+      "pieces": 4601
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, random buttons under garbage",
+   "seeds": {
+    "first": 1,
+    "last": 300
+   },
+   "rounds": 300,
+   "outcomes": {
+    "finished": 300,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 2.3,
+    "p10": 5.2,
+    "median": 7.7,
+    "p90": 10.5,
+    "longest": 14.6
+   },
+   "endedInFirstMinute": 300,
+   "simulatedMinutes": 39,
+   "seats": [
+    {
+     "label": "tetra modern (random)",
+     "wins": 0,
+     "totals": {
+      "clears: single": 1,
+      "garbage landed": 552,
+      "holds": 2975,
+      "lines": 1,
+      "longest combo": 1,
+      "pieces": 4553
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, sloppy script",
+   "seeds": {
+    "first": 1,
+    "last": 200
+   },
+   "rounds": 200,
+   "outcomes": {
+    "finished": 200,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 23.5,
+    "p10": 71.6,
+    "median": 177.3,
+    "p90": 599,
+    "longest": 1215.8
+   },
+   "endedInFirstMinute": 13,
+   "simulatedMinutes": 857,
+   "seats": [
+    {
+     "label": "tetra modern (scripted, 12% mistakes)",
+     "wins": 0,
+     "totals": {
+      "clears: double": 5250,
+      "clears: perfect": 42,
+      "clears: quad": 59,
+      "clears: single": 35908,
+      "clears: triple": 487,
+      "garbage sent": 67680,
+      "holds": 45457,
+      "lines": 48105,
+      "longest back-to-back": 1,
+      "longest combo": 10,
+      "pieces": 128110
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, careful script under garbage",
+   "seeds": {
+    "first": 1,
+    "last": 200
+   },
+   "rounds": 200,
+   "outcomes": {
+    "finished": 200,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 54.3,
+    "p10": 103,
+    "median": 167.6,
+    "p90": 220.1,
+    "longest": 291.1
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 553,
+   "seats": [
+    {
+     "label": "tetra modern (scripted, 3% mistakes)",
+     "wins": 0,
+     "totals": {
+      "clears: double": 5651,
+      "clears: other spin single": 2,
+      "clears: perfect": 29,
+      "clears: quad": 2079,
+      "clears: single": 25698,
+      "clears: triple": 868,
+      "garbage landed": 120510,
+      "garbage sent": 117211,
+      "holds": 28114,
+      "lines": 47922,
+      "longest back-to-back": 3,
+      "longest combo": 9,
+      "pieces": 84050
+     }
+    }
+   ],
+   "problems": []
+  }
+ ]
+}

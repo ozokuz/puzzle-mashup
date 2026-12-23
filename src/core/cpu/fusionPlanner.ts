@@ -1,0 +1,306 @@
+import type { BoardView, PlacedTile } from "../boardView";
+import { Button } from "../buttons";
+import { Form } from "../capsule/capsuleCells";
+import { linkAttack } from "../fusion/fusionAttack";
+import {
+  capsuleOf, countViruses, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked,
+} from "../fusion/fusionCells";
+import { kindOf, placed, type FusionPiece } from "../fusion/fusionPieces";
+import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "../fusion/fusionRules";
+import { swapCells } from "../fusion/fusionSwap";
+import type { GameMode } from "../gameModes";
+import { beamSearch, type Candidate } from "./beamSearch";
+import type { CpuSkill } from "./levels";
+import { newPieceInPlay, tap, WAIT, type CpuInput, type CpuPlanner } from "./planner";
+
+type Plan =
+  | {
+      kind: "place";
+      /** Raise the board or use hold before moving. */
+      first: typeof Button.Raise | typeof Button.Hold | null;
+      /** The piece's origin. */
+      x: number;
+      rotation: number;
+    }
+  /** Trade the two cells at the cursor while the piece is frozen. */
+  | { kind: "swap"; x: number; y: number };
+
+interface Node {
+  cells: Uint8Array;
+  /** Earned by the clears so far. */
+  gained: number;
+  /** Pieces still to come, as far as they show. */
+  queue: readonly FusionPiece[];
+}
+
+const LOST = -1e9;
+/** More presses than any placement needs. The piece must be stuck, so drop it. */
+const STUCK_PRESSES = 14;
+/** The longest way for the cursor, and the swap itself. */
+const STUCK_CURSOR_PRESSES = FUSION_WIDTH + FUSION_VISIBLE_HEIGHT;
+/** From this height on, clearing anything matters more than a strong attack. */
+const HIGH_STACK = 9;
+/** A new row of viruses is only worth having with none left, and with room for it. */
+const RAISE_HEIGHT = 5;
+const UNIT_VALUE = 16;
+const TILE_VALUE = 10;
+/** A virus is in the way of full lines and never falls. */
+const VIRUS_VALUE = 50;
+/** Every two neighbors of a color, by how long their row or column of that color is so far. */
+const RUN_VALUE = [0, 10, 24, 40] as const;
+const LONGEST_RUN = RUN_VALUE.length - 1;
+/** Swap only with this much of the meter left, in percent, so that the cursor gets there. */
+const SWAP_METER_PERCENT = 30;
+
+/** Looked up for every cell of every board, so not with `fusionTile`. */
+const COLOR = Int8Array.from({ length: 256 }, (_, tile) => fusionTile(tile)?.color ?? -1);
+const IS_TETRA = Uint8Array.from({ length: 256 }, (_, tile) => (fusionTile(tile)?.game === "tetra" ? 1 : 0));
+const IS_SOLID = Uint8Array.from({ length: 256 }, (_, tile) => (IS_TETRA[tile] || isVirus(tile) ? 1 : 0));
+
+/** The piece as it was dealt. A turned capsule's halves look different. */
+function pieceOf(cells: readonly PlacedTile[]): FusionPiece {
+  const { game } = fusionTile(cells[0]!.tile)!;
+  const tiles = cells.map(({ tile }, i) => (game === "capsule" ? capsuleOf(COLOR[tile]!, i === 0 ? Form.Left : Form.Right) : tile));
+  return { game: game!, tiles };
+}
+
+/** Where the piece in play is, in the terms of a plan. */
+function poseOf(cells: readonly PlacedTile[], piece: FusionPiece): { x: number; rotation: number } {
+  const [first] = cells;
+  for (let rotation = 0; rotation < kindOf(piece).turns; rotation++) {
+    const shape = kindOf(piece).shape(piece, rotation);
+    const [dx, dy] = shape[0]!;
+    if (cells.every(({ x, y }, i) => x - first!.x === shape[i]![0] - dx && y - first!.y === shape[i]![1] - dy)) return { x: first!.x - dx, rotation };
+  }
+  return { x: first!.x, rotation: 0 };
+}
+
+/** The turns that make a difference: not a second one with the same tiles in the same places. */
+function usefulTurns(piece: FusionPiece): number[] {
+  const seen = new Set<string>();
+  return Array.from({ length: kindOf(piece).turns }, (_, rotation) => rotation).filter((rotation) => {
+    const cells = placed(piece, 0, 0, rotation);
+    const left = Math.min(...cells.map(({ x }) => x));
+    const low = Math.min(...cells.map(({ y }) => y));
+    const key = cells.map(({ x, y, tile }) => `${x - left},${y - low},${tile}`).sort().join(" ");
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
+function topOf(cells: Uint8Array, x: number): number {
+  let y = FUSION_HEIGHT;
+  while (y > 0 && cells[(y - 1) * FUSION_WIDTH + x] === 0) y--;
+  return y;
+}
+
+/** Lands the piece as the board would after a hard drop. False means it has no room. */
+function drop(cells: Uint8Array, piece: FusionPiece, x: number, rotation: number, tops: readonly number[]): boolean {
+  const own = placed(piece, x, 0, rotation);
+  if (own.some((cell) => cell.x < 0 || cell.x >= FUSION_WIDTH)) return false;
+  let y = Math.max(...own.map((cell) => tops[cell.x]! - cell.y));
+  if (own.some((cell) => cell.y + y >= FUSION_HEIGHT)) return false;
+  const crushed: { x: number; tile: number }[] = [];
+  if (piece.game === "tetra") {
+    // Down through whatever is loose.
+    while (own.every((cell) => cell.y + y > 0 && !IS_SOLID[cells[(cell.y + y - 1) * FUSION_WIDTH + cell.x]!])) {
+      y--;
+      for (const cell of own) {
+        const at = (cell.y + y) * FUSION_WIDTH + cell.x;
+        const tile = cells[at]!;
+        if (tile === 0) continue;
+        if (fusionTile(tile)?.game) crushed.unshift({ x: cell.x, tile: unlinked(tile) });
+        removeCell(cells, at);
+      }
+    }
+  }
+  for (const cell of own) cells[(cell.y + y) * FUSION_WIDTH + cell.x] = cell.tile;
+  settle(cells);
+  for (const { x: column, tile } of crushed) dropFromTop(cells, column, tile);
+  return true;
+}
+
+/** A cheap test that rules most boards out: every color match has a cell with two neighbors of its color. */
+function mayMatch(cells: Uint8Array): boolean {
+  for (let start = 0; start < cells.length; start += FUSION_WIDTH) {
+    let blocks = 0;
+    for (let x = 0; x < FUSION_WIDTH; x++) {
+      const at = start + x;
+      blocks += IS_TETRA[cells[at]!]!;
+      const color = COLOR[cells[at]!]!;
+      if (color < 0) continue;
+      let alike = 0;
+      if (x > 0 && COLOR[cells[at - 1]!] === color) alike++;
+      if (x < FUSION_WIDTH - 1 && COLOR[cells[at + 1]!] === color) alike++;
+      if (at >= FUSION_WIDTH && COLOR[cells[at - FUSION_WIDTH]!] === color) alike++;
+      if (at + FUSION_WIDTH < cells.length && COLOR[cells[at + FUSION_WIDTH]!] === color) alike++;
+      if (alike >= 2) return true;
+    }
+    if (blocks === FUSION_WIDTH) return true;
+  }
+  return false;
+}
+
+/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes. */
+function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean): number {
+  const score = { sparePoints: 0 };
+  let units = 0;
+  let tiles = 0;
+  let viruses = 0;
+  for (let chain = 1; mayMatch(cells); chain++) {
+    const matches = findMatches(cells, games);
+    if (matches.length === 0) break;
+    units += linkAttack(matches, chain, score, cells);
+    for (const match of matches) {
+      tiles += match.cells.length;
+      for (const at of match.cells) if (isVirus(cells[at]!)) viruses++;
+    }
+    removeMatches(cells, matches);
+  }
+  return units * UNIT_VALUE + viruses * VIRUS_VALUE + tiles * TILE_VALUE * (high ? 3 : 1);
+}
+
+/** Points for blocks without gaps and colors close together, against height and buried viruses. */
+function rate(cells: Uint8Array): number {
+  let score = 0;
+  let solidBefore = 0;
+  const across = new Uint8Array(FUSION_HEIGHT);
+  for (let x = 0; x < FUSION_WIDTH; x++) {
+    const top = topOf(cells, x);
+    const beyond = Math.max(0, top - 7);
+    score -= top * 3 + beyond * beyond * 5;
+    if (x === FUSION_LOSS_COLUMNS[0] || x === FUSION_LOSS_COLUMNS[1]) score -= Math.max(0, top - 9) * 40;
+
+    // Loose pieces are no obstacle for Tetra blocks, so only the solid ones need an even surface.
+    let solid = 0;
+    let covering = 0;
+    let run = 0;
+    for (let y = top - 1; y >= 0; y--) {
+      const at = y * FUSION_WIDTH + x;
+      const tile = cells[at]!;
+      if (IS_SOLID[tile]) {
+        if (solid === 0) solid = y + 1;
+        if (!IS_TETRA[tile]) score -= 12 + covering * 4;
+      } else if (solid > 0) score -= 60;
+      const color = COLOR[tile]!;
+      if (color < 0 || color !== COLOR[cells[at - FUSION_WIDTH] ?? 0]) covering++;
+      run = color >= 0 && COLOR[cells[at + FUSION_WIDTH] ?? 0] === color ? Math.min(run + 1, LONGEST_RUN) : 0;
+      across[y] = color >= 0 && x > 0 && COLOR[cells[at - 1]!] === color ? Math.min(across[y]! + 1, LONGEST_RUN) : 0;
+      score += RUN_VALUE[run]! + RUN_VALUE[across[y]!]!;
+    }
+    score -= solid * 4;
+    if (x > 0) score -= Math.abs(solid - solidBefore) * 14;
+    solidBefore = solid;
+  }
+  return score;
+}
+
+const middleBlocked = (cells: Uint8Array) => FUSION_LOSS_COLUMNS.some((x) => cells[(FUSION_VISIBLE_HEIGHT - 1) * FUSION_WIDTH + x] !== 0);
+
+/** Whether the piece can get over to these columns near the top of the board. */
+function canReach(tops: readonly number[], piece: FusionPiece, x: number): boolean {
+  const from = kindOf(piece).spawn(piece).x;
+  for (let at = Math.min(from, x); at <= Math.max(from, x); at++) if ((tops[at] ?? 0) >= FUSION_VISIBLE_HEIGHT) return false;
+  return true;
+}
+
+function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null): Candidate<Plan, Node>[] {
+  const [piece, ...queue] = node.queue;
+  if (!piece) return [];
+  const found: Candidate<Plan, Node>[] = [];
+  const tops = Array.from({ length: FUSION_WIDTH }, (_, x) => topOf(node.cells, x));
+  const high = Math.max(...tops) >= HIGH_STACK;
+  for (const rotation of usefulTurns(piece)) {
+    // An origin can be outside when the piece's own cells aren't.
+    for (let x = -2; x < FUSION_WIDTH; x++) {
+      if (!canReach(tops, piece, x)) continue;
+      const cells = node.cells.slice();
+      if (!drop(cells, piece, x, rotation, tops)) continue;
+      const gained = node.gained + runChain(cells, games, high);
+      found.push({
+        plan: { kind: "place", first, x, rotation },
+        score: middleBlocked(cells) ? LOST : gained + rate(cells),
+        open: () => ({ cells, gained, queue }),
+      });
+    }
+  }
+  return found;
+}
+
+/** The one swap that clears the most right away. */
+function bestSwap(view: BoardView, games: readonly GameMode[]): Plan | null {
+  const { swapMeter } = view;
+  if (!swapMeter || swapMeter.left * 100 < swapMeter.full * SWAP_METER_PERCENT || view.clearing.length > 0) return null;
+  let best: Plan | null = null;
+  let most = 0;
+  for (let y = 0; y < FUSION_VISIBLE_HEIGHT; y++) {
+    for (let x = 0; x < FUSION_WIDTH - 1; x++) {
+      const at = y * FUSION_WIDTH + x;
+      if (!isLoose(view.cells[at]!) && !isLoose(view.cells[at + 1]!)) continue;
+      if (view.falling.some((cell) => cell.y === y && (cell.x === x || cell.x === x + 1))) continue;
+      const cells = view.cells.slice();
+      if (!swapCells(cells, { x, y })) continue;
+      settle(cells);
+      const worth = runChain(cells, games, false);
+      if (worth > most) [most, best] = [worth, { kind: "swap", x, y }];
+    }
+  }
+  return best;
+}
+
+function wantsRaise(view: BoardView, skill: CpuSkill, games: readonly GameMode[]): boolean {
+  if (skill.lookAhead < 2 || !games.includes("capsule") || view.waitingGarbage > 0 || countViruses(view.cells) > 0) return false;
+  return view.cells.every((tile, at) => tile === 0 || at < RAISE_HEIGHT * FUSION_WIDTH);
+}
+
+function steerCursor(view: BoardView, { x, y }: Extract<Plan, { kind: "swap" }>, presses: number): CpuInput | null {
+  if (!view.swapMeter?.left || presses > STUCK_CURSOR_PRESSES) return null;
+  const frozen = Button.FreezePiece;
+  const { cursor } = view;
+  // The cursor only shows while the piece is frozen.
+  if (!cursor) return { buttons: frozen, held: true };
+  const toward = cursor.x !== x ? (cursor.x < x ? Button.Right : Button.Left) : cursor.y !== y ? (cursor.y < y ? Button.Up : Button.SoftDrop) : Button.Swap;
+  return { buttons: frozen | toward, held: false, between: frozen };
+}
+
+/**
+ * Fusion's basic CPU, for any combination: it places pieces as in the single games, and with Panel
+ * makes a swap when that clears something at once. It knows the chosen games, as everyone in the match does.
+ */
+export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
+  return {
+    // Raising and swapping change the board too, so it thinks again after them.
+    decides: newPieceInPlay,
+    *search(view: BoardView, skill: CpuSkill) {
+      if (skill.reach > 1) {
+        const swap = bestSwap(view, games);
+        if (swap) return [swap];
+      }
+      const cells = view.cells.slice();
+      const queue = [view.falling, ...view.next.map((next) => next.cells)].map(pieceOf);
+      const root: Node = { cells, gained: 0, queue };
+      const { hold } = view;
+      const others = hold?.piece ? [pieceOf(hold.piece.cells), ...queue.slice(1)] : queue.slice(1);
+      const mayHold = hold?.available && skill.reach > 1;
+      const plans = yield* beamSearch(root, skill, (node: Node, depth) => [
+        ...expand(games, node),
+        ...(depth === 0 && mayHold ? expand(games, { ...node, queue: others }, Button.Hold) : []),
+      ]);
+      return wantsRaise(view, skill, games) ? plans.map((plan) => ({ ...plan, first: Button.Raise })) : plans;
+    },
+    steer(view, plan, presses) {
+      if (view.falling.length === 0 || view.clearing.length > 0) return WAIT;
+      if (plan.kind === "swap") return steerCursor(view, plan, presses);
+      if (plan.first !== null && presses === 0) return tap(plan.first);
+      const piece = pieceOf(view.falling);
+      const { x, rotation } = poseOf(view.falling, piece);
+      if (presses >= STUCK_PRESSES) return tap(Button.HardDrop);
+      if (rotation !== plan.rotation) {
+        const { turns } = kindOf(piece);
+        const clockwise = (plan.rotation - rotation + turns) % turns;
+        return tap(clockwise * 2 <= turns ? Button.RotateCw : Button.RotateCcw);
+      }
+      if (x !== plan.x) return tap(x < plan.x ? Button.Right : Button.Left);
+      return tap(Button.HardDrop);
+    },
+  };
+}

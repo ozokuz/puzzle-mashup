@@ -1,0 +1,180 @@
+import type { NavCommand } from "../input/device";
+import type { SoundPlayer } from "../sound/soundPlayer";
+import { el, onPointerMoved } from "./dom";
+
+export interface MenuItem {
+  label: string;
+  /** Smaller text beside the label. A function is read again after every change. */
+  detail?: string | (() => string);
+  run?(): void;
+  /** A heading above this item. Items after it belong to the same group. */
+  heading?: string;
+  /** Left out of the list for now. Read again after every change. */
+  hidden?(): boolean;
+  /** Dimmed, because selecting it does nothing for now. */
+  dimmed?(): boolean;
+  /** Stands to the right of the item before it. Left and right go between the two. */
+  beside?: boolean;
+  /** Left and right change a value. */
+  adjust?(direction: -1 | 1): void;
+}
+
+/** The value after or before this one, going around. */
+export function cycle<T>(values: readonly T[], at: number, direction: number): T {
+  return values[(at + direction + values.length) % values.length]!;
+}
+
+/** A value that left and right change. Selecting it moves on to the next. */
+export function choice(label: string, detail: () => string, adjust: (direction: -1 | 1) => void): MenuItem {
+  return { label, detail, adjust, run: () => adjust(1) };
+}
+
+/** The same item as something to look at, for people who may not change it. */
+export function readOnly({ adjust: _adjust, run: _run, ...item }: MenuItem): MenuItem {
+  return { ...item, dimmed: () => true };
+}
+
+/** A vertical list with exactly one focused item. Focus is ours, not the browser's, so any device can move it. */
+export class Menu {
+  readonly element = el("ul", { class: "menu", role: "menu" });
+  /** For what a screen shows beside the list. Runs whenever the details are read again. */
+  onRefresh?: () => void;
+  private focused = 0;
+  /** Which side of a pair was focused last, so that moving up and down stays in one column. */
+  private rightSide = false;
+  private items: readonly MenuItem[] = [];
+  private rows: { row: HTMLElement; detail: HTMLElement }[] = [];
+
+  constructor(
+    private readonly sounds: SoundPlayer,
+    items: readonly MenuItem[],
+    private readonly onBack?: () => void,
+  ) {
+    this.setItems(items);
+    // The list gets shorter when the window does, or when something appears beside it.
+    new ResizeObserver(() => this.showFocused()).observe(this.element);
+  }
+
+  /** Replaces the whole list. Focus stays at the same place in it. */
+  setItems(items: readonly MenuItem[]): void {
+    this.items = items;
+    this.element.replaceChildren();
+    this.rows = items.map((item, i) => {
+      const detail = el("small");
+      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, detail);
+      onPointerMoved(row, () => {
+        if (this.partnerOf(i) !== null) this.rightSide = item.beside ?? false;
+        this.focus(i);
+      });
+      row.addEventListener("click", () => this.select(item));
+      return { row, detail };
+    });
+    let group = "";
+    items.forEach(({ heading }, i) => {
+      if (heading) this.element.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
+      const { row } = this.rows[i]!;
+      row.dataset.group = group;
+      if (this.partnerOf(i) !== null) row.classList.add("paired");
+      this.element.append(row);
+    });
+    this.refresh();
+    this.focused = Math.min(this.focused, items.length - 1);
+    if (this.rows[this.focused]!.row.hidden) this.focused = this.nextShown(1);
+    this.focus(this.focused);
+  }
+
+  onNav(command: NavCommand): void {
+    const item = this.items[this.focused]!;
+    const partner = this.partnerOf(this.focused);
+    if (command === "up") this.focus(this.nextRow(-1));
+    else if (command === "down") this.focus(this.nextRow(1));
+    else if (command === "confirm") this.select(item);
+    else if (command === "back") this.onBack?.();
+    else if (partner !== null) {
+      this.rightSide = partner > this.focused;
+      this.focus(partner);
+    } else if (item.adjust) {
+      item.adjust(command === "left" ? -1 : 1);
+      this.changed();
+    }
+  }
+
+  /** Reads every detail again, and which items are shown. */
+  refresh(): void {
+    this.items.forEach(({ detail, hidden, dimmed }, i) => {
+      const { row, detail: text } = this.rows[i]!;
+      text.textContent = (typeof detail === "function" ? detail() : detail) ?? "";
+      row.hidden = hidden?.() ?? false;
+      row.classList.toggle("dimmed", dimmed?.() ?? false);
+    });
+    this.onRefresh?.();
+    // Somebody on another computer may have changed what the list shows.
+    if (this.rows[this.focused]?.row.hidden) this.focus(this.nextShown(1));
+  }
+
+  /** Focuses an item by its label and the heading it stands under. */
+  focusItem(label: string, group: string): void {
+    const index = this.items.findIndex((item, i) => item.label === label && this.rows[i]!.row.dataset.group === group);
+    if (index >= 0) this.focus(index);
+  }
+
+  /** The other item of a pair. */
+  private partnerOf(index: number): number | null {
+    if (this.items[index]!.beside) return index - 1;
+    return this.items[index + 1]?.beside ? index + 1 : null;
+  }
+
+  private nextRow(direction: -1 | 1): number {
+    const from = this.focused;
+    let index = this.nextShown(direction);
+    if (index === this.partnerOf(from)) {
+      this.focused = index;
+      index = this.nextShown(direction);
+      this.focused = from;
+    }
+    const partner = this.partnerOf(index);
+    return partner !== null && (this.items[index]!.beside ?? false) !== this.rightSide ? partner : index;
+  }
+
+  private nextShown(direction: -1 | 1): number {
+    const count = this.items.length;
+    let index = this.focused;
+    do index = (index + direction + count) % count;
+    while (this.rows[index]!.row.hidden);
+    return index;
+  }
+
+  private select(item: MenuItem): void {
+    if (!item.run || item.dimmed?.()) return;
+    this.sounds.play("menuConfirm");
+    item.run();
+    this.refresh();
+  }
+
+  private changed(): void {
+    this.refresh();
+    this.sounds.play("menuMove");
+  }
+
+  private focus(index: number): void {
+    if (index !== this.focused) this.sounds.play("menuMove");
+    this.focused = index;
+    this.rows.forEach(({ row }, i) => row.classList.toggle("focused", i === index));
+    this.showFocused();
+  }
+
+  private showFocused(): void {
+    this.rows[this.focused]!.row.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/** Keys mashed as a round ended must not pick an item before the player has seen it. */
+const INPUT_DELAY_MS = 400;
+
+/** A menu's onNav that ignores input at first. */
+export function delayedNav(menu: Menu): (command: NavCommand) => void {
+  const openAt = performance.now() + INPUT_DELAY_MS;
+  return (command) => {
+    if (performance.now() >= openAt) menu.onNav(command);
+  };
+}

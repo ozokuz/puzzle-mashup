@@ -1,0 +1,181 @@
+import type { BoardView } from "../core/boardView";
+import type { BoardSetup } from "../core/board";
+import type { BoardGame } from "../core/gameModes";
+import { drawnAssets } from "./assets/drawnAssets";
+import { Controllers } from "./input/controllers";
+import type { DeviceHandlers, InputDevice } from "./input/device";
+import { Keyboard } from "./input/keyboard";
+import { controlsFor, type SeatControls } from "./input/seatControls";
+import { BoardRenderer } from "./render/boardRenderer";
+import type { LeaveReason } from "../net/room";
+import { LocalRoom } from "./room/localRoom";
+import { OnlineRoom } from "./room/onlineRoom";
+import { ROOM_LINK } from "./shared/bridge";
+import { readLocalPlayers, type LocalPlayer } from "./shared/localPlayers";
+import { bindingsOf, type Profile } from "./shared/profiles";
+import type { Settings } from "./shared/settings";
+import { SimClient } from "./sim/simClient";
+import { SoundPlayer } from "./sound/soundPlayer";
+import type { Notice } from "./ui/notices";
+import { ScreenStack } from "./ui/screen";
+import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
+import type { LobbyFocus } from "./ui/screens/lobbyScreen";
+import { optionsScreen } from "./ui/screens/optionsScreen";
+import { playAlone } from "./ui/screens/soloResultsScreen";
+import { titleScreen } from "./ui/screens/titleScreen";
+
+const LEAVE_MESSAGES: Record<LeaveReason, string> = {
+  version: "The host has a different version of the game. You both need the same one.",
+  code: "That room code is wrong. Check it with the host.",
+  full: "The room is full.",
+  hostLeft: "The host closed the room.",
+  hostLost: "The connection to the host was lost.",
+  hostBroke: "The connection to the host failed.",
+};
+
+/** Wires the parts together. Screens get this and nothing global. */
+export class App {
+  readonly sim = new SimClient();
+  readonly sounds = new SoundPlayer(drawnAssets.sounds);
+  readonly screens: ScreenStack;
+  readonly devices: readonly InputDevice[];
+  /** What the canvas shows, one entry per board. */
+  views: readonly BoardView[] = [];
+  notices: readonly (Notice | null)[] = [];
+  private onlineRoom: OnlineRoom | null = null;
+
+  constructor(
+    root: HTMLElement,
+    canvas: HTMLCanvasElement,
+    readonly settings: Settings,
+  ) {
+    const handlers: DeviceHandlers = {
+      onInput: (press, nav) => {
+        if (press?.input === "F11") {
+          void this.toggleFullscreen();
+          return;
+        }
+        // A press that opens or closes a screen must not also act on the next one.
+        const screen = this.screens.top;
+        const handled = press && screen?.onPress?.(press, nav);
+        if (nav && !handled && this.screens.top === screen) screen?.onNav(nav);
+      },
+      onChange: () => this.screens.top?.onHeldChanged?.(),
+    };
+    const controllers = new Controllers(handlers);
+    this.devices = [new Keyboard(window, handlers), ...controllers.all];
+    this.screens = new ScreenStack(root, () => this.devices.forEach((device) => device.releaseAll()));
+
+    const renderer = new BoardRenderer(canvas, drawnAssets);
+    const draw = () => {
+      controllers.poll(performance.now());
+      renderer.draw(this.views, this.notices);
+      requestAnimationFrame(draw);
+    };
+    window.addEventListener("message", ({ data, source, ports }) => {
+      if (data !== ROOM_LINK || source !== window || !ports[0]) return;
+      if (this.onlineRoom) this.onlineRoom.addConnection(ports[0]);
+      else ports[0].postMessage(null);
+    });
+    this.showTitle();
+    draw();
+  }
+
+  /** Leaves an online room, if there is one. */
+  showTitle(message = ""): void {
+    this.leaveOnlineRoom();
+    this.screens.show(titleScreen(this, message));
+  }
+
+  private leaveOnlineRoom(): void {
+    this.onlineRoom?.leave();
+    this.onlineRoom = null;
+  }
+
+  openOptions(): void {
+    this.screens.push(optionsScreen(this));
+  }
+
+  profile(id: string): Profile {
+    return this.settings.profiles.find((profile) => profile.id === id) ?? this.settings.profiles[0]!;
+  }
+
+  /** Remembers the profiles. Players whose profile is gone get the first one. */
+  saveProfiles(profiles: Profile[]): void {
+    this.saveSettings({ profiles, localPlayers: readLocalPlayers(this.settings.localPlayers, profiles) });
+  }
+
+  updateProfile(changed: Profile): void {
+    this.saveProfiles(this.settings.profiles.map((profile) => (profile.id === changed.id ? changed : profile)));
+  }
+
+  setLocalPlayer(seat: number, changes: Partial<LocalPlayer>): void {
+    const localPlayers = this.settings.localPlayers.map((own, i) => (i === seat ? { ...own, ...changes } : own));
+    this.saveSettings({ localPlayers });
+  }
+
+  /** What a local player holds, with their profile's bindings for this game as they are now. */
+  localControls(seat: number, gameMode: BoardGame): SeatControls {
+    const { device, profileId } = this.settings.localPlayers[seat]!;
+    return controlsFor(device, bindingsOf(this.profile(profileId), gameMode), this.devices);
+  }
+
+  /** Someone playing alone can use every device, with the first player's profile. */
+  soloControls(gameMode: BoardGame): SeatControls {
+    return { ...this.localControls(0, gameMode), devices: this.devices };
+  }
+
+  playAlone(board: BoardSetup): void {
+    playAlone(this, board);
+  }
+
+  /** Opens the lobby with the last setup, for players at this computer. */
+  hostHere(focus?: LobbyFocus): void {
+    this.leaveOnlineRoom();
+    new LocalRoom(this).openLobby(focus);
+  }
+
+  /** Opens the lobby to a friend at another computer. */
+  hostOnline(): void {
+    this.leaveOnlineRoom();
+    this.onlineRoom = new OnlineRoom(this, true, () => {});
+    void this.onlineRoom.host(this.settings.lobbySetup);
+  }
+
+  openJoin(): void {
+    this.screens.show(joinScreen(this));
+  }
+
+  /** Tries to enter a room. The join screen stays until the lobby can be shown, and says what went wrong. */
+  async join(address: string, code: string): Promise<void> {
+    const screen = this.screens.top as JoinScreen;
+    const fail = (message: string) => {
+      this.leaveOnlineRoom();
+      screen.fail(message);
+    };
+    this.leaveOnlineRoom();
+    const room = new OnlineRoom(this, false, (reason, wasIn) => {
+      if (wasIn) this.showTitle(LEAVE_MESSAGES[reason]);
+      else fail(reason === "hostLeft" || reason === "hostLost" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
+    });
+    this.onlineRoom = room;
+    room.join(code);
+    const result = await window.desktop.joinRoom(address);
+    if (this.onlineRoom !== room) return;
+    if (result === "badAddress") fail("That isn't an address. It looks like 192.168.1.5 or 192.168.1.5:47600.");
+    if (result === "unreachable") fail("Nobody answers at that address. Check it, and that the host's room is open.");
+  }
+
+  async toggleFullscreen(): Promise<void> {
+    this.settings.fullscreen = await window.desktop.toggleFullscreen();
+    this.screens.top?.onSettingsChanged?.();
+  }
+
+  saveSettings(changes: Partial<Settings>): void {
+    Object.assign(this.settings, changes);
+    void window.desktop.saveSettings(changes);
+  }
+}
+
+const settings = await window.desktop.loadSettings();
+new App(document.querySelector("#screens")!, document.querySelector("canvas")!, settings);

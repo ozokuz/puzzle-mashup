@@ -1,0 +1,17 @@
+import { contextBridge, ipcRenderer } from "electron";
+import { ROOM_LINK, type DesktopBridge } from "../shared/bridge";
+
+const bridge: DesktopBridge = {
+  loadSettings: () => ipcRenderer.invoke("settings:load"),
+  saveSettings: (changes) => ipcRenderer.invoke("settings:save", changes),
+  toggleFullscreen: () => ipcRenderer.invoke("window:toggle-fullscreen"),
+  quit: () => ipcRenderer.invoke("app:quit"),
+  hostRoom: () => ipcRenderer.invoke("room:host"),
+  joinRoom: (address) => ipcRenderer.invoke("room:join", address),
+  closeRoom: () => ipcRenderer.invoke("room:close"),
+};
+
+contextBridge.exposeInMainWorld("desktop", bridge);
+
+// A port can't cross the bridge as a value, so it travels as a window message.
+ipcRenderer.on("room:link", ({ ports }) => window.postMessage(ROOM_LINK, "*", ports));

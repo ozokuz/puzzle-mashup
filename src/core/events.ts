@@ -1,0 +1,97 @@
+import type { GameMode } from "./gameModes";
+
+/** What made a line clear special. Classic rules only ever fill in `lines`. */
+export interface ClearDetails {
+  lines: number;
+  /** "other" is a spin with a piece that isn't a T. */
+  spin: "none" | "tSpin" | "mini" | "other";
+  /** Consecutive clearing placements, this one included. */
+  combo: number;
+  /** Consecutive quads and spins, this one included. */
+  backToBack: number;
+  perfectClear: boolean;
+}
+
+/** One link of a Blob chain. */
+export interface PopDetails {
+  /** The link's place in the chain, from 1. */
+  chain: number;
+  blobs: number;
+  /** Garbage that disappeared beside the pop. */
+  garbage: number;
+  points: number;
+  /** The board is empty now, under rules that reward it. */
+  allClear: boolean;
+}
+
+/** One link of a Capsule move. */
+export interface CapsuleClearDetails {
+  /** The link's place in the cascade, from 1. */
+  chain: number;
+  lines: number;
+  /** Lines of the whole move so far, this link included. */
+  totalLines: number;
+  viruses: number;
+  /** Halves and viruses that this link removed. */
+  tiles: number;
+  /** The last virus is gone. */
+  emptied: boolean;
+}
+
+/** Panels that clear together. */
+export interface PanelClearDetails {
+  panels: number;
+  /** The clear's place in the chain, from 1. Also 1 for a clear that has nothing to do with the chain. */
+  chain: number;
+  /** Garbage blocks that turn a row into panels. */
+  blocks: number;
+}
+
+/** One link of a Fusion chain: everything that clears together, whichever games' rules it follows. */
+export interface FusionClearDetails {
+  /** The link's place in the shared chain, from 1. */
+  chain: number;
+  /** The games whose clear rules matched. */
+  games: GameMode[];
+  /** Full lines, with Tetra. */
+  lines: number;
+  /** Tetra blocks and loose pieces that this link removed, without garbage. */
+  tiles: number;
+  /** Garbage that disappeared beside the clear. */
+  garbage: number;
+  /** Viruses among the tiles. */
+  viruses: number;
+}
+
+/** What a board can report. It knows nothing about opponents: attacks are at full strength and unrouted. */
+export type BoardEvent =
+  | { type: "pieceMoved" }
+  | { type: "pieceRotated" }
+  | { type: "pieceHeld" }
+  | { type: "hardDropped" }
+  | { type: "pieceLocked" }
+  | ({ type: "linesCleared" } & ClearDetails)
+  | ({ type: "blobsPopped" } & PopDetails)
+  | ({ type: "capsulesCleared" } & CapsuleClearDetails)
+  /** A row with this many viruses came in at the bottom of a Capsule or Fusion board. */
+  | { type: "virusesRaised"; viruses: number }
+  /** Two cells traded places. Counts as Panel's placement for opener protection. */
+  | { type: "panelsSwapped" }
+  | ({ type: "fusionCleared" } & FusionClearDetails)
+  | ({ type: "panelsCleared" } & PanelClearDetails)
+  /**
+   * `sameGame` is what an opponent playing the same game gets instead, where that differs. Its parts
+   * arrive as separate pieces of garbage.
+   */
+  | { type: "attack"; units: number; sameGame?: number[] }
+  | { type: "garbageLanded"; units: number }
+  | { type: "toppedOut" };
+
+/** What happens to one player, the garbage around their board included. */
+export type SeatEvent = BoardEvent | { type: "garbageCancelled"; units: number };
+
+export type MatchEvent =
+  | (SeatEvent & { seat: number })
+  /** Garbage set off for another seat, scaled and after same-frame cancelling. */
+  | { type: "garbageSent"; seat: number; to: number; units: number }
+  | { type: "roundOver"; winners: number[] };

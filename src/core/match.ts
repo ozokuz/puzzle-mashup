@@ -1,0 +1,151 @@
+import type { BoardSetup } from "./board";
+import type { BoardView } from "./boardView";
+import { ALL_BUTTONS } from "./buttons";
+import type { MatchEvent } from "./events";
+import type { GarbageDelivery } from "./garbage";
+import { checksumPlain, clonePlain } from "./plainData";
+import { seedsForSeat } from "./random";
+import { createReferee, judgeFrame, type RefereeState } from "./referee";
+import { createSeat, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
+import type { MatchTuning } from "./tuning";
+
+export const MATCH_TYPES = ["versus", "fusion"] as const;
+/** Versus gives each player one game mode, and Fusion a combination of them. */
+export type MatchType = (typeof MATCH_TYPES)[number];
+
+export const FRAMES_PER_SECOND = 60;
+
+export interface SeatSetup {
+  board: BoardSetup;
+}
+
+/** Fixed for the whole match. */
+export interface MatchSetup {
+  matchType: MatchType;
+  seats: SeatSetup[];
+  /** The host's garbage settings. Left out, they are the defaults. */
+  tuning?: MatchTuning;
+}
+
+export type MatchPhase = "playing" | "finished";
+
+/** Plain integer data: safe to clone, send as JSON and checksum. */
+export interface MatchState {
+  phase: MatchPhase;
+  round: { index: number; frame: number; seats: SeatState[]; referee: RefereeState };
+  winners: number[];
+}
+
+export interface SavedMatch {
+  setup: MatchSetup;
+  seed: number;
+  state: MatchState;
+}
+
+/**
+ * The core's main interface. The same setup, seed, buttons and garbage always give the same match.
+ * Today a match is one round.
+ */
+export class Match {
+  private readonly rules: SeatRules[];
+
+  private constructor(
+    readonly setup: MatchSetup,
+    readonly seed: number,
+    private state: MatchState,
+  ) {
+    this.rules = setup.seats.map((_, seat) => seatRules(setup, seat));
+  }
+
+  static create(setup: MatchSetup, seed: number): Match {
+    if (setup.seats.length < 1) throw new Error("A match needs at least one seat");
+    const ownSetup = clonePlain(setup);
+    const seats = ownSetup.seats.map((seat, i) => createSeat(seat.board, seedsForSeat(seed, 0, i)));
+    const referee = createReferee(ownSetup);
+    return new Match(ownSetup, seed >>> 0, { phase: "playing", round: { index: 0, frame: 0, seats, referee }, winners: [] });
+  }
+
+  static restore(saved: SavedMatch): Match {
+    const { setup, seed, state } = clonePlain(saved);
+    return new Match(setup, seed, state);
+  }
+
+  get phase(): MatchPhase {
+    return this.state.phase;
+  }
+
+  /** The frame the next step will play. */
+  get roundFrame(): number {
+    return this.state.round.frame;
+  }
+
+  get winners(): readonly number[] {
+    return this.state.winners;
+  }
+
+  /**
+   * Plays one frame. `buttons` holds one mask per seat. `garbage` from outside the
+   * match may be stamped for this frame or a later one, never for a frame already played.
+   */
+  step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = []): MatchEvent[] {
+    if (this.state.phase !== "playing") return [];
+    const { round } = this.state;
+    const events: MatchEvent[] = [];
+
+    this.accept(garbage);
+    const reports = round.seats.map((seat, i) =>
+      stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, (event) => events.push({ ...event, seat: i })),
+    );
+    const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports);
+    round.frame++;
+    this.accept(deliveries);
+    for (const attack of sent) events.push({ type: "garbageSent", ...attack });
+    if (winners) {
+      this.state.winners = winners;
+      this.state.phase = "finished";
+      events.push({ type: "roundOver", winners: [...winners] });
+    }
+    return events;
+  }
+
+  private accept(garbage: readonly GarbageDelivery[]): void {
+    const { round } = this.state;
+    for (const { seat, units, frame, readyFrame = frame } of garbage) {
+      if (frame < round.frame) throw new Error(`Garbage for frame ${frame} came after frame ${round.frame - 1} was played`);
+      if (!Number.isSafeInteger(units) || units <= 0) throw new Error(`Bad garbage amount: ${units}`);
+      this.seat(seat).scheduled.push({ units, frame, readyFrame });
+    }
+  }
+
+  view(seat: number): BoardView {
+    return viewSeat(this.seat(seat), this.setup.seats[seat]!.board, this.roundFrame);
+  }
+
+  views(): BoardView[] {
+    return this.setup.seats.map((_, i) => this.view(i));
+  }
+
+  /**
+   * Over the whole match, or over one seat for comparing a single board between computers. Garbage
+   * stamped for a later frame is left out, because computers may hear of it at different times.
+   */
+  checksum(seat?: number): number {
+    const played = (s: SeatState): SeatState => ({ ...s, scheduled: [] });
+    if (seat !== undefined) return checksumPlain(played(this.seat(seat)));
+    const { round } = this.state;
+    return checksumPlain({ ...this.state, round: { ...round, seats: round.seats.map(played) } });
+  }
+
+  save(): SavedMatch {
+    return clonePlain({ setup: this.setup, seed: this.seed, state: this.state });
+  }
+
+  private seat(index: number): SeatState {
+    const seat = this.state.round.seats[index];
+    if (!seat) throw new Error(`No seat ${index}`);
+    return seat;
+  }
+}
+
+export const createMatch = Match.create;
+export const restoreMatch = Match.restore;

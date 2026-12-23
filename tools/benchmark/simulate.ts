@@ -1,0 +1,51 @@
+import { createMatch, type Match } from "../../src/core/match";
+import { deliveriesByFrame, type Recording } from "../playtest/recording";
+import { timing, type SimulationResult } from "./results";
+
+/** Replays a recording frame by frame, timing each part. */
+export class TimedReplay {
+  readonly match: Match;
+  private readonly due: ReturnType<typeof deliveriesByFrame>;
+  private readonly steps: number[] = [];
+  private readonly viewings: number[] = [];
+
+  constructor(private readonly recording: Recording) {
+    this.match = createMatch(recording.setup, recording.seed);
+    this.due = deliveriesByFrame(recording.garbage);
+  }
+
+  get finished(): boolean {
+    return this.match.roundFrame >= this.recording.buttons.length || this.match.phase !== "playing";
+  }
+
+  frame(): ReturnType<Match["views"]> {
+    const frame = this.match.roundFrame;
+    const start = performance.now();
+    this.match.step(this.recording.buttons[frame]!, this.due.get(frame));
+    const stepped = performance.now();
+    const views = this.match.views();
+    this.steps.push(stepped - start);
+    this.viewings.push(performance.now() - stepped);
+    return views;
+  }
+
+  result(): SimulationResult {
+    return {
+      frames: this.steps.length,
+      step: timing(this.steps),
+      views: timing(this.viewings),
+      boardsAlive: this.match.views().filter((view) => view.alive).length,
+    };
+  }
+}
+
+/** As fast as possible. The first pass only warms up the JIT compiler. */
+export function simulate(recording: Recording): SimulationResult {
+  let result: SimulationResult | undefined;
+  for (let pass = 0; pass < 2; pass++) {
+    const replay = new TimedReplay(recording);
+    while (!replay.finished) replay.frame();
+    result = replay.result();
+  }
+  return result!;
+}

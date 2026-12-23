@@ -1,0 +1,230 @@
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { _electron, type ElectronApplication, type Page } from "playwright-core";
+import type { PreparedBoard } from "../../src/core/board";
+
+const ROOT = resolve(import.meta.dirname, "../..");
+const SCREENSHOTS = join(ROOT, "test-results/screenshots");
+
+/** Standard gamepad layout. */
+const PAD = {
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
+} as const;
+
+export function temporaryUserData(): { folder: string; remove(): void } {
+  const folder = mkdtempSync(join(tmpdir(), "puzzle-mashup-test-"));
+  return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
+}
+
+/** One running copy of the built app. Input goes through the automation driver, so window focus doesn't matter. */
+export class DesktopApp {
+  /** Console errors, page errors and failed loads. Tests expect none. */
+  readonly errors: string[] = [];
+
+  private constructor(
+    readonly electron: ElectronApplication,
+    readonly page: Page,
+  ) {
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") this.errors.push(message.text());
+    });
+    page.on("pageerror", (error) => this.errors.push(String(error)));
+    page.on("requestfailed", (request) => this.errors.push(`Failed to load ${request.url()}`));
+  }
+
+  static async launch(userData: string): Promise<DesktopApp> {
+    const electron = await _electron.launch({
+      executablePath: createRequire(import.meta.url)("electron") as string,
+      args: [ROOT],
+      env: { ...(process.env as Record<string, string>), PUZZLE_MASHUP_USER_DATA: userData },
+    });
+    try {
+      const app = new DesktopApp(electron, await electron.firstWindow());
+      await app.screen("title");
+      return app;
+    } catch (error) {
+      await electron.close();
+      throw error;
+    }
+  }
+
+  /** Waits for a screen to be on show. */
+  async screen(name: string, timeout = 15_000): Promise<void> {
+    await this.page.waitForSelector(`[data-screen="${name}"]`, { state: "attached", timeout });
+  }
+
+  async press(...keys: string[]): Promise<void> {
+    for (const key of keys) await this.page.keyboard.press(key, { delay: 40 });
+  }
+
+  /** Starts the next rounds from these boards, one per seat. */
+  async prepare(...starts: PreparedBoard[]): Promise<void> {
+    await this.changeStart({ starts });
+  }
+
+  /** Plays the next rounds with this seed. */
+  async fixSeed(seed: number): Promise<void> {
+    await this.changeStart({ seed });
+  }
+
+  /** Changes the message that starts a round on its way to the simulation. */
+  private async changeStart(changes: { starts?: PreparedBoard[]; seed?: number }): Promise<void> {
+    await this.page.evaluate(({ starts, seed }) => {
+      const post = Worker.prototype.postMessage as (message: unknown) => void;
+      Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object }[] } }) {
+        if (message.type === "start") {
+          if (starts) message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: starts[i] }));
+          if (seed !== undefined) message.seed = seed;
+        }
+        post.call(this, message);
+      };
+    }, changes);
+  }
+
+  /** Plugs in a pretend controller. The browser offers no virtual one. */
+  async connectController(): Promise<void> {
+    await this.page.evaluate(() => {
+      const pad = {
+        id: "Test controller", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+      };
+      Object.assign(window, { testPad: pad });
+      navigator.getGamepads = () => [pad as unknown as Gamepad, null, null, null];
+    });
+  }
+
+  /** Holds or releases a button by its place in the standard layout, long enough for the app to see it. */
+  async setPadButton(name: keyof typeof PAD, pressed: boolean): Promise<void> {
+    await this.page.evaluate(
+      ([index, down]) => {
+        const { testPad } = window as unknown as { testPad: { buttons: { pressed: boolean }[] } };
+        testPad.buttons[index]!.pressed = down;
+        return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      },
+      [PAD[name], pressed] as const,
+    );
+  }
+
+  async setStick(x: number, y: number): Promise<void> {
+    await this.page.evaluate(
+      (axes) => {
+        (window as unknown as { testPad: { axes: number[] } }).testPad.axes = [...axes, 0, 0];
+        return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      },
+      [x, y],
+    );
+  }
+
+  async pressPad(...names: (keyof typeof PAD)[]): Promise<void> {
+    for (const name of names) {
+      await this.setPadButton(name, true);
+      await this.setPadButton(name, false);
+    }
+  }
+
+  /** Notes every synthesized tone from now on. Returns how many have started since the last call. */
+  async countTones(): Promise<number> {
+    return this.page.evaluate(() => {
+      const scope = window as unknown as { tones?: number };
+      if (scope.tones === undefined) {
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function (when) {
+          scope.tones!++;
+          start.call(this, when);
+        };
+      }
+      const heard = scope.tones ?? 0;
+      scope.tones = 0;
+      return heard;
+    });
+  }
+
+  /** The focused menu item's text on the top screen. There must be exactly one, inside the window. */
+  async focusedItem(): Promise<string> {
+    return this.page.evaluate(() => {
+      const items = [...document.querySelectorAll(".screen:last-child .focused")];
+      if (items.length !== 1) throw new Error(`${items.length} focused items`);
+      const box = items[0]!.getBoundingClientRect();
+      if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth || box.height === 0) {
+        throw new Error("The focused item is off screen");
+      }
+      const list = items[0]!.closest(".menu")?.getBoundingClientRect();
+      if (list && (box.top < list.top || box.bottom > list.bottom)) throw new Error("The focused item is scrolled out of its list");
+      return items[0]!.firstChild!.textContent!;
+    });
+  }
+
+  /** Moves down the top menu to an item. `group` is the heading it stands under. */
+  async focus(label: string, group?: string): Promise<void> {
+    for (let i = 0; i < 40; i++) {
+      const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
+      if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
+      // Some items stand two to a row.
+      const isPaired = await this.page.locator(".screen:last-child .focused.paired").count();
+      if (isPaired > 0) {
+        await this.press("ArrowRight");
+        if ((await this.focusedItem()) === label) return;
+        await this.press("ArrowLeft");
+      }
+      await this.press("ArrowDown");
+    }
+    throw new Error(`No menu item ${group ?? ""} ${label}`);
+  }
+
+  /** Selects an item of the top menu by its label. */
+  async choose(label: string, group?: string): Promise<void> {
+    await this.focus(label, group);
+    await this.press("Enter");
+  }
+
+  /** The text beside the focused item. */
+  async focusedDetail(): Promise<string> {
+    return (await this.page.locator(".screen:last-child .focused small").textContent()) ?? "";
+  }
+
+  /** The screen that gets input. */
+  async topScreen(): Promise<string> {
+    return this.page.evaluate(() => document.querySelector<HTMLElement>(".screen:last-child")!.dataset.screen!);
+  }
+
+  /** How many clearly different colors the canvas shows. A blank canvas has one. */
+  async canvasColors(): Promise<number> {
+    return this.page.evaluate(
+      () =>
+        new Promise<number>((done) =>
+          // Queued after the app's own draw, so the canvas still holds that frame.
+          requestAnimationFrame(() => {
+            const source = document.querySelector("canvas")!;
+            const copy = new OffscreenCanvas(source.width, source.height).getContext("2d")!;
+            copy.drawImage(source, 0, 0);
+            const { data } = copy.getImageData(0, 0, source.width, source.height);
+            const colors = new Set<number>();
+            for (let i = 0; i < data.length; i += 4) {
+              colors.add(((data[i]! >> 5) << 6) | ((data[i + 1]! >> 5) << 3) | (data[i + 2]! >> 5));
+            }
+            done(colors.size);
+          }),
+        ),
+    );
+  }
+
+  /** The same screen in a new window's size and in the smallest one, whatever the desktop made of the real window. */
+  async screenshotSizes(name: string): Promise<void> {
+    for (const [width, height] of [[960, 600], [1280, 800]] as const) {
+      await this.page.setViewportSize({ width, height });
+      await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await this.screenshot(`${name}-${width}x${height}`);
+    }
+  }
+
+  async screenshot(name: string): Promise<void> {
+    mkdirSync(SCREENSHOTS, { recursive: true });
+    await this.page.screenshot({ path: join(SCREENSHOTS, `${name}.png`) });
+  }
+
+  async close(): Promise<void> {
+    await this.electron.close();
+  }
+}

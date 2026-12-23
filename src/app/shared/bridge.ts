@@ -1,0 +1,34 @@
+import type { Settings } from "./settings";
+
+export type HostResult = { ok: true; addresses: string[]; port: number } | { ok: false };
+export type JoinResult = "connected" | "badAddress" | "unreachable" | "cancelled";
+
+/** The window message that brings the port of a new connection. */
+export const ROOM_LINK = "puzzle-mashup:room-link";
+
+/** What the UI may ask of the main process. The preload script exposes it as `window.desktop`. */
+export interface DesktopBridge {
+  loadSettings(): Promise<Settings>;
+  saveSettings(changes: Partial<Settings>): Promise<void>;
+  /** Switches fullscreen, remembers the choice and returns it. */
+  toggleFullscreen(): Promise<boolean>;
+  quit(): Promise<void>;
+  /** Listens for guests. Each one arrives as a ROOM_LINK message. */
+  hostRoom(): Promise<HostResult>;
+  /** Connects to a host. The connection arrives as a ROOM_LINK message. */
+  joinRoom(address: string): Promise<JoinResult>;
+  /** Stops listening, or gives up connecting. */
+  closeRoom(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    desktop: DesktopBridge;
+  }
+}
+
+/** The last thing the main process says on a connection's port. */
+export interface PortClosed {
+  /** The connection broke off, rather than being closed by the other side. */
+  lost: boolean;
+}
