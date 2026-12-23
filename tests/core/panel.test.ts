@@ -289,12 +289,13 @@ describe("garbage between Panel and other games (GDD 3)", () => {
   const EIGHT = panelSetup(["R.....", "R.....", "RRRRRR"]);
 
   test("a quad arrives as one solid block of two rows, a double as a narrow one", () => {
-    const quad = new VersusDriver(QUAD, EMPTY_PANEL).drop(0);
+    const half = { matchups: { tetra: { panel: 50 } } };
+    const quad = new VersusDriver(QUAD, EMPTY_PANEL, half).drop(0);
     expect(quad.waiting).toEqual([0, 12]);
     quad.frames(60);
     expect(quad.of("garbageLanded", 1)).toMatchObject([{ units: 12 }]);
     expect(printPanels(quad.view(1))).toEqual(["######", "######", "RGBYRG"]);
-    const double = new VersusDriver(DOUBLE, EMPTY_PANEL).drop(0).frames(60);
+    const double = new VersusDriver(DOUBLE, EMPTY_PANEL, half).drop(0).frames(60);
     expect(printPanels(double.view(1))[0]!.replaceAll(".", "")).toBe("###");
   });
 
@@ -339,10 +340,12 @@ describe("garbage between Panel and other games (GDD 3)", () => {
   });
 
   test("another Panel player gets the combo's own blocks, others its units at their percentage", () => {
-    const own = new VersusDriver(EIGHT, EMPTY_PANEL).frames(60);
-    expect(own.of("garbageLanded", 1).map((e) => e.units)).toEqual([3, 4]);
+    const full = { matchups: { panel: { panel: 100 } } };
+    expect(new VersusDriver(EIGHT, EMPTY_PANEL, full).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3, 4]);
+    // At today's 50%, less than 3 units wait for more, so the two blocks become one of 3.
+    expect(new VersusDriver(EIGHT, EMPTY_PANEL).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3]);
     expect(new VersusDriver(EIGHT, EMPTY_TETRA).frames(1).waiting).toEqual([0, 7]);
-    expect(new VersusDriver(SIX, EMPTY_BLOB).frames(1).waiting).toEqual([0, 3]); // 75% of 5
+    expect(new VersusDriver(SIX, EMPTY_BLOB).frames(1).waiting).toEqual([0, 2]); // 40% of 5
   });
 
   test("its attack cancels waiting garbage first", () => {

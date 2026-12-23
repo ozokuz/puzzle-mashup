@@ -46,8 +46,8 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   await app.screen("lobby");
   await chooseGame(HOST, "Tetra Modern");
   await chooseGame(GUEST, "Blob Modern");
-  expect(await summary()).toContain("Tetra → Blob 50%");
-  expect(await summary()).toContain("Blob → Tetra 100%");
+  expect(await summary()).toContain("Tetra → Blob 35%");
+  expect(await summary()).toContain("Blob → Tetra 45%");
   await app.choose("Ready", GUEST);
 
   await app.choose("Match tuning");
@@ -55,7 +55,7 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   await adjust("Overall multiplier", "× 1.5");
   await adjust("Travel time", "120 frames");
   await adjust("Opener protection", "13 placements", "ArrowLeft");
-  await adjust("Tetra → Blob", "55%");
+  await adjust("Tetra → Blob", "40%");
   await adjust("To Blob", "30");
   await app.screenshotSizes("tuning");
   await app.choose("Restore defaults");
@@ -63,7 +63,7 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   await app.press("Escape");
   await app.screen("lobby");
   expect(await summary()).toContain("travels 120 frames");
-  expect(await summary()).toContain("Tetra → Blob 50%");
+  expect(await summary()).toContain("Tetra → Blob 35%");
   await app.screenshotSizes("lobby-tuning");
   await app.focus("Ready", GUEST);
   expect(await app.focusedDetail()).toBe("Not ready");
@@ -114,6 +114,8 @@ test("a whole match in which garbage lands on both players and decides it", asyn
   await app.choose("Match tuning");
   await app.screen("tuning");
   await adjust("Overall multiplier", "× 3");
+  await adjust("Tetra → Blob", "50%");
+  await adjust("Blob → Tetra", "100%");
   await app.press("Escape");
   await app.screen("lobby");
   await app.prepare({ ...TWO_QUADS, pieces: "OIIOTT" }, THREE_CHAIN);

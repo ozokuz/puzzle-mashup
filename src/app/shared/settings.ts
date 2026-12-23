@@ -1,5 +1,6 @@
 import { fields } from "../../core/plainData";
 import { DEFAULT_LOBBY_SETUP, readLobbySetup, type LobbySetup } from "../../core/room/lobby";
+import { DEFAULTS_VERSION, renewTuning } from "../../core/tuning";
 import { readLocalPlayers, type LocalPlayer } from "./localPlayers";
 import { DEFAULT_PROFILES, readProfiles, type Profile } from "./profiles";
 
@@ -8,6 +9,8 @@ export interface Settings {
   fullscreen: boolean;
   /** The last match setup (GDD 5.1). */
   lobbySetup: LobbySetup;
+  /** The garbage defaults that `lobbySetup` was saved under. */
+  tuningDefaults: number;
   profiles: Profile[];
   /** What each local player plays with, by seat. The first also counts when playing alone. */
   localPlayers: LocalPlayer[];
@@ -16,6 +19,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   fullscreen: false,
   lobbySetup: DEFAULT_LOBBY_SETUP,
+  tuningDefaults: DEFAULTS_VERSION,
   profiles: DEFAULT_PROFILES,
   localPlayers: readLocalPlayers(null, DEFAULT_PROFILES),
 };
@@ -25,9 +29,11 @@ export function readSettings(raw: unknown): Settings {
   const source = fields(raw);
   const { fullscreen } = source;
   const profiles = readProfiles(source.profiles);
+  const lobbySetup = readLobbySetup(source.lobbySetup);
   return {
     fullscreen: typeof fullscreen === "boolean" ? fullscreen : DEFAULT_SETTINGS.fullscreen,
-    lobbySetup: readLobbySetup(source.lobbySetup),
+    lobbySetup: source.tuningDefaults === DEFAULTS_VERSION ? lobbySetup : { ...lobbySetup, tuning: renewTuning(lobbySetup.tuning) },
+    tuningDefaults: DEFAULTS_VERSION,
     profiles,
     localPlayers: readLocalPlayers(source.localPlayers, profiles),
   };

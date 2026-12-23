@@ -23,3 +23,10 @@ Written before any round with the rule was played.
 3. C isn't clearly lower.
 
 Panel's chains are reported separately. Wins and lengths are reported, but don't decide this.
+
+## The final run, fixed beforehand
+
+- **Balance:** `pnpm playtest balance`, 200 rounds per matchup, preset and level, so 600 over levels 3–5. Different games play half in each seat order. Seeds 700001–700200.
+- **CPU levels:** `pnpm playtest step-5 --case ", level " --seed 800001`, with that plan's rounds. Seeds 800001–800100.
+
+Neither range was played before this was committed. There is one attempt with these values, whatever it shows.

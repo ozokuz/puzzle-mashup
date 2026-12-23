@@ -8,27 +8,29 @@ import { panelSetup, printPanels } from "../support/panel";
 import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, start, TWO_CHAIN, VersusDriver } from "../support/versus";
 
 const MINUTE = 3600;
+/** Round percentages for rules that don't depend on the balance. */
+const PLAIN = { matchups: { tetra: { tetra: 100, blob: 50 }, blob: { tetra: 100, blob: 100 } } };
 const totalSent = (d: VersusDriver, seat: number) => d.of("garbageSent", seat).reduce((sum, e) => sum + e.units, 0);
 
 describe("matchup percentages (GDD 3.2)", () => {
   test("the whole table", () => {
     const { matchups } = DEFAULT_TUNING;
-    expect(matchups.tetra).toEqual({ tetra: 100, blob: 50, capsule: 33, panel: 50 });
-    expect(matchups.blob).toEqual({ tetra: 100, blob: 75, capsule: 33, panel: 50 });
-    expect(matchups.capsule).toEqual({ tetra: 100, blob: 100, capsule: 100, panel: 100 });
-    expect(matchups.panel).toEqual({ tetra: 100, blob: 75, capsule: 33, panel: 100 });
+    expect(matchups.tetra).toEqual({ tetra: 100, blob: 35, capsule: 75, panel: 25 });
+    expect(matchups.blob).toEqual({ tetra: 45, blob: 10, capsule: 33, panel: 10 });
+    expect(matchups.capsule).toEqual({ tetra: 200, blob: 60, capsule: 275, panel: 40 });
+    expect(matchups.panel).toEqual({ tetra: 100, blob: 40, capsule: 60, panel: 50 });
     expect(matchups.fusion).toEqual({ fusion: 100 }); // GDD 4.3
   });
 
-  test("a Tetra quad is 24 units to Tetra and 12 to Blob", () => {
+  test("a Tetra quad is 24 units to Tetra and 8 to Blob", () => {
     expect(new VersusDriver(QUAD, EMPTY_TETRA).drop(0).waiting).toEqual([0, 24]);
-    expect(new VersusDriver(QUAD, EMPTY_BLOB).drop(0).waiting).toEqual([0, 12]);
+    expect(new VersusDriver(QUAD, EMPTY_BLOB).drop(0).waiting).toEqual([0, 8]); // 35% is 8.4
   });
 
-  test("a 5-unit Blob link is 5 to Tetra and 3 to Blob", () => {
-    for (const [board, units] of [[EMPTY_TETRA, 5], [EMPTY_BLOB, 3]] as const) {
+  test("a 5-unit Blob link is 2 to Tetra, and to Blob a fraction that waits for the next attack", () => {
+    for (const [board, units] of [[EMPTY_TETRA, 2], [EMPTY_BLOB, 0]] as const) {
       const d = new VersusDriver(TWO_CHAIN, board).drop(0);
-      d.until(() => totalSent(d, 0) > 0);
+      d.until(() => d.of("attack", 0).length > 0);
       expect(d.of("attack", 0)).toMatchObject([{ units: 5 }]);
       expect(d.waiting).toEqual([0, units]);
     }
@@ -41,33 +43,35 @@ describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
   const EMPTY_CAPSULE = start("capsule", ["R......B"], "RBYRBYRR");
   const EMPTY_PANEL = panelSetup(["RGBYRG"]);
 
-  test("a Capsule clear reaches Panel in full, as solid rows", () => {
+  test("a Capsule clear reaches Panel at 40%, as a solid block", () => {
     const d = new VersusDriver(FOUR_LINES, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
-    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 12 }]);
+    expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
+    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 4 }]);
     d.frames(60);
-    expect(d.of("garbageLanded", 1)).toMatchObject([{ units: 12 }]);
-    expect(printPanels(d.view(1))).toEqual(["######", "######", "RGBYRG"]);
+    expect(d.of("garbageLanded", 1)).toMatchObject([{ units: 4 }]);
+    expect(printPanels(d.view(1))).toEqual([expect.stringMatching(/^\.*####\.*$/), "RGBYRG"]);
   });
 
-  test("a virus is worth 2 units to Panel", () => {
+  test("a virus is worth 2 units to Panel before scaling", () => {
     const virus = start("capsule", ["bbb.....", "Rrr....."], "RBYRBYRR");
     const d = new VersusDriver(virus, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     // Two lines (4), a virus (2) and an emptied bottle (12).
-    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 18 }]);
+    expect(d.of("attack", 0)).toMatchObject([{ units: 18 }]);
+    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 7 }]);
   });
 
-  test("a Panel combo reaches Capsule at 33%, as loose halves", () => {
-    // Twelve panels at once: 6 + 6 units. 33% is 3.96, and the fraction waits for the next attack.
+  test("a Panel combo reaches Capsule at 60%, as loose halves", () => {
+    // Twelve panels at once: 6 + 6 units. 60% is 7.2, and the fraction waits for the next attack.
     const twelve = panelSetup(["RRRGGG", "BBBYYY"]);
     const d = new VersusDriver(twelve, EMPTY_CAPSULE).frames(1);
     expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
-    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 3 }]);
+    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 7 }]);
     d.frames(30).frames(1, 0, Button.HardDrop);
     d.until(() => d.of("garbageLanded", 1).length > 0);
-    expect(d.of("garbageLanded", 1)).toMatchObject([{ units: 3 }]);
-    expect(d.view(1).waitingGarbage).toBe(0);
+    expect(d.of("garbageLanded", 1)).toMatchObject([{ units: 4 }]);
+    expect(d.view(1).waitingGarbage).toBe(3);
   });
 
   test("Capsule takes at most 4 halves at once and Panel at most 4 full rows", () => {
@@ -82,7 +86,7 @@ describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
 
 describe("from clear to landing (GDD 3.3)", () => {
   test("an attack cancels the sender's waiting garbage before it is scaled", () => {
-    const d = new VersusDriver(QUAD, EMPTY_BLOB).give(0, 12).drop(0);
+    const d = new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).give(0, 12).drop(0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 24 }]);
     expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 12 }]);
     expect(d.waiting).toEqual([0, 6]); // half of the 12 left over
@@ -99,7 +103,7 @@ describe("from clear to landing (GDD 3.3)", () => {
     const rows = Array<string>(4).fill("####..####");
     const twice: BoardSetup = { ...DOUBLE, start: { rows: [...rows, "....##...."], pieces: "OOO" } };
     // A double and then a double with combo index 1: 6 units each, 1.5 after scaling.
-    const d = new VersusDriver(twice, EMPTY_BLOB, { multiplierPercent: 50 }).drop(0);
+    const d = new VersusDriver(twice, EMPTY_BLOB, { ...PLAIN, multiplierPercent: 50 }).drop(0);
     expect(d.waiting).toEqual([0, 1]);
     d.drop(0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 6 }, { units: 6 }]);
@@ -113,12 +117,12 @@ describe("from clear to landing (GDD 3.3)", () => {
   });
 
   test("attacks between different games cancel out after scaling", () => {
-    const alone = new VersusDriver(TWO_CHAIN, EMPTY_TETRA).drop(0);
+    const alone = new VersusDriver(TWO_CHAIN, EMPTY_TETRA, PLAIN).drop(0);
     alone.until(() => alone.of("attack", 0).length > 0);
     const hit = alone.match.roundFrame - 1;
     for (const blobSeat of [0, 1]) {
       const boards = blobSeat === 0 ? ([TWO_CHAIN, QUAD] as const) : ([QUAD, TWO_CHAIN] as const);
-      const d = new VersusDriver(...boards).drop(blobSeat);
+      const d = new VersusDriver(...boards, PLAIN).drop(blobSeat);
       d.frames(hit - 1 - d.match.roundFrame).drop(1 - blobSeat);
       expect(d.of("attack", blobSeat)).toHaveLength(1);
       expect(d.waiting[blobSeat]).toBe(12 - 5);
@@ -218,7 +222,7 @@ test("waiting garbage is shown in the receiver's shape, on the way and then abou
   const bottom = printStack(rows.view(1)).at(-1)!;
   expect([...bottom].flatMap((tile, x) => (tile === "#" ? [x] : []))).toEqual(shown);
 
-  const loose = new VersusDriver(QUAD, EMPTY_BLOB).drop(0).frames(1).view(1).incoming;
+  const loose = new VersusDriver(QUAD, EMPTY_BLOB, PLAIN).drop(0).frames(1).view(1).incoming;
   expect(loose).toMatchObject([{ units: 12, onTheWay: true, shape: { width: 6, height: 2 } }]);
 
   // Less than a row is waiting but has no shape yet.

@@ -1,5 +1,5 @@
 import type { BoardGame } from "./gameModes";
-import { fields } from "./plainData";
+import { checksumPlain, fields } from "./plainData";
 
 export type GarbageGame = BoardGame;
 
@@ -20,16 +20,39 @@ export interface MatchTuning {
 export const DEFAULT_TUNING: MatchTuning = {
   multiplierPercent: 100,
   matchups: {
-    tetra: { tetra: 100, blob: 50, capsule: 33, panel: 50 },
-    blob: { tetra: 100, blob: 75, capsule: 33, panel: 50 },
-    capsule: { tetra: 100, blob: 100, capsule: 100, panel: 100 },
-    panel: { tetra: 100, blob: 75, capsule: 33, panel: 100 },
+    tetra: { tetra: 100, blob: 35, capsule: 75, panel: 25 },
+    blob: { tetra: 45, blob: 10, capsule: 33, panel: 10 },
+    capsule: { tetra: 200, blob: 60, capsule: 275, panel: 40 },
+    panel: { tetra: 100, blob: 40, capsule: 60, panel: 50 },
     fusion: { fusion: 100 },
   },
   landingLimits: { tetra: 48, blob: 24, capsule: 4, panel: 24, fusion: 16 },
   travelFrames: 20,
   openerPlacements: 14,
 };
+
+/** The defaults before #24. Settings saved back then hold all of them, changed or not. */
+const FIRST_DEFAULTS: MatchTuning = {
+  ...DEFAULT_TUNING,
+  matchups: {
+    tetra: { tetra: 100, blob: 50, capsule: 33, panel: 50 },
+    blob: { tetra: 100, blob: 75, capsule: 33, panel: 50 },
+    capsule: { tetra: 100, blob: 100, capsule: 100, panel: 100 },
+    panel: { tetra: 100, blob: 75, capsule: 33, panel: 100 },
+    fusion: { fusion: 100 },
+  },
+};
+
+/**
+ * Raise it when a default changes. Settings are saved with it, so that only a tuning from before the change
+ * can move to the new defaults, and not one that the host has set to the old values since.
+ */
+export const DEFAULTS_VERSION = 2;
+
+/** For tuning saved with another `DEFAULTS_VERSION`: the new defaults if the host had never changed it. */
+export function renewTuning(saved: MatchTuning): MatchTuning {
+  return checksumPlain(saved) === checksumPlain(FIRST_DEFAULTS) ? DEFAULT_TUNING : saved;
+}
 
 /**
  * Opener protection for a Panel player, in swaps (GDD 3.3 and 11). Measured with `pnpm opener-swaps`: what
@@ -51,15 +74,15 @@ export function matchupPercent({ matchups }: MatchTuning, sender: GarbageGame, r
 
 const steps = (from: number, to: number, by: number) =>
   Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => from + i * by);
-const withDefault = (values: number[], normal: number) => [...new Set([...values, normal])].sort((a, b) => a - b);
+const including = (values: number[], ...more: number[]) => [...new Set([...values, ...more])].sort((a, b) => a - b);
 
-/** The values a host can pick, lowest first. The default is always one of them. */
+/** The values a host can pick, lowest first. Today's default and the first one are always among them. */
 export const TUNING_CHOICES = {
   multiplierPercent: steps(25, 300, 25),
   matchup: (sender: GarbageGame, receiver: GarbageGame) =>
-    withDefault(steps(5, 200, 5), matchupPercent(DEFAULT_TUNING, sender, receiver)),
+    including(steps(5, 200, 5), matchupPercent(DEFAULT_TUNING, sender, receiver), matchupPercent(FIRST_DEFAULTS, sender, receiver)),
   landingLimit: (receiver: GarbageGame) =>
-    withDefault(receiver === "capsule" || receiver === "fusion" ? steps(1, 32, 1) : steps(6, 120, 6), DEFAULT_TUNING.landingLimits[receiver]),
+    including(receiver === "capsule" || receiver === "fusion" ? steps(1, 32, 1) : steps(6, 120, 6), DEFAULT_TUNING.landingLimits[receiver]),
   travelFrames: steps(0, 120, 5),
   openerPlacements: steps(0, 40, 1),
 };

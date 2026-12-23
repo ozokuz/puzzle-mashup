@@ -371,16 +371,16 @@ describe("against other games", () => {
     return [d.waiting[1]!, d.of("garbageSent", 0)[0]!.units];
   }
 
-  test("Tetra and Blob get 100% of the units, and Capsule gets pieces", () => {
-    expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([12, 12]);
-    expect(sent(FOUR_LINES, EMPTY_BLOB)).toEqual([12, 12]);
-    expect(sent(FOUR_LINES, EMPTY)).toEqual([4, 4]);
-    expect(sent(["Rrr....."], EMPTY)).toEqual([5, 5]);
-    expect(sent(["Rrr....."], EMPTY_BLOB)).toEqual([14, 14]);
+  test("Tetra gets 200% of the units and Blob 60%, and Capsule 275% of the pieces", () => {
+    expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([24, 24]); // of 12 units
+    expect(sent(FOUR_LINES, EMPTY_BLOB)).toEqual([7, 7]);
+    expect(sent(FOUR_LINES, EMPTY)).toEqual([11, 11]); // of 4 pieces
+    expect(sent(["Rrr....."], EMPTY)).toEqual([13, 13]); // of 5 pieces
+    expect(sent(["Rrr....."], EMPTY_BLOB)).toEqual([8, 8]); // of 14 units
   });
 
-  test("Tetra and Blob reach Capsule at 33%", () => {
-    expect(new VersusDriver(QUAD, EMPTY).drop(0).waiting).toEqual([0, 7]);
+  test("Tetra reaches Capsule at 75% and Blob at 33%", () => {
+    expect(new VersusDriver(QUAD, EMPTY).drop(0).waiting).toEqual([0, 18]);
     const blob = new VersusDriver(TWO_CHAIN, EMPTY).drop(0);
     blob.until(() => blob.of("attack", 0).length > 0);
     expect(blob.waiting).toEqual([0, 1]);
@@ -391,7 +391,7 @@ describe("against other games", () => {
     d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.view(0).waitingGarbage).toBe(0);
-    expect(d.waiting[1]).toBe(1);
+    expect(d.waiting[1]).toBe(2); // 275% of the one piece left
   });
 
   test("two Capsule players start with the same viruses and capsules", () => {
