@@ -25,10 +25,10 @@ export const CAPSULE_SPAWN_Y = CAPSULE_VISIBLE_HEIGHT - 1;
 
 export const STARTING_VIRUSES = 12;
 export const VIRUS_ROWS = 6;
-/** A raised row has this many viruses, or one more. */
+/** A raise or a garbage row brings this many viruses, or one more. */
 export const RAISED_VIRUSES = 3;
 export const RAISE_WAIT = 60;
-/** What a row of garbage uses up of the waiting garbage. */
+/** What a garbage row uses up of the waiting garbage. */
 export const GARBAGE_ROW_UNITS = 8;
 /** This long without viruses, and the board raises itself. */
 export const STALL_FRAMES = 600;

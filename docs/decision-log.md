@@ -155,12 +155,12 @@ These replace ticket 8's temporary input choices.
 | --- | --- | --- |
 | When an attack reaches the other player | On the next frame, still on the way. It can be cancelled from then on, and can land 20 frames after the clear. | `core/referee.ts` |
 | Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/garbage.ts`, `cancelGarbage` |
-| **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `defend` |
-| When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `defend` |
-| Growing garbage strength | It multiplies the other scaling, so it comes after cancelling. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
+| **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `resolveAttack` |
+| When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `resolveAttack` |
+| Growing garbage strength | It multiplies the other scaling, so since #70 it counts for cancelling too. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
 | Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
 | Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
-| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `referee.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `seat.ts` |
 | Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
 | More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
 
@@ -271,19 +271,19 @@ These replace ticket 8's temporary input choices.
 
 ## Ticket 16: Panel
 
-The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Both presets use the same ones.
+The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Issue 60 made clears shorter than that. Both presets use the same ones.
 
 ### Rules
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Timings the GDD doesn't give | Swap 4 frames, hover 9, then one row per frame. A clear lasts 49 frames plus 8 per panel, and 8 more per garbage cell that turns with it. | `panel/panelRules.ts` |
-| **When the 60-frame pause of the rise runs** | After the clear, not during it. A clear of three already takes 73 frames, so a pause that ran at the same time would do nothing. The stack also holds still while a chain is going. | `panel/panelBoard.ts`, `rise` |
+| Timings the GDD doesn't give | Swap 4 frames, hover 9, then one row per frame. How long a clear takes is in GDD 2.4 since issue 60. | `panel/panelRules.ts` |
+| **When the 60-frame pause of the rise runs** | After the clear, not during it. A clear of four already takes 46 frames, so most of a pause that ran at the same time would do nothing. The stack also holds still while a chain is going. | `panel/panelBoard.ts`, `rise` |
 | Which row is the hidden one | The one above the top, where garbage comes in, as in the other games. The rising row is extra. | `panelRules.ts` |
 | What counts as touching the top | A panel or landed garbage in the top visible row or above it. The rise stops then. | `panelBoard.ts`, `reachesTop` |
 | **What counts as an idle frame there** | One in which nothing clears, hovers or falls and no pause is left. A clear holds the count, and an empty top row resets it. | `watchTop` |
 | **Garbage reaching past the top** | Counts as touching the top. It doesn't lose at once, though the glossary calls overflowing garbage a top-out, because GDD 2.4 gives Panel its own rule. | `watchTop` |
-| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause, does nothing during a clear or chain, and never pushes anything past the top. | `rise` |
+| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause and never pushes anything past the top. For a press during a clear or chain, see issue 60. | `rise` |
 | Swaps that aren't possible | With garbage, clearing or hovering panels, under a hovering panel, and between two empty cells. The last don't count for opener protection. | `canSwap`, `swap` |
 | What continues a chain | Panels that fall because of a clear, and panels made from garbage, until they have landed without clearing | `finishClears`, `clearMatches` |
 | When attacks are sent | A combo's at once, a chain's when the chain is over. A clear can count for both. | `clearMatches`, `endChain` |
@@ -455,7 +455,7 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 | When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them. | `renewTuning`, `DEFAULTS_VERSION` |
 | What does a guest do with a host's old values? | Plays with them. Only a computer's own saved setup moves. | `readLobbySetup` |
 | Can the old defaults still be picked? | Yes, each of them, 33% included | `TUNING_CHOICES` |
-| Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` is 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
+| Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` became 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
 | Panel's opener protection | Not measured again, because the default placements didn't change | `PANEL_OPENER_SWAPS` |
 | Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
 
@@ -468,12 +468,41 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 | **Lines made by garbage that lands after a clear** | A move of their own with its own attack. The capsule's attack has to go first, because it cancels garbage before any lands. | `capsuleBoard.ts`, `settleStep` |
 | Does garbage land again after such lines? | No, once per capsule | `Settling.garbageLanded` |
 | "Starts over when nothing is waiting" | However the last of it went, landed or cancelled. Garbage that is still on the way counts as waiting. | `capsuleBoard.step` |
-| Garbage on the way when a row is due | It doesn't pay for the row, because it can't land yet | `core/garbage.ts`, `takeExactly` |
-| Halves above the gaps of such a row | As with the player's own raise, they stay up until the next capsule locks | `landRow` |
+| Garbage on the way when a row is due | It doesn't pay for the row, because it can't land yet | `core/garbage.ts`, `takeGarbage` |
+| Halves above the gaps of such a row | As with a raise, they stay up until the next capsule locks | `landRow` |
 | Time a row takes | 18 frames before the next capsule, as when pieces land | `landGarbage` |
 | A raise that the player asked for meanwhile | Still happens when the next capsule appears | `raiseAsked` |
+| **Can a garbage row change later raises?** | Only the colors of their viruses. Rows have their own random stream, so the number of viruses in a raise and their columns stay the same. But a raise never makes a ready-made match, so its colors depend on what lies above, and a garbage row changes that. This can't be avoided. | `capsule/viruses.ts`, `placeRaisedViruses` |
 | What the display assumes | The next landing takes what is ready now. By the ones after it, everything on the way has arrived. A row with any garbage still on the way in it is shown as on the way. | `incoming` |
 | Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
 | A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
 | CPUs | Unchanged here. They learn to expect rows in #58's second part. | `capsulePlanner.ts` |
-| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 9 | `net/protocol.ts` |
+| Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 9 | `net/protocol.ts` |
+
+## Issue 60: Panel's waits
+
+The numbers before and after are in the [report](reports/spec-58/issue-60.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which garbage cells count towards a clear's length | One row of every block that turns, also of blocks that turn only because they touch another. Those cells become panels, whatever the blocks' height. | `panelBoard.ts`, `clearMatches` |
+| A clear of three beside a chain that isn't a link of it | Adds no pause, like any plain clear | `clearMatches` |
+| **What counts as a press during a clear or chain** | Pressing the button anew. One still held from the row that caused the clear doesn't, or a long press would bring a second row. A button held until the clear is over raises then, as before. | `rise` |
+| Several presses during one clear | One row | `rise` |
+| **A raise under way when a clear starts** | It goes on after the clear. Before, it was dropped. Otherwise a press just before a clear would be lost and one just after its start wouldn't. | `rise` |
+| **A raise after a clear, and the pause of a combo or chain** | The raise ends the pause, like any raise, even if the clear has just earned it. That holds for a raise pressed during the clear and for one that was already under way when it started. So a player who raises just before a combo gets no pause from it. | `rise` |
+| Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
+| The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 10 | `net/protocol.ts` |
+
+## Issue 70: Cancelling costs as much as sending
+
+An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.3. No percentage changed; #68 tunes them. Numbers are in the [report](reports/spec-58/issue-70.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does opener protection do with a fraction? | A smaller attack sends nothing, but the fraction that scaling leaves still goes to the next attack. It was never part of what the attack cancels or sends. | `core/seat.ts`, `resolveAttack` |
+| What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
+| What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
+| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |

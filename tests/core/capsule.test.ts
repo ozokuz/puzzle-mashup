@@ -4,18 +4,17 @@
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
 import { colorOf, isVirus } from "../../src/core/capsule/capsuleCells";
-import { CapsuleDriver, Button } from "../support/capsule";
+import { Button, CapsuleDriver, FOUR_LINES } from "../support/capsule";
 import { EMPTY_BLOB, EMPTY_TETRA, QUAD, TWO_CHAIN, VersusDriver } from "../support/versus";
 
 const PRESETS = ["classic", "modern"] as const;
 const SAFE = "R......B";
 const tall = (count: number, row = "R......."): string[] => Array.from({ length: count }, (_, i) => (i % 2 === 0 ? row : row.replace(/R/g, "B")));
 
-/** Capsules for column 4, red below blue. They clear 1, 2, 3, 4 and 5 lines, with cascades where there are more than 2. */
+/** Capsules for column 4, red below blue. They clear 1, 2, 3 and 5 lines, with cascades where there are more than 2. FOUR_LINES is one more. */
 const ONE_LINE = ["rrr....."];
 const TWO_LINES = ["bbb.....", "rrr....."];
 const THREE_LINES = ["y.......", "y.......", "y.......", "bbb.....", "rrr.....", "yybb...."];
-const FOUR_LINES = ["yy......", "yy......", "yy......", "bbb.....", "rrr.....", "yybb...."];
 const FIVE_LINES = ["yyy.....", "yyy.....", "yyy.....", "bbb.....", "rrr.....", "yyyb...."];
 
 /** Whether four or more equal colors stand in a line, checked cell by cell. */
@@ -305,8 +304,13 @@ describe.each(PRESETS)("%s attack", (preset) => {
 
 describe.each(PRESETS)("%s receiving garbage", (preset) => {
   const landed = (d: CapsuleDriver) => d.of("garbageLanded").map((e) => e.units);
-  /** Rows that came in, the player's own raises included. */
-  const rows = (d: CapsuleDriver) => d.of("virusesRaised").length;
+  const rows = (d: CapsuleDriver) => d.of("virusesRaised").filter((e) => e.garbage).length;
+  const raises = (d: CapsuleDriver) => d.of("virusesRaised").filter((e) => !e.garbage).length;
+  /** Garbage that can land only after this many frames. */
+  const send = (d: CapsuleDriver, units: number, travel: number) => {
+    const frame = d.match.roundFrame;
+    d.events.push(...d.match.step([], [{ seat: 0, units, frame, readyFrame: frame + travel }]));
+  };
   /** Capsules that don't clear anything when they pile up in the middle. */
   const CALM = "YBBYYBBYYBBYYBBYYBBY";
 
@@ -325,7 +329,7 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
     expect(landed(d)).toEqual([2]);
   });
 
-  test("4 pieces and a raised row for 8 take turns, starting over with pieces once nothing waits", () => {
+  test("4 pieces and a garbage row for 8 take turns, starting over with pieces once nothing waits", () => {
     const d = new CapsuleDriver(preset, [SAFE], CALM).place(40);
     for (let i = 1; i < 7; i++) d.place();
     expect(d.of("capsulesCleared")).toEqual([]);
@@ -360,8 +364,7 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
 
   test("garbage still on the way doesn't pay for a row", () => {
     const d = new CapsuleDriver(preset, [SAFE], CALM).place(9);
-    const frame = d.match.roundFrame;
-    d.events.push(...d.match.step([], [{ seat: 0, units: 10, frame, readyFrame: frame + 3000 }]));
+    send(d, 10, 3000);
     d.place();
     expect(landed(d)).toEqual([4, 4]);
   });
@@ -394,7 +397,7 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
     }
   });
 
-  test("rows change neither the next capsules, nor when the player can raise, nor where those viruses are", () => {
+  test("garbage rows change neither the next capsules, nor the wait between raises, nor in which columns a raise brings viruses", () => {
     const play = (garbage: number) => {
       const d = new CapsuleDriver(preset, [SAFE], "", 3).place(garbage).place();
       const next: unknown[] = [];
@@ -402,11 +405,12 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
         d.frames(i === 0 ? 1 : 60, Button.Raise);
         next.push(d.view.next, d.stack.at(-1)!.replace(/[RYB]/g, "V"));
       }
-      return { next, raised: d.of("virusesRaised").length };
+      return { next, raises: raises(d), rows: rows(d) };
     };
     const [quiet, hit] = [play(0), play(12)];
     expect(hit.next).toEqual(quiet.next);
-    expect([quiet.raised, hit.raised]).toEqual([3, 4]);
+    expect(quiet).toMatchObject({ raises: 3, rows: 0 });
+    expect(hit).toMatchObject({ raises: 3, rows: 1 });
   });
 
   test("they come down in their own columns, apart from each other, in all colors", () => {
@@ -445,10 +449,6 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
   /** What is shown, soonest first: pieces as their number, rows as "row", and a "~" for what is on the way. */
   const shown = (d: CapsuleDriver) =>
     d.view.incoming.map((g) => `${g.onTheWay ? "~" : ""}${g.shape.cells.every((c) => isVirus(c.tile)) ? "row" : g.units}`);
-  const send = (d: CapsuleDriver, units: number, travel: number) => {
-    const frame = d.match.roundFrame;
-    d.events.push(...d.match.step([], [{ seat: 0, units, frame, readyFrame: frame + travel }]));
-  };
 
   test("pieces and rows are shown in the order they will land", () => {
     const d = new CapsuleDriver(preset, [SAFE], CALM).frames(1, 0, 30);
@@ -537,15 +537,15 @@ describe("against other games", () => {
     d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.view(0).waitingGarbage).toBe(0);
-    expect(d.waiting[1]).toBe(2); // 275% of the one piece left
+    expect(d.waiting[1]).toBe(8); // 275% of 4 pieces is 11
   });
 
   test("a clear cancels waiting garbage before any of it lands", () => {
-    for (const [given, left] of [[12, 0], [14, 2]] as const) {
+    for (const [given, left] of [[24, 0], [26, 2]] as const) {
       const d = new VersusDriver(start(FOUR_LINES), EMPTY_TETRA, { openerPlacements: 0 }).give(0, given);
       d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
       d.until(() => d.view(0).falling.length > 0);
-      expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 12 }]);
+      expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 24 }]); // 200% of 12
       expect(d.of("garbageLanded", 0).map((e) => e.units)).toEqual(left ? [left] : []);
     }
   });
