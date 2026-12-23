@@ -2,6 +2,7 @@ import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
+import { isPanel, isPanelGarbage, JOINED } from "../../src/core/panel/panelCells";
 import { Tile } from "../../src/core/tiles";
 
 /** Rules every board must keep, whatever the game. */
@@ -101,11 +102,47 @@ function checkBlobFrame(before: BoardView, after: BoardView, events: readonly Ma
   if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} blobs, not ${expected}`);
 }
 
+function checkPanel(view: BoardView): void {
+  checkBoard(view);
+  const { width, height, cells, cursor, rising } = view;
+  if (!cursor || cursor.x < 0 || cursor.x > width - 2 || cursor.y < 0 || cursor.y >= view.visibleHeight) throw new Error("The cursor left the board");
+  if (!rising || rising.sixteenths < 0 || rising.sixteenths >= 16) throw new Error("The stack rose too far");
+  const at = (x: number, y: number) => (x < 0 || x >= width || y < 0 ? 0 : cells[y * width + x]!);
+  /** The garbage sides that a neighbor must have too. */
+  const joined = (tile: number, side: number) => isPanelGarbage(tile) && ((tile - Tile.PanelGarbage) & side) !== 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const tile = at(x, y);
+      if (tile === 0) continue;
+      if (!isPanel(tile) && !isPanelGarbage(tile)) throw new Error(`Unknown tile ${tile}`);
+      if (view.rulePreset === "modern" && tile === Tile.PanelPurple) throw new Error("Modern has 4 colors");
+      if (joined(tile, JOINED.right) !== joined(at(x + 1, y), JOINED.left)) throw new Error(`Garbage is torn at ${x},${y}`);
+      if (joined(tile, JOINED.below) !== joined(at(x, y - 1), JOINED.above)) throw new Error(`Garbage is torn under ${x},${y}`);
+    }
+  }
+}
+
+/** Panels come only from below and out of garbage, and go only by clearing. */
+function checkPanelFrame(before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
+  checkPanel(after);
+  const panels = (view: BoardView) => view.cells.reduce((sum, tile) => sum + (isPanel(tile) ? 1 : 0), 0);
+  const cleared = before.clearing.filter(({ tile }) => isPanel(tile)).length;
+  const change = panels(after) - panels(before);
+  if (change < -cleared) throw new Error(`${-change} panels went, but only ${cleared} were clearing`);
+  const turned = before.clearing.length - cleared;
+  if (change > turned + after.width) throw new Error(`${change} panels came at once`);
+  for (const event of events) {
+    if (event.type !== "panelsCleared") continue;
+    if (event.panels < 3) throw new Error(`${event.panels} panels cleared`);
+    if (after.clearing.length < event.panels) throw new Error("The board doesn't show what clears");
+  }
+}
+
 /** Compares a seat before and after a frame, given its own events. Throws on a broken rule. */
 export type FrameCheck = (before: BoardView, after: BoardView, events: readonly MatchEvent[]) => void;
 
 /** A game mode without its own check gets `checkBoard`. Add one when you build a game. */
-const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = { tetra: checkTetraFrame, blob: checkBlobFrame };
+const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = { tetra: checkTetraFrame, blob: checkBlobFrame, panel: checkPanelFrame };
 
 export const checkFrame: FrameCheck = (before, after, events) => {
   const check = FRAME_CHECKS[after.gameMode];

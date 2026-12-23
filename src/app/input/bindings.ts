@@ -64,6 +64,26 @@ export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
       Pause: ["Start"],
     },
   },
+  panel: {
+    keyboard: {
+      Left: ["ArrowLeft"],
+      Right: ["ArrowRight"],
+      Up: ["ArrowUp"],
+      SoftDrop: ["ArrowDown"],
+      Swap: ["KeyZ", "KeyX"],
+      Raise: ["ShiftLeft", "ShiftRight"],
+      Pause: ["KeyP"],
+    },
+    controller: {
+      Left: ["DpadLeft", "StickLeft"],
+      Right: ["DpadRight", "StickRight"],
+      Up: ["DpadUp", "StickUp"],
+      SoftDrop: ["DpadDown", "StickDown"],
+      Swap: ["A", "B"],
+      Raise: ["LB", "RB"],
+      Pause: ["Start"],
+    },
+  },
 };
 
 function inputsFor(bindings: Bindings, device: DeviceKind, action: Action): readonly string[] {
