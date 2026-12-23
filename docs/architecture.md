@@ -101,14 +101,16 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 | File in `src/core/cpu/` | Holds |
 | --- | --- |
-| `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth and mistake chance, the same for every game |
+| `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth, mistake chance and whether the CPU uses the strongest tactics (`tactics`), the same for every game |
 | `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
-| `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
-| `tetraPlanner.ts`, `blobPlanner.ts` | How each game rates its boards |
-| `capsulePlanner.ts` | The same for Capsule. All points are in `WEIGHTS`. It also plays the garbage rows from `BoardView.incoming` in advance, one landing per capsule |
+| `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces. `perFrame` is how many boards a planner follows in one frame |
+| `tetraPlanner.ts` | Tetra's placements, all straight drops, and its search. Levels 1–3 use `expandTidily`. Levels 4 and 5 use `expandForQuads`, which also lets the visible garbage land and be cancelled while it looks ahead |
+| `tetraRating.ts` | How Tetra rates a board: `WEIGHTS` for levels 1–3, `TACTICS` for levels 4 and 5 |
+| `blobPlanner.ts` | How Blob rates its boards |
+| `capsulePlanner.ts` | How Capsule rates its boards, with all points in `WEIGHTS`. It also plays the garbage rows from `BoardView.incoming` in advance, one landing per capsule |
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
-| `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. Everything in a plan is relative to the cursor, which rises with the stack |
+| `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. If nothing clears, it prepares a clear, evens out its columns or raises. Garbage never counts as panels. Everything in a plan is relative to the cursor, which rises with the stack |
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.

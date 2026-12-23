@@ -188,7 +188,7 @@ These replace ticket 8's temporary input choices.
 | --- | --- | --- |
 | What each level does | Thinks for 48, 34, 24, 15 or 8 frames, presses every 12, 9, 6, 4 or 2 frames, looks at 1, 1, 2, 2 or 3 pieces, and makes mistakes in 30, 16, 8, 3 or 0% of decisions. These are starting values, tested only against each other. | `core/cpu/levels.ts` |
 | Uneven thinking time | Up to a quarter shorter or longer, at random per decision. Otherwise two level 5 CPUs with the same pieces mirror each other and no round ends. | `cpu/cpuPlayer.ts`, `unevenly` |
-| Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown | `core/cpu/beamSearch.ts` |
+| Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown. Since #63, levels 4 and 5 also weigh every piece that could follow. | `core/cpu/beamSearch.ts` |
 | What a mistake is | One of the next five options after the best, never a random placement | `core/cpu/cpuPlayer.ts` |
 | Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
 | Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |
@@ -296,9 +296,9 @@ The timings come from an open-source clone of the original that was tuned agains
 
 ### Opener protection
 
-- **`PANEL_OPENER_SWAPS` is 18** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
+- **`PANEL_OPENER_SWAPS` was 18, and is 23 since issue 61** (`core/tuning.ts`). #3's method: how many swaps level 3 CPUs make in the median time other games take for 14 placements, and at least 15.
 - Measured on 2026-12-23 with Tetra, Blob and Capsule: `pnpm opener-swaps`, 40 rounds for each of 12 pairings with Panel, seeds 1–40. The 14 placements took these median frames: Tetra 1086 in Classic and 683 in Modern, Blob 1437 and 834, Capsule 1232 and 954. The median of all is 1018 frames, in which Panel CPUs swapped 18 times (9–26). Without Capsule it was 989 frames and also 18 swaps, so ticket 17 changed nothing.
-- The host's setting stays one number. It scales the swaps too: 28 placements are 36 swaps, and 0 turns both off.
+- The host's setting stays one number. It scales the swaps too: 28 placements are 46 swaps, and 0 turns both off.
 
 ### CPU players and interface
 
@@ -507,6 +507,24 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
 
+## Issue 61: The Panel CPU keeps playing
+
+The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All new numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What counts as panels to work with | The panels in each column. Garbage counts only for how close the stack is to the top. | `cpu/panelPlanner.ts`, `panelHeights` |
+| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. | `search` |
+| How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
+| Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
+| Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |
+| Panels carried over gaps | They may slide over a gap with something right below it, such as along the floor | `carries` |
+| When it still waits | While something clears and no swap helps, and with too few panels under garbage that is too high to raise | `search` |
+| Do higher levels do more? | Levels 1 and 2 only even out and raise. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
+| Thinking time | The longer search never delays the first input: at most 5 frames, and level 5 thinks for at least 6 | `STEPS_PER_FRAME` |
+| Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
+
 ## Issue 62: Capsule CPUs and full columns
 
 The causes, seeds and results are in the [report](reports/spec-58/issue-62.md). All points are **[Start]** and in `WEIGHTS` in `core/cpu/capsulePlanner.ts`.
@@ -522,3 +540,17 @@ The causes, seeds and results are in the [report](reports/spec-58/issue-62.md). 
 | A placement that loses, looked at further ahead | Stays lost, and losing later is better. Before, the scores of later capsules hid the loss. | `expand` |
 | Attack against safety | A unit of garbage counts 32 points instead of 14, and height counts from row 5 instead of 7 | `WEIGHTS` |
 | Which levels? | All of them rate boards alike. Speed, look-ahead and mistakes still make the difference, and no level searches longer than before. | `levels.ts` |
+
+## Ticket 63: Tetra CPUs play for quads
+
+Results are in the [report](reports/spec-58/issue-63.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which levels play for quads? | 4 and 5. Levels 1 to 3 play exactly as before. | `cpu/levels.ts`, `tactics` |
+| Where is the well? | Wherever the stack is lowest, with a small bonus at a wall. So the hole of a garbage row becomes the well as well. | `cpu/tetraRating.ts`, `rateForQuads` |
+| When is there danger? | When the stack and the waiting rows together are higher than 14 rows, or 8 while any garbage shows. Then every clear is welcome. **[Start]** | `TACTICS.safeHeight` |
+| Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit of 8 rows, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
+| How far do levels 4 and 5 look ahead? | One piece further than in other games, and along twice as many boards. They follow 3 or 4 boards per frame, so the first input doesn't come later. **[Start]** | `tetraPlanner.ts`, `WIDER`, `BOARDS_PER_FRAME` |
+| Looking past Classic's only next piece | The CPU averages over all seven pieces. It knows no more than a person, but doesn't count on the piece it needs. | `expectAnyPiece` |
+| Same numbers for both presets? | Yes. Both were tuned and ended close together. | `TACTICS` |

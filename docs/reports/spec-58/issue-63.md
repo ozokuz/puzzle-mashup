@@ -1,0 +1,62 @@
+# Issue 63: Tetra CPUs play for quads
+
+"Before" is the CPU of `acd6e17`, playing under the new checkout's rules. Final seeds and round counts were fixed before running, and each run was done once.
+
+## New level 5 against the old one
+
+`new-vs-old.mjs`, 200 rounds per preset, seats swapped every other round.
+
+| Preset | New won | 95% interval | Median round | Seeds |
+| --- | --- | --- | --- | --- |
+| Modern | **71.0%** | 64.4–76.8% | 5:01 | 6350000–6350199 |
+| Classic | **77.0%** | 70.7–82.3% | 3:47 | 6350200–6350399 |
+
+## How level 5 plays
+
+Two equal CPUs against each other, 100 rounds each, seeds 6351000–6351099 for all four. A script counts the match's events.
+
+| | Modern before | Modern after | Classic before | Classic after |
+| --- | --- | --- | --- | --- |
+| **Lines cleared with quads** | 22.1% | **59.5%** | 23.2% | **41.6%** |
+| **Longest back-to-back,** average per player and round | 2.7 | **20.3** | None in Classic | None in Classic |
+| Longest back-to-back of all | 6 | 60 | | |
+| **Attack per piece,** units (6 are a row) | 1.67 | **3.17** | 1.23 | **1.72** |
+| Median round | 5:11 | 5:19 | 16:35 | 4:44 |
+| Rounds stopped at 30 minutes | 0 | 0 | 11 | 0 |
+
+- **The long streaks need an equal opponent.** Two such CPUs cancel each other's attacks for long stretches, so neither has to break its streak. In 200 tuning rounds against the old CPU, the longest streak averaged 5.0, and 48% of lines came from quads. A second count from the boards alone gave the same streaks in 6 rounds.
+- Garbage makes small clears necessary, so the share is higher without it. The tests ask for more than half when nobody attacks. The old CPU makes about 30% there.
+
+## Levels
+
+The level cases of the `step-5` plan, 80 rounds per step. Classic uses seeds 6353000–6353039 and Modern 6353100–6353139, each in both seat orders.
+
+| Levels | Classic | Modern |
+| --- | --- | --- |
+| 2 vs 1 | 78.8% (68.6–86.3) | 80.0% (70.0–87.3) |
+| 3 vs 2 | 93.8% (86.2–97.3) | 100% (95.4–100) |
+| 4 vs 3 | 96.3% (89.5–98.7) | 98.8% (93.3–99.8) |
+| 5 vs 4 | 87.5% (78.5–93.1) | 100% (95.4–100) |
+
+- **This is the second run.** The first one, on seeds 6352000–6352139, had passed too, but with wrong ratings for levels 1 to 3: an edit had changed them by accident. In it, level 5 won 92.5% on Classic and 100% on Modern against level 4, which the mistake didn't touch.
+- **Levels 1 to 3 press exactly the same buttons as before,** in 10 rounds per level and preset on seeds 1–10, with the old CPU watching the same boards.
+
+## Planning time at level 5
+
+Other agents were using the machine, so old and new were measured right after each other, three times. The times are rough; the frames are exact.
+
+| | Modern before | Modern after | Classic before | Classic after |
+| --- | --- | --- | --- | --- |
+| Frames before the first input, average | 9.20 | 9.00 | 8.60 | 7.99 |
+| Planning per piece | 0.43 ms | 1.29 ms | 0.40 ms | 1.89 ms |
+
+- **The first input doesn't come later,** although the search follows more boards, because it now follows 3 or 4 of them per frame.
+- `pnpm cpu-cost`, 99 CPUs over all games: 5.5 ms per frame on average at level 5 instead of 5.1, and 3.2–3.6 ms at level 4 instead of 2.6–3.0. GDD 9.3 has no limit for CPU planning.
+
+## Tuning
+
+`TACTICS` was tuned by hand and with an evolutionary search, on how long one CPU survives growing garbage, then checked against the old CPU. Seeds used: 6300000–6316099 and 6320000–6340199, not all of them.
+
+## Not run
+
+`pnpm test:app`, the online and random parts of `step-5`, and the balance plan. The matchup percentages were set with the old CPU, so #68 has to measure them again.
