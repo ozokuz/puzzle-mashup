@@ -60,7 +60,7 @@ The rounds and the seeds, from 60001, were fixed before this run. It was the fir
 
 #### What #23 changed
 
-The CPU took any swap that cleared something. In Blob + Panel, those small swaps used up better placements and cost level 2 its lead. It now compares the best placement after the swap with the best one without it, and swaps only when that is better.
+The CPU took any swap that cleared something. In Blob + Panel, those small swaps used up better placements and cost level 2 its lead. It now compares the best placement after the swap with the best one without it, and swaps only when that is better, or when every placement without it loses. The seeds differ because a final check needs fresh ones. For the same rounds with swaps turned off, see [#23](https://github.com/ozokuz/puzzle-mashup/issues/23).
 
 | Level 2 vs 1, 200 rounds each | Before, seeds 10001–10100 | Now, seeds 60001–60200 |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Level 2 still swaps, about 10 times a round in Blob + Panel instead of 20.
 | 4 | 0.832 ms | 0.693 ms | 17.3 | 15.9 |
 | 5 | 1.152 ms | 0.924 ms | 9.9 | 9.1 |
 
-The comparison itself takes no extra frame. At level 5 only, a placement chosen over a swap needs the usual look-ahead, which a swap skipped. That adds 0.02 frames to the average wait for the first input of a decision (8.55 to 8.57). With fewer swaps there are fewer decisions, so each piece still gets less thinking time. The frames per piece come from separate rounds with each planner.
+The comparison itself takes no extra frame. At level 5 only, a placement chosen over a swap needs the usual look-ahead, which a swap skipped. That adds 0.02 frames to the average wait for the first input of a decision (8.55 to 8.57). With fewer swaps there are fewer decisions, so each piece still gets less thinking time. The frames per piece come from separate rounds with each planner. A temporary script measured all this on seeds 90001–90006. It isn't in the repo.
 
 ### Median length at equal levels
 
@@ -129,7 +129,7 @@ All are in the [decision log](../../decision-log.md). GDD section 11 leaves the 
 
 ## Missing or failing
 
-- The CPU is basic. It doesn't build long chains on purpose, and swaps only when one swap clears something at once and leads to a better placement.
+- The CPU is basic. It doesn't build long chains on purpose, and swaps only when one swap clears something at once and leads to a better placement, or puts off a loss.
 - The random and online parts have few rounds: 20 and 1 per combination.
 
 ## What to judge by playing

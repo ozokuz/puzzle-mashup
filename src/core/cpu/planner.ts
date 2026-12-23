@@ -38,9 +38,10 @@ export interface RatedPlan<Plan> {
   board?: { before: number; after: number };
   /**
    * For the one swap that the CPU compared with placing the piece: the best placement's score without it, and
-   * after it with the swap's own clear included. Both are placement scores. It swaps only for a better one.
+   * after it with the swap's own clear included. Both are placement scores. It swaps only for a better one, or
+   * when every placement without the swap loses.
    */
-  bestPlacement?: { without: number; after: number };
+  placementScores?: { withoutSwap: number; afterSwap: number };
 }
 
 /**

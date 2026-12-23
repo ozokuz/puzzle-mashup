@@ -288,11 +288,20 @@ function steerCursor(view: BoardView, { x, y }: Extract<Plan, { kind: "swap" }>,
 /** Looking no further ahead, so that comparing takes no extra frame. */
 const bestScore = (placements: readonly Candidate<Plan, Node>[]) => placements.reduce((best, { score }) => Math.max(best, score), LOST);
 
+/** The swaps as options, for tools. The first is the one that was compared with placing the piece. */
+function rateSwaps(view: BoardView, swaps: readonly Swap[], placementScores: RatedPlan<Plan>["placementScores"] & {}): RatedPlan<Plan>[] {
+  const before = rateResting(view.cells);
+  return swaps.map(({ plan, worth, cells }, i) => ({
+    plan, score: worth, scoreKind: "swap", ahead: null, board: { before, after: rateResting(cells) }, ...(i === 0 && { placementScores }),
+  }));
+}
+
 const swapsAndHolds = ({ reach }: CpuSkill) => reach > 1;
 
 /**
  * Fusion's basic CPU, for any combination: it places pieces as in the single games, and with Panel
- * makes a swap when that clears something at once and the best placement is then better than without it.
+ * makes a swap when that clears something at once and the best placement is then better than without it, or every
+ * placement without it loses.
  * It knows the chosen games, as everyone in the match does.
  */
 export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
@@ -307,19 +316,16 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       ];
       const now = placements(root.cells, 0);
       const swaps = swapsAndHolds(skill) ? clearingSwaps(view, games) : [];
-      const ratedSwaps = swaps.map(({ plan, worth }): RatedPlan<Plan> => ({ plan, score: worth, scoreKind: "swap", ahead: null }));
       const [swap] = swaps;
+      let swapOptions: RatedPlan<Plan>[] = [];
       if (swap) {
         // Both are what the board is worth once the piece has landed, so they can be compared.
-        const bestPlacement = { without: bestScore(now), after: bestScore(placements(swap.cells, swap.worth)) };
-        if (report) {
-          const before = rateResting(view.cells);
-          swaps.forEach(({ cells }, i) => (ratedSwaps[i]!.board = { before, after: rateResting(cells) }));
-          ratedSwaps[0]!.bestPlacement = bestPlacement;
-        }
+        const withoutSwap = bestScore(now);
+        const afterSwap = bestScore(placements(swap.cells, swap.worth));
+        if (report) swapOptions = rateSwaps(view, swaps, { withoutSwap, afterSwap });
         // When every placement loses, a swap at least puts that off.
-        if (bestPlacement.after > bestPlacement.without || bestPlacement.without === LOST) {
-          report?.(ratedSwaps);
+        if (afterSwap > withoutSwap || withoutSwap === LOST) {
+          report?.(swapOptions);
           return [swap.plan];
         }
       }
@@ -327,7 +333,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
         root, skill, (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
-        report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...ratedSwaps])),
+        report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...swapOptions])),
       );
       return plans.map(withRaise);
     },

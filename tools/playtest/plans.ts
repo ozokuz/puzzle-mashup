@@ -1,5 +1,6 @@
-import { builtBoards, describeBoard, fusionBoards, type BoardSetup } from "../../src/core/board";
+import { builtBoards, describeBoard, fusionBoards, type BoardSetup, type FusionBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import type { GameMode } from "../../src/core/gameModes";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
@@ -70,12 +71,17 @@ const LINKS: Record<string, LinkQuality> = {
   poor: { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } },
 };
 
-/** Rounds for the level steps nearest to 50%, by board and the higher level. The other steps are far from it. */
-const CLOSE_FUSION_STEPS: Record<string, number> = {
-  "fusion blob+panel 2": 200,
-  "fusion blob+capsule+panel 2": 200,
-  "fusion tetra+capsule 3": 400,
-};
+/** The level steps nearest to 50%, which get more rounds than the others. */
+const CLOSE_FUSION_STEPS: { games: GameMode[]; higher: CpuLevel; rounds: number }[] = [
+  { games: ["blob", "panel"], higher: 2, rounds: 200 },
+  { games: ["blob", "capsule", "panel"], higher: 2, rounds: 200 },
+  { games: ["tetra", "capsule"], higher: 3, rounds: 400 },
+];
+
+function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
+  const close = CLOSE_FUSION_STEPS.find(({ games, higher: level }) => level === higher && games.join() === board.games.join());
+  return close?.rounds ?? 40;
+}
 
 /** One plan per build step, by name. A plan is only data: setups, who plays them, and seeds. */
 export const PLANS: Record<string, () => PlaytestCase[]> = {
@@ -148,7 +154,7 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       ...all.flatMap((board) => CPU_LEVELS.map((level) => evenly(board, board, level, 2))),
       ...all.flatMap((board, i) => CPU_LEVELS.map((level) => evenly(board, next(i), level, 1))),
       // The seeds weren't used while the CPU was tuned. See the decision log.
-      ...all.flatMap((board) => levels(board, (higher) => CLOSE_FUSION_STEPS[`${describeBoard(board)} ${higher}`] ?? 40, 60_001)),
+      ...all.flatMap((board) => levels(board, (higher) => fusionStepRounds(board, higher), 60_001)),
       ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 20)),
       ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
     ];

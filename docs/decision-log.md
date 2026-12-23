@@ -410,7 +410,7 @@ Until this ticket, the CPU took any swap that cleared something. That cost level
 | Question | Choice | Where |
 | --- | --- | --- |
 | When does a swap beat placing the piece? | When the best placement after the swap, with what the swap clears added, scores higher than the best one without it. Both are ordinary placement scores and include hold where the level uses it. On a tie it places, since a swap takes time. | `search` |
-| Which swap is compared? | Only the one that clears the most. Comparing all of them won no more in tuning (65% against 64%) and costs more. | `search` |
+| Which swap is compared? | Only the one that clears the most, counted as for placements: on a high stack, clears count triple. Comparing all of them won no more in tuning (65% against 64%) and costs more. | `search` |
 | Every placement loses | It swaps if any swap clears, which at least puts the loss off | `search` |
 | How far ahead does the comparison look? | One piece, at every level, so it takes no extra frame. The placements it has scored are used again for the search. | `search` |
 | Keeping the thinking time | Tiles are looked up in a list instead of a map, which more than pays for the comparison. The rules are the same. | `fusionCells.ts` |

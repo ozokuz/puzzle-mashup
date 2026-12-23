@@ -83,9 +83,9 @@ describe("in Fusion", () => {
     const { withoutHold, withHold } = decision.placements!;
     expect(withoutHold).toMatchObject({ plan: { kind: "place", first: null }, scoreKind: "placement", considered: true });
     expect(withHold).toMatchObject({ plan: { kind: "place", first: "hold" }, scoreKind: "placement", considered: true });
-    const { without, after } = swap.bestPlacement!;
-    expect(without).toBe(Math.max(withoutHold!.score!, withHold!.score!));
-    expect(after).toBeGreaterThan(without);
+    const { withoutSwap, afterSwap } = swap.placementScores!;
+    expect(withoutSwap).toBe(Math.max(withoutHold!.score!, withHold!.score!));
+    expect(afterSwap).toBeGreaterThan(withoutSwap);
   });
 
   test("a swap that was turned down comes after the placements", () => {
@@ -94,8 +94,8 @@ describe("in Fusion", () => {
     expect(chosenOf(decision)!.plan.kind).toBe("place");
     const kinds = decision.options.map(({ plan }) => plan.kind);
     expect(kinds.lastIndexOf("place")).toBeLessThan(kinds.indexOf("swap"));
-    const { without, after } = decision.options.find(({ plan }) => plan.kind === "swap")!.bestPlacement!;
-    expect(after).toBeLessThanOrEqual(without);
+    const { withoutSwap, afterSwap } = decision.options.find(({ plan }) => plan.kind === "swap")!.placementScores!;
+    expect(afterSwap).toBeLessThanOrEqual(withoutSwap);
   });
 
   test("a level that never swaps or holds shows what holding would have given", () => {
