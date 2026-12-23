@@ -25,13 +25,13 @@ interface Node {
   cells: Uint8Array;
   /** Earned by the clears so far. */
   gained: number;
-  /** Waiting garbage that the clears so far have cancelled, at least. */
+  /** Waiting garbage that the clears so far cancel, roughly: the matchup's percentage can't be seen. */
   cancelled: number;
   /** The round is over by then. */
   lost: boolean;
 }
 
-/** What lands after one capsule: a raised row with these viruses, or null for pieces, whose columns nobody can know. */
+/** What lands after one capsule: a garbage row with these viruses, or null for pieces, whose columns nobody can know. */
 type Landing = readonly PlacedTile[] | null;
 
 const LOST = -1e9;
@@ -102,7 +102,7 @@ function landingsOf(incoming: readonly IncomingGarbage[]): Landing[] {
   return landings;
 }
 
-/** Moves the stack up over a row of garbage. False if that pushes something past the top. */
+/** Moves the stack up over a garbage row. False if that pushes something past the top. */
 function landRow(cells: Uint8Array, row: readonly PlacedTile[]): boolean {
   if (Math.max(...topsOf(cells)) >= CAPSULE_HEIGHT) return false;
   shiftUp(cells);
@@ -150,7 +150,7 @@ function expand(node: Node, colors: Colors | undefined, landing: Landing, waitin
 
 /**
  * Lets everything fall and clear. Returns what that is worth, for the attack and the room it makes, and how
- * much waiting garbage it cancels against another Capsule player. Against other games it is more.
+ * much waiting garbage it cancels at 100% against another Capsule player.
  */
 function runMove(cells: Uint8Array, high: boolean): { worth: number; cancels: number } {
   const move = { lines: 0, viruses: 0, emptied: false };

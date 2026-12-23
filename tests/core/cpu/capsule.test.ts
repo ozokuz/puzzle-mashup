@@ -16,7 +16,7 @@ interface Situation {
   seed?: number;
   /** Garbage that can land after the first capsule. */
   waiting?: number;
-  /** A raised row comes next, not pieces. */
+  /** A garbage row comes next, not pieces. */
   rowDue?: boolean;
 }
 
@@ -81,7 +81,7 @@ describe.each(RULE_PRESETS)("a Capsule CPU at %s", (preset) => {
     expect(taken).toEqual(seeds);
   });
 
-  test.each([3, 4, 5] as const)("level %i makes room for a raised row before a stronger attack", (level) => {
+  test.each([3, 4, 5] as const)("level %i makes room for a garbage row before a stronger attack", (level) => {
     // The right column has no room for a row, and only red between the two left ones and the three right ones
     // lowers it. The same capsule could clear five viruses on the left, which doesn't cancel enough.
     const rows = [
@@ -95,13 +95,11 @@ describe.each(RULE_PRESETS)("a Capsule CPU at %s", (preset) => {
     expect(view.waitingGarbage).toBe(82);
   });
 
-  test.each([3, 4, 5] as const)("level %i clears the viruses that a raised row brings in", (level) => {
+  test.each([3, 4, 5] as const)("level %i clears the viruses that a garbage row brings in", (level) => {
     for (const seed of [1, 2, 3]) {
       const { view, events } = letPlay(preset, level, { rows: ["ry.by.rb"], seed, waiting: 8, rowDue: true }, 30);
-      const landed = events.findIndex(({ type }) => type === "garbageLanded");
-      const row = events[landed - 1];
-      expect(row).toMatchObject({ type: "virusesRaised" });
-      const brought = row?.type === "virusesRaised" ? row.viruses : NaN;
+      const brought = events.reduce((sum, event) => sum + (event.type === "virusesRaised" && event.garbage ? event.viruses : 0), 0);
+      expect(brought).toBeGreaterThan(0);
       const cleared = events.reduce((sum, event) => sum + (event.type === "capsulesCleared" ? event.viruses : 0), 0);
       expect(view.alive).toBe(true);
       expect(cleared, `seed ${seed}`).toBeGreaterThanOrEqual(brought);
