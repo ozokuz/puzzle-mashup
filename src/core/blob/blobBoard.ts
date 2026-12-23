@@ -251,7 +251,7 @@ function popLink(state: BlobState, settling: Settling, context: BoardContext): b
   const chain = ++settling.chain;
   settling.frames = LINK_FRAMES;
   const points = linkPoints(chain, groups);
-  const garbage = pop(state.cells, groups);
+  const { garbage } = pop(state.cells, groups);
 
   const { allClearUnits } = rulesOf(state);
   const bonus = chain === 1 && state.allClearBonus ? allClearUnits : 0;

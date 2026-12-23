@@ -18,7 +18,7 @@ export interface CpuSkill {
   breadth: number;
   /** Chance per decision of taking one of the next best options instead of the best. */
   mistakePercent: number;
-  /** Whether it uses the strongest tactics. Tetra only so far: it waits for quads. */
+  /** Whether it uses the strongest tactics. Tetra waits for quads and T-spins, and Blob saves up for chains of 6 or more. */
   tactics: boolean;
   /** Panel only: the most swaps it plans at once. With 1, it doesn't aim at garbage either. */
   reach: number;
