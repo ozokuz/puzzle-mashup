@@ -1,8 +1,8 @@
 # Step 6 report: rough Fusion
 
-2026-12-23. Covers tickets #18, #19 and #20. **Whether Fusion is fun is still unanswered.** This step was built to find that out, and only playing it can. Nobody has played it yet, and CPUs can't tell.
+2026-12-23. Covers tickets #18, #19, #20 and #23. **Whether Fusion is fun is still unanswered.** This step was built to find that out, and only playing it can. Nobody has played it yet, and CPUs can't tell.
 
-**The automated playtest failed on one point: in Blob + Panel, CPU level 2 is no better than level 1.** The other 43 of 44 level steps are clear, counting one that needed more rounds, and no round crashed, broke a rule check or replayed differently.
+**The automated playtest passes.** All 44 level steps are clear, and no round crashed, broke a rule check or replayed differently. It failed before #23, because in Blob + Panel CPU level 2 was no better than level 1.
 
 ## What was built
 
@@ -19,53 +19,67 @@ Left out on purpose until step 9: shifter pieces, fillers, final looks and any t
 | Command | Does |
 | --- | --- |
 | `pnpm install`, then `pnpm start` | "Host", set "Match type" to Fusion, and "Played by" of player 2 to CPU |
-| `pnpm playtest step-6` | Repeats the playtest: 10 minutes on 8 threads while other programs ran |
+| `pnpm playtest step-6` | Repeats the playtest: about 4 minutes on 18 threads |
 | `pnpm test:app` | Plays the real app, with a whole Fusion match against a CPU |
 
 Fusion can't be played alone without an opponent. The title screen lists only the single games.
 
 ## Playtest
 
-1,364 rounds with fixed seeds, 3,381 simulated minutes. All ended, the longest after 11:40. The [full results](playtest.md) have every case.
+2,836 rounds with fixed seeds, 7,472 simulated minutes. All ended, the longest after 11:40. The [full results](playtest.md) have every case.
 
 | Part | Rounds | Longest | Ended in 1st minute |
 | --- | --- | --- | --- |
 | Equal levels, same combination | 110 | 11:40 | 5% |
-| Equal levels, against the next combination | 55 | 10:29 | 33% |
-| Each level against the one below | 968 | 10:22 | 15% |
+| Equal levels, against the next combination | 55 | 10:39 | 27% |
+| Each level against the one below | 2,440 | 10:34 | 20% |
 | Random buttons | 220 | 0:38 | 100% |
-| Online, poor link | 11 | 6:07 | 45% |
+| Online, poor link | 11 | 5:15 | 64% |
 
 "The next combination" pairs every combination with another one, so that different boards meet too.
 
 ### Each level against the one below
 
-The higher level's share of rounds, half of them in each seat, with its 95% confidence interval. Luck would give 50%. Level 2 against 1 has 40 rounds per combination, and the others 16.
+The higher level's share of rounds, half of them in each seat, with its 95% confidence interval. Luck would give 50%. Level 2 against 1 has 200 rounds in Blob + Panel and in Blob + Capsule + Panel, and level 3 against 2 has 400 in Tetra + Capsule. The other steps have 40.
 
 | | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
 | --- | --- | --- | --- | --- |
-| Tetra + Blob | 95% (84–99) | 93.8% (72–99) | 100% (81–100) | 100% (81–100) |
-| Tetra + Capsule | 85% (71–93) | 75% (51–90) | 100% (81–100) | 75% (51–90) |
-| Blob + Capsule | 85% (71–93) | 100% (81–100) | 100% (81–100) | 93.8% (72–99) |
-| Tetra + Panel | 100% (91–100) | 100% (81–100) | 93.8% (72–99) | 93.8% (72–99) |
-| Blob + Panel | 60% (45–74) (not clear) | 93.8% (72–99) | 100% (81–100) | 81.3% (57–93) |
-| Capsule + Panel | 95% (84–99) | 100% (81–100) | 100% (81–100) | 100% (81–100) |
-| Tetra + Blob + Capsule | 87.5% (74–95) | 81.3% (57–93) | 93.8% (72–99) | 100% (81–100) |
-| Tetra + Blob + Panel | 100% (91–100) | 93.8% (72–99) | 100% (81–100) | 93.8% (72–99) |
-| Tetra + Capsule + Panel | 100% (91–100) | 93.8% (72–99) | 87.5% (64–97) | 100% (81–100) |
-| Blob + Capsule + Panel | 62.5% (47–76) (not clear) | 100% (81–100) | 100% (81–100) | 100% (81–100) |
-| Tetra + Blob + Capsule + Panel | 100% (91–100) | 93.8% (72–99) | 93.8% (72–99) | 100% (81–100) |
+| Tetra + Blob | 100% (91–100) | 100% (91–100) | 100% (91–100) | 100% (91–100) |
+| Tetra + Capsule | 75% (60–86) | 67% (62–71) | 77.5% (62–88) | 85% (71–93) |
+| Blob + Capsule | 82.5% (68–91) | 95% (84–99) | 100% (91–100) | 92.5% (80–97) |
+| Tetra + Panel | 100% (91–100) | 92.5% (80–97) | 92.5% (80–97) | 100% (91–100) |
+| Blob + Panel | 71% (64–77) | 95% (84–99) | 100% (91–100) | 95% (84–99) |
+| Capsule + Panel | 97.5% (87–100) | 100% (91–100) | 100% (91–100) | 92.5% (80–97) |
+| Tetra + Blob + Capsule | 95% (84–99) | 92.5% (80–97) | 95% (84–99) | 85% (71–93) |
+| Tetra + Blob + Panel | 100% (91–100) | 97.5% (87–100) | 100% (91–100) | 97.5% (87–100) |
+| Tetra + Capsule + Panel | 95% (84–99) | 92.5% (80–97) | 92.5% (80–97) | 97.5% (87–100) |
+| Blob + Capsule + Panel | 65% (58–71) | 97.5% (87–100) | 100% (91–100) | 95% (84–99) |
+| Tetra + Blob + Capsule + Panel | 97.5% (87–100) | 90% (77–96) | 97.5% (87–100) | 95% (84–99) |
 
-#### The two unclear steps, played again
+The rounds and the seeds, from 60001, were fixed before this run. It was the first and only run on them, and the seeds used for tuning are in the [decision log](../../decision-log.md).
 
-The two steps marked "not clear" were played again with 200 new rounds each, seeds 10001–10100 in both seats. The number of rounds was fixed beforehand.
+#### What #23 changed
 
-| Level 2 vs 1 | Higher level's share | 95% interval | |
-| --- | --- | --- | --- |
-| Blob + Panel | 52.5% | 45.6–59.3 | **Not better** |
-| Blob + Capsule + Panel | 59% | 52.1–65.6 | Better |
+The CPU took any swap that cleared something. In Blob + Panel, those small swaps used up better placements and cost level 2 its lead. It now compares the best placement after the swap with the best one without it, and swaps only when that is better.
 
-In Blob + Panel, level 2 plays more pieces than level 1 but sends less: about 180 units a round against 250. Level 2 is where hold and swapping start, so the likely cause is that these spend blobs on small Panel clears that would have become chains. That hasn't been tested. `pnpm playtest step-6 --case "fusion blob+panel, level 2 vs 1" --rounds 100 --seed 10001` repeats it.
+| Level 2 vs 1, 200 rounds each | Before, seeds 10001–10100 | Now, seeds 60001–60200 |
+| --- | --- | --- |
+| Blob + Panel | 52.5% (45.6–59.3) | 71% (64.4–76.8) |
+| Blob + Capsule + Panel | 59% (52.1–65.6) | 65% (58.2–71.3) |
+
+Level 2 still swaps, about 10 times a round in Blob + Panel instead of 20.
+
+**The CPU doesn't think slower.** Both planners decided on the same boards, from rounds of the seven combinations with Panel:
+
+| Level | Work per decision, before | Now | Frames of thinking per piece placed, before | Now |
+| --- | --- | --- | --- | --- |
+| 1 | 0.171 ms | 0.131 ms | 47.2 | 47.2 |
+| 2 | 0.275 ms | 0.245 ms | 39.4 | 37.5 |
+| 3 | 0.624 ms | 0.513 ms | 28.2 | 26.4 |
+| 4 | 0.832 ms | 0.693 ms | 17.3 | 15.9 |
+| 5 | 1.152 ms | 0.924 ms | 9.9 | 9.1 |
+
+The comparison itself takes no extra frame. At level 5 only, a placement chosen over a swap needs the usual look-ahead, which a swap skipped. That adds 0.02 frames to the average wait for the first input of a decision (8.55 to 8.57). With fewer swaps there are fewer decisions, so each piece still gets less thinking time. The frames per piece come from separate rounds with each planner.
 
 ### Median length at equal levels
 
@@ -76,14 +90,14 @@ Both players have the same combination. There are only 2 rounds per value, so on
 | Tetra + Blob | 2:09 | 9:32 | 11:40 | 7:23 | 8:33 |
 | Tetra + Capsule | 1:01 | 1:39 | 3:35 | 3:56 | 4:35 |
 | Blob + Capsule | 6:18 | 7:46 | 6:46 | 1:42 | 3:43 |
-| Tetra + Panel | 1:38 | 8:41 | 9:04 | 3:55 | 4:35 |
-| Blob + Panel | 3:28 | 6:38 | 5:44 | 1:04 | 4:01 |
-| Capsule + Panel | 3:12 | 8:39 | 5:38 | 1:46 | 3:31 |
+| Tetra + Panel | 1:38 | 7:11 | 7:59 | 4:28 | 5:09 |
+| Blob + Panel | 3:28 | 7:01 | 5:16 | 0:44 | 3:41 |
+| Capsule + Panel | 3:12 | 5:36 | 4:38 | 1:34 | 1:19 |
 | Tetra + Blob + Capsule | 1:50 | 6:54 | 5:28 | 3:27 | 4:43 |
-| Tetra + Blob + Panel | 2:59 | 10:25 | 8:04 | 3:24 | 5:34 |
-| Tetra + Capsule + Panel | 1:28 | 3:12 | 3:52 | 3:02 | 4:04 |
-| Blob + Capsule + Panel | 3:47 | 6:25 | 5:04 | 1:29 | 3:22 |
-| Tetra + Blob + Capsule + Panel | 2:25 | 9:12 | 5:22 | 3:27 | 4:06 |
+| Tetra + Blob + Panel | 2:59 | 6:45 | 6:52 | 5:22 | 4:57 |
+| Tetra + Capsule + Panel | 1:28 | 8:38 | 5:10 | 3:53 | 4:05 |
+| Blob + Capsule + Panel | 3:47 | 7:44 | 4:10 | 1:08 | 1:43 |
+| Tetra + Blob + Capsule + Panel | 2:25 | 10:21 | 5:52 | 3:55 | 3:52 |
 
 ## The real app
 
@@ -101,7 +115,7 @@ A headless test also plays Fusion with all four games online, over a simulated s
 
 ## Bug found and fixed
 
-**The shared chain lasted too long.** Its half second stood still while later pieces settled, so slow play kept a chain alive. It now runs on every frame once the last clear has settled. The playtest above was run after the fix.
+**The shared chain lasted too long.** Its half second stood still while later pieces settled, so slow play kept a chain alive. It now runs on every frame once the last clear has settled. Every playtest in this report was run after the fix.
 
 ## Gaps settled
 
@@ -115,8 +129,7 @@ All are in the [decision log](../../decision-log.md). GDD section 11 leaves the 
 
 ## Missing or failing
 
-- The CPU is basic. It doesn't build long chains on purpose, and swaps only when one swap clears something at once.
-- **CPU level 2 is no better than level 1 in Blob + Panel.** Ticket #20 stays open for it.
+- The CPU is basic. It doesn't build long chains on purpose, and swaps only when one swap clears something at once and leads to a better placement.
 - The random and online parts have few rounds: 20 and 1 per combination.
 
 ## What to judge by playing

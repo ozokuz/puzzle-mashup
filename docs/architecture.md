@@ -168,7 +168,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` is the largest plan, with all four games: about 9 minutes on 8 threads.
-- `step-6` plays every Fusion combination: STEP6TIME. `--case ", level "` plays only the comparison of CPU levels.
+- `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
