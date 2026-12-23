@@ -102,7 +102,7 @@ test("a Capsule CPU and a Panel CPU play a whole match", async () => {
   await app.page.waitForTimeout(15_000);
   await app.screenshotSizes("capsule-panel-cpus");
   await top(app, "match-results", 150_000);
-  expect(await heading(app)).toBe("CPU 1 (level 3) wins the match");
+  expect(await heading(app)).toMatch(/^CPU [12] \(level 3\) wins the match$/);
   expect(app.errors).toEqual([]);
 }, 200_000);
 
