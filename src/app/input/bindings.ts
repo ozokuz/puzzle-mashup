@@ -108,11 +108,12 @@ export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
       Pause: ["Start"],
     },
   },
-  // Swapping panels takes two buttons at once: FreezePiece held, then Swap.
+  // Swapping panels takes two buttons at once: FreezePiece held, then Swap. Up only moves the cursor.
   fusion: {
     keyboard: {
       Left: ["ArrowLeft"],
       Right: ["ArrowRight"],
+      Up: ["ArrowUp"],
       SoftDrop: ["ArrowDown"],
       RotateCw: ["KeyX"],
       RotateCcw: ["KeyZ"],
@@ -127,6 +128,7 @@ export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
     controller: {
       Left: ["DpadLeft", "StickLeft"],
       Right: ["DpadRight", "StickRight"],
+      Up: ["DpadUp", "StickUp"],
       SoftDrop: ["DpadDown", "StickDown"],
       RotateCw: ["A"],
       RotateCcw: ["B"],

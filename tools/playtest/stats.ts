@@ -50,6 +50,7 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
     case "fusionCleared":
       add(counters, "lines", event.lines);
       add(counters, `links: ${event.chain}`);
+      if (event.viruses > 0) add(counters, "viruses cleared", event.viruses);
       for (const game of event.games) add(counters, `clears: ${game}`);
       return raise(counters, "longest chain", event.chain);
     case "panelsSwapped":

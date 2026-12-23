@@ -48,8 +48,10 @@ export interface BoardView {
   next: PiecePreview[];
   /** Null when the rules have no hold. Not available means it was used for this piece. */
   hold: { piece: PiecePreview | null; available: boolean } | null;
-  /** The cells a cursor covers, for games without a falling piece. */
+  /** The cells a cursor covers, for games without a falling piece, and in Fusion while swapping. */
   cursor?: { x: number; y: number; width: number };
+  /** With Panel in Fusion: the frames left for swapping, of how many. */
+  swapMeter?: { left: number; full: number };
   /**
    * For a stack that rises by itself: how far it is above its place, in sixteenths of a row, and the
    * row coming in below. That row is left out while none of it shows.

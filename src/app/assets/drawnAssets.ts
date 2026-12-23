@@ -1,5 +1,5 @@
 import { Tile } from "../../core/tiles";
-import { CAPSULE_COLORS, capsuleTile, colorOf, Form, formOf, isCapsuleTile } from "../../core/capsule/capsuleCells";
+import { CAPSULE_TILE_COLORS, capsuleTile, colorOf, Form, formOf, isCapsuleTile } from "../../core/capsule/capsuleCells";
 import { isPanel, isPanelGarbage, JOINED } from "../../core/panel/panelCells";
 import type { AssetSet, Color } from "./assets";
 import { SYNTH_SOUNDS } from "./synthSounds";
@@ -21,7 +21,7 @@ const TILE_COLORS: Record<number, string> = {
   [Tile.BlobYellow]: "#ffc928",
   [Tile.BlobPurple]: "#b65cf0",
   [Tile.BlobGarbage]: "#b9bdd0",
-  ...capsuleColors("#ff4b5c", "#ffd23e", "#3aa0ff"),
+  ...capsuleColors("#ff4b5c", "#ffd23e", "#3aa0ff", "#36c964"),
   [Tile.PanelRed]: "#f2385a",
   [Tile.PanelGreen]: "#1fb866",
   [Tile.PanelBlue]: "#2f86f0",
@@ -32,7 +32,7 @@ const TILE_COLORS: Record<number, string> = {
 /** Every form of a color looks alike from afar. */
 function capsuleColors(...colors: string[]): Record<number, string> {
   const forms = Object.values(Form);
-  return Object.fromEntries(Array.from({ length: CAPSULE_COLORS }, (_, i) => forms.map((form) => [capsuleTile(i, form), colors[i]!])).flat());
+  return Object.fromEntries(Array.from({ length: CAPSULE_TILE_COLORS }, (_, i) => forms.map((form) => [capsuleTile(i, form), colors[i]!])).flat());
 }
 
 function hex(color: string, alpha = 1): Color {
@@ -199,6 +199,19 @@ function drawVirus(c: CanvasRenderingContext2D, kind: number, color: string, siz
     c.lineTo(...at(0.14, 0.9));
     c.closePath();
     c.fill();
+  } else if (kind === 3) {
+    // A flame with a curl on top and a wavy hem.
+    c.moveTo(...at(0.56, 0.05));
+    c.bezierCurveTo(...at(0.62, 0.26), ...at(0.9, 0.3), ...at(0.9, 0.9));
+    c.lineTo(...at(0.74, 0.76));
+    c.lineTo(...at(0.62, 0.92));
+    c.lineTo(...at(0.5, 0.78));
+    c.lineTo(...at(0.38, 0.92));
+    c.lineTo(...at(0.26, 0.76));
+    c.lineTo(...at(0.1, 0.9));
+    c.bezierCurveTo(...at(0.08, 0.36), ...at(0.36, 0.3), ...at(0.56, 0.05));
+    c.closePath();
+    c.fill();
   } else {
     // A horned square with stubby arms.
     c.moveTo(...at(0.09, 0.62));
@@ -228,6 +241,7 @@ function drawVirus(c: CanvasRenderingContext2D, kind: number, color: string, siz
   c.lineWidth = size * 0.055;
   c.beginPath();
   if (kind === 0) c.arc(...at(0.5, 0.74), size * 0.08, Math.PI * 1.15, Math.PI * 1.85);
+  else if (kind === 3) c.ellipse(...at(0.5, 0.66), size * 0.05, size * 0.06, 0, 0, Math.PI * 2);
   else if (kind === 1) c.arc(...at(0.5, 0.66), size * 0.09, Math.PI * 0.15, Math.PI * 0.85);
   else {
     c.moveTo(...at(0.36, 0.7));

@@ -91,7 +91,7 @@ export function stepSeat(
     speed: speedAt(frame),
     emit(event) {
       emit(event);
-      if (event.type === "pieceLocked" || event.type === "panelsSwapped") seat.placements++;
+      if (event.type === (board.gameMode === "panel" ? "panelsSwapped" : "pieceLocked")) seat.placements++;
       if (event.type === "toppedOut") {
         seat.toppedOutFrame = frame;
         report.toppedOut = true;

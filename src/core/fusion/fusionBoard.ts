@@ -2,16 +2,20 @@ import type { BoardContext, BoardModule, FusionBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
+import { Form } from "../capsule/capsuleCells";
+import { RAISE_WAIT } from "../capsule/capsuleRules";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
 import type { GameMode } from "../gameModes";
-import { createStream, nextInt, type RandomStream } from "../random";
+import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { TETRA_LETTERS } from "../tetra/tetraPieces";
 import { Tile } from "../tiles";
 import { linkAttack, type FusionScore } from "./fusionAttack";
-import { cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, removeMatches, settle } from "./fusionCells";
+import { BLOCKED, capsuleOf, cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked } from "./fusionCells";
 import { dealBag, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
+import { moveCursor, newSwapState, swapCells, type SwapState } from "./fusionSwap";
+import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./fusionViruses";
 
 interface FallingPiece {
   piece: FusionPiece;
@@ -22,11 +26,11 @@ interface FallingPiece {
 
 /** A locked Tetra piece on its way down through loose pieces. Its blocks are in the cells already. */
 interface Sinker extends FallingPiece {
-  /** Loose pieces it crushed, lowest first in each column. Garbage it crushed is gone. */
+  /** Loose pieces it crushed, lowest first in each column, capsule halves as single ones. Garbage it crushed is gone. */
   crushed: { x: number; tile: number }[];
 }
 
-/** What the board does between two pieces. */
+/** What the board does between two pieces, or after a swap while the piece in play stays frozen. */
 interface Settling {
   /** Frames until the sinker's next row, the next check for clears, or the next piece. */
   frames: number;
@@ -34,6 +38,8 @@ interface Settling {
   /** Something has cleared since the piece locked. */
   cleared: boolean;
   garbageLanded: boolean;
+  /** A swap started it, so the piece in play goes on afterwards. */
+  afterSwap: boolean;
 }
 
 export interface FusionState {
@@ -41,7 +47,7 @@ export interface FusionState {
   /** Locked tiles, bottom row first, hidden rows included. */
   cells: number[];
   falling: FallingPiece;
-  /** Null while a piece is in play. */
+  /** Null while the board is at rest and a piece is in play. */
   settling: Settling | null;
   /** Upcoming pieces, always at least as many as are shown. */
   next: FusionPiece[];
@@ -60,9 +66,22 @@ export interface FusionState {
   /** Frames in play until the chain ends. */
   chainFrames: number;
   score: FusionScore;
+  /** Null without Panel. */
+  swap: SwapState | null;
+  /** The button held right now shows the cursor and freezes the piece. */
+  swapping: boolean;
+  virusStream: RandomStream;
+  /** Frames until the next raise. */
+  raiseWait: number;
+  /** Raise was pressed while it had to wait. */
+  raiseAsked: boolean;
 }
 
+/** Each kind of loose piece, and viruses, in the order of the shared colors. */
 const BLOB_LETTERS = "rgby";
+const PANEL_LETTERS = "1234";
+const HALF_LETTERS = "uvwx";
+const VIRUS_LETTERS = "RGBY";
 
 function tileOf(letter: string): number {
   if (letter === "#") return Tile.BlobGarbage;
@@ -70,15 +89,22 @@ function tileOf(letter: string): number {
   if (tetra >= 0) return Tile.TetraI + tetra;
   const color = BLOB_LETTERS.indexOf(letter);
   if (color >= 0) return Tile.BlobRed + color;
+  if (PANEL_LETTERS.includes(letter)) return Tile.PanelRed + PANEL_LETTERS.indexOf(letter);
+  if (HALF_LETTERS.includes(letter)) return capsuleOf(HALF_LETTERS.indexOf(letter), Form.Single);
+  if (VIRUS_LETTERS.includes(letter)) return capsuleOf(VIRUS_LETTERS.indexOf(letter), Form.Virus);
   throw new Error(`Unknown Fusion tile "${letter}"`);
 }
 
-/** Pieces are separated by spaces: a Tetra letter, or two blob letters with the pivot first. */
+/** Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels. */
 function parsePieces(pieces: string): FusionPiece[] {
   return pieces.split(" ").filter(Boolean).map((word) => {
     const tiles = [...word].map(tileOf);
     if (word.length === 1 && TETRA_LETTERS.includes(word)) return { game: "tetra", tiles: Array<number>(4).fill(tiles[0]!) };
     if (word.length === 2 && [...word].every((letter) => BLOB_LETTERS.includes(letter))) return { game: "blob", tiles };
+    if (word.length === 2 && [...word].every((letter) => HALF_LETTERS.includes(letter))) {
+      return { game: "capsule", tiles: [...word].map((letter, i) => capsuleOf(HALF_LETTERS.indexOf(letter), i === 0 ? Form.Left : Form.Right)) };
+    }
+    if (word.length === 3 && [...word].every((letter) => PANEL_LETTERS.includes(letter))) return { game: "panel", tiles };
     throw new Error(`Unknown Fusion piece "${word}"`);
   });
 }
@@ -115,7 +141,14 @@ function create(setup: FusionBoardSetup, seeds: { pieces: number }): FusionState
     chain: 0,
     chainFrames: 0,
     score: { sparePoints: 0 },
+    swap: setup.games.includes("panel") ? newSwapState() : null,
+    swapping: false,
+    // From the seed all seats share, as in Capsule.
+    virusStream: createStream(mixSeed(seeds.pieces, 1)),
+    raiseWait: 0,
+    raiseAsked: false,
   };
+  if (!setup.start && setup.games.includes("capsule")) placeStartingViruses(state.cells, state.virusStream);
   if (middleBlocked(state) || !spawn(state)) throw new Error("The prepared board blocks the first piece");
   return state;
 }
@@ -169,8 +202,9 @@ function turnTo(state: FusionState, rotation: number): boolean {
 
 function tryTurn(state: FusionState, quarters: number): boolean {
   const { piece, rotation } = state.falling;
+  const { turns } = kindOf(piece);
   const upright = kindOf(piece).quickTurn && rotation % 2 === 0;
-  const turned = turnTo(state, (rotation + quarters) & 3) || (upright && state.quickTurnReady && turnTo(state, (rotation + 2) & 3));
+  const turned = turnTo(state, (rotation + quarters + turns) % turns) || (upright && state.quickTurnReady && turnTo(state, (rotation + 2) & 3));
   state.quickTurnReady = !turned && upright;
   return turned;
 }
@@ -183,10 +217,10 @@ function hold(state: FusionState): boolean {
   return incoming ? enter(state, incoming) : spawn(state);
 }
 
-/** Where the piece comes to rest: Tetra pieces as a whole, before they sink, and loose ones cell by cell. */
+/** Where the piece comes to rest: Tetra pieces, before they sink, and capsules as a whole, and other loose ones cell by cell. */
 function landing(state: FusionState): PlacedTile[] {
   const cells = pieceCells(state.falling);
-  if (state.falling.piece.game === "tetra") {
+  if (kindOf(state.falling.piece).rigid) {
     let rows = 0;
     while (fits(state, 0, -rows - 1)) rows++;
     return cells.map((cell) => ({ ...cell, y: cell.y - rows }));
@@ -207,12 +241,25 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   const rules = FUSION_RULES;
   const pressed = buttons & ~state.heldBefore;
   state.heldBefore = buttons;
-  const dx = stepSideways(state.sideways, buttons, pressed, rules.repeatDelay, rules.repeatInterval);
+  // Only the cursor moves while the piece is frozen. What is still held afterwards starts again.
+  const inPlay = !state.settling || state.settling.afterSwap;
+  const frozen = inPlay && state.swap !== null && state.swap.meter > 0 && (buttons & Button.FreezePiece) !== 0;
+  const dx = stepSideways(state.sideways, frozen ? 0 : buttons, frozen ? 0 : pressed, rules.repeatDelay, rules.repeatInterval);
+  if (state.raiseWait > 0) state.raiseWait--;
+  if (pressed & Button.Raise && state.games.includes("capsule")) state.raiseAsked = true;
+  state.swapping = frozen;
+  if (frozen) swapStep(state, state.swap!, buttons, pressed, context);
   if (state.settling) {
     settleStep(state, state.settling, context);
     return;
   }
   if (state.chain > 0 && --state.chainFrames <= 0) state.chain = 0;
+  if (frozen) return;
+
+  if (state.games.includes("capsule") && state.raiseWait === 0 && (state.raiseAsked || buttons & Button.Raise) && !raise(state, context)) {
+    context.emit({ type: "toppedOut" });
+    return;
+  }
 
   if (pressed & Button.Hold && !state.holdUsed) {
     context.emit({ type: "pieceHeld" });
@@ -224,7 +271,9 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
 
   const startedGrounded = !fits(state, 0, -1);
   let acted = false;
-  const turn = (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
+  // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
+  const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
+  const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
   if (turn !== 0 && tryTurn(state, turn)) {
     acted = true;
     context.emit({ type: "pieceRotated" });
@@ -234,7 +283,7 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
     context.emit({ type: "pieceMoved" });
   }
 
-  if (pressed & Button.HardDrop) {
+  if (pressed & Button.HardDrop && !aimsAtCursor) {
     context.emit({ type: "hardDropped" });
     while (tryMove(state, 0, -1));
     lock(state, context, true);
@@ -253,6 +302,55 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   if (over) lock(state, context, false);
 }
 
+/** GDD 4.3: a frozen piece, a cursor, and a meter that runs down meanwhile. */
+function swapStep(state: FusionState, swap: SwapState, buttons: number, pressed: number, context: BoardContext): void {
+  swap.meter--;
+  moveCursor(swap, buttons, pressed);
+  if (!(pressed & Button.Swap)) return;
+  const at = swap.y * FUSION_WIDTH + swap.x;
+  // What is about to clear can't be pulled apart.
+  if (clearing(state).some(({ x, y }) => [at, at + 1].includes(y * FUSION_WIDTH + x))) return;
+  const swapped = aroundPiece(state, (cells) => {
+    if (!swapCells(cells, swap)) return false;
+    settle(cells);
+    return true;
+  });
+  if (!swapped) return;
+  context.emit({ type: "panelsSwapped" });
+  if (findMatches(state.cells, state.games).length === 0) return;
+  // Everyone gets to see what clears before it does.
+  if (state.settling) state.settling.frames = Math.max(state.settling.frames, SETTLE_FRAMES);
+  else {
+    state.settling = { frames: SETTLE_FRAMES, sinker: null, cleared: false, garbageLanded: false, afterSwap: true };
+  }
+}
+
+/** Changes the cells while the frozen piece keeps its place. Loose pieces that land on it stay there until the next lock. */
+function aroundPiece<T>(state: FusionState, change: (cells: number[]) => T): T {
+  const own = pieceCells(state.falling);
+  write(state, own.map((cell) => ({ ...cell, tile: BLOCKED })));
+  const result = change(state.cells);
+  write(state, own.map((cell) => ({ ...cell, tile: Tile.Empty })));
+  return result;
+}
+
+/**
+ * Moves the stack up over a new row of viruses, as in Capsule. The falling piece goes along if there is
+ * room above it. False means something was pushed past the top.
+ */
+function raise(state: FusionState, context: BoardContext): boolean {
+  if (state.cells.slice(-FUSION_WIDTH).some((tile) => tile !== Tile.Empty)) return false;
+  shiftUp(state.cells);
+  if (pieceCells(state.falling).every(({ y }) => y < FUSION_HEIGHT - 1)) {
+    state.falling.y++;
+    state.lockDelay.lowestRow++;
+  }
+  state.raiseWait = RAISE_WAIT;
+  state.raiseAsked = false;
+  context.emit({ type: "virusesRaised", viruses: placeRaisedViruses(state.cells, state.games, state.virusStream) });
+  return fits(state, 0, 0);
+}
+
 function write(state: FusionState, cells: readonly PlacedTile[]): void {
   for (const { x, y, tile } of cells) state.cells[y * FUSION_WIDTH + x] = tile;
 }
@@ -262,7 +360,7 @@ function lock(state: FusionState, context: BoardContext, hardDropped: boolean): 
   write(state, pieceCells(falling));
   context.emit({ type: "pieceLocked" });
   state.holdUsed = false;
-  const settling: Settling = { frames: SETTLE_FRAMES, sinker: null, cleared: false, garbageLanded: false };
+  const settling: Settling = { frames: SETTLE_FRAMES, sinker: null, cleared: false, garbageLanded: false, afterSwap: false };
   state.settling = settling;
   settle(state.cells);
   if (falling.piece.game !== "tetra") return;
@@ -293,8 +391,10 @@ function sinkRow(state: FusionState, sinker: Sinker): boolean {
   write(state, pieceCells(sinker).map((cell) => ({ ...cell, tile: Tile.Empty })));
   sinker.y--;
   for (const { x, y } of pieceCells(sinker)) {
-    const tile = state.cells[y * FUSION_WIDTH + x]!;
-    if (fusionTile(tile)?.game) sinker.crushed.unshift({ x, tile });
+    const at = y * FUSION_WIDTH + x;
+    const tile = state.cells[at]!;
+    if (fusionTile(tile)?.game) sinker.crushed.unshift({ x, tile: unlinked(tile) });
+    removeCell(state.cells, at);
   }
   write(state, pieceCells(sinker));
   settle(state.cells);
@@ -325,6 +425,10 @@ function settleStep(state: FusionState, settling: Settling, context: BoardContex
       settling.frames = LINK_FRAMES;
       return;
     }
+    if (settling.afterSwap) {
+      state.settling = null;
+      return;
+    }
     if (!settling.cleared && state.chain === 0 && landGarbage(state, context)) {
       settling.garbageLanded = true;
       settling.frames = SETTLE_FRAMES;
@@ -341,7 +445,11 @@ function clearLink(state: FusionState, context: BoardContext): boolean {
   const chain = ++state.chain;
   state.chainFrames = FUSION_RULES.chainFrames;
   const { matched, garbage } = cellsRemoved(state.cells, matches);
-  removeMatches(state.cells, matches);
+  const viruses = matched.filter((at) => isVirus(state.cells[at]!)).length;
+  const units = linkAttack(matches, chain, state.score, state.cells);
+  if (state.settling?.afterSwap) aroundPiece(state, (cells) => removeMatches(cells, matches));
+  else removeMatches(state.cells, matches);
+  if (state.swap) state.swap.meter = Math.min(FUSION_RULES.swapMeterFrames, state.swap.meter + FUSION_RULES.swapRefillFrames);
   context.emit({
     type: "fusionCleared",
     chain,
@@ -349,8 +457,8 @@ function clearLink(state: FusionState, context: BoardContext): boolean {
     lines: matches.filter(({ game }) => game === "tetra").length,
     tiles: matched.length,
     garbage: garbage.length,
+    viruses,
   });
-  const units = linkAttack(matches, chain, state.score);
   if (units > 0) context.emit({ type: "attack", units });
   return true;
 }
@@ -379,6 +487,8 @@ function clearing({ settling, cells, games }: FusionState): PlacedTile[] {
   return [...matched, ...garbage].map((at) => ({ x: at % FUSION_WIDTH, y: Math.floor(at / FUSION_WIDTH), tile: cells[at]! }));
 }
 
+const hasPiece = ({ settling }: FusionState) => !settling || settling.afterSwap;
+
 export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
   create,
   step,
@@ -392,11 +502,13 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     height: FUSION_HEIGHT,
     visibleHeight: FUSION_VISIBLE_HEIGHT,
     cells: Uint8Array.from(state.cells),
-    falling: state.settling ? [] : pieceCells(state.falling),
-    ghost: state.settling ? [] : landing(state),
+    falling: !hasPiece(state) ? [] : pieceCells(state.falling),
+    ghost: !hasPiece(state) ? [] : landing(state),
     clearing: clearing(state),
     next: state.next.slice(0, FUSION_RULES.nextShown).map(previewOf),
     hold: { piece: state.held && previewOf(state.held), available: !state.holdUsed },
+    ...(state.swap ? { swapMeter: { left: state.swap.meter, full: FUSION_RULES.swapMeterFrames } } : {}),
+    ...(state.swap && state.swapping ? { cursor: { x: state.swap.x, y: state.swap.y, width: 2 } } : {}),
     // One clear isn't a chain yet.
     streaks: state.chain >= 2 ? [{ kind: "chain", length: state.chain }] : [],
   }),

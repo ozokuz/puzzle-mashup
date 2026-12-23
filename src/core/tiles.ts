@@ -18,7 +18,7 @@ export const Tile = {
   BlobYellow: 12,
   BlobPurple: 13,
   BlobGarbage: 14,
-  /** 18 tiles from here: 3 colors in 6 forms. capsule/capsuleCells.ts tells them apart. */
+  /** 24 tiles from here: 4 colors in 6 forms, the fourth only for Fusion. capsule/capsuleCells.ts tells them apart. */
   CapsuleFirst: 40,
   PanelRed: 64,
   PanelGreen: 65,

@@ -1,4 +1,5 @@
 import type { GameMode } from "../gameModes";
+import { capsuleTile, colorOf, Form, formOf, isCapsuleTile } from "../capsule/capsuleCells";
 import { Tile } from "../tiles";
 import { FUSION_HEIGHT, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
 
@@ -20,7 +21,51 @@ export interface FusionTile {
 
 const TILES = new Map<number, FusionTile>([[Tile.BlobGarbage, { game: null, color: -1, loose: true }]]);
 for (let tile: number = Tile.TetraI; tile <= Tile.TetraZ; tile++) TILES.set(tile, { game: "tetra", color: -1, loose: false });
-for (let color = 0; color < 4; color++) TILES.set(Tile.BlobRed + color, { game: "blob", color, loose: true });
+for (let color = 0; color < 4; color++) {
+  TILES.set(Tile.BlobRed + color, { game: "blob", color, loose: true });
+  for (const form of Object.values(Form)) TILES.set(capsuleOf(color, form), { game: "capsule", color, loose: form !== Form.Virus });
+  TILES.set(Tile.PanelRed + color, { game: "panel", color, loose: true });
+}
+
+/** A capsule half or virus in one of Fusion's colors. Capsule counts its own in another order. */
+export function capsuleOf(color: number, form: number): number {
+  return capsuleTile([0, 3, 2, 1][color]!, form);
+}
+
+/** A virus is solid: it never falls, and only a color match removes it. */
+export function isVirus(tile: number): boolean {
+  return isCapsuleTile(tile) && formOf(tile) === Form.Virus;
+}
+
+export function countViruses(cells: FusionCells): number {
+  let count = 0;
+  for (const tile of cells) if (isVirus(tile)) count++;
+  return count;
+}
+
+/** The same half without its partner. Other tiles stay as they are. */
+export function unlinked(tile: number): number {
+  return isCapsuleTile(tile) && !isVirus(tile) ? capsuleTile(colorOf(tile), Form.Single) : tile;
+}
+
+/** Where each linked form's partner is. */
+const PARTNER: Partial<Record<number, number>> = { [Form.Left]: 1, [Form.Right]: -1, [Form.Bottom]: FUSION_WIDTH, [Form.Top]: -FUSION_WIDTH };
+
+export function partnerOf(cells: FusionCells, at: number): number | null {
+  const tile = cells[at]!;
+  const offset = isCapsuleTile(tile) ? PARTNER[formOf(tile)] : undefined;
+  return offset === undefined ? null : at + offset;
+}
+
+/** Empties a cell. A capsule half that was linked to it is single from now on. */
+export function removeCell(cells: FusionCells, at: number): void {
+  const partner = partnerOf(cells, at);
+  if (partner !== null) cells[partner] = unlinked(cells[partner]!);
+  cells[at] = Tile.Empty;
+}
+
+/** Stands in for a frozen falling piece, so that nothing moves into it. Never part of a saved board. */
+export const BLOCKED = 255;
 
 /** Undefined for an empty cell and for tiles that have no place in Fusion. */
 export function fusionTile(tile: number): FusionTile | undefined {
@@ -35,16 +80,28 @@ function isGarbage(tile: number): boolean {
   return tile === Tile.BlobGarbage;
 }
 
+/** Moves a tile down by up to `rows`, until something holds it. Linked halves move together, started from the left or bottom one. */
+function lower(cells: FusionCells, at: number, rows: number): void {
+  const tile = cells[at]!;
+  const partner = partnerOf(cells, at);
+  if (partner !== null && partner < at) return;
+  const beside = partner === at + 1;
+  let to = at;
+  for (let i = 0; i < rows && to >= FUSION_WIDTH; i++) {
+    if (cells[to - FUSION_WIDTH] !== Tile.Empty || (beside && cells[to + 1 - FUSION_WIDTH] !== Tile.Empty)) break;
+    to -= FUSION_WIDTH;
+  }
+  if (to === at) return;
+  const other = partner === null ? null : cells[partner]!;
+  cells[at] = Tile.Empty;
+  if (partner !== null) cells[partner] = Tile.Empty;
+  cells[to] = tile;
+  if (partner !== null) cells[to + partner - at] = other!;
+}
+
 /** Drops loose cells straight down until something holds them. */
 export function settle(cells: FusionCells): void {
-  for (let from = FUSION_WIDTH; from < cells.length; from++) {
-    const tile = cells[from]!;
-    if (!isLoose(tile)) continue;
-    let to = from;
-    while (to >= FUSION_WIDTH && cells[to - FUSION_WIDTH] === Tile.Empty) to -= FUSION_WIDTH;
-    cells[from] = Tile.Empty;
-    cells[to] = tile;
-  }
+  for (let at = FUSION_WIDTH; at < cells.length; at++) if (isLoose(cells[at]!)) lower(cells, at, FUSION_HEIGHT);
 }
 
 /** Lands a tile on top of a column. False means the column is full and the tile is lost. */
@@ -105,15 +162,39 @@ function connectedGroups(cells: FusionCells): FusionMatch[] {
   return groups;
 }
 
-/** The rule each chosen game adds. */
-const CLEAR_RULES: Partial<Record<GameMode, ClearRule>> = {
+/** Runs of one color along rows and columns, as long as they go. */
+function straightLines(cells: FusionCells, game: GameMode, shortest: number): FusionMatch[] {
+  const lines: FusionMatch[] = [];
+  const scan = (start: number, length: number, stride: number) => {
+    let run: number[] = [];
+    let color = -1;
+    for (let i = 0; i <= length; i++) {
+      const at = start + i * stride;
+      const here = i < length ? colorAt(cells, at) : -1;
+      if (here !== color) {
+        if (color >= 0 && run.length >= shortest && hasPieceOf(cells, run, game)) lines.push({ game, cells: run, color });
+        run = [];
+        color = here;
+      }
+      run.push(at);
+    }
+  };
+  for (let y = 0; y < FUSION_VISIBLE_HEIGHT; y++) scan(y * FUSION_WIDTH, FUSION_WIDTH, 1);
+  for (let x = 0; x < FUSION_WIDTH; x++) scan(x, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH);
+  return lines;
+}
+
+/** The rule each game adds. A virus is a piece of Capsule here. */
+const CLEAR_RULES: Record<GameMode, ClearRule> = {
   tetra: fullLines,
   blob: connectedGroups,
+  capsule: (cells) => straightLines(cells, "capsule", 4),
+  panel: (cells) => straightLines(cells, "panel", 3),
 };
 
 /** Everything that clears now. A cell can be in several matches. */
 export function findMatches(cells: FusionCells, games: readonly GameMode[]): FusionMatch[] {
-  return games.flatMap((game) => CLEAR_RULES[game]?.(cells) ?? []);
+  return games.flatMap((game) => CLEAR_RULES[game](cells));
 }
 
 function neighbors(at: number): number[] {
@@ -133,20 +214,15 @@ export function cellsRemoved(cells: FusionCells, matches: readonly FusionMatch[]
   return { matched: [...matched], garbage: [...beside] };
 }
 
-/** Removes them. Rows above a full line move down with it, and then loose cells fall. */
+/** Removes them. Rows above a full line move down with it, but viruses stay and hold up what is on them. Then loose cells fall. */
 export function removeMatches(cells: FusionCells, matches: readonly FusionMatch[]): void {
   const { matched, garbage } = cellsRemoved(cells, matches);
-  for (const at of [...matched, ...garbage]) cells[at] = Tile.Empty;
+  for (const at of [...matched, ...garbage]) removeCell(cells, at);
   const lines = matches.filter(({ game }) => game === "tetra").map((line) => Math.floor(line.cells[0]! / FUSION_WIDTH));
   if (lines.length > 0) {
-    for (let from = FUSION_WIDTH; from < cells.length; from++) {
-      const tile = cells[from]!;
-      const rows = lines.filter((line) => line < Math.floor(from / FUSION_WIDTH)).length;
-      if (tile === Tile.Empty) continue;
-      let to = from;
-      for (let i = 0; i < rows && cells[to - FUSION_WIDTH] === Tile.Empty; i++) to -= FUSION_WIDTH;
-      cells[from] = Tile.Empty;
-      cells[to] = tile;
+    for (let at = FUSION_WIDTH; at < cells.length; at++) {
+      if (!fusionTile(cells[at]!) || isVirus(cells[at]!)) continue;
+      lower(cells, at, lines.filter((line) => line < Math.floor(at / FUSION_WIDTH)).length);
     }
   }
   settle(cells);

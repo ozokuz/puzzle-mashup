@@ -23,10 +23,15 @@ export const FUSION_RULES = {
   chainFrames: 30,
   /** What Tetra, Capsule and Panel clears gain per earlier link. */
   unitsPerEarlierLink: 6,
+  /** With Capsule: one virus of each color, somewhere in the bottom rows. */
+  startingViruses: 4,
+  /** With Panel: how long swapping can freeze the falling piece, and what every link gives back. */
+  swapMeterFrames: 180,
+  swapRefillFrames: 45,
 } as const;
 
-/** The games that Fusion can combine so far. */
-const FUSION_GAMES: readonly GameMode[] = ["tetra", "blob"];
+/** The games that Fusion can combine. */
+const FUSION_GAMES: readonly GameMode[] = GAME_MODES;
 
 /** Every way to combine 2–4 of them, each in the order of GAME_MODES. */
 export function fusionCombinations(): GameMode[][] {

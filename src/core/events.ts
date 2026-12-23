@@ -59,6 +59,8 @@ export interface FusionClearDetails {
   tiles: number;
   /** Garbage that disappeared beside the clear. */
   garbage: number;
+  /** Viruses among the tiles. */
+  viruses: number;
 }
 
 /** What a board can report. It knows nothing about opponents: attacks are at full strength and unrouted. */
@@ -71,7 +73,7 @@ export type BoardEvent =
   | ({ type: "linesCleared" } & ClearDetails)
   | ({ type: "blobsPopped" } & PopDetails)
   | ({ type: "capsulesCleared" } & CapsuleClearDetails)
-  /** A row with this many viruses came in at the bottom of a Capsule board. */
+  /** A row with this many viruses came in at the bottom of a Capsule or Fusion board. */
   | { type: "virusesRaised"; viruses: number }
   /** Two cells traded places. Counts as Panel's placement for opener protection. */
   | { type: "panelsSwapped" }

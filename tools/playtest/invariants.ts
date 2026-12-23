@@ -1,7 +1,7 @@
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import { Form, formOf, isCapsuleTile, linedUp } from "../../src/core/capsule/capsuleCells";
-import { fusionTile, isLoose } from "../../src/core/fusion/fusionCells";
+import { fusionTile, isLoose, isVirus, partnerOf } from "../../src/core/fusion/fusionCells";
 import type { BoardGame } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
 import { isPanel, isPanelGarbage, JOINED } from "../../src/core/panel/panelCells";
@@ -187,23 +187,41 @@ function checkPanelFrame(before: BoardView, after: BoardView, events: readonly M
   }
 }
 
-function checkFusionFrame(_: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
+function checkFusionFrame(before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
   checkBoard(after);
   if (after.rulePreset !== null) throw new Error("Fusion has no rule preset");
-  const tileAt = (x: number, y: number) => after.cells[y * after.width + x]!;
-  after.cells.forEach((tile, i) => {
+  const { cells, width } = after;
+  const has = (type: MatchEvent["type"]) => events.some((event) => event.type === type);
+  // A raise leaves gaps, and a frozen piece holds things up. What floats then falls with the next lock.
+  const isSettled = has("pieceLocked") || (has("fusionCleared") && after.falling.length === 0);
+  cells.forEach((tile, at) => {
     if (tile === Tile.Empty) return;
     if (!fusionTile(tile)) throw new Error(`Unknown tile ${tile}`);
-    const [x, y] = [i % after.width, Math.floor(i / after.width)];
-    if (isLoose(tile) && y > 0 && tileAt(x, y - 1) === Tile.Empty) throw new Error(`A loose piece floats at ${x}, ${y}`);
+    const where = `${at % width}, ${Math.floor(at / width)}`;
+    const partner = partnerOf(cells, at);
+    if (partner !== null && partnerOf(cells, partner) !== at) throw new Error(`The half at ${where} lost its partner`);
+    const hangs = (cell: number) => cell >= width && cells[cell - width] === Tile.Empty;
+    if (isSettled && isLoose(tile) && hangs(at) && (partner === null || partner === at + width || hangs(partner))) throw new Error(`A loose piece floats at ${where}`);
   });
-  if (after.falling.length > 0 && [3, 4].some((x) => tileAt(x, after.visibleHeight - 1) !== Tile.Empty) && after.alive) {
-    throw new Error("Play goes on with the middle of the top row blocked");
-  }
+  // Viruses never fall, and only a color match removes them.
+  const rise = has("virusesRaised") ? width : 0;
+  const gone = Array.from(before.cells.keys()).filter((at) => isVirus(before.cells[at]!) && after.cells[at + rise] !== before.cells[at]).length;
+  let expected = 0;
   for (const event of events) {
+    if (event.type === "virusesRaised" && (event.viruses < 3 || event.viruses > 4)) throw new Error(`${event.viruses} viruses came in at once`);
     if (event.type !== "fusionCleared") continue;
+    expected += event.viruses;
     if (event.games.length === 0 || event.chain < 1) throw new Error("A clear without a rule or a chain");
     if (event.lines > 0 !== event.games.includes("tetra")) throw new Error("Lines without Tetra");
+    if (before.clearing.length !== event.tiles + event.garbage) throw new Error("The board showed other cells as clearing");
+  }
+  if (after.alive && gone !== expected) throw new Error(`${gone} viruses moved or went, not ${expected}`);
+  const { swapMeter, cursor } = after;
+  if (swapMeter && (swapMeter.left < 0 || swapMeter.left > swapMeter.full)) throw new Error("The swap meter left its range");
+  if (cursor && (!swapMeter || cursor.x < 0 || cursor.x > width - 2 || cursor.y < 0 || cursor.y >= after.visibleHeight)) throw new Error("The cursor left the board");
+  const isNewPiece = before.falling.length === 0 && after.falling.length > 0;
+  if (isNewPiece && after.alive && [3, 4].some((x) => cells[(after.visibleHeight - 1) * width + x] !== Tile.Empty)) {
+    throw new Error("Play goes on with the middle of the top row blocked");
   }
 }
 

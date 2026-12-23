@@ -172,6 +172,17 @@ export class BoardRenderer {
       }
       top += cell * 5;
     }
+    if (view.swapMeter) {
+      this.batch.text("SWAP", right, top, cell * 0.6, colors.label, { font, align: "right" });
+      const [left, y, height] = [right - width, top + cell * 0.95, cell * 0.5];
+      const line = Math.max(1, Math.round(cell / 14));
+      this.batch.rect(left - line, y - line, width + line * 2, height + line * 2, colors.boardFrame);
+      this.batch.rect(left, y, width, height, colors.panel);
+      // Runs out towards the board, and turns red near the end.
+      const part = view.swapMeter.left / view.swapMeter.full;
+      this.batch.rect(right - width * part, y, width * part, height, part > 0.25 ? colors.garbageOnTheWay : colors.garbageReady);
+      top += cell * 2.2;
+    }
     for (const { kind, length } of view.streaks) {
       const options = { font, align: "right", maxWidth: width } as const;
       this.batch.text(STREAK_NAMES[kind], right, top, cell * 0.6, colors.label, options);

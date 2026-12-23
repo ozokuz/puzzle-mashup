@@ -40,8 +40,8 @@ function panelWording({ panels, chain }: PanelClearDetails): string[] {
 }
 
 /** Lines, or a pop when nothing else says what cleared, and the chain that every clear extends. */
-function fusionWording({ chain, lines }: FusionClearDetails): string[] {
-  return [...(chain >= 2 ? [`${chain}-chain`] : []), ...(lines > 0 ? [LINE_NAMES[lines] ?? `${lines} lines`] : chain === 1 ? ["Pop"] : [])];
+function fusionWording({ chain, lines, viruses }: FusionClearDetails): string[] {
+  return [...(chain >= 2 ? [`${chain}-chain`] : []), ...(lines > 0 ? [LINE_NAMES[lines] ?? `${lines} lines`] : chain === 1 ? ["Pop"] : []), ...(viruses > 0 ? [viruses === 1 ? "1 virus" : `${viruses} viruses`] : [])];
 }
 
 /** The newest clear notice of each board. Ages in match frames, so pausing holds it. */

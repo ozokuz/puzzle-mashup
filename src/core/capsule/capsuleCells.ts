@@ -8,13 +8,15 @@ import { CAPSULE_HEIGHT, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH } from "./capsule
 export type CapsuleCells = number[] | Uint8Array;
 
 export const CAPSULE_COLORS = 3;
+/** Fusion's capsules also come in green, which has tiles here but never appears in Capsule itself. */
+export const CAPSULE_TILE_COLORS = 4;
 
 /** A tile is a color and a form. A linked half's form says where its partner is. */
 export const Form = { Virus: 0, Single: 1, Left: 2, Right: 3, Bottom: 4, Top: 5 } as const;
 const FORMS = 6;
-const LAST_TILE = Tile.CapsuleFirst + CAPSULE_COLORS * FORMS - 1;
+const LAST_TILE = Tile.CapsuleFirst + CAPSULE_TILE_COLORS * FORMS - 1;
 
-/** `color` counts from 0: red, yellow, blue. */
+/** `color` counts from 0: red, yellow, blue, green. */
 export const capsuleTile = (color: number, form: number): number => Tile.CapsuleFirst + color * FORMS + form;
 export const isCapsuleTile = (tile: number): boolean => tile >= Tile.CapsuleFirst && tile <= LAST_TILE;
 

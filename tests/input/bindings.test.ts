@@ -95,11 +95,11 @@ test("Fusion's defaults are the GDD's, with keys that turn a piece or swap panel
   const { keyboard, controller } = DEFAULT_BINDINGS.fusion!;
   expect(keyboard).toEqual({
     Left: ["ArrowLeft"], Right: ["ArrowRight"], SoftDrop: ["ArrowDown"], RotateCw: ["KeyX"], RotateCcw: ["KeyZ"], HardDrop: ["Space"],
-    Hold: ["KeyC"], FreezePiece: ["KeyA"], Swap: ["KeyZ", "KeyX"], Raise: ["ShiftLeft", "ShiftRight"], ChangeShifter: ["KeyS"], Pause: ["KeyP"],
+    Up: ["ArrowUp"], Hold: ["KeyC"], FreezePiece: ["KeyA"], Swap: ["KeyZ", "KeyX"], Raise: ["ShiftLeft", "ShiftRight"], ChangeShifter: ["KeyS"], Pause: ["KeyP"],
   });
   expect(controller).toEqual({
     Left: ["DpadLeft", "StickLeft"], Right: ["DpadRight", "StickRight"], SoftDrop: ["DpadDown", "StickDown"], RotateCw: ["A"], RotateCcw: ["B"],
-    HardDrop: ["DpadUp"], Hold: ["X"], FreezePiece: ["LB"], Swap: ["A", "B"], Raise: ["RB"], ChangeShifter: ["Y"], Pause: ["Start"],
+    Up: ["DpadUp", "StickUp"], HardDrop: ["DpadUp"], Hold: ["X"], FreezePiece: ["LB"], Swap: ["A", "B"], Raise: ["RB"], ChangeShifter: ["Y"], Pause: ["Start"],
   });
 });
 

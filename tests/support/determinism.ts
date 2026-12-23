@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { builtBoards } from "../../src/core/board";
+import { builtBoards, fusionBoards } from "../../src/core/board";
 import type { GameMode } from "../../src/core/gameModes";
 import { restoreMatch, type MatchSetup } from "../../src/core/match";
 import { playRandomly, replay } from "./randomPlay";
@@ -43,5 +43,16 @@ export function testPairings(first: GameMode): void {
           { matchType: "versus", seats: [{ board: a }, { board: b }] },
         ]),
       ),
+  );
+}
+
+const FUSION_PARTS = 4;
+
+/** Every Fusion combination against itself. Files in fusionCombinations/ take a part each, so that they run side by side. */
+export function testFusionCombinations(part: number): void {
+  testDeterminism(
+    fusionBoards()
+      .filter((_, i) => i % FUSION_PARTS === part)
+      .map((board): [string, MatchSetup] => [board.games.join(" + "), { matchType: "fusion", seats: [{ board }, { board }] }]),
   );
 }
