@@ -44,6 +44,11 @@ const HIGH_STACK = 9;
 const RAISE_HEIGHT = 5;
 const UNIT_VALUE = 16;
 const TILE_VALUE = 10;
+/** A virus is in the way of full lines and never falls. */
+const VIRUS_VALUE = 50;
+/** Every two neighbors of a color, by how long their row or column of that color is so far. */
+const RUN_VALUE = [0, 7, 14, 21] as const;
+const LONGEST_RUN = RUN_VALUE.length - 1;
 /** Swap only with this much of the meter left, in percent, so that the cursor gets there. */
 const SWAP_METER_PERCENT = 30;
 
@@ -140,20 +145,25 @@ function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean):
   const score = { sparePoints: 0 };
   let units = 0;
   let tiles = 0;
+  let viruses = 0;
   for (let chain = 1; mayMatch(cells); chain++) {
     const matches = findMatches(cells, games);
     if (matches.length === 0) break;
     units += linkAttack(matches, chain, score, cells);
-    tiles += matches.reduce((sum, match) => sum + match.cells.length, 0);
+    for (const match of matches) {
+      tiles += match.cells.length;
+      for (const at of match.cells) if (isVirus(cells[at]!)) viruses++;
+    }
     removeMatches(cells, matches);
   }
-  return units * UNIT_VALUE + tiles * TILE_VALUE * (high ? 3 : 1);
+  return units * UNIT_VALUE + viruses * VIRUS_VALUE + tiles * TILE_VALUE * (high ? 3 : 1);
 }
 
 /** Points for blocks without gaps and colors close together, against height and buried viruses. */
 function rate(cells: Uint8Array): number {
   let score = 0;
   let solidBefore = 0;
+  const across = new Uint8Array(FUSION_HEIGHT);
   for (let x = 0; x < FUSION_WIDTH; x++) {
     const top = topOf(cells, x);
     const beyond = Math.max(0, top - 7);
@@ -163,6 +173,7 @@ function rate(cells: Uint8Array): number {
     // Loose pieces are no obstacle for Tetra blocks, so only the solid ones need an even surface.
     let solid = 0;
     let covering = 0;
+    let run = 0;
     for (let y = top - 1; y >= 0; y--) {
       const at = y * FUSION_WIDTH + x;
       const tile = cells[at]!;
@@ -172,9 +183,9 @@ function rate(cells: Uint8Array): number {
       } else if (solid > 0) score -= 30;
       const color = COLOR[tile]!;
       if (color < 0 || color !== COLOR[cells[at - FUSION_WIDTH] ?? 0]) covering++;
-      if (color < 0) continue;
-      if (x < FUSION_WIDTH - 1 && COLOR[cells[at + 1]!] === color) score += 7;
-      if (y > 0 && COLOR[cells[at - FUSION_WIDTH]!] === color) score += 7;
+      run = color >= 0 && COLOR[cells[at + FUSION_WIDTH] ?? 0] === color ? Math.min(run + 1, LONGEST_RUN) : 0;
+      across[y] = color >= 0 && x > 0 && COLOR[cells[at - 1]!] === color ? Math.min(across[y]! + 1, LONGEST_RUN) : 0;
+      score += RUN_VALUE[run]! + RUN_VALUE[across[y]!]!;
     }
     score -= solid * 4;
     if (x > 0) score -= Math.abs(solid - solidBefore) * 5;

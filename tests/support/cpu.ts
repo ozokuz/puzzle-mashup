@@ -1,6 +1,6 @@
 // GDD 5.6: five levels, the same inputs as people, and only the visible next pieces.
 import { describe, expect, test } from "vitest";
-import { builtBoards, type BoardSetup } from "../../src/core/board";
+import { builtBoards, fusionBoards, type BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
 import { createCpu, type CpuPlayer } from "../../src/core/cpu/cpuPlayer";
@@ -10,7 +10,7 @@ import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../sr
 import { playRound, type PlaytestCase } from "../../tools/playtest/playRound";
 import type { PlayerSpec } from "../../tools/playtest/players";
 
-const versus = (...boards: BoardSetup[]): MatchSetup => ({ matchType: "versus", seats: boards.map((board) => ({ board })) });
+const versus = (...boards: BoardSetup[]): MatchSetup => ({ matchType: boards[0]!.gameMode === "fusion" ? "fusion" : "versus", seats: boards.map((board) => ({ board })) });
 const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
 const duel = (board: BoardSetup, ...players: PlayerSpec[]): PlaytestCase => ({
   name: "duel", match: versus(...players.map(() => board)), players, rounds: 1, firstSeed: 1,
@@ -22,6 +22,7 @@ const USED: Partial<Record<BoardGame, number>> = {
   blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
   capsule: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Raise,
   panel: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.Swap | Button.Raise,
+  fusion: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.HardDrop | Button.Hold | Button.FreezePiece | Button.Swap | Button.Raise,
 };
 
 /** One CPU plays both sides of nothing: a match with a CPU in every seat. */
@@ -37,6 +38,13 @@ function playOn(match: Match, cpus: CpuPlayer[], frames: number, each?: (views: 
 /** What every game's CPU must do, on both presets. One file per game, which run side by side. */
 export function testCpu(gameMode: GameMode): void {
   describe.each(builtBoards().filter((board) => board.gameMode === gameMode))("a CPU at $gameMode $rulePreset", (board) => cpuTests(board));
+}
+
+/** The same for Fusion, on every combination of this many games. */
+export function testFusionCpu(size: number): void {
+  describe.each(fusionBoards().filter(({ games }) => games.length === size).map((board) => ({ board, games: board.games.join(" + ") })))(
+    "a CPU at Fusion with $games", ({ board }) => cpuTests(board),
+  );
 }
 
 function cpuTests(board: BoardSetup): void {

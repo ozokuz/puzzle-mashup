@@ -612,10 +612,11 @@ describe("match setup", () => {
     expect(readLobbySetup({ matchType: "fusion", fusionBoards: [{ games: ["tetra"] }, null] }).fusionBoards).toEqual(fusionBoards().slice(0, 1).concat(fusionBoards().slice(0, 1)));
   });
 
-  test("until Fusion has CPUs, a person takes over a CPU's seat", () => {
-    const changed = changeSetup(setCpu(createLobby(), 1, 3), { matchType: "fusion" });
-    expect(changed.setup.cpus).toEqual([null, null]);
-    expect(changed.seats[1]).toMatchObject({ player: { kind: "local" }, ready: false });
+  test("a CPU keeps its seat and level when the match type changes (GDD 5.6)", () => {
+    const changed = changeSetup(setCpu(createLobby(), 1, 4), { matchType: "fusion" });
+    expect(changed.setup.cpus).toEqual([null, 4]);
+    expect(changed.seats[1]).toMatchObject({ player: { kind: "cpu", level: 4 }, ready: true });
+    expect(readLobbySetup(JSON.parse(JSON.stringify(changed.setup)))).toEqual(changed.setup);
   });
 
   test("a combination that isn't built is refused", () => {

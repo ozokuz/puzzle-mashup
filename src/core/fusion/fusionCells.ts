@@ -131,8 +131,9 @@ const BLOB_GROUP = 4;
 function fullLines(cells: FusionCells): FusionMatch[] {
   const lines: FusionMatch[] = [];
   for (let start = 0; start < cells.length; start += FUSION_WIDTH) {
-    const row = Array.from({ length: FUSION_WIDTH }, (_, x) => start + x);
-    if (row.every((at) => fusionTile(cells[at]!)?.game === "tetra")) lines.push({ game: "tetra", cells: row, color: -1 });
+    let filled = 0;
+    while (filled < FUSION_WIDTH && fusionTile(cells[start + filled]!)?.game === "tetra") filled++;
+    if (filled === FUSION_WIDTH) lines.push({ game: "tetra", cells: Array.from({ length: FUSION_WIDTH }, (_, x) => start + x), color: -1 });
   }
   return lines;
 }
