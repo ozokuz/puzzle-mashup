@@ -1,5 +1,4 @@
 import { builtBoards, fusionBoards, type FusionBoardSetup, type GameBoardSetup } from "../board";
-import { hasCpu } from "../cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
 import { MATCH_TYPES, type MatchSetup, type MatchType } from "../match";
 import { checksumPlain } from "../plainData";
@@ -74,20 +73,10 @@ function newSeat(level: CpuLevel | null, seat: number): LobbySeat {
 
 /** Clears guests' readiness if anything really changed (GDD 5.1). The host keeps theirs. */
 export function changeSetup(lobby: Lobby, changes: Partial<LobbySetup>): Lobby {
-  const wanted = { ...lobby.setup, ...changes };
-  const setup = mayHaveCpus(wanted) ? wanted : { ...wanted, cpus: wanted.cpus.map(() => null) };
+  const setup = { ...lobby.setup, ...changes };
   if (checksumPlain(setup) === checksumPlain(lobby.setup)) return lobby;
-  const seats = lobby.seats.map((seat, i): LobbySeat => {
-    // The match type has no CPUs, so a person takes over.
-    if (seat.player.kind === "cpu" && !mayHaveCpus(setup)) return newSeat(null, i);
-    return i === HOST_SEAT || seat.player.kind === "cpu" ? seat : { ...seat, ready: false };
-  });
+  const seats = lobby.seats.map((seat, i): LobbySeat => (i === HOST_SEAT || seat.player.kind === "cpu" ? seat : { ...seat, ready: false }));
   return { setup, seats };
-}
-
-/** Whether CPUs can play this match type yet. */
-export function mayHaveCpus({ matchType }: Pick<LobbySetup, "matchType">): boolean {
-  return matchType !== "fusion" || hasCpu("fusion");
 }
 
 export function chooseBoard(lobby: Lobby, seat: number, choice: BoardChoice): Lobby {
@@ -155,7 +144,7 @@ export function readLobbySetup(raw: unknown): LobbySetup {
     selection: selection === "shared" || selection === "perPlayer" ? selection : DEFAULT_LOBBY_SETUP.selection,
     boards: DEFAULT_LOBBY_SETUP.boards.map((fallback, i) => readBoard(Array.isArray(boards) ? boards[i] : null) ?? fallback),
     fusionBoards: DEFAULT_LOBBY_SETUP.fusionBoards.map((fallback, i) => readFusionBoard(Array.isArray(fusion) ? fusion[i] : null) ?? fallback),
-    cpus: DEFAULT_LOBBY_SETUP.cpus.map((_, i) => CPU_LEVELS.find((level) => mayHaveCpus({ matchType }) && Array.isArray(cpus) && cpus[i] === level) ?? null),
+    cpus: DEFAULT_LOBBY_SETUP.cpus.map((_, i) => CPU_LEVELS.find((level) => Array.isArray(cpus) && cpus[i] === level) ?? null),
     scoring: winsFit ? { mode: "firstTo", wins: Number(wins) } : DEFAULT_LOBBY_SETUP.scoring,
     hostOnlyPause: typeof hostOnlyPause === "boolean" ? hostOnlyPause : DEFAULT_LOBBY_SETUP.hostOnlyPause,
     tuning: readTuning(tuning),

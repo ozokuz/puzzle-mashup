@@ -2,7 +2,7 @@ import { builtBoards, fusionBoards } from "../../../core/board";
 import { MATCH_TYPES } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL } from "../../../core/cpu/levels";
 import {
-  boardOf, canStart, HOST_SEAT, MAX_WINS, mayHaveCpus, type BoardChoice,
+  boardOf, canStart, HOST_SEAT, MAX_WINS, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
@@ -81,7 +81,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     // Someone on another computer can only take a guest's seat.
     const choices = (): SeatChoice[] => [
       "person",
-      ...(mayHaveCpus(room.lobby.setup) ? ["cpu" as const] : []),
+      "cpu" as const,
       ...(seat === HOST_SEAT ? [] : ["online" as const]),
     ];
     const kind = () => room.lobby.seats[seat]!.player.kind;
