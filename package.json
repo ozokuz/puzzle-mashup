@@ -19,11 +19,15 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
     "electron": "^45.8.2",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
-  "main": "dist/main.mjs"
+  "main": "dist/main.mjs",
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
 }

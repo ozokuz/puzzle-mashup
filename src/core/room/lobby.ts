@@ -34,7 +34,12 @@ export interface LobbySetup {
 
 export interface LobbySeat {
   /** Who plays here. Other kinds of player get their own `kind`. */
-  player: { kind: "local"; name: string } | { kind: "cpu"; level: CpuLevel; name: string };
+  player:
+    | { kind: "local"; name: string }
+    | { kind: "cpu"; level: CpuLevel; name: string }
+    /** Someone on another computer, or the free seat that waits for them. */
+    | { kind: "remote"; name: string }
+    | { kind: "open"; name: string };
   /** CPUs always are. */
   ready: boolean;
 }
@@ -83,6 +88,12 @@ export function setCpu(lobby: Lobby, seat: number, level: CpuLevel | null): Lobb
   return { ...changed, seats: changed.seats.map((own, i) => (i === seat ? newSeat(level, seat) : own)) };
 }
 
+/** Frees a seat for someone on another computer, or gives it to whoever joined. Nobody new is ready. */
+export function setOnlineSeat(lobby: Lobby, seat: number, kind: "open" | "remote"): Lobby {
+  const name = `Player ${seat + 1}`;
+  return { ...lobby, seats: lobby.seats.map((own, i) => (i === seat ? { player: { kind, name }, ready: false } : own)) };
+}
+
 /** What a seat will play. */
 export function boardOf({ setup }: Lobby, seat: number): BoardChoice {
   return setup.boards[setup.selection === "shared" ? HOST_SEAT : seat]!;
@@ -99,6 +110,11 @@ export function canStart(lobby: Lobby): boolean {
 /** With a CPU in the host's seat, the host isn't tied to one, so the limit falls away. */
 export function mayPause({ setup }: Lobby, seat: number): boolean {
   return !setup.hostOnlyPause || seat === HOST_SEAT || setup.cpus[HOST_SEAT] !== null;
+}
+
+/** Online the host is a person even when a CPU plays in their seat, so the limit always holds. */
+export function mayPauseOnline({ setup }: Lobby, seat: number): boolean {
+  return !setup.hostOnlyPause || seat === HOST_SEAT;
 }
 
 export function matchSetupOf(lobby: Lobby): MatchSetup {
