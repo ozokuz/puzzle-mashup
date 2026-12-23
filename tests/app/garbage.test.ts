@@ -112,3 +112,47 @@ test("Tetra rows wait with their hole and land", async () => {
   await app.screenshot("garbage-landed-tetra");
   expect(app.errors).toEqual([]);
 });
+
+/** Drop for a three-link chain, which sends 14 units. The yellow blob keeps it from being an all clear. */
+const THREE_CHAIN: PreparedBoard = { rows: ["G.....", "G.....", "G.....", "BG....", "RR....", "BBB..Y"], pieces: "RRYGYGYGYG" };
+
+test("a whole match in which garbage lands on both players and decides it", async () => {
+  await app.choose("Host");
+  await app.screen("lobby");
+  await chooseGame(HOST, "Tetra Modern");
+  await chooseGame(GUEST, "Blob Modern");
+  await adjust("First to", "1 win", "ArrowLeft");
+  await app.choose("Match tuning");
+  await app.screen("tuning");
+  await adjust("Overall multiplier", "× 3");
+  await app.press("Escape");
+  await app.screen("lobby");
+  await prepare({ ...TWO_QUADS, pieces: "OIIOTT" }, THREE_CHAIN);
+  await startMatch();
+
+  // The chain's 42 units wait beside Tetra's board, then land as 7 rows after a placement without a clear.
+  await app.press("Semicolon");
+  await app.page.waitForTimeout(2200);
+  await app.screenshotSizes("match-tetra-waiting");
+  await app.press("KeyA", "KeyA", "KeyA", "KeyA", "Space");
+  await app.page.waitForTimeout(200);
+  await app.screenshotSizes("match-tetra-landed");
+
+  // Two quads, the second back-to-back, are 36 and 45 units for Blob. At most 24 land at a time.
+  await app.press("KeyW", "Space", "KeyW", "Space");
+  await app.page.waitForTimeout(600);
+  await app.screenshotSizes("match-blob-waiting");
+  await app.press("Semicolon");
+  await app.page.waitForTimeout(700);
+  await app.screenshotSizes("match-blob-landed");
+  expect(await app.topScreen()).toBe("play");
+
+  for (let i = 0; i < 4 && (await app.topScreen()) === "play"; i++) {
+    await app.press("Semicolon");
+    await app.page.waitForTimeout(900);
+  }
+  await app.screen("match-results");
+  expect(await app.page.locator(".screen:last-child h2").textContent()).toBe("Player 1 wins the match");
+  await app.screenshotSizes("match-garbage-results");
+  expect(app.errors).toEqual([]);
+});
