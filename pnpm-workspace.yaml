@@ -1,0 +1,4 @@
+# esbuild's install script only optimises its launcher; the binary comes from an optional dependency.
+# Electron 45 has no install script: `pnpm build` downloads its binary, so CI never does.
+allowBuilds:
+  esbuild: false
