@@ -39,6 +39,14 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
       if (event.allClear) add(counters, "all clears");
       add(counters, `links: ${event.chain}`);
       return raise(counters, "longest chain", event.chain);
+    case "capsulesCleared":
+      add(counters, "lines", event.lines);
+      if (event.viruses > 0) add(counters, "viruses cleared", event.viruses);
+      if (event.emptied) add(counters, "bottles emptied");
+      add(counters, `links: ${event.chain}`);
+      return raise(counters, "longest chain", event.chain);
+    case "virusesRaised":
+      return add(counters, "raises");
     case "panelsSwapped":
       return add(counters, "swaps");
     case "panelsCleared":

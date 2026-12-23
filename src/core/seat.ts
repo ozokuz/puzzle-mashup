@@ -99,6 +99,7 @@ export function stepSeat(
       if (event.type === "attack") report.attacks.push(...defend(seat, rules, event, emit));
     },
     takeGarbage: () => takeGarbage(seat.waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame),
+    garbageWaiting: () => seat.waiting.length > 0,
   });
   return report;
 }

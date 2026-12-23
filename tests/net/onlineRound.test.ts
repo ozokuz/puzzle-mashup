@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { builtBoards } from "../../src/core/board";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { createMatch, type MatchSetup } from "../../src/core/match";
+import { DEFAULT_TUNING } from "../../src/core/tuning";
 import { Button } from "../support/drive";
 import { OnlinePair, type Buttons } from "../support/online";
 import { DOUBLE, EMPTY_TETRA, QUAD } from "../support/versus";
@@ -29,22 +30,23 @@ test("without delay, an online round is the same as an offline one", () => {
   expect(online.boards()).toEqual([[match.checksum(0), match.checksum(1)], [match.checksum(0), match.checksum(1)]]);
 });
 
+/** Rounds between equal Capsule CPUs take 8 minutes otherwise. More garbage crosses the link in less time. */
+const HEAVY = { ...DEFAULT_TUNING, multiplierPercent: 300 };
+
 describe("CPUs over a slow and uneven link", () => {
   const boards = builtBoards().filter((board) => board.rulePreset === "modern");
-  const pairs = boards.flatMap((a) => boards.map((b) => [a, b] as const));
-  test.each(pairs)("$0.gameMode against $1.gameMode", (a, b) => {
-    for (const seed of [1, 2]) {
-      const online = new OnlinePair(setupOf(a, b), seed, { delay: 5, jitter: 6 });
-      online.finish(online.cpus(4, 4));
-      const [host, guest] = online.rounds;
-      expect(host.winners).toEqual(guest.winners);
-      expect(online.boards()[0]).toEqual(online.boards()[1]);
-      expect([...host.desyncs, ...guest.desyncs]).toEqual([]);
-      for (const type of ["garbageSent", "garbageLanded", "garbageCancelled", "toppedOut"] as const) {
-        expect(online.count(0, type), `${type}, seed ${seed}`).toBe(online.count(1, type));
-      }
-      expect(online.count(0, "garbageLanded")).toBeGreaterThan(0);
+  const pairs = boards.flatMap((a) => boards.flatMap((b) => [1, 2].map((seed) => ({ a, b, seed }))));
+  test.each(pairs)("$a.gameMode against $b.gameMode, seed $seed", ({ a, b, seed }) => {
+    const online = new OnlinePair({ ...setupOf(a, b), tuning: HEAVY }, seed, { delay: 5, jitter: 6 });
+    online.finish(online.cpus(3, 3));
+    const [host, guest] = online.rounds;
+    expect(host.winners).toEqual(guest.winners);
+    expect(online.boards()[0]).toEqual(online.boards()[1]);
+    expect([...host.desyncs, ...guest.desyncs]).toEqual([]);
+    for (const type of ["garbageSent", "garbageLanded", "garbageCancelled", "toppedOut"] as const) {
+      expect(online.count(0, type), `${type}, seed ${seed}`).toBe(online.count(1, type));
     }
+    expect(online.count(0, "garbageLanded")).toBeGreaterThan(0);
   });
 });
 

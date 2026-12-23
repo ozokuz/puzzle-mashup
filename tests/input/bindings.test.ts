@@ -48,6 +48,28 @@ const BLOB: Table = {
     HardDrop: ["RB"],
   },
 };
+const CAPSULE: Table = {
+  keyboard: {
+    Left: ["ArrowLeft"],
+    Right: ["ArrowRight"],
+    SoftDrop: ["ArrowDown"],
+    RotateCw: ["KeyX"],
+    RotateCcw: ["KeyZ"],
+    Rotate180: ["KeyA"],
+    HardDrop: ["Space"],
+    Raise: ["ShiftLeft", "ShiftRight"],
+  },
+  controller: {
+    Left: ["DpadLeft", "StickLeft"],
+    Right: ["DpadRight", "StickRight"],
+    SoftDrop: ["DpadDown", "StickDown"],
+    RotateCw: ["A"],
+    RotateCcw: ["B"],
+    Rotate180: ["X"],
+    HardDrop: ["RB"],
+    Raise: ["LB"],
+  },
+};
 const PANEL: Table = {
   keyboard: {
     Left: ["ArrowLeft"],
@@ -67,7 +89,7 @@ const PANEL: Table = {
   },
 };
 
-const GAMES = [["tetra", TETRA], ["blob", BLOB], ["panel", PANEL]] as const;
+const GAMES = [["tetra", TETRA], ["blob", BLOB], ["capsule", CAPSULE], ["panel", PANEL]] as const;
 
 describe.each(GAMES)("%s", (gameMode, table) => {
   const bindings = DEFAULT_BINDINGS[gameMode]!;

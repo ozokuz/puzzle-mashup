@@ -20,6 +20,7 @@ const duel = (board: BoardSetup, ...players: PlayerSpec[]): PlaytestCase => ({
 const USED: Partial<Record<GameMode, number>> = {
   tetra: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Hold,
   blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
+  capsule: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Raise,
   panel: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.Swap | Button.Raise,
 };
 

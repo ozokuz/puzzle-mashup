@@ -10,7 +10,7 @@ export function printPanels(view: BoardView): string[] {
   const rows: string[] = [];
   for (let y = view.height - 1; y >= 0; y--) {
     const cells = [...view.cells.slice(y * view.width, (y + 1) * view.width)];
-    const row = cells.map((tile) => (tile === 0 ? "." : (LETTERS[tile - 40] ?? "#"))).join("");
+    const row = cells.map((tile) => (tile === 0 ? "." : (LETTERS[tile - 64] ?? "#"))).join("");
     if (rows.length > 0 || row !== "......") rows.push(row);
   }
   return rows;

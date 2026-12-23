@@ -16,6 +16,7 @@ export type SoundName =
   | "bigClear"
   | "perfectClear"
   | "garbage"
+  | "raise"
   | "topOut"
   | "menuMove"
   | "menuConfirm";

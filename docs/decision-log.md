@@ -246,6 +246,30 @@ These replace ticket 8's temporary input choices.
 | Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
 | Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
 
+## Ticket 15: Capsule
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **"Basic" rotation in Classic** | Turns both ways without kicks, except that a capsule lying down against something on its right moves one cell left, as in the original. Otherwise it could never lie down at the right wall. | `core/capsule/capsuleBoard.ts`, `tryTurn` |
+| Kicks in Modern | Standing up tries right, down, then both. Lying down tries left, up, then both. A 180° turn swaps the colors in place. | `capsuleBoard.ts` |
+| Where capsules appear | Columns 4 and 5 of the top visible row. A capsule standing there can still be raised without passing the top. | `capsuleRules.ts` |
+| Soft drop, which GDD 2.3 leaves out | 2 frames per row, as in Blob | `capsuleRules.ts` |
+| Lock resets in Modern, also left out | None. Moving buys no time, and only falling further starts the 30 frames again. | `capsuleRules.ts` |
+| Lines in the hidden rows | They don't clear, as in Blob | `capsuleCells.ts` |
+| What counts as a line | Each straight run of 4 or more is one, however long. Crossing runs are two. | `capsuleCells.ts`, `findLines` |
+| One line with a virus | Sends the virus bonus alone | `capsuleRules.ts`, `capsuleAttack` |
+| Starting viruses | 4 of each color, never with the same color two cells apart, which is the original's rule. Players of the same game get the same ones. | `capsule/viruses.ts` |
+| **Halves above the gaps of a raised row** | They move up with everything else and stay up until the next capsule locks. Then they fall, and lines they make count for that move. | `capsuleBoard.ts`, `raise` |
+| Raising while the board settles | Happens when the next capsule appears | `capsuleBoard.ts`, `raiseAsked` |
+| Holding the raise button | Raises once a second | `capsuleBoard.ts`, `step` |
+| "Pushing anything past the top" | Includes the falling capsule | `capsuleBoard.ts`, `raise` |
+| Stall protection's "one row at a time" | One row brings viruses, so the 10 seconds start over once those are gone | `capsuleBoard.ts`, `hasStalled` |
+| Columns of landing halves | As in the original: 4 or 3 are two columns apart, 2 are four apart. A single one lands anywhere. | `capsuleBoard.ts`, `garbageColumns` |
+| Colors of garbage | Random, also from another Capsule player. The original sends the colors of the cleared lines. | `capsuleBoard.ts`, `garbageColor` |
+| Lines made by landing garbage | They clear and attack like any others | `capsuleBoard.ts`, `settleStep` |
+| When a CPU raises | With few viruses, a low stack and no waiting garbage. Fewer than 2, 4 or 3 viruses for levels that look at 1, 2 or 3 capsules. | `core/cpu/capsulePlanner.ts` |
+| Online tests with CPUs on every pairing | Level 3 with triple garbage instead of level 4 with normal garbage, because even Capsule rounds took 8 minutes | `tests/net/onlineRound.test.ts` |
+
 ## Ticket 16: Panel
 
 The timings come from an open-source clone of the original that was tuned against it, not from the original's maker. Both presets use the same ones.

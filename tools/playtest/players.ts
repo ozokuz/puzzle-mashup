@@ -7,6 +7,7 @@ import type { CpuLevel } from "../../src/core/cpu/levels";
 import type { GameMode } from "../../src/core/gameModes";
 import { createStream, mixSeed, nextInt } from "../../src/core/random";
 import { scriptedBlob } from "./scriptedBlob";
+import { scriptedCapsule } from "./scriptedCapsule";
 import { scriptedPanel } from "./scriptedPanel";
 import { scriptedTetra } from "./scriptedTetra";
 
@@ -33,6 +34,7 @@ type ScriptedSpec = Extract<PlayerSpec, { kind: "scripted" }>;
 const SCRIPTED: Partial<Record<GameMode, (spec: ScriptedSpec, seed: number) => Player>> = {
   tetra: scriptedTetra,
   blob: scriptedBlob,
+  capsule: scriptedCapsule,
   panel: scriptedPanel,
 };
 

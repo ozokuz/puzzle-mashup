@@ -1,5 +1,6 @@
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
+import { Form, formOf, isCapsuleTile, linedUp } from "../../src/core/capsule/capsuleCells";
 import type { GameMode } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
 import { isPanel, isPanelGarbage, JOINED } from "../../src/core/panel/panelCells";
@@ -102,6 +103,53 @@ function checkBlobFrame(before: BoardView, after: BoardView, events: readonly Ma
   if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} blobs, not ${expected}`);
 }
 
+function checkCapsule(view: BoardView, hasLocked: boolean): void {
+  checkBoard(view);
+  const { width, cells } = view;
+  if (view.rulePreset === "classic" && view.ghost.length > 0) throw new Error("Classic shows a Modern extra");
+  if (view.falling.length !== 0 && view.falling.length !== 2) throw new Error("The falling capsule lost a half");
+  /** Where each linked form's partner is, and its form. */
+  const partners: Partial<Record<number, readonly [offset: number, form: number]>> = {
+    [Form.Left]: [1, Form.Right], [Form.Right]: [-1, Form.Left], [Form.Bottom]: [width, Form.Top], [Form.Top]: [-width, Form.Bottom],
+  };
+  const formAt = (at: number) => (cells[at] ? formOf(cells[at]!) : -1);
+  for (let at = 0; at < cells.length; at++) {
+    const form = formAt(at);
+    if (form < 0) continue;
+    const where = () => `${at % width},${Math.floor(at / width)}`;
+    if (!isCapsuleTile(cells[at]!)) throw new Error(`Unknown tile at ${where()}`);
+    const partner = partners[form];
+    if (partner && formAt(at + partner[0]) !== partner[1]) throw new Error(`The half at ${where()} lost its partner`);
+    // A raise leaves gaps, and what is above them falls with the next lock.
+    if (!hasLocked || at < width || form === Form.Virus || form === Form.Top) continue;
+    if (cells[at - width] === 0 && (!partner || form === Form.Bottom || cells[at + partner[0] - width] === 0)) throw new Error(`A half floats at ${where()}`);
+  }
+  if (view.falling.length > 0 && linedUp(cells).length > 0) throw new Error("A line was not cleared");
+}
+
+/** Tiles come only from locked capsules, garbage and raises, and go only in lines. */
+function checkCapsuleFrame(before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
+  checkCapsule(after, events.some((event) => event.type === "pieceLocked" || event.type === "capsulesCleared"));
+  if (!after.alive) return; // garbage above the hidden rows is gone
+  let expected = filled(before);
+  for (const event of events) {
+    if (event.type === "pieceLocked") expected += 2;
+    if (event.type === "virusesRaised") {
+      expected += event.viruses;
+      if (event.viruses < 3 || event.viruses > 4) throw new Error(`${event.viruses} viruses came in at once`);
+    }
+    if (event.type === "capsulesCleared") {
+      expected -= event.tiles;
+      if (before.clearing.length !== event.tiles) throw new Error("The board showed other halves as clearing");
+    }
+    if (event.type === "garbageLanded") {
+      expected += event.units;
+      if (event.units > 4) throw new Error(`${event.units} garbage landed at once`);
+    }
+  }
+  if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} tiles, not ${expected}`);
+}
+
 function checkPanel(view: BoardView): void {
   checkBoard(view);
   const { width, height, cells, cursor, rising } = view;
@@ -142,7 +190,12 @@ function checkPanelFrame(before: BoardView, after: BoardView, events: readonly M
 export type FrameCheck = (before: BoardView, after: BoardView, events: readonly MatchEvent[]) => void;
 
 /** A game mode without its own check gets `checkBoard`. Add one when you build a game. */
-const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = { tetra: checkTetraFrame, blob: checkBlobFrame, panel: checkPanelFrame };
+const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = {
+  tetra: checkTetraFrame,
+  blob: checkBlobFrame,
+  capsule: checkCapsuleFrame,
+  panel: checkPanelFrame,
+};
 
 export const checkFrame: FrameCheck = (before, after, events) => {
   const check = FRAME_CHECKS[after.gameMode];

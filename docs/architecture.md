@@ -42,6 +42,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
 | `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
+| `capsule/` | Capsule's rules as data with the attack table, board, and virus placement. `capsuleCells.ts` has the tiles, falling and lines on bare cells, for players that plan ahead |
 | `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
 | `panel/` | Panel's rules as data, attacks, and board. `panelCells.ts` has matching and the garbage tiles, for players that plan ahead |
 
@@ -49,7 +50,7 @@ Rules to keep:
 
 - **State is JSON-shaped and integer-only.** Save, restore and checksum are generic because of this, and `checksum` throws on a fraction.
 - **A seat depends only on its setup, seeds, own buttons and stamped garbage.** Garbage stamped for a frame already played is refused. Garbage for a later frame is left out of the checksum, since computers may hear of it at different times.
-- **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
+- **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. `context.garbageWaiting()` only asks, for rules such as Capsule's stall protection. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
 - **Garbage goes board → own seat (cancel) → referee (scale, cancel same-frame attacks, stamp) → other seat (wait, land).** Offline, `Match` asks the referee after every frame, so garbage reaches the other seat on the next one. Online, only the host asks it, once it has every seat's report for a frame, and passes `nextFrame` so that nothing is stamped for a frame the receiver has played. A delivery has the `frame` it appears on and the `readyFrame` it can land from.
 - **Attacks have a target only between two seats.** `opponentOf` in `seat.ts` is where targeting goes.
 - **Panel has no falling piece.** Each cell has a phase (still, swapping, hovering, falling, clearing) and may carry the chain flag. Garbage blocks are objects that can reach far above the board, and the cells under them hold a plain garbage tile. Its frame order is fixed: input, finished clears, falling, matches, end of chain, rise, garbage, top-out. `BoardView` shows its `cursor` and `rising` row.
@@ -70,7 +71,7 @@ Rules to keep:
 | `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first) and `steer` (the next input towards a plan) |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
-| `tetraPlanner.ts`, `blobPlanner.ts` | How each game rates its boards |
+| `tetraPlanner.ts`, `blobPlanner.ts`, `capsulePlanner.ts` | How each game rates its boards |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. Everything in a plan is relative to the cursor, which rises with the stack |
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
@@ -136,6 +137,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
 | `pool.ts`, `report.ts` | Worker threads; summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
+- The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
 - Reports hold no times or machine details, so the same code and plan give the same bytes.
@@ -156,7 +158,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 ## Tests
 
 - `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame.
-- Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
+- Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. Capsule: `RYB` are viruses, `ryb` single halves, `123` left halves whose partner is the letter to the right, and `456` bottom halves whose partner is above; `CapsuleDriver` is in `tests/support/capsule.ts`. Without `start`, a Capsule board gets random viruses. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.

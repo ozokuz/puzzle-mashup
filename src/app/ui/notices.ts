@@ -1,4 +1,4 @@
-import type { ClearDetails, MatchEvent, PanelClearDetails, PopDetails } from "../../core/events";
+import type { CapsuleClearDetails, ClearDetails, MatchEvent, PanelClearDetails, PopDetails } from "../../core/events";
 
 /** A clear notice on one board. */
 export interface Notice {
@@ -25,6 +25,15 @@ function popWording({ chain, allClear }: PopDetails): string[] {
   return [chain >= 2 ? `${chain}-chain` : "Pop", ...(allClear ? ["All clear"] : [])];
 }
 
+function capsuleWording({ chain, totalLines, viruses, emptied }: CapsuleClearDetails): string[] {
+  return [
+    totalLines === 1 ? "1 line" : `${totalLines} lines`,
+    ...(chain >= 2 ? [`${chain}-chain`] : []),
+    ...(viruses > 0 ? [viruses === 1 ? "1 virus" : `${viruses} viruses`] : []),
+    ...(emptied ? ["Bottle emptied"] : []),
+  ];
+}
+
 /** Three panels are too common to announce. Combos and chains are what counts. */
 function panelWording({ panels, chain }: PanelClearDetails): string[] {
   return [...(chain >= 2 ? [`${chain}-chain`] : []), ...(panels >= 4 ? [`Combo ${panels}`] : [])];
@@ -38,6 +47,7 @@ export class Notices {
     for (const event of events) {
       if (event.type === "linesCleared") this.newest.set(event.seat, { lines: wording(event), frame });
       if (event.type === "blobsPopped") this.newest.set(event.seat, { lines: popWording(event), frame });
+      if (event.type === "capsulesCleared") this.newest.set(event.seat, { lines: capsuleWording(event), frame });
       if (event.type === "panelsCleared" && panelWording(event).length > 0) {
         this.newest.set(event.seat, { lines: panelWording(event), frame });
       }

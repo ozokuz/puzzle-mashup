@@ -3,6 +3,7 @@ import type { BoardView } from "../boardView";
 import type { GameMode } from "../gameModes";
 import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
 import { blobPlanner } from "./blobPlanner";
+import { capsulePlanner } from "./capsulePlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
 import type { CpuPlanner } from "./planner";
 import { panelPlanner } from "./panelPlanner";
@@ -12,6 +13,7 @@ import { tetraPlanner } from "./tetraPlanner";
 const PLANNERS: Partial<Record<GameMode, CpuPlanner<unknown>>> = {
   tetra: tetraPlanner as CpuPlanner<unknown>,
   blob: blobPlanner as CpuPlanner<unknown>,
+  capsule: capsulePlanner as CpuPlanner<unknown>,
   panel: panelPlanner as CpuPlanner<unknown>,
 };
 

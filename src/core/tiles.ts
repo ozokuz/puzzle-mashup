@@ -18,12 +18,13 @@ export const Tile = {
   BlobYellow: 12,
   BlobPurple: 13,
   BlobGarbage: 14,
-  // 15 to 39 are left for Capsule.
-  PanelRed: 40,
-  PanelGreen: 41,
-  PanelBlue: 42,
-  PanelYellow: 43,
-  PanelPurple: 44,
+  /** 18 tiles from here: 3 colors in 6 forms. capsule/capsuleCells.ts tells them apart. */
+  CapsuleFirst: 40,
+  PanelRed: 64,
+  PanelGreen: 65,
+  PanelBlue: 66,
+  PanelYellow: 67,
+  PanelPurple: 68,
   /** The first of 16: see JOINED in panel/panelCells.ts. */
-  PanelGarbage: 48,
+  PanelGarbage: 72,
 } as const;

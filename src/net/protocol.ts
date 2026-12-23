@@ -5,7 +5,7 @@ import type { GameMode, RulePreset } from "../core/gameModes";
  * Both computers must have the same one. Raise it when a message changes, and also when the rules of any
  * game do: computers that play by different rules end up with different boards.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** Longer messages are refused unread. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
