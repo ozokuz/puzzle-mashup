@@ -129,13 +129,30 @@ export class DesktopApp {
     });
   }
 
-  /** Moves through the menu until this item has the focus. */
-  async focusItem(label: string, next: () => Promise<void> = () => this.press("ArrowDown")): Promise<void> {
-    for (let i = 0; i < 20; i++) {
-      if ((await this.focusedItem()) === label) return;
-      await next();
+  /** Moves down the top menu to an item. `group` is the heading it stands under. */
+  async focus(label: string, group?: string): Promise<void> {
+    for (let i = 0; i < 40; i++) {
+      const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
+      if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
+      await this.press("ArrowDown");
     }
-    throw new Error(`No menu item "${label}"`);
+    throw new Error(`No menu item ${group ?? ""} ${label}`);
+  }
+
+  /** Selects an item of the top menu by its label. */
+  async choose(label: string, group?: string): Promise<void> {
+    await this.focus(label, group);
+    await this.press("Enter");
+  }
+
+  /** The text beside the focused item. */
+  async focusedDetail(): Promise<string> {
+    return (await this.page.locator(".screen:last-child .focused small").textContent()) ?? "";
+  }
+
+  /** The screen that gets input. */
+  async topScreen(): Promise<string> {
+    return this.page.evaluate(() => document.querySelector<HTMLElement>(".screen:last-child")!.dataset.screen!);
   }
 
   /** How many clearly different colors the canvas shows. A blank canvas has one. */
@@ -157,6 +174,15 @@ export class DesktopApp {
           }),
         ),
     );
+  }
+
+  /** The same screen in a new window's size and in the smallest one, whatever the desktop made of the real window. */
+  async screenshotSizes(name: string): Promise<void> {
+    for (const [width, height] of [[960, 600], [1280, 800]] as const) {
+      await this.page.setViewportSize({ width, height });
+      await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await this.screenshot(`${name}-${width}x${height}`);
+    }
   }
 
   async screenshot(name: string): Promise<void> {

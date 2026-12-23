@@ -29,14 +29,13 @@ async function topOut(press: () => Promise<void>): Promise<void> {
 test("Modern Tetra and every menu work with a controller alone", async () => {
   await app.connectController();
   await app.countTones();
-  await app.pressPad("DpadDown");
-  expect(await app.focusedItem()).toBe("Tetra Modern");
+  while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadDown");
 
   // Options from the title, using the stick.
-  await app.focusItem("Options", async () => {
+  while ((await app.focusedItem()) !== "Options") {
     await app.setStick(0, 1);
     await app.setStick(0, 0);
-  });
+  }
   await app.pressPad("A");
   await app.screen("options");
   await app.pressPad("DpadDown", "DpadLeft");
@@ -44,7 +43,7 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
   await app.screenshot("options");
   await app.pressPad("DpadDown", "A");
   await gone("options");
-  await app.focusItem("Tetra Modern", () => app.pressPad("DpadUp"));
+  while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadUp");
   await app.pressPad("A");
 
   // B turns the piece here. It must not go back or pause.
@@ -80,8 +79,7 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
 });
 
 test("Modern Tetra and every menu work with the keyboard alone, and Options are remembered", async () => {
-  await app.focusItem("Options");
-  await app.press("Enter");
+  await app.choose("Options");
   await app.screen("options");
   await app.press("ArrowDown", "ArrowRight", "ArrowRight");
   expect(await detail()).toBe("9 / 10");
@@ -92,8 +90,7 @@ test("Modern Tetra and every menu work with the keyboard alone, and Options are 
   await app.press("Escape");
   await gone("options");
 
-  await app.focusItem("Tetra Modern");
-  await app.press("Enter");
+  await app.choose("Tetra Modern");
   await app.screen("play");
   await app.press("KeyC", "KeyX", "Space");
   await app.press("Escape");
@@ -115,8 +112,9 @@ test("Modern Tetra and every menu work with the keyboard alone, and Options are 
   await app.close();
 
   app = await DesktopApp.launch(userData.folder);
-  await app.focusItem("Options");
-  await app.press("Enter", "ArrowDown");
+  await app.choose("Options");
+  await app.screen("options");
+  await app.press("ArrowDown");
   expect(await detail()).toBe("9 / 10");
 });
 
@@ -130,7 +128,7 @@ test("clear notices, hold and streaks are drawn, and quick taps all count", asyn
       post.call(this, message);
     };
   });
-  await app.press("ArrowDown", "Enter");
+  await app.choose("Tetra Modern");
   await app.screen("play");
   await app.press("KeyC");
   const quad = ["KeyW", ...Array.from({ length: 5 }, () => "KeyD"), "Space"];

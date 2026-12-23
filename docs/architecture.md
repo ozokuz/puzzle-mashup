@@ -31,6 +31,8 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `garbage.ts` | Waiting garbage and how much lands at once |
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
+| `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
+| `room/series.ts` | `MatchSeries`: the rounds, round wins and winners of one match. `currentRound` gives the next seed, `recordRound` adds a result |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
 | `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
@@ -43,6 +45,8 @@ Rules to keep:
 - **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage(pieceUnits)` when its rules let garbage land. Nothing routes attacks yet: cancelling, scaling and travel belong between `Match` and `stepSeat`.
 - **Speed is `context.speed`**, in tenths of normal. It is always 10 today.
 - **Rows count from the bottom.** Row 0 is the floor; rows from `visibleHeight` up are hidden.
+- **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
+- **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
 ## App
@@ -54,9 +58,11 @@ Rules to keep:
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
 - **Sounds:** `sound/matchSounds.ts` maps match events to sound names; `SoundPlayer` plays them.
 - **Clear notices:** `ui/notices.ts` turns `linesCleared` and `blobsPopped` events into words. The renderer draws them, and hold and streaks from the `BoardView`.
-- **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. All controllers count as one until profiles exist.
+- **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. `SeatControls` in `input/seatControls.ts` is one seat's bindings and devices: `controlsFor` one player's input choice, or `soloControls` for everything at once. Each controller is its own device. The input choices in `shared/inputChoices.ts` stand in for profiles.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
-- **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. Options opens over any screen with `app.openOptions()`.
+- **Rooms:** `room/localRoom.ts` holds the `Lobby`, saves its setup, and takes players from the lobby through rounds to results. The lobby and results screens only draw the room and call it.
+- **Rounds:** `playScreen` plays any `RoundPlan`: setup, seed, controls per seat, who may pause, captions, and what happens after. Playing alone is in `soloResultsScreen.ts`.
+- **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
 
 ## Playtests
@@ -88,7 +94,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 
 4. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
 
-It then appears on the title screen and in the randomized and determinism tests, which cover everything `builtBoards()` lists. Extend `BoardView` if the game shows something new. A new rule preset only needs its rules and an entry in the module's `rulePresets`.
+It then appears on the title screen, in the lobby and in the randomized and determinism tests, which cover everything `builtBoards()` lists. Extend `BoardView` if the game shows something new. A new rule preset only needs its rules and an entry in the module's `rulePresets`.
 
 ## Tests
 
@@ -96,5 +102,6 @@ It then appears on the title screen and in the randomized and determinism tests,
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
-- `tests/input/` compares the default bindings with GDD 6.1 and 6.2.
-- `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`) and move to a menu item by name (`focusItem`), which gives each launch its own user data folder and collects console errors.
+- `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
+- `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks that two players' inputs stay apart.
+- `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.

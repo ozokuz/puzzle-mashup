@@ -1,36 +1,39 @@
-import { FRAMES_PER_SECOND, type MatchSetup } from "../../../core/match";
+import type { BoardSetup } from "../../../core/board";
+import { FRAMES_PER_SECOND } from "../../../core/match";
 import type { App } from "../../app";
+import { soloControls } from "../../input/seatControls";
+import { randomSeed } from "../../room/randomSeed";
 import { el } from "../dom";
-import { Menu } from "../menu";
-import { GAME_NAMES, PRESET_NAMES } from "../names";
+import { delayedNav, Menu } from "../menu";
+import { boardName } from "../names";
 import type { Screen } from "../screen";
+import { playScreen, type RoundSummary } from "./playScreen";
 
-export interface RoundSummary {
-  frames: number;
-  lines: number;
-  pieces: number;
-  /** Blob only. */
-  points: number;
-  longestChain: number;
+/** One player until they top out, then their results. */
+export function playAlone(app: App, board: BoardSetup): void {
+  app.screens.show(
+    playScreen(app, {
+      setup: { matchType: "versus", seats: [{ board }] },
+      seed: randomSeed(),
+      controls: [soloControls(board.gameMode, app.devices)],
+      mayPause: () => true,
+      onOver: (_winners, summary) => app.screens.push(soloResultsScreen(app, board, summary)),
+    }),
+  );
 }
-
-/** Keys mashed as the round ended must not pick an item before the player has seen it. */
-const INPUT_DELAY_MS = 400;
 
 function clock(frames: number): string {
   const seconds = Math.floor(frames / FRAMES_PER_SECOND);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function resultsScreen(app: App, setup: MatchSetup, summary: RoundSummary): Screen {
+function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): Screen {
   const menu = new Menu(app.sounds, [
-    { label: "Play again", run: () => app.play(setup) },
+    { label: "Play again", run: () => app.playAlone(board) },
     { label: "Options", run: () => app.openOptions() },
     { label: "Title screen", run: () => app.showTitle() },
   ]);
-  const { gameMode, rulePreset } = setup.seats[0]!.board;
   const row = (name: string, value: string) => el("div", {}, el("dt", {}, name), el("dd", {}, value));
-  const openAt = performance.now() + INPUT_DELAY_MS;
   return {
     element: el(
       "section",
@@ -39,12 +42,12 @@ export function resultsScreen(app: App, setup: MatchSetup, summary: RoundSummary
         "div",
         { class: "card" },
         el("h2", {}, "Topped out"),
-        el("p", { class: "subtitle" }, `${GAME_NAMES[gameMode]} ${PRESET_NAMES[rulePreset]}`),
+        el("p", { class: "subtitle" }, boardName(board)),
         el(
           "dl",
           { class: "stats" },
           row("Time", clock(summary.frames)),
-          ...(gameMode === "blob"
+          ...(board.gameMode === "blob"
             ? [
                 row("Score", String(summary.points)),
                 row("Longest chain", String(summary.longestChain)),
@@ -55,8 +58,6 @@ export function resultsScreen(app: App, setup: MatchSetup, summary: RoundSummary
         menu.element,
       ),
     ),
-    onNav: (command) => {
-      if (performance.now() >= openAt) menu.onNav(command);
-    },
+    onNav: delayedNav(menu),
   };
 }

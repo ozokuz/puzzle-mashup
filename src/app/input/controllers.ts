@@ -24,19 +24,38 @@ const STICK_OFF = 0.4;
 const REPEAT_DELAY_MS = 400;
 const REPEAT_INTERVAL_MS = 110;
 
-/** Every connected controller, read as one. The browser has no button events, so `poll` runs each drawn frame. */
-export class Controllers implements InputDevice {
+/** The browser reports at most this many. */
+export const MAX_CONTROLLERS = 4;
+
+/** Every controller. The browser has no button events, so `poll` runs each drawn frame. */
+export class Controllers {
+  readonly all: readonly Controller[];
+
+  constructor(handlers: DeviceHandlers) {
+    this.all = Array.from({ length: MAX_CONTROLLERS }, (_, pad) => new Controller(pad, handlers));
+  }
+
+  poll(now: number): void {
+    const pads = navigator.getGamepads();
+    for (const controller of this.all) controller.poll(pads[controller.pad] ?? null, now);
+  }
+}
+
+export class Controller implements InputDevice {
   readonly kind = "controller";
   private readonly held = new HeldInputs();
   readonly isDown = this.held.has;
   private before = new Set<ControllerInput>();
   private repeat: { nav: NavCommand; input: ControllerInput; at: number } | null = null;
 
-  constructor(private readonly handlers: DeviceHandlers) {}
+  constructor(
+    readonly pad: number,
+    private readonly handlers: DeviceHandlers,
+  ) {}
 
-  poll(now: number): void {
+  poll(gamepad: Gamepad | null, now: number): void {
     const current = new Set<ControllerInput>();
-    for (const pad of navigator.getGamepads()) if (pad?.connected) this.read(pad, current);
+    if (gamepad?.connected) this.read(gamepad, current);
 
     let changed = false;
     for (const input of this.before) if (!current.has(input)) changed = this.held.release(input) || changed;
@@ -48,7 +67,7 @@ export class Controllers implements InputDevice {
     for (const input of pressed) {
       const nav = NAV[input];
       if (nav && nav !== "confirm" && nav !== "back") this.repeat = { nav, input, at: now + REPEAT_DELAY_MS };
-      this.handlers.onInput({ device: "controller", input }, nav);
+      this.handlers.onInput({ device: "controller", input, pad: this.pad }, nav);
     }
     if (this.repeat && !current.has(this.repeat.input)) this.repeat = null;
     if (this.repeat && now >= this.repeat.at) {
@@ -62,12 +81,12 @@ export class Controllers implements InputDevice {
     this.repeat = null;
   }
 
-  private read(pad: Gamepad, into: Set<ControllerInput>): void {
+  private read(gamepad: Gamepad, into: Set<ControllerInput>): void {
     BUTTONS.forEach((name, i) => {
-      if (pad.buttons[i]?.pressed) into.add(name);
+      if (gamepad.buttons[i]?.pressed) into.add(name);
     });
     // Only the stronger axis counts, so steering sideways can't also press up or down.
-    const [x = 0, y = 0] = pad.axes;
+    const [x = 0, y = 0] = gamepad.axes;
     const sideways = Math.abs(x) >= Math.abs(y);
     const push = sideways ? x : y;
     const name = STICK[(sideways ? 2 : 0) + (push > 0 ? 1 : 0)]!;

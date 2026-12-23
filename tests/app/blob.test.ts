@@ -33,8 +33,8 @@ async function prepare(rows: string[], pieces: string): Promise<void> {
 
 test("Modern Blob plays from title to results by keyboard, with a chain on the way", async () => {
   await prepare(["..G...", "..R..Y", "Y.R#.B", "GGRG#B"], "RBGYBPYG");
-  await app.focusItem("Blob Modern");
-  await app.screenshot("title-with-blob");
+  await app.focus("Blob Modern");
+  await app.screenshotSizes("title-with-blob");
   await app.press("Enter");
   await app.screen("play");
   await app.countTones();
@@ -63,7 +63,7 @@ test("Modern Blob plays from title to results by keyboard, with a chain on the w
 
 test("Classic Blob plays to the results with a controller", async () => {
   await app.connectController();
-  await app.focusItem("Blob Classic", () => app.pressPad("DpadDown"));
+  while ((await app.focusedItem()) !== "Blob Classic") await app.pressPad("DpadDown");
   await app.pressPad("A");
   await app.screen("play");
   await app.pressPad("B", "DpadLeft", "DpadLeft");
