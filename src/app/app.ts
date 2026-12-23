@@ -29,6 +29,7 @@ const LEAVE_MESSAGES: Record<LeaveReason, string> = {
   code: "That room code is wrong. Check it with the host.",
   full: "The room is full.",
   hostLeft: "The host closed the room.",
+  hostLost: "The connection to the host was lost.",
   hostBroke: "The connection to the host failed.",
 };
 
@@ -156,7 +157,7 @@ export class App {
     this.leaveOnlineRoom();
     const room = new OnlineRoom(this, false, (reason, wasIn) => {
       if (wasIn) this.showTitle(LEAVE_MESSAGES[reason]);
-      else fail(reason === "hostLeft" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
+      else fail(reason === "hostLeft" || reason === "hostLost" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
     });
     this.onlineRoom = room;
     room.join(code);

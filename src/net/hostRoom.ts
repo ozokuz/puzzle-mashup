@@ -46,9 +46,9 @@ export class HostRoom implements OnlineRoom {
   accept(link: Link): void {
     this.callers.add(link);
     link.onMessage = (text) => this.receive(link, readGuestMessage(text));
-    link.onClose = () => {
+    link.onClose = (lost) => {
       this.callers.delete(link);
-      if (link === this.guest) this.loseGuest("guestLeft");
+      if (link === this.guest) this.loseGuest(lost ? "guestLost" : "guestLeft");
     };
   }
 
@@ -175,7 +175,7 @@ export class HostRoom implements OnlineRoom {
     const setup = matchSetupOf(lobby);
     const level = lobby.setup.cpus[HOST_SEAT] ?? null;
     this.cpu = level === null ? null : createCpu(setup.seats[HOST_SEAT]!.board, level, seed, HOST_SEAT);
-    this.play = new OnlineRound({ setup, seed, round, ownSeat: HOST_SEAT, isHost: true, send: (message) => this.send(message) });
+    this.play = new OnlineRound({ setup, seed, round, ownSeat: HOST_SEAT, isHost: true, send: (message) => this.send(message as HostMessage) }); // only the guest sends the other kind
     this.send({ type: "round", round, matchSeed: series.seed, number });
     this.change({ phase: "playing", series, round, pausedBy: null });
   }

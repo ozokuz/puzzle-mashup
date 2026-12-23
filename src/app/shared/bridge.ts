@@ -26,3 +26,9 @@ declare global {
     desktop: DesktopBridge;
   }
 }
+
+/** The last thing the main process says on a connection's port. */
+export interface PortClosed {
+  /** The connection broke off, rather than being closed by the other side. */
+  lost: boolean;
+}

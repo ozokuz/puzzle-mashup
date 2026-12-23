@@ -99,7 +99,7 @@ export class OnlineRoom implements Room {
     this.state = state;
     if (this.isHost) {
       if (before && before.lobby.setup !== state.lobby.setup) this.app.saveSettings({ lobbySetup: state.lobby.setup });
-      const notices = { guestLeft: "Your friend left the room.", guestBroke: "The connection to your friend failed." };
+      const notices = { guestLeft: "Your friend left the room.", guestLost: "The connection to your friend was lost.", guestBroke: "The connection to your friend failed." };
       if (state.notice !== before?.notice) this.online.warning = state.notice ? notices[state.notice] : "";
     }
     if (state.phase === "lobby") {

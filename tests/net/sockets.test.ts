@@ -1,11 +1,12 @@
 // The same rooms over real sockets on this computer.
 import { afterEach, expect, test } from "vitest";
+import { WebSocketServer } from "ws";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { DEFAULT_LOBBY_SETUP } from "../../src/core/room/lobby";
 import { DEFAULT_PORT, formatAddress, parseAddress } from "../../src/net/address";
 import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
-import { connectTo, openRoomServer, type RoomServer } from "../../src/net/node/sockets";
+import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer } from "../../src/net/node/sockets";
 import type { LeaveReason } from "../../src/net/room";
 
 let server: RoomServer | null = null;
@@ -102,4 +103,53 @@ test("addresses are read as people type them", () => {
   expect(parseAddress("fe80::1")).toEqual({ host: "[fe80::1]", port: DEFAULT_PORT });
   for (const bad of ["", "a b", "http://x", "x:0", "x:99999", "x/y", "user@x"]) expect(parseAddress(bad), bad).toBeNull();
   expect(formatAddress({ host: "10.0.0.1", port: DEFAULT_PORT })).toBe("10.0.0.1");
+});
+
+test("someone who connects and says nothing is hung up on", async () => {
+  server = await openRoomServer(() => {}, 0, { introductionMs: 100 });
+  const link = await connectTo({ host: "127.0.0.1", port: server.port });
+  let lost: boolean | null = null;
+  link.onClose = (how) => (lost = how);
+  await until(() => lost !== null);
+});
+
+test("tries at the room code from one address have to wait for each other", async () => {
+  const room = new HostRoom({ setup: DEFAULT_LOBBY_SETUP, code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 150 });
+  const started = performance.now();
+  const tries = await Promise.all(["AAAA", "BBBB", "CCCC", "ABCD"].map((code) => join(code)));
+  await until(() => tries[3]!.guest.state !== null);
+  expect(performance.now() - started).toBeGreaterThanOrEqual(440);
+  expect(tries.map(({ ended }) => ended)).toEqual([["code"], ["code"], ["code"], []]);
+});
+
+test("too many connections at once are turned away", async () => {
+  server = await openRoomServer(() => {}, 0, { connections: 2 });
+  const links = await Promise.all([0, 1, 2].map(() => connectTo({ host: "127.0.0.1", port: server!.port })));
+  let closed = 0;
+  for (const link of links) link.onClose = () => closed++;
+  await until(() => closed === 1);
+});
+
+test("an oversized message ends that connection, and the room takes the next guest", async () => {
+  const host = await openRoom();
+  const { guest } = await join();
+  await until(() => guest.state !== null);
+  guest["options"].link.send("x".repeat(200_000));
+  await until(() => host.state.lobby.seats[1]!.player.kind === "open");
+  const next = await join();
+  await until(() => next.guest.state !== null);
+});
+
+test("a computer that no longer answers counts as lost, though nothing was closed", async () => {
+  const silent = new WebSocketServer({ port: 0, autoPong: false });
+  const { port } = silent.address() as { port: number };
+  const link = await connectTo({ host: "127.0.0.1", port }, 1000, 10);
+  const started = performance.now();
+  let lost: boolean | null = null;
+  link.onClose = (how) => (lost = how);
+  await until(() => lost !== null);
+  expect(lost).toBe(true);
+  expect(performance.now() - started).toBeGreaterThan(10 * (MAX_MISSED_PINGS - 1));
+  silent.close();
 });

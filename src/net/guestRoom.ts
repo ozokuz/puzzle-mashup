@@ -34,7 +34,7 @@ export class GuestRoom implements OnlineRoom {
       link.close();
       this.end("hostBroke");
     };
-    link.onClose = () => this.end("hostLeft");
+    link.onClose = (lost) => this.end(lost ? "hostLost" : "hostLeft");
     this.send({ type: "hello", version, code });
   }
 

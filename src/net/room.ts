@@ -9,10 +9,10 @@ import type { RefusalReason } from "./protocol";
 export const GUEST_SEAT = 1;
 
 /** Something the host should hear about in the lobby. */
-export type RoomNotice = "guestLeft" | "guestBroke";
+export type RoomNotice = "guestLeft" | "guestLost" | "guestBroke";
 
 /** Why a guest is no longer in the room, or never was. */
-export type LeaveReason = RefusalReason | "hostLeft" | "hostBroke";
+export type LeaveReason = RefusalReason | "hostLeft" | "hostLost" | "hostBroke";
 
 /** Everything a screen shows of a room. Both computers have one, and parts of it are replaced, never changed. */
 export interface RoomState {

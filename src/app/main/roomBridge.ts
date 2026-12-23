@@ -2,11 +2,11 @@ import { MessageChannelMain, type IpcMain, type WebContents } from "electron";
 import { parseAddress } from "../../net/address";
 import type { Link } from "../../net/link";
 import { connectTo, openRoomServer, type RoomServer } from "../../net/node/sockets";
-import type { HostResult, JoinResult } from "../shared/bridge";
+import type { HostResult, JoinResult, PortClosed } from "../shared/bridge";
 
 /**
  * Sockets live here, and rooms live in the page's worker. Every connection gets its own port to the page.
- * On a port, text is a message and null means that the other side closed.
+ * On a port, text is a message. A `PortClosed` or null means that the link is closed.
  */
 export function serveRooms(ipc: IpcMain, page: WebContents): void {
   let server: RoomServer | null = null;
@@ -18,7 +18,7 @@ export function serveRooms(ipc: IpcMain, page: WebContents): void {
   const handOver = (link: Link) => {
     const { port1, port2 } = new MessageChannelMain();
     link.onMessage = (text) => port1.postMessage(text);
-    link.onClose = () => port1.postMessage(null);
+    link.onClose = (lost) => port1.postMessage({ lost } satisfies PortClosed);
     port1.on("message", ({ data }) => {
       if (typeof data === "string") link.send(data);
       else link.close();

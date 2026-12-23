@@ -5,7 +5,7 @@ import type { GameMode, RulePreset } from "../core/gameModes";
  * Both computers must have the same one. Raise it when a message changes, and also when the rules of any
  * game do: computers that play by different rules end up with different boards.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Longer messages are refused unread. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
@@ -57,6 +57,8 @@ const FROM_GUEST = {
   choose: { gameMode: oneOf<GameMode>("tetra", "blob", "capsule", "panel"), rulePreset: oneOf<RulePreset>("classic", "modern") },
   /** `setup` is the checksum of the setup the guest saw. Agreeing to an older one doesn't count. */
   ready: { ready: flag, setup: integer(0, UINT32) },
+  /** The guest's copy of the host's board differed from its checksum at `frame`. Asks for `state`. */
+  outOfStep: { round, seat, frame },
   /** Asks the host, who answers everyone with `paused`. */
   pause: { paused: flag },
 };
@@ -70,6 +72,8 @@ const FROM_HOST = {
   round: { round, matchSeed: integer(0, UINT32), number: integer(1, 1000) },
   /** Garbage in the order the host decided. It takes effect at `frame`, or at once if that has been played. */
   garbage: { round, seat, units: integer(1, 1_000_000), frame, readyFrame: frame },
+  /** A seat's whole board after `frame` frames. Sent only when the two copies of it differed. */
+  state: { round, seat, frame, state: object },
   paused: { round, paused: flag, by: seat },
   roundOver: { round, winners: list(seat, 0, 2) },
 };
@@ -77,7 +81,9 @@ const FROM_HOST = {
 export type GuestMessage = MessageOf<typeof FROM_GUEST>;
 export type HostMessage = MessageOf<typeof FROM_HOST>;
 /** What the two copies of a round tell each other. */
-export type RoundMessage = Extract<HostMessage, { type: "inputs" | "checksum" | "garbage" | "roundOver" }>;
+export type RoundMessage =
+  | Extract<HostMessage, { type: "inputs" | "checksum" | "garbage" | "state" | "roundOver" }>
+  | Extract<GuestMessage, { type: "outOfStep" }>;
 export type RefusalReason = Extract<HostMessage, { type: "refused" }>["reason"];
 
 /** Null for anything that isn't a well-formed message. Unknown fields are dropped. */

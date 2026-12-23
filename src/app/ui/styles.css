@@ -241,6 +241,19 @@ body:has(.captions) canvas {
   justify-content: center;
 }
 
+.waiting {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.8rem;
+  background: rgb(14 12 34 / 0.92);
+  font-size: 1.35rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
 .score {
   display: flex;
   flex-direction: column;

@@ -7,5 +7,6 @@ export interface Link {
   /** Whatever was sent before still arrives. The other side's `onClose` runs, this side's doesn't. */
   close(): void;
   onMessage: (text: string) => void;
-  onClose: () => void;
+  /** `lost` when the connection broke off, rather than being closed by the other side. */
+  onClose: (lost: boolean) => void;
 }

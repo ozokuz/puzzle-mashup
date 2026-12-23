@@ -3,6 +3,7 @@ import { GuestRoom } from "../../net/guestRoom";
 import { HostRoom } from "../../net/hostRoom";
 import type { Link } from "../../net/link";
 import type { OnlineRoom, RoomState } from "../../net/room";
+import type { PortClosed } from "../shared/bridge";
 import { FrameClock } from "./frameClock";
 import { HeldButtons } from "./heldButtons";
 import type { RoomCommand, RoomMessage } from "./roomProtocol";
@@ -34,7 +35,7 @@ const clock = new FrameClock((due) =>
     const views = room.views();
     if (views.length === 0) return clock.stop();
     const phase = room.state.phase === "playing" ? "playing" : "finished";
-    send({ type: "frame", frame: room.frame, phase, views, events: room.takeEvents() });
+    send({ type: "frame", frame: room.frame, phase, views, events: room.takeEvents(), waiting: room.isWaiting });
   }),
 );
 
@@ -47,7 +48,7 @@ function onState(state: RoomState): void {
   }
 }
 
-/** The main process has the socket at the other end of this port. Null means it was closed. */
+/** The main process has the socket at the other end of this port. */
 function portLink(port: MessagePort): Link {
   const link: Link = {
     send: (text) => port.postMessage(text),
@@ -55,7 +56,7 @@ function portLink(port: MessagePort): Link {
     onMessage: () => {},
     onClose: () => {},
   };
-  port.onmessage = ({ data }: MessageEvent<string | null>) => guarded(() => (data === null ? link.onClose() : link.onMessage(data)));
+  port.onmessage = ({ data }: MessageEvent<string | PortClosed>) => guarded(() => (typeof data === "string" ? link.onMessage(data) : link.onClose(data.lost)));
   return link;
 }
 

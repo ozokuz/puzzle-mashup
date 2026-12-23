@@ -9,7 +9,7 @@ import type { Link } from "../../src/net/link";
 import { OnlineRound } from "../../src/net/onlineRound";
 import { readGuestMessage, readHostMessage, type RoundMessage } from "../../src/net/protocol";
 import type { LeaveReason } from "../../src/net/room";
-import { createSimulatedLink, type LinkQuality } from "../../src/net/simulatedLink";
+import { createSimulatedLink, type LinkQuality, type SimulatedLink } from "../../src/net/simulatedLink";
 
 export type Buttons = (frame: number) => number;
 
@@ -38,6 +38,12 @@ export class OnlinePair {
 
   private take(side: 0 | 1, message: RoundMessage | null, text: string): void {
     if (!message || !this.rounds[side].receive(message)) throw new Error(`Seed ${this.seed}: refused ${text}`);
+  }
+
+  /** Damages one computer's copy of a board, as a bug or a bad memory chip would: its lowest rows get other tiles. */
+  corrupt(side: 0 | 1, seat: 0 | 1): void {
+    const { cells } = this.rounds[side]["seats"][seat]!.board as { cells: number[] };
+    for (const x of [0, 1, 2]) cells[x] = cells[x] === 0 ? 1 : 0;
   }
 
   tick(buttons: readonly [Buttons, Buttons], sides: readonly (0 | 1)[] = [0, 1]): void {
@@ -83,7 +89,7 @@ export class OnlinePair {
 /** A host and any number of guests, with a pretend connection each. */
 export class RoomTable {
   readonly host: HostRoom;
-  private readonly links: { tick(): void }[] = [];
+  private readonly links: SimulatedLink[] = [];
   private seeds = 100;
 
   constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality = { delay: 0, jitter: 0 }) {
@@ -93,13 +99,13 @@ export class RoomTable {
   }
 
   /** Connects somebody. `raw` is their end of the link, for sending what no guest would. */
-  join(code = "ABCD", version?: number): { guest: GuestRoom; ended: LeaveReason[]; raw: Link } {
+  join(code = "ABCD", version?: number): { guest: GuestRoom; ended: LeaveReason[]; raw: Link; cut(): void } {
     const link = createSimulatedLink(this.quality, 7);
     this.links.push(link);
     this.host.accept(link.ends[0]);
     const ended: LeaveReason[] = [];
     const guest = new GuestRoom({ link: link.ends[1], code, onState: () => {}, onEnd: (reason) => ended.push(reason), ...(version === undefined ? {} : { version }) });
-    return { guest, ended, raw: link.ends[1] };
+    return { guest, ended, raw: link.ends[1], cut: () => link.cut() };
   }
 
   /** Time passes for the connections only. */

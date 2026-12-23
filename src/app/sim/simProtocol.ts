@@ -18,6 +18,8 @@ export interface SimFrame {
   phase: MatchPhase;
   views: BoardView[];
   events: MatchEvent[];
+  /** Online: play has stopped because nothing arrives from the other computer. */
+  waiting?: boolean;
 }
 
 /** The simulation threw. Setup, seed and buttons are enough to replay it in a test. */

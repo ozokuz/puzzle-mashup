@@ -6,13 +6,22 @@ export interface LinkQuality {
   delay: number;
   /** Up to this many ticks more, at random per message. Messages still keep their order. */
   jitter: number;
+  /** Now and then a message is held up for longer, like a lost packet that is sent again. */
+  hiccups?: { percent: number; ticks: number };
+}
+
+export interface SimulatedLink {
+  ends: [Link, Link];
+  tick(): void;
+  /** The connection breaks. Whatever was on its way is gone, and both sides notice. */
+  cut(): void;
 }
 
 /**
  * Two ends of a pretend connection. Time passes only with `tick`, so tests and playtests repeat exactly.
  * With no delay a message arrives while it is being sent.
  */
-export function createSimulatedLink({ delay, jitter }: LinkQuality, seed = 1): { ends: [Link, Link]; tick(): void } {
+export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, seed = 1): SimulatedLink {
   const random = createStream(seed);
   const queues: { at: number; text: string | null }[][] = [[], []];
   let now = 0;
@@ -22,13 +31,13 @@ export function createSimulatedLink({ delay, jitter }: LinkQuality, seed = 1): {
     const queue = queues[to]!;
     while (queue[0] && queue[0].at <= now) {
       const { text } = queue.shift()!;
-      if (text === null) ends[to]!.onClose();
+      if (text === null) ends[to]!.onClose(false);
       else ends[to]!.onMessage(text);
     }
   };
   const put = (to: number, text: string | null) => {
     if (closed) return;
-    const at = now + delay + (jitter > 0 ? nextInt(random, jitter + 1) : 0);
+    const at = now + delay + (jitter > 0 ? nextInt(random, jitter + 1) : 0) + (hiccups && nextInt(random, 100) < hiccups.percent ? hiccups.ticks : 0);
     queues[to]!.push({ at: Math.max(at, queues[to]!.at(-1)?.at ?? 0), text });
     if (text === null) {
       closed = true;
@@ -49,6 +58,12 @@ export function createSimulatedLink({ delay, jitter }: LinkQuality, seed = 1): {
       now++;
       deliver(0);
       deliver(1);
+    },
+    cut() {
+      if (closed) return;
+      closed = true;
+      for (const queue of queues) queue.length = 0;
+      for (const end of ends) end.onClose(true);
     },
   };
 }

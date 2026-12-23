@@ -44,6 +44,7 @@ export interface RoundPlan {
 export function playScreen(app: App, { play, people, pausers, controls, captions, mayPause, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0 };
+  const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for the other computer…");
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
@@ -75,6 +76,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
 
   const onFrame = (frame: SimFrame) => {
     app.views = frame.views;
+    waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame);
     app.notices = notices.at(frame.frame, frame.views.length);
     playMatchSounds(app.sounds, frame.events);
@@ -98,6 +100,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
       "section",
       { class: "screen play", "data-screen": "play" },
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
+      waiting,
     ),
     onOpen: () => play.start(onFrame, onPaused),
     onNav: () => {}, // menu commands share buttons with play, such as a controller's B
