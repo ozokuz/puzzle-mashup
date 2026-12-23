@@ -2,7 +2,7 @@
 
 2026-12-23. Covers tickets #18, #19 and #20. **Whether Fusion is fun is still unanswered.** This step was built to find that out, and only playing it can. Nobody has played it yet, and CPUs can't tell.
 
-**The full automated playtest has not finished yet, so step 6 is not shown to pass.** Smaller trials went well: CPUs played all 11 combinations, and every trial round ended.
+**The automated playtest failed on one point: level 2 isn't clearly better than level 1 in 2 of the 11 combinations,** Blob + Panel and Blob + Capsule + Panel. It won 60% and 62.5% of 40 rounds there, which can still be luck. The other 42 of 44 level steps are clear, and no round crashed, broke a rule check or replayed differently.
 
 ## What was built
 
@@ -19,25 +19,60 @@ Left out on purpose until step 9: shifter pieces, fillers, final looks and any t
 | Command | Does |
 | --- | --- |
 | `pnpm install`, then `pnpm start` | "Host", set "Match type" to Fusion, and "Played by" of player 2 to CPU |
-| `pnpm playtest step-6` | Repeats the playtest: more than 10 minutes on 8 threads while other programs run |
+| `pnpm playtest step-6` | Repeats the playtest: 10 minutes on 8 threads while other programs ran |
 | `pnpm test:app` | Plays the real app, with a whole Fusion match against a CPU |
 
 Fusion can't be played alone without an opponent. The title screen lists only the single games.
 
 ## Playtest
 
-**Not finished when this was written.** The plan has 1,364 rounds: every combination at equal levels, each level against the one below, random buttons, and online play over a poor connection. It fails if a round crashes, breaks a rule check or replays differently, or if a level isn't clearly better than the one below.
+1,364 rounds with fixed seeds, 3,381 simulated minutes. All ended, the longest after 11:40. The [full results](playtest.md) have every case.
 
-Until then there are only trials, without rule checks or replays.
+| Part | Rounds | Longest | Ended in 1st minute |
+| --- | --- | --- | --- |
+| Equal levels, same combination | 110 | 11:40 | 5% |
+| Equal levels, against the next combination | 55 | 10:29 | 33% |
+| Each level against the one below | 968 | 10:22 | 15% |
+| Random buttons | 220 | 0:38 | 100% |
+| Online, poor link | 11 | 6:07 | 45% |
 
-| Trial, seeds from 1 | Result |
-| --- | --- |
-| Level 2 against 1, 14 rounds for each of 10 combinations | Level 2 won 127 of 140. The weakest were Blob + Panel and Blob + Capsule + Panel, with 10 of 14 each. All four games together ran out of time |
-| Levels 3 to 5 against the one below, 6 rounds each | The higher level won 4 to 6 of 6 everywhere. Tetra + Capsule + Panel at 5 against 4 ran out of time |
+"The next combination" pairs every combination with another one, so that different boards meet too.
 
-- **The second trial is older than the current CPU.** Since then, level 2 can use hold, which may narrow its gap to level 3.
-- **Six rounds can't rule out luck,** so "each level beats the one below" is not met yet for levels 3 to 5.
-- Average rounds took from 19 seconds to 7 minutes, and the longest 8:17.
+### Each level against the one below
+
+The higher level's share of rounds, half of them in each seat, with its 95% confidence interval. Luck would give 50%. Level 2 against 1 has 40 rounds per combination, and the others 16.
+
+| | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
+| --- | --- | --- | --- | --- |
+| Tetra + Blob | 95% (84–99) | 93.8% (72–99) | 100% (81–100) | 100% (81–100) |
+| Tetra + Capsule | 85% (71–93) | 75% (51–90) | 100% (81–100) | 75% (51–90) |
+| Blob + Capsule | 85% (71–93) | 100% (81–100) | 100% (81–100) | 93.8% (72–99) |
+| Tetra + Panel | 100% (91–100) | 100% (81–100) | 93.8% (72–99) | 93.8% (72–99) |
+| Blob + Panel | 60% (45–74) (not clear) | 93.8% (72–99) | 100% (81–100) | 81.3% (57–93) |
+| Capsule + Panel | 95% (84–99) | 100% (81–100) | 100% (81–100) | 100% (81–100) |
+| Tetra + Blob + Capsule | 87.5% (74–95) | 81.3% (57–93) | 93.8% (72–99) | 100% (81–100) |
+| Tetra + Blob + Panel | 100% (91–100) | 93.8% (72–99) | 100% (81–100) | 93.8% (72–99) |
+| Tetra + Capsule + Panel | 100% (91–100) | 93.8% (72–99) | 87.5% (64–97) | 100% (81–100) |
+| Blob + Capsule + Panel | 62.5% (47–76) (not clear) | 100% (81–100) | 100% (81–100) | 100% (81–100) |
+| Tetra + Blob + Capsule + Panel | 100% (91–100) | 93.8% (72–99) | 93.8% (72–99) | 100% (81–100) |
+
+### Median length at equal levels
+
+Both players have the same combination. There are only 2 rounds per value, so only large differences mean anything.
+
+| | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 |
+| --- | --- | --- | --- | --- | --- |
+| Tetra + Blob | 2:09 | 9:32 | 11:40 | 7:23 | 8:33 |
+| Tetra + Capsule | 1:01 | 1:39 | 3:35 | 3:56 | 4:35 |
+| Blob + Capsule | 6:18 | 7:46 | 6:46 | 1:42 | 3:43 |
+| Tetra + Panel | 1:38 | 8:41 | 9:04 | 3:55 | 4:35 |
+| Blob + Panel | 3:28 | 6:38 | 5:44 | 1:04 | 4:01 |
+| Capsule + Panel | 3:12 | 8:39 | 5:38 | 1:46 | 3:31 |
+| Tetra + Blob + Capsule | 1:50 | 6:54 | 5:28 | 3:27 | 4:43 |
+| Tetra + Blob + Panel | 2:59 | 10:25 | 8:04 | 3:24 | 5:34 |
+| Tetra + Capsule + Panel | 1:28 | 3:12 | 3:52 | 3:02 | 4:04 |
+| Blob + Capsule + Panel | 3:47 | 6:25 | 5:04 | 1:29 | 3:22 |
+| Tetra + Blob + Capsule + Panel | 2:25 | 9:12 | 5:22 | 3:27 | 4:06 |
 
 ## The real app
 
@@ -55,7 +90,7 @@ A headless test also plays Fusion with all four games online, over a simulated s
 
 ## Bug found and fixed
 
-**The shared chain lasted too long.** Its half second stood still while later pieces settled, so slow play kept a chain alive. It now runs on every frame once the last clear has settled. The trials above were run after the fix.
+**The shared chain lasted too long.** Its half second stood still while later pieces settled, so slow play kept a chain alive. It now runs on every frame once the last clear has settled. The playtest above was run after the fix.
 
 ## Gaps settled
 
@@ -70,7 +105,8 @@ All are in the [decision log](../../decision-log.md). GDD section 11 leaves the 
 ## Missing or failing
 
 - The CPU is basic. It doesn't build long chains on purpose, and swaps only when one swap clears something at once.
-- **The step 6 playtest has no result yet.**
+- **Level 2 isn't clearly better than level 1** in Blob + Panel and Blob + Capsule + Panel.
+- The random and online parts have few rounds: 20 and 1 per combination.
 
 ## What to judge by playing
 
