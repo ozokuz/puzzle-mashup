@@ -28,14 +28,12 @@ export const SAFE_HEIGHT = 10;
 /** For levels 1 to 3. El-Tetris weights in twentieths. The attack and well values are this game's own. */
 export const WEIGHTS = {
   landing: -45,
-  rowChange: -30,
+  rowChange: -64,
   columnChange: -186,
-  hole: -216,
+  hole: -158,
   well: -68,
   line: 68,
-  attackUnit: 8,
-  /** What a unit loses for every piece that comes first. */
-  laterUnit: 2,
+  attackUnit: 45,
   /** For a line that doesn't help towards an attack, while the board is safe. */
   wastedLine: -160,
   /** For a block in the well while the board is safe. */
