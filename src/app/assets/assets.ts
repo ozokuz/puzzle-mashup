@@ -4,6 +4,27 @@
  */
 export type Color = readonly [red: number, green: number, blue: number, alpha: number];
 
+/** Every sound the app can ask for. */
+export type SoundName =
+  | "move"
+  | "rotate"
+  | "hold"
+  | "hardDrop"
+  | "lock"
+  | "clear"
+  | "bigClear"
+  | "perfectClear"
+  | "garbage"
+  | "topOut"
+  | "menuMove"
+  | "menuConfirm";
+
+/**
+ * Plays one sound now into `output`. It may be synthesized or start a decoded audio file. `level`
+ * is 0 normally and counts up through a combo.
+ */
+export type SoundSource = (context: BaseAudioContext, output: AudioNode, level: number) => void;
+
 export interface AssetSet {
   /** Paints one tile into a size × size square at 0,0. */
   drawTile(context: CanvasRenderingContext2D, tile: number, size: number): void;
@@ -20,4 +41,5 @@ export interface AssetSet {
     notice: Color;
   };
   font: string;
+  sounds: Record<SoundName, SoundSource>;
 }

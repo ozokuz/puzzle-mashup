@@ -1,8 +1,10 @@
 import type { MatchSetup } from "../../../core/match";
 import type { App } from "../../app";
-import { DEFAULT_KEYS, heldButtons } from "../../input/bindings";
+import { DEFAULT_BINDINGS, heldButtons, isBoundTo } from "../../input/bindings";
 import type { SimFrame } from "../../sim/simProtocol";
+import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
+import { Notices } from "../notices";
 import type { Screen } from "../screen";
 import { pauseScreen } from "./pauseScreen";
 import { resultsScreen, type RoundSummary } from "./resultsScreen";
@@ -12,20 +14,20 @@ const RESULTS_DELAY_MS = 900;
 
 /** Plays one match. The boards are on the canvas below, so this screen has no content of its own. */
 export function playScreen(app: App, setup: MatchSetup): Screen {
-  const bindings = setup.seats.map((seat) => DEFAULT_KEYS[seat.board.gameMode]!);
-  const pauseKeys = bindings.flatMap((keys) => keys.pause);
+  const bindings = setup.seats.map((seat) => DEFAULT_BINDINGS[seat.board.gameMode]!);
+  const notices = new Notices();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0 };
   let resultsTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
   const sendButtons = () =>
-    bindings.forEach((keys, seat) => app.sim.setButtons(seat, heldButtons(keys, app.keyboard.isDown)));
+    bindings.forEach((own, seat) => app.sim.setButtons(seat, heldButtons(own, app.devices)));
 
   const pause = () => {
     if (over) return;
     app.sim.pause();
     app.screens.push(
-      pauseScreen(app, pauseKeys, () => {
+      pauseScreen(app, bindings, () => {
         app.screens.pop();
         sendButtons();
         app.sim.resume();
@@ -35,6 +37,9 @@ export function playScreen(app: App, setup: MatchSetup): Screen {
 
   const onFrame = (frame: SimFrame) => {
     app.views = frame.views;
+    notices.add(frame.events, frame.frame);
+    app.notices = notices.at(frame.frame, frame.views.length);
+    playMatchSounds(app.sounds, frame.events);
     summary.frames = frame.frame;
     for (const event of frame.events) {
       if (event.type === "pieceLocked") summary.pieces++;
@@ -49,17 +54,16 @@ export function playScreen(app: App, setup: MatchSetup): Screen {
   return {
     element: el("section", { class: "screen play", "data-screen": "play" }),
     onOpen: () => app.sim.start(setup, crypto.getRandomValues(new Uint32Array(1))[0]!, onFrame),
-    onNav: (command) => {
-      if (command === "back") pause();
+    onNav: () => {}, // menu commands share buttons with play, such as a controller's B
+    onPress: (press) => {
+      if (press.input === "Escape" || bindings.some((own) => isBoundTo(own, "Pause", press))) pause();
     },
-    onPress: (code) => {
-      if (pauseKeys.includes(code)) pause();
-    },
-    onKeysChanged: sendButtons,
+    onHeldChanged: sendButtons,
     onClose: () => {
       clearTimeout(resultsTimer);
       app.sim.stop();
       app.views = [];
+      app.notices = [];
     },
   };
 }

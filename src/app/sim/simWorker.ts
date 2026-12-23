@@ -11,6 +11,8 @@ let match: Match | null = null;
 let held: number[] = [];
 /** Buttons pressed since the last frame, so a tap shorter than a frame still counts. */
 let tapped: number[] = [];
+/** Let go and pressed again since the last frame. The match sees them up for one frame, so the press counts. */
+let repressed: number[] = [];
 let recorded: number[][] = [];
 let paused = false;
 let nextFrameAt = 0;
@@ -33,8 +35,9 @@ function run(): void {
   let stepped = false;
   try {
     while (nextFrameAt <= now && match.phase === "playing") {
-      const buttons = held.map((mask, seat) => mask | tapped[seat]!);
-      tapped.fill(0);
+      const buttons = held.map((mask, seat) => (mask | tapped[seat]!) & ~repressed[seat]!);
+      tapped = repressed;
+      repressed = held.map(() => 0);
       recorded.push(buttons);
       events.push(...match.step(buttons));
       nextFrameAt += FRAME_MS;
@@ -56,16 +59,20 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       match = createMatch(data.setup, data.seed);
       held = data.setup.seats.map(() => 0);
       tapped = [...held];
+      repressed = [...held];
       recorded = [];
       paused = false;
       nextFrameAt = performance.now();
       sendFrame(match, []);
       run();
       break;
-    case "buttons":
-      tapped[data.seat] = (tapped[data.seat] ?? 0) | (data.held & ~(held[data.seat] ?? 0));
+    case "buttons": {
+      const pressed = data.held & ~(held[data.seat] ?? 0);
+      tapped[data.seat] = (tapped[data.seat] ?? 0) | pressed;
+      repressed[data.seat] = (repressed[data.seat] ?? 0) | (pressed & (recorded.at(-1)?.[data.seat] ?? 0));
       held[data.seat] = data.held;
       break;
+    }
     case "pause":
       paused = true;
       clearTimeout(timer);

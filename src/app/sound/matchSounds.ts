@@ -1,0 +1,20 @@
+import type { MatchEvent } from "../../core/events";
+import type { SoundPlayer } from "./soundPlayer";
+
+/** Plays what one simulation message calls for. Each sound plays at most once per message. */
+export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent[]): void {
+  const has = (type: MatchEvent["type"]) => events.some((event) => event.type === type);
+  const clear = events.find((event) => event.type === "linesCleared");
+
+  if (has("toppedOut")) player.play("topOut");
+  if (has("garbageLanded")) player.play("garbage");
+  if (clear) {
+    const special = clear.lines === 4 || clear.spin !== "none";
+    player.play(clear.perfectClear ? "perfectClear" : special ? "bigClear" : "clear", Math.max(0, clear.combo - 1));
+  }
+  if (has("hardDropped")) player.play("hardDrop");
+  else if (has("pieceLocked")) player.play("lock");
+  if (has("pieceHeld")) player.play("hold");
+  if (has("pieceRotated")) player.play("rotate");
+  if (has("pieceMoved")) player.play("move");
+}

@@ -20,8 +20,9 @@ function clock(frames: number): string {
 }
 
 export function resultsScreen(app: App, setup: MatchSetup, summary: RoundSummary): Screen {
-  const menu = new Menu([
+  const menu = new Menu(app.sounds, [
     { label: "Play again", run: () => app.play(setup) },
+    { label: "Options", run: () => app.openOptions() },
     { label: "Title screen", run: () => app.showTitle() },
   ]);
   const { gameMode, rulePreset } = setup.seats[0]!.board;

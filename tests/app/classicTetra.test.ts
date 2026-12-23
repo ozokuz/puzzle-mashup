@@ -31,6 +31,7 @@ test("Classic Tetra can be played from title to results and again, by keyboard a
   await app.press("ArrowUp");
   expect(await app.focusedItem()).toBe("Quit");
   await app.press("ArrowDown", "Enter");
+  await app.countTones();
 
   await app.screen("play");
   await app.press("KeyA", "KeyA", "KeyA", "KeyW");
@@ -39,6 +40,8 @@ test("Classic Tetra can be played from title to results and again, by keyboard a
   await app.page.keyboard.up("KeyS");
   expect(await app.canvasColors()).toBeGreaterThan(5);
   await app.screenshot("classic-tetra-play");
+
+  expect(await app.countTones()).toBeGreaterThan(0);
 
   await app.press("KeyP");
   await app.screen("pause");
@@ -59,7 +62,7 @@ test("Classic Tetra can be played from title to results and again, by keyboard a
   await app.screen("play");
   await pileUp();
   await app.page.waitForTimeout(500);
-  await app.press("ArrowDown", "Enter");
+  await app.press("ArrowDown", "ArrowDown", "Enter");
   await app.screen("title");
   expect(await app.focusedItem()).toBe("Tetra Classic");
   expect(app.errors).toEqual([]);

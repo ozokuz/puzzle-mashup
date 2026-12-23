@@ -1,12 +1,14 @@
-import type { NavCommand } from "../input/keyboard";
+import type { NavCommand, Press } from "../input/device";
 
 /** One screen or overlay. Only the top one receives input. */
 export interface Screen {
   readonly element: HTMLElement;
   onNav(command: NavCommand): void;
-  /** A raw key press, for screens that need more than menu commands. */
-  onPress?(code: string): void;
-  onKeysChanged?(): void;
+  /** A raw press, for screens that need more than menu commands. Comes before its onNav. */
+  onPress?(press: Press): void;
+  /** What is held on some device changed. */
+  onHeldChanged?(): void;
+  onSettingsChanged?(): void;
   /** Called when the screen appears, after any screen it replaces has closed. Start things here, not while building. */
   onOpen?(): void;
   /** Called when the screen is removed. */

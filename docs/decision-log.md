@@ -39,4 +39,34 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Build tooling | esbuild alone, run by one script. App tests use `playwright-core`'s Electron driver through Vitest. |
 | Electron download | On the first `pnpm build`, not on install, so CI doesn't fetch it |
 | After a stall of more than 6 frames | Play continues from now instead of racing to catch up |
-| Pause, fullscreen and settings storage | Ticket 5 lists these, but GDD 6.1 and 7 are in ticket 4's scope too. A minimal version is in place, without Options. |
+| Pause, fullscreen and settings storage | Ticket 5 lists these, but GDD 6.1 and 7 are in ticket 4's scope too, so ticket 4 built a minimal version. Ticket 5 added Options. |
+
+## Ticket 5: Modern Tetra and full controls
+
+### Game
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| 180° kicks, which SRS doesn't define | The table most current games use. Its values come from a third-party source. | `tetra/tetraKicks.ts` |
+| Rotating or kicking above the hidden rows | Not possible. The board ends at row 22. | `tetraBoard.ts`, `fits` |
+| What the 30 grounded frames count | Frames on the ground after the one it landed on. A successful move or turn restarts them. A new lowest row gives all 15 resets back. After the 15th, moves still work but restart nothing. | `tetraBoard.ts`, `lockDelayOver` |
+| Turns that kick a grounded piece upward | They use up the lock time too, so a piece can't be kept up forever | `lockDelayOver` |
+| Soft drop on a grounded Modern piece | Doesn't lock it sooner | `tetraBoard.ts`, `step` |
+| Order within a frame | Hold, rotate, move sideways, then hard drop or fall | `step` |
+| Hold | Once per piece. The piece comes back in its spawn orientation. If the new piece has no room, the player tops out. | `tetraBoard.ts`, `hold` |
+| Full T-spin or mini | Three corners, as #3 settles. It is full if both corners beside the point are filled, or a quarter turn used its fifth kick. The space above the board counts as empty. | `tetraBoard.ts`, `spinOf` |
+| A T that fails the three-corner rule but can't move | Not a spin | `spinOf` |
+| **Two readings: do minis and other spins get the back-to-back bonus?** GDD 2.1 gives it to "consecutive quads or spins", then says minis and other spins "keep the streak going". | They count as spins: they lengthen the streak and get its bonus. The other reading is that they only keep it alive. | `tetra/tetraAttack.ts` |
+| Back-to-back size | The 2nd in a row adds 6 units, the 3rd 7, the 4th 8. "One more unit" is a garbage unit, not a row. | `tetraAttack.ts` |
+| Perfect clear | The hidden rows must be empty too. The 6 rows add to everything else, and it doesn't affect back-to-back by itself. | `tetraAttack.ts` |
+
+### Controls and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
+| Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
+| What Options holds | Fullscreen and sound volume (0–10, default 7). Controls join when they can be rebound. | `ui/screens/optionsScreen.ts` |
+| Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
+| Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
+| A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |

@@ -45,6 +45,7 @@ function openWindow(settings: SettingsStore): void {
     const fullscreen = !window.isFullScreen();
     window.setFullScreen(fullscreen);
     settings.update({ fullscreen });
+    return fullscreen;
   });
   ipcMain.handle("app:quit", () => app.quit());
   void window.loadURL(PAGE);

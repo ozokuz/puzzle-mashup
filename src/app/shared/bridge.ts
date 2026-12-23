@@ -4,8 +4,8 @@ import type { Settings } from "./settings";
 export interface DesktopBridge {
   loadSettings(): Promise<Settings>;
   saveSettings(changes: Partial<Settings>): Promise<void>;
-  /** Switches fullscreen and remembers the choice. */
-  toggleFullscreen(): Promise<void>;
+  /** Switches fullscreen, remembers the choice and returns it. */
+  toggleFullscreen(): Promise<boolean>;
   quit(): Promise<void>;
 }
 

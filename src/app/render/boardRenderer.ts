@@ -1,9 +1,13 @@
-import type { BoardView, PiecePreview, PlacedTile } from "../../core/boardView";
+import type { BoardView, PiecePreview, PlacedTile, Streak } from "../../core/boardView";
+import type { Notice } from "../ui/notices";
 import type { AssetSet, Color } from "../assets/assets";
 import { SpriteBatch } from "./spriteBatch";
 
 const WHITE: Color = [1, 1, 1, 1];
 const GHOST: Color = [1, 1, 1, 0.3];
+/** A held piece that can't be used again yet. */
+const UNAVAILABLE: Color = [1, 1, 1, 0.35];
+const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK" };
 const TILE_PIXELS = 64;
 /** Below this many pixels per cell, tiles are flat colors. */
 const DETAIL_CELL = 10;
@@ -23,7 +27,7 @@ export class BoardRenderer {
   }
 
   /** Local players' boards, side by side at the largest size that fits. */
-  draw(views: readonly BoardView[]): void {
+  draw(views: readonly BoardView[], notices: readonly (Notice | null)[]): void {
     const { width, height } = this.batch.begin(this.assets.colors.background);
     const columnWidth = width / Math.max(1, views.length);
     views.forEach((view, i) => {
@@ -33,7 +37,11 @@ export class BoardRenderer {
       const x = Math.round(columnWidth * (i + 0.5) - (view.width * cell) / 2);
       const y = Math.round((height - view.height * cell) / 2);
       this.drawBoard(view, x, y, cell);
-      this.drawSide(view, x + view.width * cell + cell, y + (view.height - view.visibleHeight) * cell, cell);
+      const top = y + (view.height - view.visibleHeight) * cell;
+      this.drawNext(view, x + view.width * cell + cell, top, cell);
+      this.drawHoldAndStreaks(view, x - cell, top, cell);
+      const notice = notices[i];
+      if (notice) this.drawNotice(notice, x + (view.width * cell) / 2, top + cell * 4, view.width * cell, cell);
     });
     this.batch.end();
   }
@@ -71,7 +79,7 @@ export class BoardRenderer {
     }
   }
 
-  private drawSide(view: BoardView, x: number, y: number, cell: number): void {
+  private drawNext(view: BoardView, x: number, y: number, cell: number): void {
     const { colors, font } = this.assets;
     const small = cell * 0.8;
     const width = small * 5;
@@ -83,8 +91,49 @@ export class BoardRenderer {
     });
   }
 
-  private preview(piece: PiecePreview, centerX: number, centerY: number, cell: number): void {
-    this.tiles(piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, WHITE);
+  /** Left of the board, against its edge at `right`. */
+  private drawHoldAndStreaks(view: BoardView, right: number, y: number, cell: number): void {
+    const { colors, font } = this.assets;
+    const small = cell * 0.8;
+    const width = small * 5;
+    let top = y;
+    if (view.hold) {
+      const { piece, available } = view.hold;
+      this.batch.text("HOLD", right, top, cell * 0.6, colors.label, { font, align: "right" });
+      this.batch.rect(right - width, top + cell, width, small * 3.2, colors.panel);
+      if (piece) {
+        const tint = available ? WHITE : UNAVAILABLE;
+        this.preview(piece, right - width / 2, top + cell + small * 1.6, small, tint);
+      }
+      top += cell * 5;
+    }
+    for (const { kind, length } of view.streaks) {
+      const options = { font, align: "right", maxWidth: width } as const;
+      this.batch.text(STREAK_NAMES[kind], right, top, cell * 0.6, colors.label, options);
+      this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, colors.notice, options);
+      top += cell * 3.2;
+    }
+  }
+
+  /** Outlined text without a box (GDD 8). The first line is the largest. */
+  private drawNotice({ lines, strength }: Notice, centerX: number, y: number, width: number, cell: number): void {
+    const { colors, font } = this.assets;
+    const [red, green, blue] = colors.notice;
+    let top = y;
+    lines.forEach((line, i) => {
+      const size = cell * (i === 0 ? 1.5 : 1);
+      this.batch.text(line, centerX, top, size, [red, green, blue, strength], {
+        font,
+        align: "center",
+        outline: true,
+        maxWidth: width * 0.94,
+      });
+      top += size * 1.25;
+    });
+  }
+
+  private preview(piece: PiecePreview, centerX: number, centerY: number, cell: number, tint = WHITE): void {
+    this.tiles(piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, tint);
   }
 
   private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {

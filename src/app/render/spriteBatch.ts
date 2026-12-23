@@ -95,39 +95,52 @@ export class SpriteBatch {
     this.push(this.sprite(key, size, size, paint), x, y, width, height, tint);
   }
 
+  /** One line with its top at y. Shrinks to fit `maxWidth`. */
   text(
     text: string,
     x: number,
     y: number,
     size: number,
     color: Color,
-    options: { font: string; align?: "left" | "center" | "right"; outline?: boolean },
+    options: { font: string; align?: "left" | "center" | "right"; outline?: boolean; maxWidth?: number },
   ): void {
     const paintSize = 64;
-    const scale = size / paintSize;
     const font = options.font.replace("{size}", String(paintSize));
+    const chars = [...text];
     this.painter.font = font;
-    const widths = [...text].map((char) => this.painter.measureText(char).width);
-    const total = widths.reduce((sum, w) => sum + w, 0) * scale;
-    let left = options.align === "center" ? x - total / 2 : options.align === "right" ? x - total : x;
+    const widths = chars.map((char) => this.painter.measureText(char).width);
+    const paintedWidth = widths.reduce((sum, w) => sum + w, 0);
+    const scale = Math.min(size / paintSize, (options.maxWidth ?? Infinity) / paintedWidth);
+    const total = paintedWidth * scale;
+    const start = options.align === "center" ? x - total / 2 : options.align === "right" ? x - total : x;
     const margin = 10;
-    [...text].forEach((char, i) => {
-      const width = Math.ceil(widths[i]!) + margin * 2;
-      const height = Math.ceil(paintSize * 1.3) + margin * 2;
-      const glyph = this.sprite(`${options.outline ? "outlined" : "plain"} ${char}`, width, height, (c) => {
-        c.font = font;
-        c.textBaseline = "alphabetic";
-        if (options.outline) {
-          c.lineJoin = "round";
-          c.lineWidth = 14;
-          c.strokeStyle = "#0b0920";
-          c.strokeText(char, margin, margin + paintSize);
-        }
-        c.fillStyle = "#fff";
-        c.fillText(char, margin, margin + paintSize);
+
+    const drawAll = (style: string, paint: (c: CanvasRenderingContext2D, char: string) => void) => {
+      let left = start;
+      chars.forEach((char, i) => {
+        const width = Math.ceil(widths[i]!) + margin * 2;
+        const height = Math.ceil(paintSize * 1.3) + margin * 2;
+        const glyph = this.sprite(`${style} ${char}`, width, height, (c) => {
+          c.font = font;
+          c.textBaseline = "alphabetic";
+          paint(c, char);
+        });
+        this.push(glyph, left - margin * scale, y - margin * scale, width * scale, height * scale, color);
+        left += widths[i]! * scale;
       });
-      this.push(glyph, left - margin * scale, y - margin * scale, width * scale, height * scale, color);
-      left += widths[i]! * scale;
+    };
+    // Every outline goes under every letter, so neighbors don't cover each other.
+    if (options.outline) {
+      drawAll("outline", (c, char) => {
+        c.lineJoin = "round";
+        c.lineWidth = 14;
+        c.strokeStyle = "#0b0920";
+        c.strokeText(char, margin, margin + paintSize);
+      });
+    }
+    drawAll("letter", (c, char) => {
+      c.fillStyle = "#fff";
+      c.fillText(char, margin, margin + paintSize);
     });
   }
 

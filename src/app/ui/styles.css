@@ -36,6 +36,11 @@ canvas,
   padding: 2rem;
 }
 
+/* Only the top menu shows. The board under it stays. */
+.screen:not(.play, :last-child) {
+  visibility: hidden;
+}
+
 .play {
   pointer-events: none;
 }

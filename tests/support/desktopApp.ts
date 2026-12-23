@@ -7,6 +7,11 @@ import { _electron, type ElectronApplication, type Page } from "playwright-core"
 const ROOT = resolve(import.meta.dirname, "../..");
 const SCREENSHOTS = join(ROOT, "test-results/screenshots");
 
+/** Standard gamepad layout. */
+const PAD = {
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
+} as const;
+
 export function temporaryUserData(): { folder: string; remove(): void } {
   const folder = mkdtempSync(join(tmpdir(), "puzzle-mashup-test-"));
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
@@ -51,6 +56,64 @@ export class DesktopApp {
 
   async press(...keys: string[]): Promise<void> {
     for (const key of keys) await this.page.keyboard.press(key, { delay: 40 });
+  }
+
+  /** Plugs in a pretend controller. The browser offers no virtual one. */
+  async connectController(): Promise<void> {
+    await this.page.evaluate(() => {
+      const pad = {
+        id: "Test controller", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+      };
+      Object.assign(window, { testPad: pad });
+      navigator.getGamepads = () => [pad as unknown as Gamepad, null, null, null];
+    });
+  }
+
+  /** Holds or releases a button by its place in the standard layout, long enough for the app to see it. */
+  async setPadButton(name: keyof typeof PAD, pressed: boolean): Promise<void> {
+    await this.page.evaluate(
+      ([index, down]) => {
+        const { testPad } = window as unknown as { testPad: { buttons: { pressed: boolean }[] } };
+        testPad.buttons[index]!.pressed = down;
+        return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      },
+      [PAD[name], pressed] as const,
+    );
+  }
+
+  async setStick(x: number, y: number): Promise<void> {
+    await this.page.evaluate(
+      (axes) => {
+        (window as unknown as { testPad: { axes: number[] } }).testPad.axes = [...axes, 0, 0];
+        return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      },
+      [x, y],
+    );
+  }
+
+  async pressPad(...names: (keyof typeof PAD)[]): Promise<void> {
+    for (const name of names) {
+      await this.setPadButton(name, true);
+      await this.setPadButton(name, false);
+    }
+  }
+
+  /** Notes every synthesized tone from now on. Returns how many have started since the last call. */
+  async countTones(): Promise<number> {
+    return this.page.evaluate(() => {
+      const scope = window as unknown as { tones?: number };
+      if (scope.tones === undefined) {
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function (when) {
+          scope.tones!++;
+          start.call(this, when);
+        };
+      }
+      const heard = scope.tones ?? 0;
+      scope.tones = 0;
+      return heard;
+    });
   }
 
   /** The focused menu item's text on the top screen. There must be exactly one, inside the window. */

@@ -1,0 +1,41 @@
+import type { ClearDetails, MatchEvent } from "../../core/events";
+
+/** A clear notice on one board. */
+export interface Notice {
+  lines: string[];
+  /** 1 at first, fading to 0. */
+  strength: number;
+}
+
+const SHOWN_FRAMES = 80;
+const FADE_FRAMES = 20;
+const LINE_NAMES = ["", "Single", "Double", "Triple", "Quad"];
+
+function wording({ lines, spin, combo, backToBack, perfectClear }: ClearDetails): string[] {
+  const size = LINE_NAMES[lines]!;
+  return [
+    { none: size, tSpin: `T-spin ${size}`, mini: `T-spin mini ${size}`, other: `Spin ${size}` }[spin],
+    ...(backToBack >= 2 ? ["Back-to-back"] : []),
+    ...(combo >= 2 ? [`Combo ${combo}`] : []),
+    ...(perfectClear ? ["Perfect clear"] : []),
+  ];
+}
+
+/** The newest clear notice of each board. Ages in match frames, so pausing holds it. */
+export class Notices {
+  private readonly newest = new Map<number, { lines: string[]; frame: number }>();
+
+  add(events: readonly MatchEvent[], frame: number): void {
+    for (const event of events) {
+      if (event.type === "linesCleared") this.newest.set(event.seat, { lines: wording(event), frame });
+    }
+  }
+
+  at(frame: number, seats: number): (Notice | null)[] {
+    return Array.from({ length: seats }, (_, seat) => {
+      const notice = this.newest.get(seat);
+      const left = notice ? notice.frame + SHOWN_FRAMES - frame : 0;
+      return left > 0 ? { lines: notice!.lines, strength: Math.min(1, left / FADE_FRAMES) } : null;
+    });
+  }
+}
