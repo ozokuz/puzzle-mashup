@@ -247,7 +247,7 @@ export const blobPlanner: CpuPlanner<Placement> = {
   search(view: BoardView, skill: CpuSkill, report) {
     const pairs = [pairOf(view.falling), ...view.next.map(({ cells }) => pairOf(cells))];
     const root: Node = { cells: view.cells.slice(), gained: 0, waiting: view.waitingGarbage };
-    const taste: Taste = { seesChains: skill.lookAhead > 1, goal: skill.savesForLongChains ? LONG_CHAIN : LARGE_CHAIN };
+    const taste: Taste = { seesChains: skill.lookAhead > 1, goal: skill.tactics ? LONG_CHAIN : LARGE_CHAIN };
     return beamSearch(root, skill, (node, depth) => expand(node, pairs[depth], taste), report);
   },
   steer(view, plan, presses) {
