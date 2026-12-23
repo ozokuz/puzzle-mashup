@@ -129,6 +129,7 @@ export class OnlineRound {
     }
     if (this.referee) return false;
     if (message.type === "roundOver") {
+      if (message.winners.length === 0 || message.winners.some((seat) => !this.seats[seat])) return false;
       this.finish(message.winners);
       return true;
     }
