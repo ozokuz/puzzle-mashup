@@ -31,9 +31,12 @@ export const DEFAULT_TUNING: MatchTuning = {
   openerPlacements: 14,
 };
 
-/** The defaults before #24. Settings saved back then hold all of them, changed or not. */
+/**
+ * The defaults before #24. Settings saved back then hold all of them, changed or not. Every value is written
+ * out, because these must stay when `DEFAULT_TUNING` changes again.
+ */
 const FIRST_DEFAULTS: MatchTuning = {
-  ...DEFAULT_TUNING,
+  multiplierPercent: 100,
   matchups: {
     tetra: { tetra: 100, blob: 50, capsule: 33, panel: 50 },
     blob: { tetra: 100, blob: 75, capsule: 33, panel: 50 },
@@ -41,6 +44,9 @@ const FIRST_DEFAULTS: MatchTuning = {
     panel: { tetra: 100, blob: 75, capsule: 33, panel: 100 },
     fusion: { fusion: 100 },
   },
+  landingLimits: { tetra: 48, blob: 24, capsule: 4, panel: 24, fusion: 16 },
+  travelFrames: 20,
+  openerPlacements: 14,
 };
 
 /**

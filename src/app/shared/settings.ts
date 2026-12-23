@@ -9,8 +9,8 @@ export interface Settings {
   fullscreen: boolean;
   /** The last match setup (GDD 5.1). */
   lobbySetup: LobbySetup;
-  /** The garbage defaults that `lobbySetup` was saved under. */
-  tuningDefaults: number;
+  /** The `DEFAULTS_VERSION` that `lobbySetup` was saved under. */
+  tuningDefaultsVersion: number;
   profiles: Profile[];
   /** What each local player plays with, by seat. The first also counts when playing alone. */
   localPlayers: LocalPlayer[];
@@ -19,7 +19,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   fullscreen: false,
   lobbySetup: DEFAULT_LOBBY_SETUP,
-  tuningDefaults: DEFAULTS_VERSION,
+  tuningDefaultsVersion: DEFAULTS_VERSION,
   profiles: DEFAULT_PROFILES,
   localPlayers: readLocalPlayers(null, DEFAULT_PROFILES),
 };
@@ -32,8 +32,8 @@ export function readSettings(raw: unknown): Settings {
   const lobbySetup = readLobbySetup(source.lobbySetup);
   return {
     fullscreen: typeof fullscreen === "boolean" ? fullscreen : DEFAULT_SETTINGS.fullscreen,
-    lobbySetup: source.tuningDefaults === DEFAULTS_VERSION ? lobbySetup : { ...lobbySetup, tuning: renewTuning(lobbySetup.tuning) },
-    tuningDefaults: DEFAULTS_VERSION,
+    lobbySetup: source.tuningDefaultsVersion === DEFAULTS_VERSION ? lobbySetup : { ...lobbySetup, tuning: renewTuning(lobbySetup.tuning) },
+    tuningDefaultsVersion: DEFAULTS_VERSION,
     profiles,
     localPlayers: readLocalPlayers(source.localPlayers, profiles),
   };

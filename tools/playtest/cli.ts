@@ -5,12 +5,13 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
+import { compareMatchups } from "./balance";
 import { checkFrame } from "./invariants";
 import { chooseCases, PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
 import { replayOnline, type OnlineRecording } from "./playOnline";
 import { replay, type Recording } from "./recording";
-import { buildReport, compareLevels, compareMatchups, summarize, toMarkdown } from "./report";
+import { buildReport, compareLevels, summarize, toMarkdown } from "./report";
 
 const USAGE = `pnpm playtest <plan> [options]     plans: ${Object.keys(PLANS).join(", ")}
   --case <text>     only cases with this in their name
@@ -46,8 +47,7 @@ async function main(): Promise<number> {
   const started = performance.now();
   const rounds = await playAll(cases, join(out, "problems"), workers);
   const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
-  const matchups = name === "balance" ? compareMatchups(cases, rounds) : [];
-  const report = buildReport(name, summaries, compareLevels(cases, summaries), matchups);
+  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));

@@ -85,3 +85,21 @@ export function mergeCounters(all: readonly Counters[]): Counters {
 export function percentile(sorted: readonly number[], share: number): number {
   return sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]!;
 }
+
+/** A share of rounds in percent, with its 95% confidence interval. */
+export interface WinRate {
+  percent: number;
+  low: number;
+  high: number;
+}
+
+/** Wilson's 95% interval, which also holds near 0 and 100%. */
+export function winRate(wins: number, rounds: number): WinRate {
+  if (rounds === 0) return { percent: 0, low: 0, high: 100 };
+  const z = 1.96;
+  const rate = wins / rounds;
+  const center = rate + (z * z) / (2 * rounds);
+  const spread = z * Math.sqrt((rate * (1 - rate) + (z * z) / (4 * rounds)) / rounds);
+  const percent = (value: number) => Math.round((1000 * value) / (1 + (z * z) / rounds)) / 10;
+  return { percent: Math.round(1000 * rate) / 10, low: percent(center - spread), high: percent(center + spread) };
+}

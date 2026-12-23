@@ -150,7 +150,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
 - **Waiting garbage:** `BoardView.incoming` holds it in the receiver's shapes, from the board module's `garbageShape`. The renderer draws it left of the board.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
-- **Changing garbage defaults:** saved setups hold every value. Raise `DEFAULTS_VERSION` in `core/tuning.ts` and teach `renewTuning` the values you replace, so that hosts who never changed them get the new ones. Keep the old values in `TUNING_CHOICES`, or a host's own setup loses them. `readLobbySetup` never does this, because guests read the host's setup with it and must play exactly that.
+- **Changing garbage defaults:** saved setups hold every value. Raise `DEFAULTS_VERSION` in `core/tuning.ts` and teach `renewTuning` the values you replace, so that hosts who never changed them get the new ones. Settings store the version as `tuningDefaultsVersion`, so old values that a host picks after the update stay. Keep the old values in `TUNING_CHOICES`, or a host's own setup loses them. `readLobbySetup` never does this, because guests read the host's setup with it and must play exactly that.
 
 ## Playtests
 
@@ -160,7 +160,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | --- | --- |
 | `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed and optional garbage from nobody |
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
-| `report.ts` `compareMatchups` | Wins and lengths per matchup of the `balance` plan, over both seat orders, and whether they meet `TARGETS` |
+| `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
@@ -169,9 +169,9 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
-- `step-5` is the largest plan, with all four games: about 9 minutes on 8 threads.
+- `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
-- `balance` plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
+- `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.

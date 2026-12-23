@@ -429,28 +429,32 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 
 | Sender → receiver | Old | New | Reason |
 | --- | --- | --- | --- |
-| Tetra → Blob | 50% | 35% | At 50%, weakening only Blob gave Tetra 83–97% of the Modern rounds, still in under a minute. Both sides have to send less for rounds to last. This was **[Tested]** and is **[Start]** again. |
+| Tetra → Blob | 50% | 35% | At 50%, no value of Blob → Tetra got Modern rounds to a minute, and from 50% down Tetra won 83–100% of them. Both sides have to send less for rounds to last. This was **[Tested]** and is **[Start]** again. |
 | Blob → Tetra | 100% | 45% | One chain of 5 ended rounds in half a minute |
-| Tetra → Capsule | 33% | 75% | Rounds took about 6 minutes. Both sides send more, so they end sooner. |
+| Tetra → Capsule | 33% | 75% | Rounds took about 6 minutes. Both sides send more, so they end sooner. 50% against 150% was enough for the length, but left Classic Tetra at 87.5% at level 5. |
 | Capsule → Tetra | 100% | 200% | The same, and it keeps Classic near even |
 | Tetra → Panel | 50% | 25% | Classic Tetra won 86%. Lower values make Panel win the Classic rounds and still don't help it in Modern. |
-| Blob → Blob | 75% | 10% | The first chain decided every round. At 15%, Modern rounds still lasted under a minute in the median. |
+| Blob → Blob | 75% | 10% | The first chain decided every round. At 15%, Modern rounds still lasted under a minute in the median. 12% met the target in a small run, and 10% leaves more room. |
 | Capsule → Blob | 100% | 60% | Classic Capsule won 93% |
 | Blob → Panel | 50% | 10% | Modern rounds lasted about half a minute, and still about one at 15% |
 | Panel → Blob | 75% | 40% | With only Blob weakened, Classic Panel won five of six rounds |
-| Capsule → Capsule | 100% | 275% | Rounds took 7–8 minutes. At 225%, Classic ones still took over 5. |
+| Capsule → Capsule | 100% | 275% | Rounds took 7–8 minutes. At 225%, Classic ones still took over 5. 250% missed once and met once. |
 | Capsule → Panel | 100% | 40% | Capsule won 99% |
 | Panel → Capsule | 33% | 60% | Evens the wins without making rounds longer than 5 minutes, which weakening Capsule further did |
-| Panel → Panel | 100% | 50% | Median rounds lasted just under a minute, and 75% barely changed that |
+| Panel → Panel | 100% | 50% | Median rounds lasted just under a minute. 75% and 60% met the target by at most a few seconds on Classic. |
+
+**These aren't the few, small changes that #25 asks for.** Each percentage counts in one matchup only, and 17 of 20 matchups missed a target. The report lists which smaller changes were tried, and which would probably do too. It also covers travel time and opener protection, which were tried and helped too little, and what wasn't tried.
+
+**Some matchups were tuned although CPUs are part of the cause,** which #25 advises against. No single bad habit explained them when the numbers were chosen. Measure them again when the CPUs change (#53, #54).
 
 ### Rules and saved setups
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and they cancelled no larger share. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | |
+| **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and the placements per unit missed too. They cancelled no clearly larger share of Blob's chains, but did of Panel's, which the bar left out. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | [Report](reports/versus-balance/README.md#the-chain-rule) |
 | When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them. | `renewTuning`, `DEFAULTS_VERSION` |
 | What does a guest do with a host's old values? | Plays with them. Only a computer's own saved setup moves. | `readLobbySetup` |
 | Can the old defaults still be picked? | Yes, each of them, 33% included | `TUNING_CHOICES` |
 | Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` is 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
 | Panel's opener protection | Not measured again, because the default placements didn't change | `PANEL_OPENER_SWAPS` |
-| Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | |
+| Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
