@@ -1,7 +1,8 @@
-import { builtBoards } from "../../../core/board";
+import { builtBoards, fusionBoards } from "../../../core/board";
+import { MATCH_TYPES } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL } from "../../../core/cpu/levels";
 import {
-  boardOf, canStart, HOST_SEAT, MAX_WINS,
+  boardOf, canStart, HOST_SEAT, MAX_WINS, mayHaveCpus, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
@@ -11,7 +12,7 @@ import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, DEVICE_NAMES, inputName } from "../names";
+import { boardName, DEVICE_NAMES, inputName, MATCH_TYPE_NAMES } from "../names";
 import type { Screen } from "../screen";
 import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
@@ -67,9 +68,9 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   };
   const game = (seat: number) =>
     choice("Game", () => boardName(boardOf(room.lobby, seat)), (direction) => {
-      const built = builtBoards();
-      const { gameMode, rulePreset } = boardOf(room.lobby, seat);
-      const at = built.findIndex((b) => b.gameMode === gameMode && b.rulePreset === rulePreset);
+      const built: BoardChoice[] = room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards();
+      const now = boardName(boardOf(room.lobby, seat));
+      const at = built.findIndex((board) => boardName(board) === now);
       room.chooseBoard(seat, cycle(built, at, direction));
     });
   const cpuLevel = (seat: number) => room.lobby.setup.cpus[seat] ?? null;
@@ -78,13 +79,17 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const lastLevels = room.lobby.seats.map((_, seat) => cpuLevel(seat) ?? DEFAULT_CPU_LEVEL);
   const playedBy = (seat: number): MenuItem => {
     // Someone on another computer can only take a guest's seat.
-    const choices: SeatChoice[] = seat === HOST_SEAT ? ["person", "cpu"] : ["person", "cpu", "online"];
+    const choices = (): SeatChoice[] => [
+      "person",
+      ...(mayHaveCpus(room.lobby.setup) ? ["cpu" as const] : []),
+      ...(seat === HOST_SEAT ? [] : ["online" as const]),
+    ];
     const kind = () => room.lobby.seats[seat]!.player.kind;
     const now = (): SeatChoice => (kind() === "cpu" ? "cpu" : kind() === "local" ? "person" : "online");
     const text = () => (kind() === "open" ? "Online friend (nobody yet)" : isHere(seat) || isCpu(seat) ? SEAT_CHOICES[now()] : "Online friend");
     const item = choice("Played by", text, (direction) => {
       // Nobody is thrown out by a stray press. Closing the room does that.
-      if (kind() !== "remote") room.setPlayer(seat, cycle(choices, choices.indexOf(now()), direction), lastLevels[seat]!);
+      if (kind() !== "remote") room.setPlayer(seat, cycle(choices(), choices().indexOf(now()), direction), lastLevels[seat]!);
     });
     return forHost({ ...item, dimmed: () => kind() === "remote" });
   };
@@ -129,6 +134,9 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const menu = new Menu(
     app.sounds,
     [
+      forHost(choice("Match type", () => MATCH_TYPE_NAMES[room.lobby.setup.matchType], (direction) =>
+        room.changeSetup({ matchType: cycle(MATCH_TYPES, MATCH_TYPES.indexOf(room.lobby.setup.matchType), direction) }),
+      )),
       forHost(choice("Game choice", () => (isShared() ? "Same for everyone" : "Each player picks"), () =>
         room.changeSetup({ selection: isShared() ? "perPlayer" : "shared" }),
       )),
@@ -174,7 +182,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       el(
         "div",
         { class: "card" },
-        el("h2", {}, "Versus"),
+        el("h2", {}, "Match setup"),
         warning,
         invitation,
         menu.element,

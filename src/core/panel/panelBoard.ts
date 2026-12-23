@@ -1,4 +1,4 @@
-import type { BoardContext, BoardModule, BoardSetup } from "../board";
+import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import type { RulePreset } from "../gameModes";
@@ -75,7 +75,7 @@ const cellAt = (x: number, y: number): number => y * PANEL_WIDTH + x;
  * In a prepared board, letters are colors, and "#" and "=" are garbage. A rectangle of one of those
  * signs is one block. `pieces` are the rows that rise first, six letters each.
  */
-function create(setup: BoardSetup, seeds: BoardSeeds): PanelState {
+function create(setup: GameBoardSetup, seeds: BoardSeeds): PanelState {
   const cells = PANEL_WIDTH * PANEL_HEIGHT;
   const list = () => new Array<number>(cells).fill(0);
   const pieces = setup.start?.pieces ?? "";
@@ -485,7 +485,7 @@ function blockTiles({ x, y, width, height }: Pick<GarbageBlock, "x" | "y" | "wid
   return cells;
 }
 
-export const panelBoard: BoardModule<PanelState> = {
+export const panelBoard: GameModule<PanelState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,

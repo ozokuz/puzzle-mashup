@@ -1,11 +1,11 @@
 import { ALL_BUTTONS } from "../core/buttons";
-import type { GameMode, RulePreset } from "../core/gameModes";
+import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
 
 /**
  * Both computers must have the same one. Raise it when a message changes, and also when the rules of any
  * game do: computers that play by different rules end up with different boards.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** Longer messages are refused unread. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
@@ -54,7 +54,9 @@ const FROM_GUEST = {
   ...BOTH_WAYS,
   /** Always the first message. Must stay readable for every later version, so that it can say why it refuses. */
   hello: { version: integer(0, UINT32), code: text(MAX_CODE_LENGTH) },
-  choose: { gameMode: oneOf<GameMode>("tetra", "blob", "capsule", "panel"), rulePreset: oneOf<RulePreset>("classic", "modern") },
+  choose: { gameMode: oneOf<GameMode>(...GAME_MODES), rulePreset: oneOf<RulePreset>("classic", "modern") },
+  /** The same in a Fusion match. */
+  chooseFusion: { games: list(oneOf<GameMode>(...GAME_MODES), 2, GAME_MODES.length) },
   /** `setup` is the checksum of the setup the guest saw. Agreeing to an older one doesn't count. */
   ready: { ready: flag, setup: integer(0, UINT32) },
   /** The guest's copy of the host's board differed from its checksum at `frame`. Asks for `state`. */

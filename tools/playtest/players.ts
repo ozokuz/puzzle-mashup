@@ -4,7 +4,7 @@ import { ALL_BUTTONS, Button } from "../../src/core/buttons";
 import type { MatchEvent } from "../../src/core/events";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
-import type { GameMode } from "../../src/core/gameModes";
+import type { BoardGame, GameMode } from "../../src/core/gameModes";
 import { createStream, mixSeed, nextInt } from "../../src/core/random";
 import { scriptedBlob } from "./scriptedBlob";
 import { scriptedCapsule } from "./scriptedCapsule";
@@ -31,7 +31,7 @@ export type PlayerSpec =
 type ScriptedSpec = Extract<PlayerSpec, { kind: "scripted" }>;
 
 /** Add a game's scripted player here. */
-const SCRIPTED: Partial<Record<GameMode, (spec: ScriptedSpec, seed: number) => Player>> = {
+const SCRIPTED: Partial<Record<BoardGame, (spec: ScriptedSpec, seed: number) => Player>> = {
   tetra: scriptedTetra,
   blob: scriptedBlob,
   capsule: scriptedCapsule,

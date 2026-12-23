@@ -1,7 +1,6 @@
-import type { GameMode } from "./gameModes";
+import type { BoardGame } from "./gameModes";
 
-/** What a board can be for garbage: a game mode's board, or a Fusion board. */
-export type GarbageGame = GameMode | "fusion";
+export type GarbageGame = BoardGame;
 
 /** The five settings a host can change (GDD 3.5). Plain integer data, the same for the whole match. */
 export interface MatchTuning {

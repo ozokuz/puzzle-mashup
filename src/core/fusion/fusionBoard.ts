@@ -1,0 +1,403 @@
+import type { BoardContext, BoardModule, FusionBoardSetup } from "../board";
+import type { PlacedTile } from "../boardView";
+import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
+import { Button } from "../buttons";
+import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import type { GameMode } from "../gameModes";
+import { createStream, nextInt, type RandomStream } from "../random";
+import { stepSideways, type SidewaysRepeat } from "../repeat";
+import { TETRA_LETTERS } from "../tetra/tetraPieces";
+import { Tile } from "../tiles";
+import { linkAttack, type FusionScore } from "./fusionAttack";
+import { cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, removeMatches, settle } from "./fusionCells";
+import { dealBag, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
+import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
+
+interface FallingPiece {
+  piece: FusionPiece;
+  x: number;
+  y: number;
+  rotation: number;
+}
+
+/** A locked Tetra piece on its way down through loose pieces. Its blocks are in the cells already. */
+interface Sinker extends FallingPiece {
+  /** Loose pieces it crushed, lowest first in each column. Garbage it crushed is gone. */
+  crushed: { x: number; tile: number }[];
+}
+
+/** What the board does between two pieces. */
+interface Settling {
+  /** Frames until the sinker's next row, the next check for clears, or the next piece. */
+  frames: number;
+  sinker: Sinker | null;
+  /** Something has cleared since the piece locked. */
+  cleared: boolean;
+  garbageLanded: boolean;
+}
+
+export interface FusionState {
+  games: GameMode[];
+  /** Locked tiles, bottom row first, hidden rows included. */
+  cells: number[];
+  falling: FallingPiece;
+  /** Null while a piece is in play. */
+  settling: Settling | null;
+  /** Upcoming pieces, always at least as many as are shown. */
+  next: FusionPiece[];
+  pieceStream: RandomStream;
+  held: FusionPiece | null;
+  /** Hold works once per piece. */
+  holdUsed: boolean;
+  heldBefore: number;
+  sideways: SidewaysRepeat;
+  fallProgress: number;
+  lockDelay: LockDelay;
+  /** A turn has failed in a one-wide gap, so the next press flips the piece. */
+  quickTurnReady: boolean;
+  /** Links of the shared chain. 0 when none is active. */
+  chain: number;
+  /** Frames in play until the chain ends. */
+  chainFrames: number;
+  score: FusionScore;
+}
+
+const BLOB_LETTERS = "rgby";
+
+function tileOf(letter: string): number {
+  if (letter === "#") return Tile.BlobGarbage;
+  const tetra = TETRA_LETTERS.indexOf(letter);
+  if (tetra >= 0) return Tile.TetraI + tetra;
+  const color = BLOB_LETTERS.indexOf(letter);
+  if (color >= 0) return Tile.BlobRed + color;
+  throw new Error(`Unknown Fusion tile "${letter}"`);
+}
+
+/** Pieces are separated by spaces: a Tetra letter, or two blob letters with the pivot first. */
+function parsePieces(pieces: string): FusionPiece[] {
+  return pieces.split(" ").filter(Boolean).map((word) => {
+    const tiles = [...word].map(tileOf);
+    if (word.length === 1 && TETRA_LETTERS.includes(word)) return { game: "tetra", tiles: Array<number>(4).fill(tiles[0]!) };
+    if (word.length === 2 && [...word].every((letter) => BLOB_LETTERS.includes(letter))) return { game: "blob", tiles };
+    throw new Error(`Unknown Fusion piece "${word}"`);
+  });
+}
+
+function parseRows(rows: string[]): number[] {
+  if (rows.length > FUSION_HEIGHT) throw new Error(`A Fusion board has ${FUSION_HEIGHT} rows, not ${rows.length}`);
+  const cells = new Array<number>(FUSION_WIDTH * FUSION_HEIGHT).fill(Tile.Empty);
+  rows.forEach((row, i) => {
+    if (row.length !== FUSION_WIDTH) throw new Error(`A Fusion row has ${FUSION_WIDTH} cells: "${row}"`);
+    [...row].forEach((letter, x) => {
+      if (letter !== ".") cells[(rows.length - 1 - i) * FUSION_WIDTH + x] = tileOf(letter);
+    });
+  });
+  settle(cells);
+  return cells;
+}
+
+function create(setup: FusionBoardSetup, seeds: { pieces: number }): FusionState {
+  const start = setup.start ?? { rows: [] };
+  const state: FusionState = {
+    games: [...setup.games],
+    cells: parseRows(start.rows),
+    falling: { piece: { game: "tetra", tiles: [] }, x: 0, y: 0, rotation: 0 },
+    settling: null,
+    next: parsePieces(start.pieces ?? ""),
+    pieceStream: createStream(seeds.pieces),
+    held: null,
+    holdUsed: false,
+    heldBefore: 0,
+    sideways: { direction: 0, wait: 0 },
+    fallProgress: 0,
+    lockDelay: newLockDelay(FUSION_HEIGHT),
+    quickTurnReady: false,
+    chain: 0,
+    chainFrames: 0,
+    score: { sparePoints: 0 },
+  };
+  if (middleBlocked(state) || !spawn(state)) throw new Error("The prepared board blocks the first piece");
+  return state;
+}
+
+function middleBlocked({ cells }: FusionState): boolean {
+  return FUSION_LOSS_COLUMNS.some((x) => cells[(FUSION_VISIBLE_HEIGHT - 1) * FUSION_WIDTH + x] !== Tile.Empty);
+}
+
+/** Deals the next piece. False means it has no room. */
+function spawn(state: FusionState): boolean {
+  while (state.next.length < FUSION_RULES.nextShown + 1) state.next.push(...dealBag(state.games, state.pieceStream));
+  return enter(state, state.next.shift()!);
+}
+
+function enter(state: FusionState, piece: FusionPiece): boolean {
+  state.falling = { piece, ...kindOf(piece).spawn(piece), rotation: 0 };
+  state.settling = null;
+  state.fallProgress = 0;
+  state.lockDelay = newLockDelay(lowestRow(state));
+  state.quickTurnReady = false;
+  return fits(state, 0, 0);
+}
+
+function pieceCells({ piece, x, y, rotation }: FallingPiece): PlacedTile[] {
+  return placed(piece, x, y, rotation);
+}
+
+function lowestRow(state: FusionState): number {
+  return Math.min(...pieceCells(state.falling).map(({ y }) => y));
+}
+
+/** Whether the falling piece has room when moved by this much. Every filled cell is in its way. */
+function fits({ cells, falling }: FusionState, dx: number, dy: number, rotation = falling.rotation): boolean {
+  return placed(falling.piece, falling.x + dx, falling.y + dy, rotation).every(
+    ({ x, y }) => x >= 0 && x < FUSION_WIDTH && y >= 0 && y < FUSION_HEIGHT && cells[y * FUSION_WIDTH + x] === Tile.Empty,
+  );
+}
+
+function tryMove(state: FusionState, dx: number, dy: number, rotation = state.falling.rotation): boolean {
+  if (!fits(state, dx, dy, rotation)) return false;
+  state.falling.x += dx;
+  state.falling.y += dy;
+  state.falling.rotation = rotation;
+  return true;
+}
+
+function turnTo(state: FusionState, rotation: number): boolean {
+  const { piece, rotation: from } = state.falling;
+  return kindOf(piece).kicks(piece, from, rotation).some(([dx, dy]) => tryMove(state, dx, dy, rotation));
+}
+
+function tryTurn(state: FusionState, quarters: number): boolean {
+  const { piece, rotation } = state.falling;
+  const upright = kindOf(piece).quickTurn && rotation % 2 === 0;
+  const turned = turnTo(state, (rotation + quarters) & 3) || (upright && state.quickTurnReady && turnTo(state, (rotation + 2) & 3));
+  state.quickTurnReady = !turned && upright;
+  return turned;
+}
+
+/** Swaps the falling piece with the held one, or with the next. False means the new piece has no room. */
+function hold(state: FusionState): boolean {
+  const incoming = state.held;
+  state.held = state.falling.piece;
+  state.holdUsed = true;
+  return incoming ? enter(state, incoming) : spawn(state);
+}
+
+/** Where the piece comes to rest: Tetra pieces as a whole, before they sink, and loose ones cell by cell. */
+function landing(state: FusionState): PlacedTile[] {
+  const cells = pieceCells(state.falling);
+  if (state.falling.piece.game === "tetra") {
+    let rows = 0;
+    while (fits(state, 0, -rows - 1)) rows++;
+    return cells.map((cell) => ({ ...cell, y: cell.y - rows }));
+  }
+  const taken = new Set<number>();
+  const isFree = (x: number, y: number) => y >= 0 && state.cells[y * FUSION_WIDTH + x] === Tile.Empty && !taken.has(y * FUSION_WIDTH + x);
+  const resting = new Map<PlacedTile, PlacedTile>();
+  for (const cell of [...cells].sort((a, b) => a.y - b.y)) {
+    let { y } = cell;
+    while (isFree(cell.x, y - 1)) y--;
+    taken.add(y * FUSION_WIDTH + cell.x);
+    resting.set(cell, { ...cell, y });
+  }
+  return cells.map((cell) => resting.get(cell)!);
+}
+
+function step(state: FusionState, buttons: number, context: BoardContext): void {
+  const rules = FUSION_RULES;
+  const pressed = buttons & ~state.heldBefore;
+  state.heldBefore = buttons;
+  const dx = stepSideways(state.sideways, buttons, pressed, rules.repeatDelay, rules.repeatInterval);
+  if (state.settling) {
+    settleStep(state, state.settling, context);
+    return;
+  }
+  if (state.chain > 0 && --state.chainFrames <= 0) state.chain = 0;
+
+  if (pressed & Button.Hold && !state.holdUsed) {
+    context.emit({ type: "pieceHeld" });
+    if (!hold(state)) {
+      context.emit({ type: "toppedOut" });
+      return;
+    }
+  }
+
+  const startedGrounded = !fits(state, 0, -1);
+  let acted = false;
+  const turn = (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
+  if (turn !== 0 && tryTurn(state, turn)) {
+    acted = true;
+    context.emit({ type: "pieceRotated" });
+  }
+  if (dx !== 0 && tryMove(state, dx, 0)) {
+    acted = true;
+    context.emit({ type: "pieceMoved" });
+  }
+
+  if (pressed & Button.HardDrop) {
+    context.emit({ type: "hardDropped" });
+    while (tryMove(state, 0, -1));
+    lock(state, context, true);
+    return;
+  }
+
+  const grounded = !fits(state, 0, -1);
+  if (grounded) state.fallProgress = 0;
+  else if (fallDue(state, buttons & Button.SoftDrop ? rules.softDrop : rules.gravity, context.speed)) tryMove(state, 0, -1);
+  const over = lockDelayOver(state.lockDelay, rules.lock, {
+    row: lowestRow(state),
+    wasGrounded: startedGrounded || grounded,
+    acted,
+    grounded: !fits(state, 0, -1),
+  });
+  if (over) lock(state, context, false);
+}
+
+function write(state: FusionState, cells: readonly PlacedTile[]): void {
+  for (const { x, y, tile } of cells) state.cells[y * FUSION_WIDTH + x] = tile;
+}
+
+function lock(state: FusionState, context: BoardContext, hardDropped: boolean): void {
+  const { falling } = state;
+  write(state, pieceCells(falling));
+  context.emit({ type: "pieceLocked" });
+  state.holdUsed = false;
+  const settling: Settling = { frames: SETTLE_FRAMES, sinker: null, cleared: false, garbageLanded: false };
+  state.settling = settling;
+  settle(state.cells);
+  if (falling.piece.game !== "tetra") return;
+
+  const sinker: Sinker = { ...falling, crushed: [] };
+  if (hardDropped) {
+    while (sinkRow(state, sinker));
+    rain(state, sinker);
+  } else if (canSink(state, sinker)) {
+    settling.sinker = sinker;
+    settling.frames = FUSION_RULES.sinkFrames;
+  }
+}
+
+/** The floor, Tetra blocks and other solid tiles stop it. Its own blocks don't. */
+function canSink(state: FusionState, sinker: Sinker): boolean {
+  const own = pieceCells(sinker);
+  return own.every(({ x, y }) => {
+    if (y === 0) return false;
+    const below = state.cells[(y - 1) * FUSION_WIDTH + x]!;
+    return below === Tile.Empty || isLoose(below) || own.some((other) => other.x === x && other.y === y - 1);
+  });
+}
+
+/** Moves it down one row, crushing what is there. What lies on it comes along. */
+function sinkRow(state: FusionState, sinker: Sinker): boolean {
+  if (!canSink(state, sinker)) return false;
+  write(state, pieceCells(sinker).map((cell) => ({ ...cell, tile: Tile.Empty })));
+  sinker.y--;
+  for (const { x, y } of pieceCells(sinker)) {
+    const tile = state.cells[y * FUSION_WIDTH + x]!;
+    if (fusionTile(tile)?.game) sinker.crushed.unshift({ x, tile });
+  }
+  write(state, pieceCells(sinker));
+  settle(state.cells);
+  return true;
+}
+
+/** Crushed pieces come back in from the top, each in its own column. What has no room is lost. */
+function rain(state: FusionState, { crushed }: Sinker): void {
+  for (const { x, tile } of crushed) dropFromTop(state.cells, x, tile);
+}
+
+/** Counts down, then sinks a row, clears a link, lands garbage, or deals the next piece. */
+function settleStep(state: FusionState, settling: Settling, context: BoardContext): void {
+  if (--settling.frames > 0) return;
+  if (settling.sinker) {
+    if (sinkRow(state, settling.sinker) && canSink(state, settling.sinker)) {
+      settling.frames = FUSION_RULES.sinkFrames;
+      return;
+    }
+    rain(state, settling.sinker);
+    settling.sinker = null;
+    settling.frames = SETTLE_FRAMES;
+    return;
+  }
+  if (!settling.garbageLanded) {
+    if (clearLink(state, context)) {
+      settling.cleared = true;
+      settling.frames = LINK_FRAMES;
+      return;
+    }
+    if (!settling.cleared && state.chain === 0 && landGarbage(state, context)) {
+      settling.garbageLanded = true;
+      settling.frames = SETTLE_FRAMES;
+      return;
+    }
+  }
+  if (middleBlocked(state) || !spawn(state)) context.emit({ type: "toppedOut" });
+}
+
+/** Everything that clears at once is one link of the shared chain. False means nothing did. */
+function clearLink(state: FusionState, context: BoardContext): boolean {
+  const matches = findMatches(state.cells, state.games);
+  if (matches.length === 0) return false;
+  const chain = ++state.chain;
+  state.chainFrames = FUSION_RULES.chainFrames;
+  const { matched, garbage } = cellsRemoved(state.cells, matches);
+  removeMatches(state.cells, matches);
+  context.emit({
+    type: "fusionCleared",
+    chain,
+    games: state.games.filter((game) => matches.some((match) => match.game === game)),
+    lines: matches.filter(({ game }) => game === "tetra").length,
+    tiles: matched.length,
+    garbage: garbage.length,
+  });
+  const units = linkAttack(matches, chain, state.score);
+  if (units > 0) context.emit({ type: "attack", units });
+  return true;
+}
+
+/** Drops waiting garbage in: full rows first, then the rest in different random columns. False means there was none. */
+function landGarbage(state: FusionState, context: BoardContext): boolean {
+  const landing = context.takeGarbage();
+  if (landing.length === 0) return false;
+  const units = landing.reduce((sum, garbage) => sum + garbage.units, 0);
+  const stream = createStream(landing[0]!.roll);
+  const columns = Array.from({ length: FUSION_WIDTH }, (_, x) => x);
+  for (let i = FUSION_WIDTH - 1; i > 0; i--) {
+    const j = nextInt(stream, i + 1);
+    [columns[i], columns[j]] = [columns[j]!, columns[i]!];
+  }
+  // A full column at the side isn't a loss by itself: only the middle counts.
+  for (let i = 0; i < units; i++) dropFromTop(state.cells, columns[i % FUSION_WIDTH]!, Tile.BlobGarbage);
+  context.emit({ type: "garbageLanded", units });
+  return true;
+}
+
+/** What clears when the current wait is over, so that people can see it coming. */
+function clearing({ settling, cells, games }: FusionState): PlacedTile[] {
+  if (!settling || settling.garbageLanded || settling.sinker) return [];
+  const { matched, garbage } = cellsRemoved(cells, findMatches(cells, games));
+  return [...matched, ...garbage].map((at) => ({ x: at % FUSION_WIDTH, y: Math.floor(at / FUSION_WIDTH), tile: cells[at]! }));
+}
+
+export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
+  create,
+  step,
+  garbageShape: ({ units }) => ({
+    width: Math.min(units, FUSION_WIDTH),
+    height: Math.ceil(units / FUSION_WIDTH),
+    cells: Array.from({ length: units }, (_, i) => ({ x: i % FUSION_WIDTH, y: Math.floor(i / FUSION_WIDTH), tile: Tile.BlobGarbage })),
+  }),
+  view: (state) => ({
+    width: FUSION_WIDTH,
+    height: FUSION_HEIGHT,
+    visibleHeight: FUSION_VISIBLE_HEIGHT,
+    cells: Uint8Array.from(state.cells),
+    falling: state.settling ? [] : pieceCells(state.falling),
+    ghost: state.settling ? [] : landing(state),
+    clearing: clearing(state),
+    next: state.next.slice(0, FUSION_RULES.nextShown).map(previewOf),
+    hold: { piece: state.held && previewOf(state.held), available: !state.holdUsed },
+    // One clear isn't a chain yet.
+    streaks: state.chain >= 2 ? [{ kind: "chain", length: state.chain }] : [],
+  }),
+};

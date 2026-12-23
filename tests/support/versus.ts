@@ -1,12 +1,13 @@
 import type { BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
+import type { GameMode } from "../../src/core/gameModes";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { DEFAULT_TUNING, type MatchTuning } from "../../src/core/tuning";
 import { Button } from "./drive";
 
 const base = "....##....";
-export const start = (gameMode: BoardSetup["gameMode"], rows: string[], pieces: string): BoardSetup => ({
+export const start = (gameMode: GameMode, rows: string[], pieces: string): BoardSetup => ({
   gameMode, rulePreset: "modern", start: { rows, pieces },
 });
 

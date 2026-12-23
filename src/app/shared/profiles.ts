@@ -1,5 +1,4 @@
 import { Button, type ButtonName } from "../../core/buttons";
-import { GAME_MODES } from "../../core/gameModes";
 import { BINDING_SETS, DEFAULT_BINDINGS, type Action, type Bindings, type BindingSet } from "../input/bindings";
 import { CONTROLLER_INPUTS } from "../input/controllers";
 import type { DeviceKind } from "../input/device";
@@ -35,14 +34,16 @@ const SECOND_KEYBOARD: ActionInputs = {
   HardDrop: ["Semicolon"],
   Hold: ["KeyH"],
   Swap: ["KeyU", "KeyO"],
+  FreezePiece: ["KeyY"],
   Raise: ["KeyM"],
+  ChangeShifter: ["KeyN"],
   Pause: ["Backspace"],
 };
 
 /** What a new player starts with: the GDD's defaults, and an ordinary profile already rebound for a friend at the same keyboard. */
 export const DEFAULT_PROFILES: Profile[] = [
   { id: "p1", name: "Standard", changes: {} },
-  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(GAME_MODES.map((mode) => [mode, { keyboard: SECOND_KEYBOARD }])) },
+  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((mode) => [mode, { keyboard: SECOND_KEYBOARD }])) },
 ];
 
 /** The binding sets a player can change now. */

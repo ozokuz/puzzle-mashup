@@ -25,6 +25,8 @@ export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent
   if (cleared) {
     player.play(cleared.emptied ? "perfectClear" : cleared.totalLines >= 2 ? "bigClear" : "clear", cleared.chain - 1);
   }
+  const link = events.findLast((event) => event.type === "fusionCleared");
+  if (link) player.play(link.chain >= BIG_CHAIN || link.lines === 4 ? "bigClear" : "clear", link.chain - 1);
   if (has("virusesRaised")) player.play("raise");
   const panels = events.findLast((event) => event.type === "panelsCleared");
   if (panels) player.play(panels.chain >= BIG_CHAIN || panels.panels >= BIG_COMBO ? "bigClear" : "clear", panels.chain - 1);

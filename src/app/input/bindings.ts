@@ -1,5 +1,5 @@
 import { Button, type ButtonName } from "../../core/buttons";
-import { GAME_MODES, type GameMode } from "../../core/gameModes";
+import { GAME_MODES, type BoardGame } from "../../core/gameModes";
 import type { ControllerInput } from "./controllers";
 import type { DeviceKind, InputDevice, Press } from "./device";
 
@@ -8,7 +8,7 @@ export type Action = ButtonName | "Pause";
 
 /** What has bindings of its own: each game mode, and Fusion. */
 export const BINDING_SETS = [...GAME_MODES, "fusion"] as const;
-export type BindingSet = GameMode | "fusion";
+export type BindingSet = BoardGame;
 
 /** One binding set, as plain data. Keys are KeyboardEvent.code values, so they name places on the keyboard whatever its layout. */
 export interface Bindings {
@@ -105,6 +105,37 @@ export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
       SoftDrop: ["DpadDown", "StickDown"],
       Swap: ["A", "B"],
       Raise: ["LB", "RB"],
+      Pause: ["Start"],
+    },
+  },
+  // Swapping panels takes two buttons at once: FreezePiece held, then Swap.
+  fusion: {
+    keyboard: {
+      Left: ["ArrowLeft"],
+      Right: ["ArrowRight"],
+      SoftDrop: ["ArrowDown"],
+      RotateCw: ["KeyX"],
+      RotateCcw: ["KeyZ"],
+      HardDrop: ["Space"],
+      Hold: ["KeyC"],
+      FreezePiece: ["KeyA"],
+      Swap: ["KeyZ", "KeyX"],
+      Raise: ["ShiftLeft", "ShiftRight"],
+      ChangeShifter: ["KeyS"],
+      Pause: ["KeyP"],
+    },
+    controller: {
+      Left: ["DpadLeft", "StickLeft"],
+      Right: ["DpadRight", "StickRight"],
+      SoftDrop: ["DpadDown", "StickDown"],
+      RotateCw: ["A"],
+      RotateCcw: ["B"],
+      HardDrop: ["DpadUp"],
+      Hold: ["X"],
+      FreezePiece: ["LB"],
+      Swap: ["A", "B"],
+      Raise: ["RB"],
+      ChangeShifter: ["Y"],
       Pause: ["Start"],
     },
   },

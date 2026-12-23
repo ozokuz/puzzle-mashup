@@ -1,4 +1,4 @@
-import type { GameMode, RulePreset } from "./gameModes";
+import type { BoardGame, RulePreset } from "./gameModes";
 
 /** A tile at a position. x counts from the left, y from the bottom row. */
 export interface PlacedTile {
@@ -31,8 +31,9 @@ export interface IncomingGarbage {
  * read this and nothing else, so nothing hidden (random state, unseen pieces) may be added here.
  */
 export interface BoardView {
-  gameMode: GameMode;
-  rulePreset: RulePreset;
+  gameMode: BoardGame;
+  /** Null in Fusion, which has one ruleset of its own. */
+  rulePreset: RulePreset | null;
   width: number;
   /** All rows, hidden ones included. Rows from visibleHeight up are hidden rows. */
   height: number;

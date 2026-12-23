@@ -1,6 +1,6 @@
 import type { BoardView } from "../core/boardView";
 import type { BoardSetup } from "../core/board";
-import type { GameMode } from "../core/gameModes";
+import type { BoardGame } from "../core/gameModes";
 import { drawnAssets } from "./assets/drawnAssets";
 import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
@@ -116,13 +116,13 @@ export class App {
   }
 
   /** What a local player holds, with their profile's bindings for this game as they are now. */
-  localControls(seat: number, gameMode: GameMode): SeatControls {
+  localControls(seat: number, gameMode: BoardGame): SeatControls {
     const { device, profileId } = this.settings.localPlayers[seat]!;
     return controlsFor(device, bindingsOf(this.profile(profileId), gameMode), this.devices);
   }
 
   /** Someone playing alone can use every device, with the first player's profile. */
-  soloControls(gameMode: GameMode): SeatControls {
+  soloControls(gameMode: BoardGame): SeatControls {
     return { ...this.localControls(0, gameMode), devices: this.devices };
   }
 

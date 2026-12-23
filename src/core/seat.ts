@@ -127,7 +127,7 @@ export function viewSeat(seat: SeatState, setup: BoardSetup, frame: number): Boa
   const module = boardModule(setup);
   return {
     gameMode: setup.gameMode,
-    rulePreset: setup.rulePreset,
+    rulePreset: setup.gameMode === "fusion" ? null : setup.rulePreset,
     ...module.view(seat.board, setup),
     waitingGarbage: totalUnits(seat.waiting),
     incoming: piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((garbage) => ({

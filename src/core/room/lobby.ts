@@ -1,7 +1,7 @@
-import { builtBoards, type BoardSetup } from "../board";
+import { builtBoards, fusionBoards, type FusionBoardSetup, type GameBoardSetup } from "../board";
+import { hasCpu } from "../cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
-import type { GameMode, RulePreset } from "../gameModes";
-import type { MatchSetup } from "../match";
+import { MATCH_TYPES, type MatchSetup, type MatchType } from "../match";
 import { checksumPlain } from "../plainData";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
 import { DEFAULT_SCORING, type Scoring } from "./series";
@@ -12,19 +12,21 @@ const SEATS = 2;
 export const HOST_SEAT = 0;
 export const MAX_WINS = 9;
 
-export interface BoardChoice {
-  gameMode: GameMode;
-  rulePreset: RulePreset;
-}
+/** What a player picks: a game with its rule preset, or the games to combine in Fusion. */
+export type GameChoice = Omit<GameBoardSetup, "start">;
+export type FusionChoice = Omit<FusionBoardSetup, "start">;
+export type BoardChoice = GameChoice | FusionChoice;
 
 export type Selection = "shared" | "perPlayer";
 
 /** Everything the host decides before a match. It is what gets saved, and changing any of it clears readiness. */
 export interface LobbySetup {
-  matchType: "versus";
+  matchType: MatchType;
   selection: Selection;
-  /** One per seat. Under shared selection only the host's counts, and the others are kept for later. */
-  boards: BoardChoice[];
+  /** One per seat, for Versus. Under shared selection only the host's counts, and the others are kept for later. */
+  boards: GameChoice[];
+  /** The same for Fusion, so that changing the match type and back loses nothing. */
+  fusionBoards: FusionChoice[];
   /** One per seat: the level of the CPU that plays there, or null for a person. */
   cpus: (CpuLevel | null)[];
   scoring: Scoring;
@@ -54,6 +56,7 @@ export const DEFAULT_LOBBY_SETUP: LobbySetup = {
   matchType: "versus",
   selection: "perPlayer",
   boards: Array.from({ length: SEATS }, () => ({ gameMode: "tetra", rulePreset: "modern" })),
+  fusionBoards: Array.from({ length: SEATS }, () => fusionBoards()[0]!),
   cpus: Array.from({ length: SEATS }, () => null),
   scoring: DEFAULT_SCORING,
   hostOnlyPause: false,
@@ -71,14 +74,32 @@ function newSeat(level: CpuLevel | null, seat: number): LobbySeat {
 
 /** Clears guests' readiness if anything really changed (GDD 5.1). The host keeps theirs. */
 export function changeSetup(lobby: Lobby, changes: Partial<LobbySetup>): Lobby {
-  const setup = { ...lobby.setup, ...changes };
+  const wanted = { ...lobby.setup, ...changes };
+  const setup = mayHaveCpus(wanted) ? wanted : { ...wanted, cpus: wanted.cpus.map(() => null) };
   if (checksumPlain(setup) === checksumPlain(lobby.setup)) return lobby;
-  return { setup, seats: lobby.seats.map((seat, i) => (i === HOST_SEAT || seat.player.kind === "cpu" ? seat : { ...seat, ready: false })) };
+  const seats = lobby.seats.map((seat, i): LobbySeat => {
+    // The match type has no CPUs, so a person takes over.
+    if (seat.player.kind === "cpu" && !mayHaveCpus(setup)) return newSeat(null, i);
+    return i === HOST_SEAT || seat.player.kind === "cpu" ? seat : { ...seat, ready: false };
+  });
+  return { setup, seats };
 }
 
-export function chooseBoard(lobby: Lobby, seat: number, { gameMode, rulePreset }: BoardChoice): Lobby {
+/** Whether CPUs can play this match type yet. */
+export function mayHaveCpus({ matchType }: Pick<LobbySetup, "matchType">): boolean {
+  return matchType !== "fusion" || hasCpu("fusion");
+}
+
+export function chooseBoard(lobby: Lobby, seat: number, choice: BoardChoice): Lobby {
   if (lobby.setup.selection === "shared" && seat !== HOST_SEAT) throw new Error("Under shared selection the host chooses");
-  return changeSetup(lobby, { boards: lobby.setup.boards.map((own, i) => (i === seat ? { gameMode, rulePreset } : own)) });
+  const { matchType, boards, fusionBoards } = lobby.setup;
+  if ((choice.gameMode === "fusion") !== (matchType === "fusion")) throw new Error(`Not a choice in ${matchType}: ${choice.gameMode}`);
+  if (choice.gameMode === "fusion") {
+    const { gameMode, games } = choice;
+    return changeSetup(lobby, { fusionBoards: fusionBoards.map((own, i) => (i === seat ? { gameMode, games: [...games] } : own)) });
+  }
+  const { gameMode, rulePreset } = choice;
+  return changeSetup(lobby, { boards: boards.map((own, i) => (i === seat ? { gameMode, rulePreset } : own)) });
 }
 
 /** Gives a seat to a CPU of this level, or back to a person. */
@@ -96,7 +117,8 @@ export function setOnlineSeat(lobby: Lobby, seat: number, kind: "open" | "remote
 
 /** What a seat will play. */
 export function boardOf({ setup }: Lobby, seat: number): BoardChoice {
-  return setup.boards[setup.selection === "shared" ? HOST_SEAT : seat]!;
+  const boards = setup.matchType === "fusion" ? setup.fusionBoards : setup.boards;
+  return boards[setup.selection === "shared" ? HOST_SEAT : seat]!;
 }
 
 export function setReady(lobby: Lobby, seat: number, ready: boolean): Lobby {
@@ -124,21 +146,28 @@ export function matchSetupOf(lobby: Lobby): MatchSetup {
 
 /** Reads a saved setup from untrusted JSON. Anything missing, wrong or no longer playable falls back to its default. */
 export function readLobbySetup(raw: unknown): LobbySetup {
-  const { selection, boards, cpus, scoring, hostOnlyPause, tuning } = fields(raw);
+  const { selection, boards, fusionBoards: fusion, cpus, scoring, hostOnlyPause, tuning } = fields(raw);
   const { wins } = fields(scoring);
   const winsFit = Number.isInteger(wins) && Number(wins) >= 1 && Number(wins) <= MAX_WINS;
+  const matchType = MATCH_TYPES.find((type) => type === fields(raw).matchType) ?? DEFAULT_LOBBY_SETUP.matchType;
   return {
-    matchType: "versus",
+    matchType,
     selection: selection === "shared" || selection === "perPlayer" ? selection : DEFAULT_LOBBY_SETUP.selection,
     boards: DEFAULT_LOBBY_SETUP.boards.map((fallback, i) => readBoard(Array.isArray(boards) ? boards[i] : null) ?? fallback),
-    cpus: DEFAULT_LOBBY_SETUP.cpus.map((_, i) => CPU_LEVELS.find((level) => Array.isArray(cpus) && cpus[i] === level) ?? null),
+    fusionBoards: DEFAULT_LOBBY_SETUP.fusionBoards.map((fallback, i) => readFusionBoard(Array.isArray(fusion) ? fusion[i] : null) ?? fallback),
+    cpus: DEFAULT_LOBBY_SETUP.cpus.map((_, i) => CPU_LEVELS.find((level) => mayHaveCpus({ matchType }) && Array.isArray(cpus) && cpus[i] === level) ?? null),
     scoring: winsFit ? { mode: "firstTo", wins: Number(wins) } : DEFAULT_LOBBY_SETUP.scoring,
     hostOnlyPause: typeof hostOnlyPause === "boolean" ? hostOnlyPause : DEFAULT_LOBBY_SETUP.hostOnlyPause,
     tuning: readTuning(tuning),
   };
 }
 
-function readBoard(raw: unknown): BoardSetup | undefined {
+function readFusionBoard(raw: unknown): FusionChoice | undefined {
+  const { games } = fields(raw);
+  return fusionBoards().find((built) => Array.isArray(games) && built.games.length === games.length && built.games.every((game, i) => game === games[i]));
+}
+
+function readBoard(raw: unknown): GameChoice | undefined {
   const { gameMode, rulePreset } = fields(raw);
   return builtBoards().find((built) => built.gameMode === gameMode && built.rulePreset === rulePreset);
 }

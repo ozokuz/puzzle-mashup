@@ -5,7 +5,7 @@ import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
 import { createCpu, type CpuPlayer } from "../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
-import type { GameMode } from "../../src/core/gameModes";
+import type { BoardGame, GameMode } from "../../src/core/gameModes";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { playRound, type PlaytestCase } from "../../tools/playtest/playRound";
 import type { PlayerSpec } from "../../tools/playtest/players";
@@ -17,7 +17,7 @@ const duel = (board: BoardSetup, ...players: PlayerSpec[]): PlaytestCase => ({
 });
 
 /** Buttons that do something in each game, from GDD 6.1. */
-const USED: Partial<Record<GameMode, number>> = {
+const USED: Partial<Record<BoardGame, number>> = {
   tetra: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Hold,
   blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
   capsule: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Raise,

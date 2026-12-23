@@ -1,3 +1,5 @@
+import type { GameMode } from "./gameModes";
+
 /** What made a line clear special. Classic rules only ever fill in `lines`. */
 export interface ClearDetails {
   lines: number;
@@ -45,6 +47,20 @@ export interface PanelClearDetails {
   blocks: number;
 }
 
+/** One link of a Fusion chain: everything that clears together, whichever games' rules it follows. */
+export interface FusionClearDetails {
+  /** The link's place in the shared chain, from 1. */
+  chain: number;
+  /** The games whose clear rules matched. */
+  games: GameMode[];
+  /** Full lines, with Tetra. */
+  lines: number;
+  /** Tetra blocks and loose pieces that this link removed, without garbage. */
+  tiles: number;
+  /** Garbage that disappeared beside the clear. */
+  garbage: number;
+}
+
 /** What a board can report. It knows nothing about opponents: attacks are at full strength and unrouted. */
 export type BoardEvent =
   | { type: "pieceMoved" }
@@ -59,6 +75,7 @@ export type BoardEvent =
   | { type: "virusesRaised"; viruses: number }
   /** Two cells traded places. Counts as Panel's placement for opener protection. */
   | { type: "panelsSwapped" }
+  | ({ type: "fusionCleared" } & FusionClearDetails)
   | ({ type: "panelsCleared" } & PanelClearDetails)
   /**
    * `sameGame` is what an opponent playing the same game gets instead, where that differs. Its parts

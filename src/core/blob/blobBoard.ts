@@ -1,4 +1,4 @@
-import type { BoardContext, BoardModule, BoardSetup } from "../board";
+import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
@@ -70,7 +70,7 @@ function tileOf(letter: string): number {
   return Tile.BlobRed + index;
 }
 
-function create(setup: BoardSetup, seeds: { pieces: number }): BlobState {
+function create(setup: GameBoardSetup, seeds: { pieces: number }): BlobState {
   const { rows, pieces = "" } = setup.start ?? { rows: [] };
   if (pieces.length % 2 !== 0) throw new Error("Blob pieces come in pairs of letters");
   const state: BlobState = {
@@ -304,7 +304,7 @@ function clearing(state: BlobState): PlacedTile[] {
   return cells.map((at) => ({ x: at % BLOB_WIDTH, y: Math.floor(at / BLOB_WIDTH), tile: state.cells[at]! }));
 }
 
-export const blobBoard: BoardModule<BlobState> = {
+export const blobBoard: GameModule<BlobState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,

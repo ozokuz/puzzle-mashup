@@ -1,4 +1,5 @@
 import { builtBoards } from "../../../core/board";
+import type { BoardGame } from "../../../core/gameModes";
 import {
   DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES, type MatchTuning,
 } from "../../../core/tuning";
@@ -16,7 +17,7 @@ export function tuningScreen(app: App, room: Room): Screen {
   const tuning = () => room.lobby.setup.tuning;
   const set = (changed: MatchTuning) => room.changeSetup({ tuning: changed });
   const close = () => app.screens.pop();
-  const games = [...new Set(builtBoards().map((board) => board.gameMode))];
+  const games: BoardGame[] = room.lobby.setup.matchType === "fusion" ? ["fusion"] : [...new Set(builtBoards().map((board) => board.gameMode))];
 
   const chosen = () => room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat).gameMode);
 

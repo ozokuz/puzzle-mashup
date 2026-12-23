@@ -1,6 +1,6 @@
 import type { BoardSetup } from "../board";
 import type { BoardView } from "../boardView";
-import type { GameMode } from "../gameModes";
+import type { BoardGame } from "../gameModes";
 import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
 import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
@@ -10,7 +10,7 @@ import { panelPlanner } from "./panelPlanner";
 import { tetraPlanner } from "./tetraPlanner";
 
 /** Add a game's planner here. */
-const PLANNERS: Partial<Record<GameMode, CpuPlanner<unknown>>> = {
+const PLANNERS: Partial<Record<BoardGame, CpuPlanner<unknown>>> = {
   tetra: tetraPlanner as CpuPlanner<unknown>,
   blob: blobPlanner as CpuPlanner<unknown>,
   capsule: capsulePlanner as CpuPlanner<unknown>,
@@ -103,7 +103,7 @@ export class CpuPlayer {
   }
 }
 
-export function hasCpu(gameMode: GameMode): boolean {
+export function hasCpu(gameMode: BoardGame): boolean {
   return PLANNERS[gameMode] !== undefined;
 }
 
