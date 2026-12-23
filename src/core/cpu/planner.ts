@@ -42,6 +42,11 @@ export interface RatedPlan<Plan> {
    * when every placement without the swap loses.
    */
   placementScores?: { withoutSwap: number; afterSwap: number };
+  /**
+   * Only for Tetra's first option, when it is taken for a perfect clear or a combo over all the visible pieces and
+   * not for its scores. Another option may then have a better one. `units` is the attack it expects.
+   */
+  sequence?: { kind: "perfectClear" | "combo"; pieces: number; units: number };
 }
 
 /**
@@ -70,9 +75,10 @@ export interface CpuPlanner<Plan> {
    * Finds plans, best first. One step of the generator is one simulation frame of work, so yield after
    * a fixed amount of it. It must not depend on time or on unseeded randomness.
    *
-   * Only while a tool watches is there a `report`. The search calls it once, before it ends.
+   * Only while a tool watches is there a `report`. The search calls it once, before it ends. `before` is the last
+   * frame's view, for what a person remembers of it.
    */
-  search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>): Generator<void, Plan[]>;
+  search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>, before?: BoardView | null): Generator<void, Plan[]>;
   /**
    * The next input towards the plan, asked again after every input. `presses` counts the plan's inputs so
    * far, to notice being stuck. Null means the plan is done, and the CPU looks for another at once.

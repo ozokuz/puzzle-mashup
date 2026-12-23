@@ -7,35 +7,17 @@ import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type Tetr
 import { Tile } from "../tiles";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
-import { hold, newPieceInPlay, tap, type CpuPlanner } from "./planner";
+import { hold, newPieceInPlay, tap, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
 import {
-  heights, LOST, measureHeights, place, raise, rate, rateForQuads, rateForSpins, SAFE_HEIGHT, scratch, TACTICS, WEIGHTS,
+  heights, LOST, measureHeights, place, raise, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, scratch,
+  TACTICS, WEIGHTS,
 } from "./tetraRating";
-import { nextPress, restsBelow, SHAPES, shapeText, T_PIECE, type Rest, type Route } from "./tetraReach";
-
-interface Placement extends Rest {
-  hold: boolean;
-  /** Whether a straight drop leads there. Otherwise the piece has to slide or turn on its way down. */
-  straight: boolean;
-  /** The way to a place that isn't straight, once the CPU is on it. */
-  route: Route | null;
-}
-
-/** A way to place a piece, and which pieces are left then. */
-interface Option {
-  plan: Placement;
-  after: Pick<Node, "queue" | "held">;
-}
+import { everyPlacement, straightDrops, type Hand, type Placement, type Stack } from "./tetraPlacements";
+import { nextPress, SHAPES, shapeText, T_PIECE } from "./tetraReach";
+import { findSequences, type Sequence, type Sequences } from "./tetraSequences";
 
 /** A board while planning. */
-interface Node {
-  /** One bit mask per row, bottom row first. */
-  rows: Uint16Array;
-  heights: Uint8Array;
-  /** The falling piece and those after it, as piece numbers. */
-  queue: readonly number[];
-  held: number | null;
-  mayHold: boolean;
+interface Node extends Hand, Stack {
   combo: number;
   backToBack: number;
   /** Garbage rows that haven't landed, as bit masks, soonest first. */
@@ -46,6 +28,8 @@ interface Node {
   cancelled: number;
   /** Earned by the clears so far. */
   gained: number;
+  /** Attack units of the clears so far, before cancelling. */
+  sent: number;
   /** Pieces placed so far. */
   placed: number;
   /** The pieces that show after those in the queue. */
@@ -63,48 +47,13 @@ const WIDER = 2;
 /** Rating a Tetra board is quick, so a frame has time for several. In Classic, one of them stands for all seven pieces. */
 const BOARDS_PER_FRAME: Record<RulePreset, number> = { classic: 3, modern: 4 };
 
+/** With this many rows ready, it is building a 4-wide. */
+const FOUR_WIDE_BEGUN = 4;
+
 const pieceOf = ([cell]: readonly PlacedTile[]) => TETRA_PIECES.findIndex(({ tile }) => tile === cell!.tile);
 
-/** The falling piece and the one that holding brings. */
-function choicesOf(node: Node): { piece: number; hold: boolean; after: Option["after"] }[] {
-  const [current, next] = node.queue;
-  if (current === undefined) return [];
-  const choices = [{ piece: current, hold: false, after: { queue: node.queue.slice(1), held: node.held } }];
-  const swapped = node.held ?? next;
-  if (node.mayHold && swapped !== undefined && swapped !== current) {
-    choices.push({ piece: swapped, hold: true, after: { queue: node.queue.slice(node.held === null ? 2 : 1), held: current } });
-  }
-  return choices;
-}
-
-/** Every straight drop of those pieces. */
-function* straightDrops(node: Node): Generator<Option> {
-  for (const { piece, hold: held, after } of choicesOf(node)) {
-    for (const shape of SHAPES[piece]!) {
-      for (let column = 0; column + shape.width <= TETRA_WIDTH; column++) {
-        let row = 0;
-        for (let x = 0; x < shape.width; x++) row = Math.max(row, node.heights[column + x]! - shape.bottoms[x]!);
-        if (row + shape.height > TETRA_HEIGHT) continue;
-        yield { plan: { hold: held, shape, column, row, spin: "none", straight: true, route: null }, after };
-      }
-    }
-  }
-}
-
-/** Every place that takes a slide or a turn on the way down. Only a T can use one on a board without overhangs. */
-function* slidesAndSpins(node: Node): Generator<Option> {
-  const highest = Math.max(...node.heights);
-  const hasOverhang = node.rows.some((row, y) => y > 0 && (row & ~node.rows[y - 1]!) !== 0);
-  for (const { piece, hold: held, after } of choicesOf(node)) {
-    if (!hasOverhang && piece !== T_PIECE) continue;
-    for (const rest of restsBelow(node.rows, highest, piece)) yield { plan: { ...rest, hold: held, straight: false, route: null }, after };
-  }
-}
-
-function* everyPlacement(node: Node): Generator<Option> {
-  yield* straightDrops(node);
-  yield* slidesAndSpins(node);
-}
+/** How high the stack is once the waiting garbage has landed. */
+const stackOf = ({ heights: columns, waiting }: Node) => Math.max(...columns) + waiting.length;
 
 /** For levels 1 to 3: keeps the board tidy. */
 function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
@@ -138,7 +87,7 @@ function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>
  * One candidate for a board after which no piece shows: how good it is on average, when every piece may come.
  * It keeps a CPU from relying on the piece it needs.
  */
-function expectAnyPiece(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
+function expectAnyPiece(node: Node, rules: TetraRules): TacticalCandidate[] {
   let total = 0;
   let plan: Placement | undefined;
   for (let piece = 0; piece < SHAPES.length; piece++) {
@@ -149,25 +98,34 @@ function expectAnyPiece(node: Node, rules: TetraRules): Candidate<Placement, Nod
     }
     total += best;
   }
-  return plan ? [{ plan, score: total / SHAPES.length, open: () => node }] : [];
+  return plan ? [{ plan, score: total / SHAPES.length, sent: node.sent, backToBack: node.backToBack, open: () => node }] : [];
+}
+
+interface TacticalCandidate extends Candidate<Placement, Node> {
+  /** Attack units of every clear on the way. */
+  sent: number;
+  backToBack: number;
 }
 
 /** For levels 4 and 5: plays for quads and, where they count, spins. It expects waiting garbage to land. */
-function expandWithTactics(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
-  const found: Candidate<Placement, Node>[] = [];
+function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
+  const found: TacticalCandidate[] = [];
   const situation = node.attacked ? "attacked" : "calm";
-  const safe = Math.max(...node.heights) + node.waiting.length <= TACTICS.safeHeight[situation];
+  const safe = stackOf(node) <= TACTICS.safeHeight[situation];
   const clears = TACTICS.clear[safe ? situation : "danger"];
   const spins = rules.bonuses !== null;
+  const buildsFourWide = spins && node.attacked && node.backToBack <= TACTICS.fourWideStreak && stackOf(node) <= TACTICS.fourWideHeight;
   const comesT = node.later.includes(T_PIECE);
   for (const { plan, after } of spins ? everyPlacement(node) : straightDrops(node)) {
     const { shape, column, row, spin, straight } = plan;
     const lines = place(node.rows, shape, column, row);
     const streaks = { combo: node.combo, backToBack: node.backToBack };
-    let { waiting, cancelled, gained } = node;
+    let { waiting, cancelled, gained, sent } = node;
     let survives = true;
     if (lines > 0) {
-      const { units } = scoreClear(rules, streaks, lines, spin, false);
+      const isEmpty = scratch[0] === 0;
+      const { units } = scoreClear(rules, streaks, lines, spin, isEmpty);
+      sent += units;
       gained += (spin === "tSpin" ? TACTICS.tSpin : clears)[lines]! + (TACTICS.attackUnit - TACTICS.laterUnit * node.placed) * units;
       cancelled += units;
       waiting = waiting.slice(Math.floor(cancelled / UNITS_PER_ROW));
@@ -180,15 +138,21 @@ function expandWithTactics(node: Node, rules: TetraRules): Candidate<Placement, 
     if (!straight) gained += TACTICS.slowRow * Math.max(0, TETRA_VISIBLE_HEIGHT - row);
     if (spins && shape.isT && (lines === 0 || spin !== "tSpin")) gained += TACTICS.wastedT;
     const readyForT = spins && (comesT || after.held === T_PIECE || after.queue.includes(T_PIECE));
-    const rating = !survives ? LOST : readyForT ? rateForSpins(waiting.length) : rateForQuads(waiting.length);
+    let rating = LOST;
+    if (survives) {
+      if (buildsFourWide) rating = rateForFourWide(waiting.length);
+      rating = Math.max(rating, readyForT ? rateForSpins(waiting.length) : rateForQuads(waiting.length));
+    }
     const score = gained + (streaks.backToBack > 0 ? TACTICS.streak : 0) + rating;
     found.push({
       plan,
       score,
+      sent,
+      backToBack: streaks.backToBack,
       open: () => {
         place(node.rows, shape, column, row);
         if (lines === 0) raise(node.waiting.slice(0, LANDING_ROWS));
-        return { ...node, ...streaks, ...after, ...copyOfScratch(), waiting, cancelled, gained, placed: node.placed + 1 };
+        return { ...node, ...streaks, ...after, ...copyOfScratch(), waiting, cancelled, gained, sent, placed: node.placed + 1 };
       },
     });
   }
@@ -231,24 +195,99 @@ function readBoard(view: BoardView, lookAhead: number): Node {
     attacked: view.waitingGarbage > 0 || view.cells.includes(Tile.TetraGarbage),
     cancelled: 0,
     gained: 0,
+    sent: 0,
     placed: 0,
     later: view.next.slice(lookAhead - 1).map(({ cells }) => pieceOf(cells)),
   };
 }
 
+/** Whether the last piece took blocks away. Otherwise there are four more, and garbage lands only then. */
+function hasJustCleared(before: BoardView, now: BoardView): boolean {
+  const blocks = ({ cells }: BoardView) => cells.reduce((count, tile) => count + (tile === 0 ? 0 : 1), 0);
+  return blocks(now) < blocks(before);
+}
+
+type Expand = (node: Node, depth: number) => TacticalCandidate[];
+
+/** What a plan sends beyond what its pieces would send otherwise, and beyond what a broken back-to-back would have added. */
+function worthOf(root: Node, { units, pieces, backToBack }: Pick<Sequence, "units" | "pieces" | "backToBack">): number {
+  const isBroken = backToBack < root.backToBack;
+  return units - TACTICS.usualUnits * pieces - (isBroken ? TACTICS.brokenStreak * (UNITS_PER_ROW + root.backToBack - 1) : 0);
+}
+
+/** Whether a 4-wide is there but can still grow. A longer combo is worth waiting for. */
+const isStillBuilding = (root: Node) =>
+  root.combo === 0 && root.waiting.length === 0 && stackOf(root) < TACTICS.fourWideStart && readyForCombo(root.rows) >= FOUR_WIDE_BEGUN;
+
+/** The perfect clear or combo to go for, if one sends more than `otherwise`, the worth of the best plan without them. */
+function betterSequence(root: Node, { perfectClear, combo }: Sequences, otherwise: number): Sequence | null {
+  const worth = (sequence: Sequence | null, atLeast: number) => (sequence ? worthOf(root, sequence) - atLeast : -Infinity);
+  const ofPerfectClear = worth(perfectClear, TACTICS.perfectClear);
+  const ofCombo = isStillBuilding(root) ? -Infinity : worth(combo, root.combo < TACTICS.goingCombo ? TACTICS.combo : 0);
+  if (Math.max(ofPerfectClear, ofCombo) < Math.max(0, otherwise)) return null;
+  return ofPerfectClear > ofCombo ? perfectClear : combo;
+}
+
+/**
+ * The beam search, unless a perfect clear or a combo with all the visible pieces sends more. Those are looked for
+ * while the beam search runs and only for as long, so they don't delay the first input.
+ */
+function* searchWithSequences(
+  root: Node, limits: { lookAhead: number; breadth: number }, expand: Expand, report?: ReportOptions<Placement>,
+): Generator<void, Placement[]> {
+  /** The end that the beam search likes best, and what it sends on the way there. */
+  let best = { score: -Infinity, worth: 0, depth: 0 };
+  const watchedExpand: Expand = (node, depth) => {
+    const candidates = expand(node, depth);
+    for (const { score, sent, backToBack } of candidates) {
+      if (depth === best.depth && score <= best.score) continue;
+      best = { score, worth: worthOf(root, { units: sent, pieces: depth + 1, backToBack }), depth };
+    }
+    return candidates;
+  };
+  let options: RatedPlan<Placement>[] = [];
+  const beam = beamSearch(root, limits, watchedExpand, report && ((all) => (options = all)), BOARDS_PER_FRAME.modern);
+  const found: Sequences = { perfectClear: null, combo: null };
+  const start = { ...root, queue: [...root.queue, ...root.later], waitingUnits: root.waiting.length * UNITS_PER_ROW };
+  const isInDanger = stackOf(root) > TACTICS.sequenceHeight;
+  const sequences = isInDanger ? null : findSequences(start, TETRA_RULES.modern, (sequence) => worthOf(root, sequence), found);
+  let step = beam.next();
+  while (!step.done) {
+    sequences?.next();
+    yield;
+    step = beam.next();
+  }
+  sequences?.next();
+  const plans = step.value;
+  const better = betterSequence(root, found, best.worth);
+  if (better) {
+    const at = plans.findIndex((plan) => isSamePlace(plan, better.first));
+    plans.unshift(...plans.splice(at, 1));
+    const kind = better === found.combo ? "combo" : "perfectClear";
+    options.unshift(...options.splice(at, 1).map((option) => ({ ...option, sequence: { kind, pieces: better.pieces, units: better.units } as const })));
+  }
+  report?.(options);
+  return plans;
+}
+
+const isSamePlace = (a: Placement, b: Placement) =>
+  a.hold === b.hold && a.shape === b.shape && a.column === b.column && a.row === b.row && a.spin === b.spin && a.straight === b.straight;
+
 /** Levels 1 to 3, and Classic, use straight drops only. Holding counts as looking ahead. */
 export const tetraPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
-  search(view, skill, report) {
+  search(view, skill, report, before) {
     const rules = TETRA_RULES[view.rulePreset!];
     // Beyond the pieces that show, it can only expect any piece, and only once.
     const lookAhead = skill.tactics ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
     const breadth = skill.tactics ? skill.breadth * WIDER : skill.breadth;
-    const expand = (node: Node) => {
-      if (!skill.tactics) return expandTidily(node, rules);
-      return node.queue.length > 0 ? expandWithTactics(node, rules) : expectAnyPiece(node, rules);
-    };
-    return beamSearch(readBoard(view, lookAhead), { lookAhead, breadth }, expand, report, BOARDS_PER_FRAME[view.rulePreset!]);
+    const expand: Expand = (node) => (node.queue.length > 0 ? expandWithTactics(node, rules) : expectAnyPiece(node, rules));
+    const root = readBoard(view, lookAhead);
+    // The board shows a combo only from its second clear on, but a person knows of the first.
+    if (skill.tactics && root.combo === 0 && before && hasJustCleared(before, view)) root.combo = 1;
+    if (skill.tactics && rules.bonuses) return searchWithSequences(root, { lookAhead, breadth }, expand, report);
+    const expandAny = skill.tactics ? expand : (node: Node) => expandTidily(node, rules);
+    return beamSearch<Placement, Node>(root, { lookAhead, breadth }, expandAny, report, BOARDS_PER_FRAME[view.rulePreset!]);
   },
   steer(view, plan, presses) {
     const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);

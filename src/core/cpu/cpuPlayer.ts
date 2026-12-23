@@ -78,7 +78,7 @@ export class CpuPlayer {
     const { before } = this;
     this.before = view;
     if (!view.alive) return 0;
-    if (this.planner.decides(before, view)) this.decide(view);
+    if (this.planner.decides(before, view)) this.decide(view, before);
     this.think();
     if (this.thinking > 0) {
       this.thinking--;
@@ -91,7 +91,7 @@ export class CpuPlayer {
     if (!this.plan) return 0;
     const input = this.planner.steer(view, this.plan.value, this.presses);
     if (!input) {
-      this.decide(view);
+      this.decide(view, before);
       return 0;
     }
     if (!input.held) {
@@ -102,8 +102,8 @@ export class CpuPlayer {
     return input.buttons;
   }
 
-  private decide(view: BoardView): void {
-    this.search = this.planner.search(view, this.skill, this.observer && this.watch(view, this.observer));
+  private decide(view: BoardView, before: BoardView | null): void {
+    this.search = this.planner.search(view, this.skill, this.observer && this.watch(view, this.observer), before);
     this.plan = null;
     this.between = 0;
     this.thinking = this.unevenly(this.skill.thinkFrames);

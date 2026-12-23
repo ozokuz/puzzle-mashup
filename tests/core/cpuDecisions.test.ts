@@ -36,7 +36,8 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
     if (board.gameMode === "panel") return;
     const placements = decisions.filter(({ decision }) => decision.chosen === 0 && decision.options[0]!.plan.kind === "place");
     expect(placements.length).toBeGreaterThan(10);
-    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead));
+    // Tetra also takes perfect clears and combos, for what they send and not for these scores. It says so.
+    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead) && !decision.options[0]!.sequence);
     expect(followed.length).toBeGreaterThan(10);
     for (const { decision: { options } } of followed) {
       const best = options[0]!;
@@ -55,6 +56,14 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
     for (const { chosen } of mistakes) expect(chosen).toBeGreaterThan(0);
     for (const { chosen } of all.filter(({ mistake }) => !mistake)) expect(chosen ?? 0).toBe(0);
   });
+});
+
+test("Tetra tells when it follows a perfect clear, and what that sends", () => {
+  const rows = ["JJJJJJ....", "JJJJJJ...."];
+  const [{ decision }] = watch({ gameMode: "tetra", rulePreset: "modern", start: { rows, pieces: "OOTSZLJ" } }, 5, 30).decisions as [Started];
+  // Two O pieces: nothing for the first, then 1 row for two lines and 6 for the perfect clear, of 6 units each.
+  expect(decision.options[0]!.sequence).toEqual({ kind: "perfectClear", pieces: 2, units: 42 });
+  expect(decision.options.slice(1).every(({ sequence }) => sequence === undefined)).toBe(true);
 });
 
 test("Panel's raise and waiting have no score", () => {

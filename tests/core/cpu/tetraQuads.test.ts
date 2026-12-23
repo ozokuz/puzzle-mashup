@@ -65,8 +65,8 @@ describe.each(strong)("a level $level Tetra CPU on $preset", ({ preset, level })
   });
 
   test("clears at once with much garbage waiting, which it wouldn't otherwise", () => {
-    // The O fits the gap, but clearing two lines wastes them for a quad.
-    const rows = times(2, "JJJJJJJJ..");
+    // The O fits the gap, but clearing two lines wastes them for a quad. The block on top keeps it from being a perfect clear.
+    const rows = ["J.........", ...times(2, "JJJJJJJJ..")];
     const prepared = { preset, level, rows, pieces: "OTSZL" };
     const { placement, lines } = firstClear(play({ ...prepared, garbage: 60 }, 3));
     expect(lines).toBe(2);

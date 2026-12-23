@@ -67,6 +67,26 @@ export const TACTICS = {
   laterUnit: 2,
   /** For a back-to-back streak that is still going. */
   streak: 18,
+  /** What each piece is worth to other plans, in attack units. A perfect clear or a combo has to send more. */
+  usualUnits: 4,
+  /** How many attack units either has to send beyond that, for the tidy stack it uses up. */
+  perfectClear: 20,
+  combo: 35,
+  /** From this length on, a combo goes on for anything. */
+  goingCombo: 4,
+  /** For each row that only lacks its four blocks in a 4-wide well. */
+  fourWideRow: 150,
+  /** For the 3 blocks in it that keep a combo going, and against any other number but none. */
+  fourWideSeed: 100,
+  /** It builds one only while garbage shows and the back-to-back streak is no longer than this. */
+  fourWideStreak: 3,
+  /** It builds one only up to the first height, waiting rows included, and starts the combo from the second. */
+  fourWideHeight: 15,
+  fourWideStart: 12,
+  /** How many more clears a back-to-back streak would have counted for. */
+  brokenStreak: 5,
+  /** With the stack and the waiting rows above this height, it gives up on both. */
+  sequenceHeight: 20,
   height: -24,
   /** For each row above half of the board, and again above three quarters. */
   highRow: -38,
@@ -259,4 +279,65 @@ export function rateForSpins(waitingRows: number): number {
     while (to < TETRA_HEIGHT) scratch[to++] = 0;
   }
   return bonus + rateForQuads(waitingRows);
+}
+
+const FOUR_WIDE = 4;
+/** A combo goes on best with three blocks in the well. */
+const SEED = 3;
+const FOUR_WIDE_MASK = (1 << FOUR_WIDE) - 1;
+
+/** How many rows only lack their four blocks at one of the walls. */
+export function readyForCombo(rows: Uint16Array): number {
+  let left = 0;
+  let right = 0;
+  for (const row of rows) {
+    if (row === (FULL_ROW & ~FOUR_WIDE_MASK)) left++;
+    if (row === FULL_ROW >> FOUR_WIDE) right++;
+  }
+  return Math.max(left, right);
+}
+
+/** Rates `scratch` by how long a combo it can take in a well of four columns at a wall. */
+export function rateForFourWide(waitingRows: number): number {
+  if ((scratch[SPAWN_ROW]! | scratch[SPAWN_ROW + 1]!) & SPAWN_MASK) return LOST;
+  measureHeights(scratch);
+  return Math.max(rateWellAt(0, waitingRows), rateWellAt(TETRA_WIDTH - FOUR_WIDE, waitingRows));
+}
+
+/** With the four columns from `from` on as the well. */
+function rateWellAt(from: number, waitingRows: number): number {
+  const wellMask = FOUR_WIDE_MASK << from;
+  let seed = 0;
+  for (let x = from; x < from + FOUR_WIDE; x++) seed += heights[x]!;
+  if (seed > 2 * SEED) return LOST;
+  const first = from === 0 ? FOUR_WIDE : 0;
+  const last = first + TETRA_WIDTH - FOUR_WIDE - 1;
+  let highest = 0;
+  let bumps = 0;
+  let bumpsSquared = 0;
+  for (let x = first; x <= last; x++) {
+    highest = Math.max(highest, heights[x]!);
+    if (x === first) continue;
+    const step = Math.abs(heights[x]! - heights[x - 1]!);
+    bumps += step;
+    bumpsSquared += step * step;
+  }
+  let covered = 0;
+  let holes = 0;
+  let ready = 0;
+  let cover = 0;
+  for (let y = highest - 1; y >= 0; y--) {
+    const row = scratch[y]!;
+    covered |= row;
+    const open = covered & ~row;
+    holes += BIT_COUNT[open]!;
+    if (open !== 0) cover++;
+    if ((row | wellMask) === FULL_ROW) ready++;
+  }
+  const height = highest + waitingRows;
+  return (
+    TACTICS.fourWideRow * ready + (seed === 0 ? 0 : seed === SEED ? TACTICS.fourWideSeed : -TACTICS.fourWideSeed) +
+    TACTICS.hole * holes + TACTICS.cover * cover + TACTICS.bump * bumps + TACTICS.bumpSquared * bumpsSquared +
+    TACTICS.topRow * Math.max(0, height - TACTICS.fourWideHeight)
+  );
 }
