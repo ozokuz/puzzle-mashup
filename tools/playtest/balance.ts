@@ -7,7 +7,7 @@ import { percentile, winRate, type WinRate } from "./stats";
 
 /**
  * The balance targets of #25, over these CPU levels together. Shares are in percent and lengths in minutes.
- * With fewer rounds than `rounds`, a matchup isn't judged.
+ * With fewer rounds than `rounds`, or only one seat order at a level, a matchup isn't judged.
  */
 const TARGETS = { levels: [3, 4, 5], share: [35, 65], levelShare: [20, 80], minutes: [1, 5], rounds: 200 } as const;
 
@@ -28,6 +28,8 @@ export interface MatchupResult {
 
 interface Played {
   level: CpuLevel;
+  /** The game in the first seat. */
+  first: string;
   seconds: number;
   winner: string | null;
 }
@@ -44,7 +46,7 @@ function balanceCase({ match, players, link }: PlaytestCase): { level: CpuLevel;
   return { level: a.level, rulePreset: first.rulePreset };
 }
 
-/** Judges every matchup that has enough rounds at every level of the targets. `cases` and `results` go together. */
+/** Judges every matchup that has enough rounds, with both seat orders at every level of the targets. `cases` and `results` go together. */
 export function compareMatchups(cases: readonly PlaytestCase[], results: readonly (readonly ReportedRound[])[]): MatchupResult[] {
   const matchups = new Map<string, { games: string[]; rulePreset: string; rounds: Played[] }>();
   cases.forEach((test, i) => {
@@ -56,13 +58,14 @@ export function compareMatchups(cases: readonly PlaytestCase[], results: readonl
     const matchup = matchups.get(key) ?? { games, rulePreset, rounds: [] };
     for (const { outcome, frames, winners } of results[i]!) {
       if (outcome !== "finished" && outcome !== "overLimit") continue;
-      matchup.rounds.push({ level, seconds: frames / FRAMES_PER_SECOND, winner: winners.length === 1 ? games[winners[0]!]! : null });
+      matchup.rounds.push({ level, first: games[0]!, seconds: frames / FRAMES_PER_SECOND, winner: winners.length === 1 ? games[winners[0]!]! : null });
     }
     matchups.set(key, matchup);
   });
   return [...matchups.values()]
-    .filter(({ rounds }) =>
-      rounds.filter(({ level }) => isJudged(level)).length >= TARGETS.rounds && TARGETS.levels.every((own) => rounds.some(({ level }) => level === own)))
+    .filter(({ games, rounds }) =>
+      rounds.filter(({ level }) => isJudged(level)).length >= TARGETS.rounds
+        && TARGETS.levels.every((own) => games.every((game) => rounds.some(({ level, first }) => level === own && first === game))))
     .map(({ games, rulePreset, rounds }) => judge(games, rulePreset, rounds));
 }
 

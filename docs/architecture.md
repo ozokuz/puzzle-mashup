@@ -160,7 +160,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | --- | --- |
 | `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed and optional garbage from nobody |
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
-| `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5, which only the `balance` plan has |
+| `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |

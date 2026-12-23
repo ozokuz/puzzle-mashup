@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { describeBoard } from "../../src/core/board";
 import { compareMatchups } from "../../tools/playtest/balance";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
-import { PLANS } from "../../tools/playtest/plans";
+import { chooseCases, PLANS } from "../../tools/playtest/plans";
 import { buildReport, summarize, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
 
 const GAMES = ["tetra", "blob", "capsule", "panel"];
@@ -76,6 +76,23 @@ test("only the balance plan is judged by the targets: other plans have too few r
   const mixed = many(PLANS["step-5"]!().filter(({ name }) => name.startsWith("tetra classic vs tetra modern, CPU")));
   expect(mixed).toHaveLength(5);
   expect(compareMatchups(mixed, played(mixed))).toEqual([]);
+});
+
+test("different games are judged only if both seat orders were played at every level of the targets", () => {
+  // What `pnpm playtest balance --case "tetra modern vs blob modern"` leaves: enough rounds, but Tetra always first.
+  const oneOrder = chooseCases(PLANS.balance!(), { case: "tetra modern vs blob modern" });
+  expect(oneOrder.map(({ rounds }) => rounds)).toEqual([100, 100, 100, 100, 100]);
+  expect(compareMatchups(oneOrder, played(oneOrder))).toEqual([]);
+
+  const otherOrder = chooseCases(PLANS.balance!(), { case: "blob modern vs tetra modern" });
+  const both = [...oneOrder, ...otherOrder];
+  expect(compareMatchups(both, played(both))).toHaveLength(1);
+  const level4Once = both.filter((c) => c !== otherOrder[3]);
+  expect(compareMatchups(level4Once, played(level4Once))).toEqual([]);
+
+  // A game against itself has only one order.
+  const mirror = chooseCases(PLANS.balance!(), { case: "tetra modern vs tetra modern" });
+  expect(compareMatchups(mirror, played(mirror))).toHaveLength(1);
 });
 
 test("missed balance targets are shown, but only broken rounds fail the playtest", () => {
