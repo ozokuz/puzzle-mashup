@@ -2,7 +2,7 @@ import { boardModule, type BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import type { BoardEvent, SeatEvent } from "./events";
 import {
-  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, piecesWaiting, sumOf, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
+  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, piecesWaiting, sumOf, takeExactly, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
 } from "./garbage";
 import { speedAt } from "./longRounds";
 import type { MatchSetup } from "./match";
@@ -98,7 +98,10 @@ export function stepSeat(
       }
       if (event.type === "attack") report.attacks.push(...defend(seat, rules, event, emit));
     },
-    takeGarbage: () => takeGarbage(seat.waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame),
+    takeGarbage(exactly) {
+      const shape = GARBAGE_SHAPES[board.gameMode];
+      return exactly === undefined ? takeGarbage(seat.waiting, shape, landingLimit, frame) : takeExactly(seat.waiting, shape, exactly, frame);
+    },
     garbageWaiting: () => seat.waiting.length > 0,
   });
   return report;

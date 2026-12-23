@@ -80,6 +80,12 @@ export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limi
   return landing;
 }
 
+/** Takes exactly this many units, however much may land at once, or nothing if fewer are ready. */
+export function takeExactly(waiting: WaitingGarbage[], shape: GarbageShape, units: number, frame: number): WaitingGarbage[] {
+  const ready = totalUnits(waiting.filter((w) => w.readyFrame <= frame));
+  return ready >= units ? takeGarbage(waiting, shape, units, frame) : [];
+}
+
 /** Removes up to this many units, oldest attack first, whether on the way or about to land. */
 export function cancelGarbage(waiting: WaitingGarbage[], units: number): void {
   for (const attack of waiting) {

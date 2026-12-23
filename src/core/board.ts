@@ -41,8 +41,11 @@ export interface BoardContext {
   /** Falling and rising speed in tenths of normal: 10 is normal, 40 is the cap (GDD 3.4). */
   speed: number;
   emit(event: BoardEvent): void;
-  /** Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES. */
-  takeGarbage(): WaitingGarbage[];
+  /**
+   * Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES.
+   * With `exactly`, that is this many units regardless of the landing limit, or nothing if fewer are ready.
+   */
+  takeGarbage(exactly?: number): WaitingGarbage[];
   /** Whether any garbage waits, on the way or about to land. */
   garbageWaiting(): boolean;
 }
