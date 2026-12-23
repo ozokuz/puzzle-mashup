@@ -58,12 +58,14 @@ function dropSpent(waiting: WaitingGarbage[]): void {
 
 /**
  * Takes what may land on this frame, oldest first, in the receiver's shapes. An attack's rest joins
- * the next attack, or waits for one.
+ * the next attack, or waits for one. With `exactly`, it takes that many units regardless of the limit, or
+ * nothing if fewer are ready.
  */
-export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limit: number, frame: number): WaitingGarbage[] {
+export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limit: number, frame: number, exactly?: number): WaitingGarbage[] {
   const landing: WaitingGarbage[] = [];
   const ready = waiting.filter((w) => w.readyFrame <= frame);
-  let room = limit;
+  if (exactly !== undefined && totalUnits(ready) < exactly) return landing;
+  let room = exactly ?? limit;
   for (const [i, attack] of ready.entries()) {
     const units = landable(Math.min(attack.units, room), shape);
     if (units > 0) {
@@ -78,12 +80,6 @@ export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limi
   }
   dropSpent(waiting);
   return landing;
-}
-
-/** Takes exactly this many units, however much may land at once, or nothing if fewer are ready. */
-export function takeExactly(waiting: WaitingGarbage[], shape: GarbageShape, units: number, frame: number): WaitingGarbage[] {
-  const ready = totalUnits(waiting.filter((w) => w.readyFrame <= frame));
-  return ready >= units ? takeGarbage(waiting, shape, units, frame) : [];
 }
 
 /** Removes up to this many units, oldest attack first, whether on the way or about to land. */

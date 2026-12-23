@@ -468,10 +468,11 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 | **Lines made by garbage that lands after a clear** | A move of their own with its own attack. The capsule's attack has to go first, because it cancels garbage before any lands. | `capsuleBoard.ts`, `settleStep` |
 | Does garbage land again after such lines? | No, once per capsule | `Settling.garbageLanded` |
 | "Starts over when nothing is waiting" | However the last of it went, landed or cancelled. Garbage that is still on the way counts as waiting. | `capsuleBoard.step` |
-| Garbage on the way when a row is due | It doesn't pay for the row, because it can't land yet | `core/garbage.ts`, `takeExactly` |
-| Halves above the gaps of such a row | As with the player's own raise, they stay up until the next capsule locks | `landRow` |
+| Garbage on the way when a row is due | It doesn't pay for the row, because it can't land yet | `core/garbage.ts`, `takeGarbage` |
+| Halves above the gaps of such a row | As with a raise, they stay up until the next capsule locks | `landRow` |
 | Time a row takes | 18 frames before the next capsule, as when pieces land | `landGarbage` |
 | A raise that the player asked for meanwhile | Still happens when the next capsule appears | `raiseAsked` |
+| **Can a garbage row change later raises?** | Only the colors of their viruses. Rows have their own random stream, so the number of viruses in a raise and their columns stay the same. But a raise never makes a ready-made match, so its colors depend on what lies above, and a garbage row changes that. This can't be avoided. | `capsule/viruses.ts`, `placeRaisedViruses` |
 | What the display assumes | The next landing takes what is ready now. By the ones after it, everything on the way has arrived. A row with any garbage still on the way in it is shown as on the way. | `incoming` |
 | Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
 | A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
@@ -489,7 +490,7 @@ The numbers before and after are in the [report](reports/spec-58/issue-60.md).
 | **What counts as a press during a clear or chain** | Pressing the button anew. One still held from the row that caused the clear doesn't, or a long press would bring a second row. A button held until the clear is over raises then, as before. | `rise` |
 | Several presses during one clear | One row | `rise` |
 | **A raise under way when a clear starts** | It goes on after the clear. Before, it was dropped. Otherwise a press just before a clear would be lost and one just after its start wouldn't. | `rise` |
-| A remembered raise and the pause of a combo or chain | The raise ends the pause, like any raise | `rise` |
+| **A raise after a clear, and the pause of a combo or chain** | The raise ends the pause, like any raise, even if the clear has just earned it. That holds for a raise pressed during the clear and for one that was already under way when it started. So a player who raises just before a combo gets no pause from it. | `rise` |
 | Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
 | The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 10 | `net/protocol.ts` |

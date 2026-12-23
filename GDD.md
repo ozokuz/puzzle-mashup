@@ -188,7 +188,7 @@ Garbage is measured in **units**. 6 units equal one Tetra row.
 | --- | --- |
 | Tetra | Rows with a hole, 6 units each |
 | Blob | Loose garbage, 1 unit each |
-| Capsule | Loose colored halves, 1 unit each, taking turns with raised rows of viruses, 8 units each **[Start]** (3.3) |
+| Capsule | Loose colored halves, 1 unit each, taking turns with garbage rows of viruses, 8 units each **[Start]** (3.3) |
 | Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
 
 There are two exceptions to the originals in same-game matches: Capsule vs Capsule has raising and virus attacks, and three games run at another strength than 100% (3.2): Blob vs Blob at 10%, Capsule vs Capsule at 275% and Panel vs Panel at 50%. Scaling can change which pieces arrive: at 50%, a small Panel combo waits for the next attack.
@@ -231,17 +231,17 @@ The values come from rounds between equal CPUs ([balance report](docs/reports/ve
 | --- | --- | --- |
 | Tetra | After a placement that clears nothing | 8 rows |
 | Blob | After a placement that pops nothing | 24 **[Tested]** |
-| Capsule | After every placement, once everything has settled | 4 halves, or one raised row |
+| Capsule | After every placement, once everything has settled | 4 halves, or one garbage row |
 | Panel | When nothing is clearing | 4 full rows; no limit in Panel vs Panel |
 | Fusion | After a placement that clears nothing, when no chain is active | 16 |
 
 Anything over the limit keeps waiting.
 
 - **Opener protection:** during a player's first 14 placements (Panel counts swaps instead; its number will be tuned in playtests), defense cancels twice as much when the scaled attack is smaller than the waiting garbage.
-- **Capsule's garbage alternates**, also in Capsule vs Capsule: up to 4 halves, then one raised row, then halves again. It starts with halves, and starts over when nothing is waiting.
-  - A row uses up 8 waiting garbage **[Start]** and brings 3–4 viruses, like the player's own raise. It never comes with a ready-made match. Pushing anything past the top loses.
+- **Capsule's garbage alternates**, also in Capsule vs Capsule: up to 4 halves, then one garbage row, then halves again. It starts with halves, and starts over when nothing is waiting.
+  - A garbage row moves the stack up like a raise. It uses up 8 waiting garbage **[Start]** and brings 3–4 viruses. It never comes with a ready-made match. Pushing anything past the top loses.
   - With fewer than 8 ready to land when a row is due, halves land instead and the row stays due.
-  - Rows have nothing to do with the player's own raises: they share no wait, and don't change which viruses those bring.
+  - Garbage rows share no wait with raises, and have their own random viruses. They don't change how many viruses later raises bring or in which columns, but they can change their colors: a raise never makes a ready-made match, so its colors depend on what lies above.
 - **Tetra holes:** each attack gets a new hole position, and its rows line up.
 - Pieces, garbage positions and other random choices use separate random streams, so garbage never changes a player's upcoming pieces.
 

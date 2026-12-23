@@ -133,8 +133,8 @@ function checkCapsuleFrame(before: BoardView, after: BoardView, events: readonly
   checkCapsule(after, events.some((event) => event.type === "pieceLocked" || event.type === "capsulesCleared"));
   if (!after.alive) return; // garbage above the hidden rows is gone
   let expected = filled(before);
-  // Garbage lands as pieces, or as a raised row that uses up more than it brings.
-  const isRow = events.some((event) => event.type === "virusesRaised");
+  // Garbage lands as pieces, or as a garbage row that uses up more than it brings.
+  const isRow = events.some((event) => event.type === "virusesRaised" && event.garbage);
   for (const event of events) {
     if (event.type === "pieceLocked") expected += 2;
     if (event.type === "virusesRaised") {

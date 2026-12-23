@@ -2,7 +2,7 @@ import { boardModule, type BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import type { BoardEvent, SeatEvent } from "./events";
 import {
-  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, inLandingOrder, piecesWaiting, sumOf, takeExactly, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
+  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, inLandingOrder, piecesWaiting, sumOf, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
 } from "./garbage";
 import { speedAt, strengthAt } from "./longRounds";
 import type { MatchSetup } from "./match";
@@ -108,10 +108,7 @@ export function stepSeat(
       }
       if (event.type === "attack") report.attacks.push(...resolveAttack(seat, rules, frame, event, emit));
     },
-    takeGarbage(exactly) {
-      const shape = GARBAGE_SHAPES[board.gameMode];
-      return exactly === undefined ? takeGarbage(seat.waiting, shape, landingLimit, frame) : takeExactly(seat.waiting, shape, exactly, frame);
-    },
+    takeGarbage: (exactly) => takeGarbage(seat.waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame, exactly),
     garbageWaiting: () => seat.waiting.length > 0,
   });
   return report;
@@ -148,13 +145,13 @@ function resolveAttack(
 export function viewSeat(seat: SeatState, { board: setup, landingLimit }: SeatRules, frame: number): BoardView {
   const module = boardModule(setup);
   const incoming = module.incoming?.(seat.board, inLandingOrder(seat.waiting, frame), landingLimit, frame)
-    ?? piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((garbage) => ({ garbage, shape: module.garbageShape(garbage) }));
+    ?? piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((piece) => ({ ...piece, shape: module.garbageShape(piece) }));
   return {
     gameMode: setup.gameMode,
     rulePreset: setup.gameMode === "fusion" ? null : setup.rulePreset,
     ...module.view(seat.board, setup),
     waitingGarbage: totalUnits(seat.waiting),
-    incoming: incoming.map(({ garbage, shape }) => ({ units: garbage.units, onTheWay: garbage.readyFrame > frame, shape })),
+    incoming: incoming.map(({ units, readyFrame, shape }) => ({ units, onTheWay: readyFrame > frame, shape })),
     alive: seat.toppedOutFrame < 0,
   };
 }
