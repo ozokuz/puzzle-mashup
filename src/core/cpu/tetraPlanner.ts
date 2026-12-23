@@ -215,15 +215,19 @@ function worthOf(root: Node, { units, pieces, backToBack }: Pick<Sequence, "unit
   return units - TACTICS.usualUnits * pieces - (isBroken ? TACTICS.brokenStreak * (UNITS_PER_ROW + root.backToBack - 1) : 0);
 }
 
-/** Whether a 4-wide is there but can still grow. A longer combo is worth waiting for. */
-const isStillBuilding = (root: Node) =>
-  root.combo === 0 && root.waiting.length === 0 && stackOf(root) < TACTICS.fourWideStart && readyForCombo(root.rows) >= FOUR_WIDE_BEGUN;
+/** What a combo has to be worth. A 4-wide is there to be used up, but while it can still grow, a longer combo is worth waiting for. */
+function leastForCombo(root: Node): number {
+  if (root.combo >= TACTICS.goingCombo) return 0;
+  if (readyForCombo(root.rows) < FOUR_WIDE_BEGUN) return TACTICS.combo;
+  const canGrow = root.combo === 0 && root.waiting.length === 0 && stackOf(root) < TACTICS.fourWideStart;
+  return canGrow ? Infinity : 0;
+}
 
 /** The perfect clear or combo to go for, if one sends more than `otherwise`, the worth of the best plan without them. */
 function betterSequence(root: Node, { perfectClear, combo }: Sequences, otherwise: number): Sequence | null {
   const worth = (sequence: Sequence | null, atLeast: number) => (sequence ? worthOf(root, sequence) - atLeast : -Infinity);
   const ofPerfectClear = worth(perfectClear, TACTICS.perfectClear);
-  const ofCombo = isStillBuilding(root) ? -Infinity : worth(combo, root.combo < TACTICS.goingCombo ? TACTICS.combo : 0);
+  const ofCombo = worth(combo, leastForCombo(root));
   if (Math.max(ofPerfectClear, ofCombo) < Math.max(0, otherwise)) return null;
   return ofPerfectClear > ofCombo ? perfectClear : combo;
 }

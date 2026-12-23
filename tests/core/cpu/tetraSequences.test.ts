@@ -57,6 +57,12 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     expect(clears.map((clear) => clear?.combo)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
 
+  test("starts the combo of a finished 4-wide even when the pieces that show don't allow a long one", () => {
+    // Straight drops alone allow 6 clears in a row, from the first piece on.
+    const clears = play(level, [...times(11, "JJJJJJ...."), "JJJJJJJJ.J"], "LTZJOSIOJSLZIT", 6);
+    expect(clears.map((clear) => clear?.combo)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   // The CPU before #65 never got past 4 here.
   test("builds a 4-wide itself in some rounds", () => {
     const longest = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => longestCombo(play(level, [], "", 120, { seed, garbageEvery: 600 })));

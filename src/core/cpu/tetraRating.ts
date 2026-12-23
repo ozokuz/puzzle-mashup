@@ -69,7 +69,7 @@ export const TACTICS = {
   streak: 18,
   /** What each piece is worth to other plans, in attack units. A perfect clear or a combo has to send more. */
   usualUnits: 4,
-  /** How many attack units either has to send beyond that, for the tidy stack it uses up. */
+  /** How many attack units either has to send beyond that, for the tidy stack it uses up. A combo in a 4-wide needs none. */
   perfectClear: 20,
   combo: 35,
   /** From this length on, a combo goes on for anything. */

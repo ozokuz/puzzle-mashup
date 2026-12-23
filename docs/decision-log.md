@@ -592,10 +592,10 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | --- | --- | --- |
 | Which CPUs do this? | Levels 4 and 5 on Modern. Classic and levels 1 to 3 play exactly as before. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
 | How does it find them? | A second search follows all the visible pieces, but only placements that clear a line or can still empty the board. It runs beside the usual search and stops with it, so the first input doesn't come later. | `cpu/tetraSequences.ts` |
-| How does it choose between them and quads or T-spins? | By attack units: what the plan sends, less 4 for every piece it takes and less the bonus of a back-to-back that it breaks. A perfect clear has to win by 20 and the start of a combo by 35, for the stack they use up. | `worthOf`, `TACTICS` |
+| How does it choose between them and quads or T-spins? | By attack units: what the plan sends, less 4 for every piece it takes and less the bonus of a back-to-back that it breaks. A perfect clear has to win by 20 and the start of a combo by 35, for the stack they use up. A combo in a 4-wide needs no such lead. | `worthOf`, `leastForCombo` |
 | When does it build a 4-wide? | Only while garbage shows, and with a back-to-back of at most 3. Without these limits it won more often, but built almost nothing else, and #63 and #64 ask for quads and T-spins. | `TACTICS.fourWideStreak` |
 | Where is the 4-wide? | At either wall | `rateForFourWide` |
-| When does its combo start? | At 12 rows, or as soon as garbage waits. Until then it builds on, up to 15 rows. | `isStillBuilding` |
+| When does its combo start? | At 12 rows, or as soon as garbage waits. Until then it builds on, up to 15 rows. | `leastForCombo` |
 | What is danger? | For building: more than 15 rows, waiting ones included. For following a combo or perfect clear: more than 20. The usual search then decides alone. It may still clear line by line when that is the best defense. | `TACTICS.fourWideHeight`, `sequenceHeight` |
 | Perfect clears with garbage waiting | Only if every piece on the way clears a line, because garbage lands after any other | `SequenceSearch.empty` |
 | How high can a perfect clear be? | 4 rows. More take more pieces than show. | `HIGHEST_PERFECT_CLEAR` |
