@@ -62,13 +62,16 @@ function canReach(heights: readonly number[], x: number): boolean {
 function place(cells: Uint8Array, [pivot, satellite]: Pair, { x, rotation }: Placement): { after: Uint8Array; links: number; points: number } | null {
   const other = rotation === 1 ? x + 1 : rotation === 3 ? x - 1 : x;
   const after = cells.slice();
+  let pops = false;
   const drops = rotation === 2 ? [[other, satellite], [x, pivot]] : [[x, pivot], [other, satellite]];
   for (const [column, tile] of drops) {
     const y = columnHeight(after, column!);
     if (y >= BLOB_HEIGHT) return null;
     after[y * BLOB_WIDTH + column!] = tile!;
+    pops ||= popsAt(after, y * BLOB_WIDTH + column!);
   }
-  return { after, ...runChain(after) };
+  // The board was at rest before, so only these two can set anything off.
+  return { after, ...(pops ? runChain(after) : { links: 0, points: 0 }) };
 }
 
 function runChain(cells: Uint8Array): { links: number; points: number } {

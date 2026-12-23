@@ -181,3 +181,20 @@ These replace ticket 8's temporary input choices.
 | Whether Blob's short rounds are a bug | No. Cancelling, scaling, carry-over and landing matched a separate model of GDD 3.3 in about 1,000 rounds, so no number was changed. See the [step 2 report](reports/step-2/README.md). | `core/referee.ts`, `core/seat.ts` |
 | Whether to make the scripted Blob player more cautious | No. It survives steady garbage longer but attacks less, and most Modern Blob rounds still end within a minute. | `tools/playtest/scriptedBlob.ts` |
 | Garbage that lands while the attacker's chain is still going | Allowed, because GDD 3.3 lets it land 20 frames after each clear. The original game holds it until the chain ends. | `core/referee.ts` |
+
+## Ticket 12: CPU players
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What each level does | Thinks for 48, 34, 24, 15 or 8 frames, presses every 12, 9, 6, 4 or 2 frames, looks at 1, 1, 2, 2 or 3 pieces, and makes mistakes in 30, 16, 8, 3 or 0% of decisions. These are starting values, tested only against each other. | `core/cpu/levels.ts` |
+| Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown | `core/cpu/beamSearch.ts` |
+| What a mistake is | One of the next five options after the best, never a random placement | `core/cpu/cpuPlayer.ts` |
+| Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
+| Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |
+| Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
+| Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose | `tetraPlanner.ts` |
+| Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
+| "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
+| Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
+| Names | "CPU 2 (level 3)", numbered by seat | `lobby.ts` |
+| What "clearly stronger" means in the playtest | The 95% interval of the higher level's win rate lies above 50%. Draws are left out. | `tools/playtest/report.ts` |

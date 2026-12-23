@@ -12,6 +12,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `pnpm test:app` | Builds and drives the real app. Needs a display. Screenshots go to `test-results/screenshots/` |
 | `pnpm playtest step-1` | Plays a step's automated playtest on worker threads. Without a name it lists plans and options |
 | `pnpm benchmark` | Builds, then measures 99 boards against GDD 9.3. Run nothing else meanwhile |
+| `pnpm cpu-cost` | Measures how long 99 CPU players think per frame. Run nothing else meanwhile |
 | `pnpm build` | Bundles into `dist/` with esbuild. Downloads the Electron binary the first time |
 
 ## Parts
@@ -36,6 +37,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
 | `room/series.ts` | `MatchSeries`: the rounds, round wins and winners of one match. `currentRound` gives the next seed, `recordRound` adds a result |
+| `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
 | `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
@@ -54,6 +56,22 @@ Rules to keep:
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
+## CPU players
+
+`createCpu(board, level, roundSeed, seat)` gives a `CpuPlayer`. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
+
+| File in `src/core/cpu/` | Holds |
+| --- | --- |
+| `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth and mistake chance, the same for every game |
+| `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
+| `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first) and `steer` (the next input towards a plan) |
+| `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
+| `tetraPlanner.ts`, `blobPlanner.ts` | How each game rates its boards |
+
+- **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
+- **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
+- **To add a game,** write a planner and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/core/cpu.test.ts` and its name to the `step-3` plan.
+
 ## App
 
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
@@ -67,7 +85,8 @@ Rules to keep:
 - **Profiles:** `shared/profiles.ts` holds `Profile` and the functions that change one. A profile stores only rebound actions, so `bindingsOf(profile, set)` follows the defaults for the rest, and a new game needs nothing there. A binding set is a game mode or `fusion`; the screens list every set that has defaults. `shared/localPlayers.ts` says which device and profile each local player uses. Change them through `app.saveProfiles`, `updateProfile` and `setLocalPlayer`.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
 - **Rooms:** `room/localRoom.ts` holds the `Lobby`, saves its setup, and takes players from the lobby through rounds to results. The lobby and results screens only draw the room and call it.
-- **Rounds:** `playScreen` plays any `RoundPlan`: setup, seed, controls per seat, who may pause, captions, and what happens after. Playing alone is in `soloResultsScreen.ts`.
+- **CPU seats:** `LobbySetup.cpus` holds a level or null per seat, set with `setCpu`. They are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
+- **Rounds:** `playScreen` plays any `RoundPlan`: setup, seed, CPU levels and controls per seat, who may pause, captions, and what happens after. Playing alone is in `soloResultsScreen.ts`.
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
@@ -82,6 +101,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | --- | --- |
 | `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed and optional garbage from nobody |
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
+| `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |

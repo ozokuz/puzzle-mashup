@@ -73,8 +73,17 @@ export class CpuPlayer {
   private decide(view: BoardView): void {
     this.search = this.planner.search(view, this.skill);
     this.plan = null;
-    this.thinking = this.skill.thinkFrames;
+    this.thinking = this.unevenly(this.skill.thinkFrames);
     this.presses = 0;
+  }
+
+  /**
+   * Up to a quarter less or more, as with people. Two CPUs of the same game are dealt the same pieces, so
+   * without this the best ones would play alike to the frame and cancel each other's attacks forever.
+   */
+  private unevenly(frames: number): number {
+    const quarter = Math.floor(frames / 4);
+    return frames - quarter + nextInt(this.random, 2 * quarter + 1);
   }
 
   /** One frame's share of the search. */

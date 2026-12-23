@@ -106,6 +106,14 @@ describe.each(builtBoards())("a CPU at $gameMode $rulePreset", (board) => {
     expect(same, "the hidden difference never came into view").toBeLessThan(3000);
   });
 
+  // Both are dealt the same pieces. Playing alike to the frame, they would cancel every attack forever.
+  test("two CPUs of the highest level don't mirror each other", () => {
+    const cpus = [0, 1].map((seat) => createCpu(board, 5, 1, seat));
+    const masks: string[] = ["", ""];
+    playOn(createMatch(versus(board, board), 1), cpus, 600, (_, buttons) => buttons.forEach((mask, i) => (masks[i] += `${mask} `)));
+    expect(masks[0]).not.toBe(masks[1]);
+  });
+
   test("the highest level beats the lowest", () => {
     const winners = [1, 2, 3, 4, 5].map((seed) => playRound(duel(board, cpu(1), cpu(5)), seed).winners[0]);
     expect(winners.filter((seat) => seat === 1).length).toBeGreaterThanOrEqual(4);

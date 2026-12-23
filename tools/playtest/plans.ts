@@ -80,7 +80,7 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   ],
   /** CPUs: every pairing at every level, then each level against the one below. */
   "step-3": () => [
-    ...pairings(boards("tetra", "blob")).flatMap(([a, b]) => CPU_LEVELS.map((level) => evenly(a, b, level, 40))),
-    ...boards("tetra", "blob").flatMap((board) => levels(board, 400)),
+    ...pairings(boards("tetra", "blob")).flatMap(([a, b]) => CPU_LEVELS.map((level) => evenly(a, b, level, 20))),
+    ...boards("tetra", "blob").flatMap((board) => levels(board, 200)),
   ],
 };

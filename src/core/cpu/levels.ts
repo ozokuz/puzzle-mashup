@@ -8,7 +8,7 @@ export const DEFAULT_CPU_LEVEL: CpuLevel = 3;
  * makes mistakes. Nothing here touches rules or garbage. Times are simulation frames, never real time.
  */
 export interface CpuSkill {
-  /** From seeing a new piece to the first input. A search that needs longer delays the input. */
+  /** From seeing a new piece to the first input, on average. A search that needs longer delays the input. */
   thinkFrames: number;
   /** From one press to the next. At least 2, because a button must be let go in between. */
   inputFrames: number;
