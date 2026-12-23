@@ -266,7 +266,7 @@ These replace ticket 8's temporary input choices.
 | Stall protection's "one row at a time" | One row brings viruses, so the 10 seconds start over once those are gone | `capsuleBoard.ts`, `hasStalled` |
 | Columns of landing halves | As in the original: 4 or 3 are two columns apart, 2 are four apart. A single one lands anywhere. | `capsuleBoard.ts`, `garbageColumns` |
 | Colors of garbage | Random, also from another Capsule player. The original sends the colors of the cleared lines. | `capsuleBoard.ts`, `garbageColor` |
-| Lines made by landing garbage | They clear and attack like any others | `capsuleBoard.ts`, `settleStep` |
+| Lines made by landing garbage | They clear and attack like any others. Since #59 they count as a move of their own, see below. | `capsuleBoard.ts`, `settleStep` |
 | When a CPU raises | With few viruses, a low stack and no waiting garbage. Fewer than 2, 4 or 3 viruses for levels that look at 1, 2 or 3 capsules. | `core/cpu/capsulePlanner.ts` |
 
 ## Ticket 16: Panel
@@ -458,3 +458,22 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 | Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` is 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
 | Panel's opener protection | Not measured again, because the default placements didn't change | `PANEL_OPENER_SWAPS` |
 | Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
+
+## Issue 59: Capsule's garbage alternates
+
+The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after are in the [report](reports/spec-58/issue-59.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Lines made by garbage that lands after a clear** | A move of their own with its own attack. The capsule's attack has to go first, because it cancels garbage before any lands. | `capsuleBoard.ts`, `settleStep` |
+| Does garbage land again after such lines? | No, once per capsule | `Settling.garbageLanded` |
+| "Starts over when nothing is waiting" | However the last of it went, landed or cancelled. Garbage that is still on the way counts as waiting. | `capsuleBoard.step` |
+| Garbage on the way when a row is due | It doesn't pay for the row, because it can't land yet | `core/garbage.ts`, `takeExactly` |
+| Halves above the gaps of such a row | As with the player's own raise, they stay up until the next capsule locks | `landRow` |
+| Time a row takes | 18 frames before the next capsule, as when pieces land | `landGarbage` |
+| A raise that the player asked for meanwhile | Still happens when the next capsule appears | `raiseAsked` |
+| What the display assumes | The next landing takes what is ready now. By the ones after it, everything on the way has arrived. A row with any garbage still on the way in it is shown as on the way. | `incoming` |
+| Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
+| A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
+| CPUs | Unchanged here. They learn to expect rows in #58's second part. | `capsulePlanner.ts` |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 9 | `net/protocol.ts` |
