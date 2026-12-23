@@ -291,7 +291,7 @@ The timings come from an open-source clone of the original that was tuned agains
 | Colors of panels made from garbage | Random, never three alike side by side, from a stream of their own | `turnRow` |
 | How garbage comes in | As one tower: per attack a full-width block, and the rest on top of it at a random place | `bringInGarbage` |
 | **When the next garbage may land** | 60 frames after the last has landed. Panel has no placements to wait for, and without a gap the limit of 4 rows would mean nothing. | `panelRules.ts`, `GARBAGE_GAP_FRAMES` |
-| While the stack touches the top | No garbage comes in | `bringInGarbage` |
+| While the stack touches the top | Garbage still comes in, on top of everything there, because GDD 3.3 only makes it wait for clears | `bringInGarbage` |
 | First panels and rising rows | Random, without a ready-made match. The row coming in shows only as far as it has risen. | `dealRow` |
 
 ### Opener protection

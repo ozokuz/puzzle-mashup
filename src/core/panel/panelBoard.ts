@@ -445,8 +445,10 @@ function bringInGarbage(state: PanelState, context: BoardContext): void {
     state.garbageGap--;
     return;
   }
-  if (isClearing(state) || reachesTop(state)) return;
-  let y = PANEL_HEIGHT - 1;
+  if (isClearing(state)) return;
+  // A stack that is too high already gets it on top.
+  const hiddenRowTaken = state.tiles.slice(cellAt(0, PANEL_HEIGHT - 1)).some((tile) => tile !== Tile.Empty);
+  let y = Math.max(PANEL_HEIGHT - (hiddenRowTaken ? 0 : 1), ...state.blocks.map((block) => block.y + block.height));
   for (const garbage of context.takeGarbage()) {
     for (const part of blocksOf(garbage)) {
       const block = { ...part, y, turning: 0, entering: true };

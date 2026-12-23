@@ -328,6 +328,16 @@ describe("garbage between Panel and other games (GDD 3)", () => {
     expect(d.of("garbageLanded", 0)).toHaveLength(1);
   });
 
+  test("a stack that touches the top holds nothing back, and garbage lands on top of all of it", () => {
+    const atTop = new VersusDriver(panelSetup(["GBYRGB", ...HIGH]), EMPTY_TETRA).give(0, 6).frames(10);
+    expect(atTop.of("garbageLanded", 0)).toMatchObject([{ units: 6 }]);
+    expect(printPanels(atTop.view(0)).slice(0, 2)).toEqual(["######", "GBYRGB"]);
+
+    const inHiddenRow = new VersusDriver(panelSetup(["RGBYRG", "GBYRGB", ...HIGH]), EMPTY_TETRA).give(0, 36).frames(80);
+    expect(inHiddenRow.of("garbageLanded", 0).map((e) => e.units)).toEqual([24, 12]);
+    expect(printPanels(inHiddenRow.view(0))[0]).toBe("RGBYRG");
+  });
+
   test("another Panel player gets the combo's own blocks, others its units at their percentage", () => {
     const own = new VersusDriver(EIGHT, EMPTY_PANEL).frames(60);
     expect(own.of("garbageLanded", 1).map((e) => e.units)).toEqual([3, 4]);
