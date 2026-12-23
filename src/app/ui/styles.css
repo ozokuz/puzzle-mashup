@@ -222,3 +222,24 @@ body:has(.captions) canvas {
   background: var(--focus);
   border-color: var(--focus);
 }
+
+/* A short window: the title and every item still have to fit. */
+@media (max-height: 850px) {
+  .title {
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .title h1 {
+    font-size: 9vh;
+  }
+
+  .title .menu {
+    gap: 0.4rem;
+  }
+
+  .title .menu-item {
+    padding: 0.3rem 1.2rem;
+    font-size: 1.2rem;
+  }
+}
