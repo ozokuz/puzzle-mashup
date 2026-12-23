@@ -98,7 +98,7 @@ dt {
   flex-direction: column;
   gap: 0.6rem;
   width: 20rem;
-  padding: 0;
+  padding: 0.25rem 0;
   list-style: none;
 }
 
