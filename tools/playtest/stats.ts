@@ -40,6 +40,10 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
       add(counters, `links: ${event.chain}`);
       return raise(counters, "longest chain", event.chain);
     case "attack":
+      return add(counters, "attack", event.units);
+    case "garbageCancelled":
+      return add(counters, "garbage cancelled", event.units);
+    case "garbageSent":
       return add(counters, "garbage sent", event.units);
     case "garbageLanded":
       return add(counters, "garbage landed", event.units);

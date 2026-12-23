@@ -10,6 +10,8 @@ function checkBoard(view: BoardView): void {
   if (!Number.isSafeInteger(view.waitingGarbage) || view.waitingGarbage < 0) {
     throw new Error(`Waiting garbage is ${view.waitingGarbage}`);
   }
+  const shown = view.incoming.reduce((sum, garbage) => sum + garbage.units, 0);
+  if (shown > view.waitingGarbage) throw new Error(`${shown} garbage is shown, but ${view.waitingGarbage} waits`);
   if (!view.alive) return;
   for (const { x, y } of view.falling) {
     if (x < 0 || x >= view.width || y < 0 || y >= view.height) throw new Error(`Falling cell outside at ${x},${y}`);
@@ -47,6 +49,8 @@ function filled({ cells }: BoardView): number {
 function checkTetraFrame(before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
   checkTetra(after);
   if (!after.alive) return; // tiles pushed past the top are gone
+  const landed = events.reduce((sum, event) => sum + (event.type === "garbageLanded" ? event.units : 0), 0);
+  if (landed > 48) throw new Error(`${landed} garbage landed at once`);
   let expected = filled(before);
   for (const event of events) {
     if (event.type === "pieceLocked") expected += 4;

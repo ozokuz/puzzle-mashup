@@ -21,6 +21,20 @@ function alone(board: BoardSetup, style: string, player: PlayerSpec, rounds: num
   };
 }
 
+/** Two of the same kind of player against each other. */
+function against(a: BoardSetup, b: BoardSetup, style: string, player: PlayerSpec, rounds: number): PlaytestCase {
+  return {
+    name: `${a.gameMode} ${a.rulePreset} vs ${b.gameMode} ${b.rulePreset}, ${style}`,
+    match: { matchType: "versus", seats: [{ board: a }, { board: b }] },
+    players: [player, player],
+    rounds,
+    firstSeed: 1,
+  };
+}
+
+/** Every pairing of these boards once, a board against itself included. */
+const pairings = (all: BoardSetup[]) => all.flatMap((a, i) => all.slice(i).map((b) => [a, b] as const));
+
 /** One plan per build step, by name. A plan is only data: setups, who plays them, and seeds. */
 export const PLANS: Record<string, () => PlaytestCase[]> = {
   "step-1": () =>
@@ -30,12 +44,18 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       alone(board, "sloppy script", sloppy, 200),
       alone(board, "careful script under garbage", careful, 200, pressure),
     ]),
-  /** Blob alone. The matchups join it when garbage goes between players. */
-  "step-2": () =>
-    boards("blob").flatMap((board) => [
+  /** Blob alone, then every pairing of Tetra and Blob with garbage between the players. */
+  "step-2": () => [
+    ...boards("blob").flatMap((board) => [
       alone(board, "random buttons", { kind: "random" }, 300),
       alone(board, "random buttons under garbage", { kind: "random" }, 300, pressure),
       alone(board, "sloppy script", sloppy, 40),
       alone(board, "careful script under garbage", careful, 100, pressure),
     ]),
+    ...pairings(boards("tetra", "blob")).flatMap(([a, b]) => [
+      against(a, b, "random buttons", { kind: "random" }, 100),
+      against(a, b, "sloppy scripts", sloppy, 40),
+      against(a, b, "careful scripts", careful, 40),
+    ]),
+  ],
 };

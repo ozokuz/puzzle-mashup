@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 import { builtBoards, type BoardSetup } from "../../../src/core/board";
 import { createMatch } from "../../../src/core/match";
+import { DEFAULT_TUNING, setLandingLimit, setMatchup } from "../../../src/core/tuning";
 import {
   boardOf, canStart, changeSetup, chooseBoard, createLobby, matchSetupOf, mayPause, readLobbySetup, setReady,
   type Lobby,
@@ -49,7 +50,7 @@ test("a change that changes nothing keeps everyone ready", () => {
 test("per-player selection gives each seat its own game and preset", () => {
   let lobby = changeSetup(createLobby(), { selection: "perPlayer" });
   lobby = chooseBoard(chooseBoard(lobby, HOST, CLASSIC), GUEST, MODERN);
-  expect(matchSetupOf(lobby)).toEqual({ matchType: "versus", seats: [{ board: CLASSIC }, { board: MODERN }] });
+  expect(matchSetupOf(lobby)).toEqual({ matchType: "versus", seats: [{ board: CLASSIC }, { board: MODERN }], tuning: DEFAULT_TUNING });
 });
 
 test("shared selection gives everyone the host's choice", () => {
@@ -77,6 +78,27 @@ test("any player can pause unless the host keeps pausing to themselves", () => {
   expect([mayPause(open, HOST), mayPause(open, GUEST)]).toEqual([true, true]);
   const restricted = changeSetup(open, { hostOnlyPause: true });
   expect([mayPause(restricted, HOST), mayPause(restricted, GUEST)]).toEqual([true, false]);
+});
+
+test("the host can change all five garbage settings, which reach the match and clear the guest's readiness", () => {
+  const settings = [
+    { ...DEFAULT_TUNING, multiplierPercent: 150 },
+    setMatchup(DEFAULT_TUNING, "tetra", "blob", 80),
+    setLandingLimit(DEFAULT_TUNING, "blob", 30),
+    { ...DEFAULT_TUNING, travelFrames: 60 },
+    { ...DEFAULT_TUNING, openerPlacements: 0 },
+  ];
+  for (const tuning of settings) {
+    const lobby = changeSetup(readied(), { tuning });
+    expect(readiness(lobby)).toEqual([true, false]);
+    expect(matchSetupOf(lobby).tuning).toEqual(tuning);
+    expect(readLobbySetup(JSON.parse(JSON.stringify(lobby.setup))).tuning).toEqual(tuning);
+  }
+});
+
+test("garbage settings a host couldn't have picked fall back to their defaults", () => {
+  const raw = { multiplierPercent: -5, matchups: { tetra: { blob: 1e9 } }, landingLimits: { tetra: 1.5 }, travelFrames: "x", openerPlacements: null };
+  expect(readLobbySetup({ tuning: raw }).tuning).toEqual(DEFAULT_TUNING);
 });
 
 test("the match setup survives being saved, and nobody is ready afterwards", () => {

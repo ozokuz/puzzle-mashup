@@ -31,8 +31,19 @@ export type BoardEvent =
   | { type: "pieceLocked" }
   | ({ type: "linesCleared" } & ClearDetails)
   | ({ type: "blobsPopped" } & PopDetails)
-  | { type: "attack"; units: number }
+  /**
+   * `sameGame` is what an opponent playing the same game gets instead, where that differs. Its parts
+   * arrive as separate pieces of garbage.
+   */
+  | { type: "attack"; units: number; sameGame?: number[] }
   | { type: "garbageLanded"; units: number }
   | { type: "toppedOut" };
 
-export type MatchEvent = (BoardEvent & { seat: number }) | { type: "roundOver"; winners: number[] };
+/** What happens to one player, the garbage around their board included. */
+export type SeatEvent = BoardEvent | { type: "garbageCancelled"; units: number };
+
+export type MatchEvent =
+  | (SeatEvent & { seat: number })
+  /** Garbage set off for another seat, scaled and after same-frame cancelling. */
+  | { type: "garbageSent"; seat: number; to: number; units: number }
+  | { type: "roundOver"; winners: number[] };

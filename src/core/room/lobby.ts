@@ -2,6 +2,7 @@ import { builtBoards, type BoardSetup } from "../board";
 import type { GameMode, RulePreset } from "../gameModes";
 import type { MatchSetup } from "../match";
 import { checksumPlain } from "../plainData";
+import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
 import { DEFAULT_SCORING, type Scoring } from "./series";
 
 /** Build steps 1 to 6 have two seats. */
@@ -25,6 +26,7 @@ export interface LobbySetup {
   boards: BoardChoice[];
   scoring: Scoring;
   hostOnlyPause: boolean;
+  tuning: MatchTuning;
 }
 
 export interface LobbySeat {
@@ -45,6 +47,7 @@ export const DEFAULT_LOBBY_SETUP: LobbySetup = {
   boards: Array.from({ length: SEATS }, () => ({ gameMode: "tetra", rulePreset: "modern" })),
   scoring: DEFAULT_SCORING,
   hostOnlyPause: false,
+  tuning: DEFAULT_TUNING,
 };
 
 export function createLobby(setup: LobbySetup = DEFAULT_LOBBY_SETUP): Lobby {
@@ -82,12 +85,13 @@ export function mayPause({ setup }: Lobby, seat: number): boolean {
 }
 
 export function matchSetupOf(lobby: Lobby): MatchSetup {
-  return { matchType: lobby.setup.matchType, seats: lobby.seats.map((_, i) => ({ board: { ...boardOf(lobby, i) } })) };
+  const { matchType, tuning } = lobby.setup;
+  return { matchType, seats: lobby.seats.map((_, i) => ({ board: { ...boardOf(lobby, i) } })), tuning };
 }
 
 /** Reads a saved setup from untrusted JSON. Anything missing, wrong or no longer playable falls back to its default. */
 export function readLobbySetup(raw: unknown): LobbySetup {
-  const { selection, boards, scoring, hostOnlyPause } = fields(raw);
+  const { selection, boards, scoring, hostOnlyPause, tuning } = fields(raw);
   const { wins } = fields(scoring);
   const winsFit = Number.isInteger(wins) && Number(wins) >= 1 && Number(wins) <= MAX_WINS;
   return {
@@ -96,6 +100,7 @@ export function readLobbySetup(raw: unknown): LobbySetup {
     boards: DEFAULT_LOBBY_SETUP.boards.map((fallback, i) => readBoard(Array.isArray(boards) ? boards[i] : null) ?? fallback),
     scoring: winsFit ? { mode: "firstTo", wins: Number(wins) } : DEFAULT_LOBBY_SETUP.scoring,
     hostOnlyPause: typeof hostOnlyPause === "boolean" ? hostOnlyPause : DEFAULT_LOBBY_SETUP.hostOnlyPause,
+    tuning: readTuning(tuning),
   };
 }
 

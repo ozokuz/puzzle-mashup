@@ -18,6 +18,14 @@ export interface Streak {
   length: number;
 }
 
+/** Waiting garbage as it will arrive. */
+export interface IncomingGarbage {
+  units: number;
+  /** Otherwise it lands at the next chance. */
+  onTheWay: boolean;
+  shape: PiecePreview;
+}
+
 /**
  * Everything a person can see of one board, in the same form for every game. The renderer and CPUs
  * read this and nothing else, so nothing hidden (random state, unseen pieces) may be added here.
@@ -43,5 +51,7 @@ export interface BoardView {
   streaks: Streak[];
   /** Units accepted but not landed. */
   waitingGarbage: number;
+  /** The same garbage in the shapes it will land in, soonest first. Too little for any shape is left out. */
+  incoming: IncomingGarbage[];
   alive: boolean;
 }

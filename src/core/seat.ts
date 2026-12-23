@@ -1,23 +1,60 @@
 import { boardModule, type BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
-import type { BoardEvent } from "./events";
-import { acceptGarbage, LANDING_LIMIT, takeGarbage, type WaitingGarbage } from "./garbage";
+import type { BoardEvent, SeatEvent } from "./events";
+import {
+  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, piecesWaiting, sumOf, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
+} from "./garbage";
+import { speedAt } from "./longRounds";
+import type { MatchSetup } from "./match";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
-
-const NORMAL_SPEED = 10;
+import { DEFAULT_TUNING } from "./tuning";
 
 /**
- * One player's board plus the garbage meant for it. A seat is a pure function of its setup, seeds,
+ * One player's board plus the garbage meant for it. A seat is a pure function of its rules, seeds,
  * own buttons and stamped garbage, so another computer can reproduce it from those alone.
  */
 export interface SeatState {
   board: unknown;
   /** Delivered, but stamped for a frame that hasn't come yet. */
-  scheduled: { units: number; frame: number }[];
+  scheduled: { units: number; frame: number; readyFrame: number }[];
   waiting: WaitingGarbage[];
   garbageStream: RandomStream;
+  /** Pieces locked so far, for opener protection. */
+  placements: number;
   /** Round frame of the top-out, or -1. */
   toppedOutFrame: number;
+}
+
+/** What a seat needs to know about the match. Fixed for a round. */
+export interface SeatRules {
+  board: BoardSetup;
+  /** The opponent plays the same game mode, so that game's own garbage goes both ways. */
+  sameGame: boolean;
+  /** The most units that land at once. */
+  landingLimit: number;
+  openerPlacements: number;
+}
+
+/** What a seat did on one frame that concerns others. */
+export interface SeatReport {
+  /** What is left of its attacks after cancelling, before scaling. */
+  attacks: number[];
+  toppedOut: boolean;
+}
+
+/** Who a seat's attacks go to. Choosing among several opponents is targeting, which comes with build step 7. */
+export function opponentOf(setup: MatchSetup, seat: number): number | null {
+  return setup.seats.length === 2 ? 1 - seat : null;
+}
+
+export function seatRules(setup: MatchSetup, seat: number): SeatRules {
+  const { landingLimits, openerPlacements } = setup.tuning ?? DEFAULT_TUNING;
+  const { board } = setup.seats[seat]!;
+  const opponent = opponentOf(setup, seat);
+  const sameGame = opponent !== null && setup.seats[opponent]!.board.gameMode === board.gameMode;
+  // GDD 3.3: no limit in Panel vs Panel.
+  const landingLimit = sameGame && board.gameMode === "panel" ? Infinity : landingLimits[board.gameMode];
+  return { board, sameGame, landingLimit, openerPlacements };
 }
 
 export function createSeat(setup: BoardSetup, seeds: BoardSeeds): SeatState {
@@ -26,6 +63,7 @@ export function createSeat(setup: BoardSetup, seeds: BoardSeeds): SeatState {
     scheduled: [],
     waiting: [],
     garbageStream: createStream(seeds.garbage),
+    placements: 0,
     toppedOutFrame: -1,
   };
 }
@@ -33,32 +71,67 @@ export function createSeat(setup: BoardSetup, seeds: BoardSeeds): SeatState {
 /** Plays round frame `frame`. A topped-out seat stays as it was. */
 export function stepSeat(
   seat: SeatState,
-  setup: BoardSetup,
+  rules: SeatRules,
   frame: number,
   buttons: number,
-  emit: (event: BoardEvent) => void,
-): void {
-  if (seat.toppedOutFrame >= 0) return;
+  emit: (event: SeatEvent) => void,
+): SeatReport {
+  const report: SeatReport = { attacks: [], toppedOut: false };
+  if (seat.toppedOutFrame >= 0) return report;
   if (seat.scheduled.length > 0) {
-    for (const due of seat.scheduled) if (due.frame === frame) acceptGarbage(seat.waiting, due.units, seat.garbageStream);
+    for (const due of seat.scheduled) {
+      if (due.frame === frame) acceptGarbage(seat.waiting, due.units, due.readyFrame, seat.garbageStream);
+    }
     seat.scheduled = seat.scheduled.filter((later) => later.frame > frame);
   }
-  boardModule(setup).step(seat.board, buttons, {
-    speed: NORMAL_SPEED,
+  const { board, landingLimit } = rules;
+  boardModule(board).step(seat.board, buttons, {
+    speed: speedAt(frame),
     emit(event) {
-      if (event.type === "toppedOut") seat.toppedOutFrame = frame;
       emit(event);
+      if (event.type === "pieceLocked") seat.placements++;
+      if (event.type === "toppedOut") {
+        seat.toppedOutFrame = frame;
+        report.toppedOut = true;
+      }
+      if (event.type === "attack") report.attacks.push(...defend(seat, rules, event, emit));
     },
-    takeGarbage: (pieceUnits) => takeGarbage(seat.waiting, pieceUnits, LANDING_LIMIT[setup.gameMode]!),
+    takeGarbage: () => takeGarbage(seat.waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame),
   });
+  return report;
 }
 
-export function viewSeat(seat: SeatState, setup: BoardSetup): BoardView {
+/** An attack cancels its sender's own waiting garbage first, at full strength. Returns what is left to send. */
+function defend(
+  seat: SeatState,
+  { sameGame, openerPlacements }: SeatRules,
+  attack: Extract<BoardEvent, { type: "attack" }>,
+  emit: (event: SeatEvent) => void,
+): number[] {
+  const parts = (sameGame && attack.sameGame) || [attack.units];
+  const strength = sumOf(parts);
+  const waiting = totalUnits(seat.waiting);
+  if (waiting === 0) return parts;
+  const isProtected = seat.placements <= openerPlacements && openerPlacements > 0 && strength < waiting;
+  const cancelled = Math.min(waiting, isProtected ? strength * 2 : strength);
+  cancelGarbage(seat.waiting, cancelled);
+  emit({ type: "garbageCancelled", units: cancelled });
+  return takeFrom(parts, cancelled).filter((units) => units > 0);
+}
+
+/** `frame` is the next one to be played. */
+export function viewSeat(seat: SeatState, setup: BoardSetup, frame: number): BoardView {
+  const module = boardModule(setup);
   return {
     gameMode: setup.gameMode,
     rulePreset: setup.rulePreset,
-    ...boardModule(setup).view(seat.board, setup),
-    waitingGarbage: seat.waiting.reduce((sum, w) => sum + w.units, 0),
+    ...module.view(seat.board, setup),
+    waitingGarbage: totalUnits(seat.waiting),
+    incoming: piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((garbage) => ({
+      units: garbage.units,
+      onTheWay: garbage.readyFrame > frame,
+      shape: module.garbageShape(garbage),
+    })),
     alive: seat.toppedOutFrame < 0,
   };
 }

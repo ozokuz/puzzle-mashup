@@ -1,4 +1,4 @@
-import type { BoardView } from "./boardView";
+import type { BoardView, PiecePreview } from "./boardView";
 import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
@@ -26,8 +26,8 @@ export interface BoardContext {
   /** Falling and rising speed in tenths of normal: 10 is normal, 40 is the cap (GDD 3.4). */
   speed: number;
   emit(event: BoardEvent): void;
-  /** Called when this game's rules allow garbage to land. Returns what lands, in whole pieces of `pieceUnits`. */
-  takeGarbage(pieceUnits: number): WaitingGarbage[];
+  /** Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES. */
+  takeGarbage(): WaitingGarbage[];
 }
 
 /**
@@ -39,7 +39,9 @@ export interface BoardModule<State = unknown> {
   create(setup: BoardSetup, seeds: BoardSeeds): State;
   /** One frame. `buttons` are held buttons. Emits toppedOut when the player loses. */
   step(state: State, buttons: number, context: BoardContext): void;
-  view(state: State, setup: BoardSetup): Omit<BoardView, "gameMode" | "rulePreset" | "waitingGarbage" | "alive">;
+  view(state: State, setup: BoardSetup): Omit<BoardView, "gameMode" | "rulePreset" | "waitingGarbage" | "incoming" | "alive">;
+  /** How a piece of garbage looks while it waits. */
+  garbageShape(garbage: WaitingGarbage): PiecePreview;
 }
 
 const BOARDS: Partial<Record<GameMode, BoardModule>> = {

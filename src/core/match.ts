@@ -5,7 +5,9 @@ import type { MatchEvent } from "./events";
 import type { GarbageDelivery } from "./garbage";
 import { checksumPlain, clonePlain } from "./plainData";
 import { seedsForSeat } from "./random";
-import { createSeat, stepSeat, viewSeat, type SeatState } from "./seat";
+import { createReferee, judgeFrame, type RefereeState } from "./referee";
+import { createSeat, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
+import type { MatchTuning } from "./tuning";
 
 export const FRAMES_PER_SECOND = 60;
 
@@ -17,6 +19,8 @@ export interface SeatSetup {
 export interface MatchSetup {
   matchType: "versus";
   seats: SeatSetup[];
+  /** The host's garbage settings. Left out, they are the defaults. */
+  tuning?: MatchTuning;
 }
 
 export type MatchPhase = "playing" | "finished";
@@ -24,7 +28,7 @@ export type MatchPhase = "playing" | "finished";
 /** Plain integer data: safe to clone, send as JSON and checksum. */
 export interface MatchState {
   phase: MatchPhase;
-  round: { index: number; frame: number; seats: SeatState[] };
+  round: { index: number; frame: number; seats: SeatState[]; referee: RefereeState };
   winners: number[];
 }
 
@@ -39,17 +43,22 @@ export interface SavedMatch {
  * Today a match is one round.
  */
 export class Match {
+  private readonly rules: SeatRules[];
+
   private constructor(
     readonly setup: MatchSetup,
     readonly seed: number,
     private state: MatchState,
-  ) {}
+  ) {
+    this.rules = setup.seats.map((_, seat) => seatRules(setup, seat));
+  }
 
   static create(setup: MatchSetup, seed: number): Match {
     if (setup.seats.length < 1) throw new Error("A match needs at least one seat");
     const ownSetup = clonePlain(setup);
     const seats = ownSetup.seats.map((seat, i) => createSeat(seat.board, seedsForSeat(seed, 0, i)));
-    return new Match(ownSetup, seed >>> 0, { phase: "playing", round: { index: 0, frame: 0, seats }, winners: [] });
+    const referee = createReferee(ownSetup);
+    return new Match(ownSetup, seed >>> 0, { phase: "playing", round: { index: 0, frame: 0, seats, referee }, winners: [] });
   }
 
   static restore(saved: SavedMatch): Match {
@@ -71,42 +80,41 @@ export class Match {
   }
 
   /**
-   * Plays one frame. `buttons` holds one mask per seat. `garbage` may be stamped for this frame or a
-   * later one, never for a frame already played.
+   * Plays one frame. `buttons` holds one mask per seat. `garbage` from outside the
+   * match may be stamped for this frame or a later one, never for a frame already played.
    */
   step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = []): MatchEvent[] {
     if (this.state.phase !== "playing") return [];
     const { round } = this.state;
     const events: MatchEvent[] = [];
 
-    for (const { seat, units, frame } of garbage) {
-      const target = round.seats[seat];
-      if (!target) throw new Error(`No seat ${seat}`);
-      if (frame < round.frame) throw new Error(`Garbage for frame ${frame} came after frame ${round.frame - 1} was played`);
-      if (!Number.isSafeInteger(units) || units <= 0) throw new Error(`Bad garbage amount: ${units}`);
-      target.scheduled.push({ units, frame });
-    }
-
-    const aliveBefore = round.seats.flatMap((seat, i) => (seat.toppedOutFrame < 0 ? [i] : []));
-    round.seats.forEach((seat, i) =>
-      stepSeat(seat, this.setup.seats[i]!.board, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, (event) =>
-        events.push({ ...event, seat: i }),
-      ),
+    this.accept(garbage);
+    const reports = round.seats.map((seat, i) =>
+      stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, (event) => events.push({ ...event, seat: i })),
     );
+    const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports);
     round.frame++;
-
-    // The last player standing wins. Alone, play goes on until the top-out. Falling together is a shared win.
-    const alive = aliveBefore.filter((i) => round.seats[i]!.toppedOutFrame < 0);
-    if (alive.length === 0 || (alive.length === 1 && round.seats.length > 1)) {
-      this.state.winners = round.seats.length === 1 ? [] : alive.length === 1 ? alive : aliveBefore;
+    this.accept(deliveries);
+    for (const attack of sent) events.push({ type: "garbageSent", ...attack });
+    if (winners) {
+      this.state.winners = winners;
       this.state.phase = "finished";
-      events.push({ type: "roundOver", winners: [...this.state.winners] });
+      events.push({ type: "roundOver", winners: [...winners] });
     }
     return events;
   }
 
+  private accept(garbage: readonly GarbageDelivery[]): void {
+    const { round } = this.state;
+    for (const { seat, units, frame, readyFrame = frame } of garbage) {
+      if (frame < round.frame) throw new Error(`Garbage for frame ${frame} came after frame ${round.frame - 1} was played`);
+      if (!Number.isSafeInteger(units) || units <= 0) throw new Error(`Bad garbage amount: ${units}`);
+      this.seat(seat).scheduled.push({ units, frame, readyFrame });
+    }
+  }
+
   view(seat: number): BoardView {
-    return viewSeat(this.seat(seat), this.setup.seats[seat]!.board);
+    return viewSeat(this.seat(seat), this.setup.seats[seat]!.board, this.roundFrame);
   }
 
   views(): BoardView[] {

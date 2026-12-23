@@ -300,15 +300,18 @@ function clearLines(state: TetraState): number {
   return lines;
 }
 
+/** Rows with one shared hole. */
+function garbageRows(units: number, roll: number): number[] {
+  const hole = roll % TETRA_WIDTH;
+  return Array.from({ length: (units / UNITS_PER_ROW) * TETRA_WIDTH }, (_, i) =>
+    i % TETRA_WIDTH === hole ? Tile.Empty : Tile.TetraGarbage,
+  );
+}
+
 /** Pushes waiting rows in from below. False means blocks were pushed past the hidden rows. */
 function landGarbage(state: TetraState, context: BoardContext): boolean {
-  for (const { units, roll } of context.takeGarbage(UNITS_PER_ROW)) {
-    const rows = units / UNITS_PER_ROW;
-    const hole = roll % TETRA_WIDTH;
-    const added: number[] = [];
-    for (let i = 0; i < rows * TETRA_WIDTH; i++) {
-      added.push(i % TETRA_WIDTH === hole ? Tile.Empty : Tile.TetraGarbage);
-    }
+  for (const { units, roll } of context.takeGarbage()) {
+    const added = garbageRows(units, roll);
     const kept = state.cells.length - added.length;
     const overflowed = state.cells.slice(kept).some((tile) => tile !== Tile.Empty);
     state.cells = [...added, ...state.cells.slice(0, kept)];
@@ -333,6 +336,13 @@ export const tetraBoard: BoardModule<TetraState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  garbageShape: ({ units, roll }) => ({
+    width: TETRA_WIDTH,
+    height: units / UNITS_PER_ROW,
+    cells: garbageRows(units, roll).flatMap((tile, i) =>
+      tile === Tile.Empty ? [] : [{ x: i % TETRA_WIDTH, y: Math.floor(i / TETRA_WIDTH), tile }],
+    ),
+  }),
   view(state) {
     const f = state.falling;
     const { holdGhostHardDrop, nextShown } = rulesOf(state);

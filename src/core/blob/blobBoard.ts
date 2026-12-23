@@ -270,7 +270,7 @@ function popLink(state: BlobState, settling: Settling, context: BoardContext): b
 
 /** Drops waiting garbage in: full rows first, then the rest in different random columns. */
 function landGarbage(state: BlobState, context: BoardContext): "none" | "landed" | "overflowed" {
-  const landing = context.takeGarbage(1);
+  const landing = context.takeGarbage();
   if (landing.length === 0) return "none";
   const units = landing.reduce((sum, garbage) => sum + garbage.units, 0);
   const columns = shuffledColumns(landing[0]!.roll);
@@ -308,6 +308,13 @@ export const blobBoard: BoardModule<BlobState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  garbageShape: ({ units }) => ({
+    width: Math.min(units, BLOB_WIDTH),
+    height: Math.ceil(units / BLOB_WIDTH),
+    cells: Array.from({ length: units }, (_, i) => ({
+      x: i % BLOB_WIDTH, y: Math.floor(i / BLOB_WIDTH), tile: Tile.BlobGarbage,
+    })),
+  }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling, falling: f } = state;

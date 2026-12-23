@@ -1,41 +1,19 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { builtBoards } from "../../src/core/board";
-import { createMatch, restoreMatch, type MatchSetup } from "../../src/core/match";
-import { playRandomly, replay } from "../support/randomPlay";
+import { createMatch, type MatchSetup } from "../../src/core/match";
+import { testDeterminism } from "../support/determinism";
+import { playRandomly } from "../support/randomPlay";
 
-const setups: [string, MatchSetup][] = builtBoards().flatMap((board) =>
-  [1, 2, 3].map((seats): [string, MatchSetup] => [
+const setups = builtBoards().flatMap((board) =>
+  [1, 3].map((seats): [string, MatchSetup] => [
     `${seats} × ${board.gameMode} ${board.rulePreset}`,
     { matchType: "versus", seats: Array.from({ length: seats }, () => ({ board })) },
   ]),
 );
 const first = setups[0]![1];
 
-describe.each(setups)("%s", (_, setup) => {
-  test("random inputs never crash or corrupt a board, and a replay ends with the same checksum", () => {
-    let topOuts = 0;
-    for (let seed = 1; seed <= 25; seed++) {
-      const { match, recording } = playRandomly(setup, seed, 12_000);
-      if (match.phase === "finished") topOuts++;
-      expect(replay(recording).checksum(), `seed ${seed}`).toBe(match.checksum());
-    }
-    expect(topOuts).toBeGreaterThan(0);
-  });
-
-  test("saving as JSON and restoring partway changes nothing", () => {
-    for (let seed = 1; seed <= 5; seed++) {
-      const checksums: number[] = [];
-      const { recording } = playRandomly(setup, seed, 3000, (m) => checksums.push(m.checksum()));
-      let frame = 0;
-      replay(recording, (m) => {
-        const next = frame % 97 === 50 ? restoreMatch(JSON.parse(JSON.stringify(m.save()))) : m;
-        expect(next.checksum()).toBe(checksums[frame++]);
-        return next;
-      });
-    }
-  });
-});
+testDeterminism(setups);
 
 test("one seat's checksum doesn't depend on the other seats' inputs", () => {
   const setup = { ...first, seats: [first.seats[0]!, first.seats[0]!] };
