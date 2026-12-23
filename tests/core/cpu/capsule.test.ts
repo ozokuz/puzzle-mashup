@@ -14,7 +14,7 @@ interface Situation {
   rows: string[];
   pieces?: string;
   seed?: number;
-  /** Garbage that can land from the first capsule on. */
+  /** Garbage that can land after the first capsule. */
   waiting?: number;
   /** A raised row comes next, not pieces. */
   rowDue?: boolean;
@@ -27,6 +27,8 @@ function letPlay(rulePreset: "classic" | "modern", level: CpuLevel, situation: S
   const saved = createMatch(setup, seed).save();
   (saved.state.round.seats[0]!.board as { rowDue: boolean }).rowDue = rowDue;
   const match = restoreMatch(saved);
+  // One frame before the CPU looks, so that it sees the garbage from the start.
+  match.step([0], waiting > 0 ? [{ seat: 0, units: waiting, frame: match.roundFrame }] : []);
   const cpu = createCpu(setup.seats[0]!.board, level, seed, 0);
   const events: MatchEvent[] = [];
   const locked = () => events.filter(({ type }) => type === "pieceLocked").length;
@@ -34,8 +36,7 @@ function letPlay(rulePreset: "classic" | "modern", level: CpuLevel, situation: S
     const view = match.view(0);
     const ready = view.falling.length > 0 && (locked() >= capsules || done?.(view));
     if (ready || !view.alive) break;
-    const garbage = frame === 0 && waiting > 0 ? [{ seat: 0, units: waiting, frame: match.roundFrame }] : [];
-    events.push(...match.step([cpu.buttons(view)], garbage));
+    events.push(...match.step([cpu.buttons(view)]));
   }
   return { view: match.view(0), events, capsules: locked() };
 }
@@ -73,7 +74,8 @@ describe.each(RULE_PRESETS)("a Capsule CPU at %s", (preset) => {
   test.each([3, 4, 5] as const)("level %i takes down a column that stands far above an almost empty board", (level) => {
     const seeds = [1, 2, 3, 4, 5];
     const taken = seeds.filter((seed) => {
-      const { view } = letPlay(preset, level, { rows: COLUMN, seed }, 40, (now) => standsOut(now) < 4);
+      // Luck with the colors decides how fast. In #55, such columns stood for up to 158 decisions.
+      const { view } = letPlay(preset, level, { rows: COLUMN, seed }, 60, (now) => standsOut(now) < 4);
       return view.alive && standsOut(view) < 4;
     });
     expect(taken).toEqual(seeds);
@@ -83,14 +85,14 @@ describe.each(RULE_PRESETS)("a Capsule CPU at %s", (preset) => {
     // The right column has no room for a row, and only red between the two left ones and the three right ones
     // lowers it. The same capsule could clear five viruses on the left, which doesn't cancel enough.
     const rows = [
-      ..."bybybybybybybb".split("").map((color) => `.......${color}`),
+      ..."ybybybybybybybb".split("").map((color) => `.......${color}`),
       ".RRR...y",
       "R......b",
       "R....rrr",
     ];
-    const { view } = letPlay(preset, level, { rows, pieces: "RRYBBY", waiting: 30, rowDue: true }, 1);
+    const { view } = letPlay(preset, level, { rows, pieces: "RRYBBY", waiting: 90, rowDue: true }, 1);
     expect(view.alive).toBe(true);
-    expect(view.waitingGarbage).toBe(22);
+    expect(view.waitingGarbage).toBe(82);
   });
 
   test.each([3, 4, 5] as const)("level %i clears the viruses that a raised row brings in", (level) => {

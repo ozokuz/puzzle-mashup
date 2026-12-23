@@ -27,6 +27,8 @@ interface Node {
   gained: number;
   /** Waiting garbage that the clears so far have cancelled, at least. */
   cancelled: number;
+  /** The round is over by then. */
+  lost: boolean;
 }
 
 /** What lands after one capsule: a raised row with these viruses, or null for pieces, whose columns nobody can know. */
@@ -59,14 +61,16 @@ const WEIGHTS = {
   /** Against height: per row, and by the square of the rows above `steepFrom`. */
   height: 1,
   steepFrom: 5,
-  steep: 4.5,
+  steep: 7,
   /** Against the two columns where capsules appear, per row above 10. */
   middle: 61,
   /** Against a column that stands more than `aloneFrom` rows above most others, by the square of what is beyond. */
   aloneFrom: 4.5,
-  alone: 6,
+  alone: 12,
+  /** For the run on top of such a column, by its length squared: that is how it comes down. */
+  aloneRun: 6,
   /** Against too little room for a line on top of a column: by the square of the rows missing to 4, or none at all. */
-  nearStuck: 11,
+  nearStuck: 22,
   stuck: 350,
 };
 
@@ -128,13 +132,15 @@ function expand(node: Node, colors: Colors | undefined, landing: Landing, waitin
         cells[at] = capsuleTile(order[0], upright ? Form.Bottom : Form.Left);
         cells[at + (upright ? CAPSULE_WIDTH : 1)] = capsuleTile(order[1], upright ? Form.Top : Form.Right);
         const move = runMove(cells, high);
-        const gained = node.gained + move.worth;
         const cancelled = node.cancelled + move.cancels;
         const overflowed = landing !== null && waiting - cancelled >= GARBAGE_ROW_UNITS && !landRow(cells, landing);
+        const lost = node.lost || overflowed || spawnBlocked(cells);
+        // Counted again for every further capsule, so losing later is better.
+        const gained = node.gained + move.worth + (lost ? LOST : 0);
         found.push({
           plan: { x, upright, colors: order, raise: false },
-          score: overflowed || spawnBlocked(cells) ? LOST : gained + rate(cells),
-          open: () => ({ cells, gained, cancelled }),
+          score: gained + rate(cells),
+          open: () => ({ cells, gained, cancelled, lost }),
         });
       }
     }
@@ -178,6 +184,7 @@ function rate(cells: Uint8Array): number {
     const beyond = Math.max(0, lasting - WEIGHTS.steepFrom);
     const alone = Math.max(0, lasting - usual - WEIGHTS.aloneFrom);
     score -= top * WEIGHTS.height + beyond * beyond * WEIGHTS.steep + alone * alone * WEIGHTS.alone;
+    if (alone > 0 && room >= 0) score += run * run * WEIGHTS.aloneRun;
     score -= room < 0 ? WEIGHTS.stuck : Math.max(0, 4 - room) ** 2 * WEIGHTS.nearStuck;
     if (x === CAPSULE_SPAWN_X || x === CAPSULE_SPAWN_X + 1) score -= Math.max(0, top - 10) * WEIGHTS.middle;
     score += rateColumn(cells, x, top);
@@ -269,7 +276,7 @@ export const capsulePlanner: CpuPlanner<Placement> = {
     const raise = view.waitingGarbage === 0 && countViruses(cells) < limits.viruses && Math.max(...topsOf(view.cells)) <= limits.height;
     const withRaise = (plan: Placement): Placement => ({ ...plan, raise });
     const plans = yield* beamSearch(
-      { cells, gained: 0, cancelled: 0 }, skill,
+      { cells, gained: 0, cancelled: 0, lost: false }, skill,
       (node: Node, depth) => expand(node, capsules[depth], landings[depth] ?? null, view.waitingGarbage),
       report && ((options) => report(options.map((option) => ({ ...option, plan: withRaise(option.plan) })))),
     );
