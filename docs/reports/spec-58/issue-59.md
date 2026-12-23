@@ -9,11 +9,11 @@ Blob vs Capsule, both CPUs at level 5 on the same preset with the default tuning
 
 - The share is of all frames of all rounds in which the Capsule player's waiting garbage is above 24. No round reached the limit of 30 minutes.
 - **The median Modern round is now below the target of 1–5 minutes,** and Capsule wins few of them. #58 expected that this rule doesn't balance the matchup. The percentages are tuned again in its third part.
-- The CPU doesn't know about raised rows yet.
+- The CPU doesn't know about garbage rows yet.
 
 **Fusion is unchanged:** all 11 combinations at level 3 against themselves, seeds 5900100–5900101, give the same length, winner and final checksum before and after (22 rounds).
 
-**Board checks:** every Capsule case of `step-5` for one round each (212 rounds, online ones included) finished without a broken rule, a differing replay or a computer that disagreed. The plan itself says "failed", because one round per seat can't rank CPU levels. Its "raises" now include rows of garbage.
+**Board checks:** every Capsule case of `step-5` for one round each (212 rounds, online ones included) finished without a broken rule, a differing replay or a computer that disagreed. The plan itself says "failed", because one round per seat can't rank CPU levels. Its "raises" included garbage rows. They are counted apart since.
 
 Tuning seeds used: 5900000–5900009 (trying the script), 5900100–5900101 (Fusion) and 5900200 (one round of every Capsule case in `step-5`).
 

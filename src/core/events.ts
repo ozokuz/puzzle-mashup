@@ -73,8 +73,8 @@ export type BoardEvent =
   | ({ type: "linesCleared" } & ClearDetails)
   | ({ type: "blobsPopped" } & PopDetails)
   | ({ type: "capsulesCleared" } & CapsuleClearDetails)
-  /** A row with this many viruses came in at the bottom of a Capsule or Fusion board. */
-  | { type: "virusesRaised"; viruses: number }
+  /** A row with this many viruses came in at the bottom of a Capsule or Fusion board. `garbage` marks a garbage row, not a raise. */
+  | { type: "virusesRaised"; viruses: number; garbage?: true }
   /** Two cells traded places. Counts as Panel's placement for opener protection. */
   | { type: "panelsSwapped" }
   | ({ type: "fusionCleared" } & FusionClearDetails)

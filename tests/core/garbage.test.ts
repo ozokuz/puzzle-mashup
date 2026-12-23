@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
 import { restoreMatch } from "../../src/core/match";
 import { DEFAULT_TUNING } from "../../src/core/tuning";
+import { FOUR_LINES } from "../support/capsule";
 import { Button, printStack } from "../support/drive";
 import { panelSetup, printPanels } from "../support/panel";
 import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, start, TWO_CHAIN, VersusDriver } from "../support/versus";
@@ -10,6 +11,9 @@ import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, start, TWO_CHAIN, VersusDriver }
 const MINUTE = 3600;
 /** Round percentages for rules that don't depend on the balance. */
 const PLAIN = { matchups: { tetra: { tetra: 100, blob: 50 }, blob: { tetra: 100, blob: 100 } } };
+const FOUR_LINES_CAPSULE = start("capsule", FOUR_LINES, "RBYRBYRR");
+const EMPTY_CAPSULE = start("capsule", ["R......B"], "RBYRBYRR");
+const EMPTY_PANEL = panelSetup(["RGBYRG"]);
 const totalSent = (d: VersusDriver, seat: number) => d.of("garbageSent", seat).reduce((sum, e) => sum + e.units, 0);
 
 describe("matchup percentages (GDD 3.2)", () => {
@@ -38,13 +42,8 @@ describe("matchup percentages (GDD 3.2)", () => {
 });
 
 describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
-  /** Column 4 gets red below blue: four lines, which are 12 units to another game. */
-  const FOUR_LINES = start("capsule", ["yy......", "yy......", "yy......", "bbb.....", "rrr.....", "yybb...."], "RBYRBYRR");
-  const EMPTY_CAPSULE = start("capsule", ["R......B"], "RBYRBYRR");
-  const EMPTY_PANEL = panelSetup(["RGBYRG"]);
-
   test("a Capsule clear reaches Panel at 40%, as a solid block", () => {
-    const d = new VersusDriver(FOUR_LINES, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+    const d = new VersusDriver(FOUR_LINES_CAPSULE, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
     expect(d.of("garbageSent", 0)).toMatchObject([{ units: 4 }]);
@@ -93,9 +92,8 @@ describe("from clear to landing (GDD 3.3)", () => {
   });
 
   describe("an attack cancels as much as it would send, for every pair of games", () => {
-    const FOUR_LINES = start("capsule", ["yy......", "yy......", "yy......", "bbb.....", "rrr.....", "yybb...."], "RBYRBYRR");
-    const attackers = { tetra: QUAD, blob: TWO_CHAIN, capsule: FOUR_LINES, panel: panelSetup(["RRRGGG", "BBBYYY"]) };
-    const receivers = { tetra: EMPTY_TETRA, blob: EMPTY_BLOB, capsule: start("capsule", ["R......B"], "RBYRBYRR"), panel: panelSetup(["RGBYRG"]) };
+    const attackers = { tetra: QUAD, blob: TWO_CHAIN, capsule: FOUR_LINES_CAPSULE, panel: panelSetup(["RRRGGG", "BBBYYY"]) };
+    const receivers = { tetra: EMPTY_TETRA, blob: EMPTY_BLOB, capsule: EMPTY_CAPSULE, panel: EMPTY_PANEL };
 
     /** Seat 0 clears once with this much waiting. Returns what it cancelled and sent. */
     function clear(from: keyof typeof attackers, to: keyof typeof receivers, waiting: number): number[] {
