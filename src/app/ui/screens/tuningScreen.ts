@@ -2,6 +2,7 @@ import { builtBoards } from "../../../core/board";
 import {
   DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES, type MatchTuning,
 } from "../../../core/tuning";
+import { boardOf } from "../../../core/room/lobby";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
@@ -16,6 +17,8 @@ export function tuningScreen(app: App, room: Room): Screen {
   const set = (changed: MatchTuning) => room.changeSetup({ tuning: changed });
   const close = () => app.screens.pop();
   const games = [...new Set(builtBoards().map((board) => board.gameMode))];
+
+  const chosen = () => room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat).gameMode);
 
   const number = (
     label: string,
@@ -35,7 +38,7 @@ export function tuningScreen(app: App, room: Room): Screen {
         (multiplierPercent) => ({ ...tuning(), multiplierPercent })),
       number("Travel time", () => travelText(tuning()), TUNING_CHOICES.travelFrames, () => tuning().travelFrames,
         (travelFrames) => ({ ...tuning(), travelFrames })),
-      number("Opener protection", () => openerText(tuning(), games), TUNING_CHOICES.openerPlacements, () => tuning().openerPlacements,
+      number("Opener protection", () => openerText(tuning(), chosen()), TUNING_CHOICES.openerPlacements, () => tuning().openerPlacements,
         (openerPlacements) => ({ ...tuning(), openerPlacements })),
       ...games.flatMap((sender) =>
         games.map((receiver, i): MenuItem => ({

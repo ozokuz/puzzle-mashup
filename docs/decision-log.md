@@ -282,6 +282,7 @@ The timings come from an open-source clone of the original that was tuned agains
 | Question | Choice | Where |
 | --- | --- | --- |
 | What levels change in Panel besides speed and mistakes | Swaps planned at once: 1, 2, 5, 6 or 6. Level 1 doesn't aim at garbage. From level 3 on, CPUs plan for combos and chains and raise a low stack. Levels 4 and 5 also swap under falling panels to lengthen a chain. | `cpu/levels.ts`, `cpu/panelPlanner.ts` |
+| Whether each level beats the one below | Yes, in 65.5 to 85% of 200 rounds per step and preset, seeds 1–200, every 95% range above half: `pnpm playtest panel` | `tools/playtest/plans.ts` |
 | Title screen with four games | One row per game, Classic left and Modern right. Up and down stay in a column. | `ui/screens/titleScreen.ts`, `ui/menu.ts` |
 | Clear notices | Combos from 4 and chains from 2. Plain threes are too common. | `ui/notices.ts` |
 | Results after playing alone | Time, panels, longest chain and swaps | `ui/screens/soloResultsScreen.ts` |
