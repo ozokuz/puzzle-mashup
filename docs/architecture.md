@@ -185,7 +185,7 @@ pnpm inspect --replay test-results/playtest/step-6/problems/<file>.json --frame 
 ```
 
 - **One frame** prints both boards as they are before that frame is played, which is what the CPUs see, and each CPU's latest decision. The first lines explain the letters. `--state <file>` saves the full state for `restoreMatch`. `--case` must fit one case, or be the whole name of one; a text that fits several lists their names.
-- **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. To see the board of a decision, inspect its `seed` and `frame`.
+- **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. The file gets its name when every round is done; a run that was killed leaves a `.part` file. To see the board of a decision, inspect its `seed` and `frame`.
 - **A recording** has boards but no decisions, because it doesn't hold the CPU levels. To see those, inspect the case and seed it came from.
 - Online rounds and simulated links can't be inspected.
 

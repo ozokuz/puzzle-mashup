@@ -41,7 +41,7 @@ async function main(): Promise<number> {
     return 2;
   }
   const cases = chooseCases(plan(), values);
-  const workers = values.workers ? wholeNumber("workers", values.workers) : Math.min(8, availableParallelism());
+  const workers = values.workers !== undefined ? wholeNumber("workers", values.workers) : Math.min(8, availableParallelism());
   const out = resolve(values.out ?? `test-results/playtest/${name}`);
   const started = performance.now();
   const rounds = await playAll(cases, join(out, "problems"), workers);

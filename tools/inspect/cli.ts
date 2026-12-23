@@ -1,5 +1,5 @@
 // For agents: boards and CPU decisions of a playtest round. See docs/architecture.md, "Inspecting rounds".
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -43,6 +43,9 @@ async function main(): Promise<void> {
   const [name = ""] = positionals;
   if (values.replay !== undefined) {
     refuse(values, "--replay", ["case", "seed", "rounds", "decisions", "workers"]);
+    if (values.state !== undefined && existsSync(values.state) && realpathSync(values.state) === realpathSync(values.replay)) {
+      throw new Error("--state would replace the recording. Give another file");
+    }
     const recording = readRecording(values.replay);
     showMoment(`${values.replay}, seed ${recording.seed}`, recordingMoment(recording, frameOf(values)), values.state);
     return;
@@ -53,7 +56,7 @@ async function main(): Promise<void> {
     refuse(values, "--decisions", ["state"]);
     const cases = chooseCases(plan(), values);
     if (cases.length === 0) throw new Error(noCase(name, values.case));
-    await saveDecisions(cases, resolve(values.decisions), values.workers ? wholeNumber("workers", values.workers) : Math.min(8, availableParallelism()));
+    await saveDecisions(cases, resolve(values.decisions), values.workers !== undefined ? wholeNumber("workers", values.workers) : Math.min(8, availableParallelism()));
     return;
   }
   refuse(values, "--frame", ["rounds", "workers"]);
@@ -124,7 +127,9 @@ async function saveDecisions(cases: PlaytestCase[], file: string, workers: numbe
   const tasks = roundTasks(cases);
   const totals = cases.map(({ players }) => ({ decisions: 0, wins: players.map(() => 0), unfinished: 0 }));
   mkdirSync(dirname(file), { recursive: true });
-  const output = openSync(file, "w");
+  // Only a finished file gets its name, so that a run that fails can't pass for one or spoil an earlier file.
+  const unfinished = `${file}.${process.pid}.part`;
+  const output = openSync(unfinished, "w");
   try {
     // Written in the order of the tasks, whichever thread is done first.
     const early = new Map<number, string>();
@@ -140,8 +145,11 @@ async function saveDecisions(cases: PlaytestCase[], file: string, workers: numbe
         early.delete(next);
       }
     });
-  } finally {
     closeSync(output);
+    renameSync(unfinished, file);
+  } catch (error) {
+    rmSync(unfinished, { force: true });
+    throw error;
   }
   console.log(`${totals.reduce((sum, { decisions }) => sum + decisions, 0)} decisions of ${tasks.length} rounds saved to ${file}`);
   cases.slice(0, CASES_SHOWN).forEach(({ name, rounds, firstSeed }, i) => {

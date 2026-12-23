@@ -1,6 +1,6 @@
 // The command itself, as an agent runs it.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
@@ -111,10 +111,39 @@ test("a saved recording shows its boards", async () => {
   expect(other.error).toContain("other.json isn't a recording");
 });
 
+test("the state never replaces the recording it comes from", async () => {
+  const { problem } = playRound(PLANS["step-6"]!().find((c) => c.name === HIGHER_FIRST)!, 1, { frameLimit: 50 });
+  const text = JSON.stringify(problem!.recording);
+  writeFileSync(join(folder, "kept.json"), text);
+  symlinkSync(join(folder, "kept.json"), join(folder, "same.json"));
+  for (const state of ["./kept.json", "same.json"]) {
+    const { status, error } = await inspect("--replay", "kept.json", "--frame", "20", "--state", state);
+    expect(status).toBe(1);
+    expect(error).toContain("--state would replace the recording");
+    expect(readFileSync(join(folder, "kept.json"), "utf8")).toBe(text);
+  }
+});
+
+test("a run that is stopped leaves an earlier decisions file as it was", async () => {
+  writeFileSync(join(folder, "earlier.jsonl"), "earlier\n");
+  const stopped = await new Promise<boolean>((done) => {
+    const args = [tool, "step-6", "--case", HIGHER_FIRST, "--rounds", "1000", "--workers", "1", "--decisions", "earlier.jsonl"];
+    execFile(process.execPath, args, { cwd: folder, timeout: 1000 }, (failure) => done(failure !== null));
+  });
+  expect(stopped).toBe(true);
+  expect(readFileSync(join(folder, "earlier.jsonl"), "utf8")).toBe("earlier\n");
+});
+
+test("a finished run leaves only its file", async () => {
+  await inspect("step-1", "--case", "tetra classic, random buttons", "--rounds", "1", "--decisions", "only/one.jsonl");
+  expect(readdirSync(join(folder, "only"))).toEqual(["one.jsonl"]);
+});
+
 test("a missing or odd option gets an explanation, not a stack", async () => {
   const all = await Promise.all([
     inspect(), inspect("step-6", "--case", HIGHER_FIRST), inspect("step-6", "--case", HIGHER_FIRST, "--frame", "x"),
     inspect("step-6", "--case", HIGHER_FIRST, "--frame", "1", "--rounds", "2"), inspect("step-6", "--nonsense"),
+    ...["--seed", "--rounds", "--workers"].map((empty) => inspect("step-1", "--case", "tetra classic, random", "--decisions", "odd.jsonl", empty, "")),
   ]);
   for (const { status, error } of all) {
     expect(status).toBeGreaterThan(0);

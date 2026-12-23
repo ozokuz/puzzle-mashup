@@ -154,7 +154,7 @@ export function chooseCases(plan: PlaytestCase[], options: { case?: string | und
     .filter((c) => c.name.includes(options.case ?? ""))
     .map((c) => ({
       ...c,
-      rounds: options.rounds ? wholeNumber("rounds", options.rounds) : c.rounds,
-      firstSeed: options.seed ? wholeNumber("seed", options.seed) : c.firstSeed,
+      rounds: options.rounds !== undefined ? wholeNumber("rounds", options.rounds) : c.rounds,
+      firstSeed: options.seed !== undefined ? wholeNumber("seed", options.seed) : c.firstSeed,
     }));
 }
