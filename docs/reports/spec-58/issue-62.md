@@ -67,4 +67,13 @@ Modern mirror, 10 rounds of up to 3000 frames, seeds 6200100–6200109, while ot
 
 Tuned by playing against the old CPU, with the cross-entropy method, then rounded and compared by hand. That used seeds 6200000–6221039, but not all of them. Tuned with the percentages of #56, before #70 was merged.
 
-After the final runs, #61 and #63 were merged. 30 rounds of the Modern mirror (seeds 6250000–6250009, levels 3–5) gave the same lists and totals with the CPU from before that merge and after it.
+After the final runs, #61, #63 and #64 were merged. 30 rounds of the Modern mirror (seeds 6250000–6250009, levels 3–5) gave the same lists and totals with the CPU from before that merge and after it.
+
+## Tests
+
+Type checking, `pnpm test` (1,204 tests) and the app tests (37) pass with everything merged. The app test with a whole match between a Capsule and a Panel CPU has a new fixed seed, 2 instead of 14: the CPU plays differently now, so the old round took 276 seconds instead of 130, longer than the test waits. What it checks is unchanged.
+
+## Not run
+
+- The complete `step-5` and `step-6` playtests and the balance plan. Capsule wins more against Panel now (68 of 120 on Classic instead of 48, and 37 instead of 23 on Modern), so its matchups need the new percentages of #58's third part.
+- Full columns against Tetra and Blob

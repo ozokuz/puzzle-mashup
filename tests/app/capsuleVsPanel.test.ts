@@ -83,8 +83,8 @@ test("a Capsule CPU and a Panel CPU play a whole match", async () => {
   await app.choose("Played by", GUEST);
   await chooseGame(app, HOST, "Capsule Classic");
   await chooseGame(app, GUEST, "Panel Classic");
-  // A fixed round of 130 seconds. With random seeds, nearly all last longer than this test waits.
-  await app.fixSeed(14);
+  // A fixed round of 114 seconds. With random seeds, nearly all last longer than this test waits.
+  await app.fixSeed(2);
   await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(15_000);
