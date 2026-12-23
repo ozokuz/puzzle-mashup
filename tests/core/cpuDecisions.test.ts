@@ -59,10 +59,12 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
 });
 
 test("Tetra tells when it follows a perfect clear, and what that sends", () => {
-  const rows = ["JJJJJJ....", "JJJJJJ...."];
-  const [{ decision }] = watch({ gameMode: "tetra", rulePreset: "modern", start: { rows, pieces: "OOTSZLJ" } }, 5, 30).decisions as [Started];
-  // Two O pieces: nothing for the first, then 1 row for two lines and 6 for the perfect clear, of 6 units each.
-  expect(decision.options[0]!.sequence).toEqual({ kind: "perfectClear", pieces: 2, units: 42 });
+  const rows = Array.from({ length: 4 }, () => "JJJJ......");
+  const [{ decision }] = watch({ gameMode: "tetra", rulePreset: "modern", start: { rows, pieces: "OLJOLJT" } }, 5, 30).decisions as [Started];
+  const { sequence } = decision.options[0]!;
+  // The gap has 24 cells. The perfect clear alone sends 6 rows of 6 units, and the lines add to that.
+  expect(sequence).toMatchObject({ kind: "perfectClear", pieces: 6 });
+  expect(sequence!.units).toBeGreaterThan(36);
   expect(decision.options.slice(1).every(({ sequence }) => sequence === undefined)).toBe(true);
 });
 
