@@ -37,7 +37,8 @@ Here Blob defends less and Capsule more, as the ticket expects.
 - Tuning seeds: none, since nothing was tuned. 7000000–7000040 were used to try out the measurement.
 
 - **The branch now has #59 and #60 merged in.** After #59, two of its tests needed a change. One pinned cancelling at full strength. The online test, over two links, counted raised rows only on the guest's board. In its Capsule vs Capsule round the rows now land on the host's, so it counts both. The computers agree as before.
+- **`pnpm test:app`** passes with #59 and #60. The round between a Capsule and a Panel CPU had to get another fixed seed (30 → 9), because the old one now lasts longer than the test waits.
 
 ## Not run
 
-The balance plan for other matchups or levels, the CPU level checks, and `pnpm test:app`. The tables weren't measured again with #59, which changes Capsule's garbage.
+The balance plan for other matchups or levels, and the CPU level checks. The tables and the 331 online rounds weren't repeated with #59 and #60 merged in.
