@@ -1,6 +1,8 @@
 # Issue 65: Tetra CPUs take perfect clears and long combos
 
-"Before" is the CPU of `3a76acf`, "after" is `d445e64`. Final seeds and round counts were fixed before running, and each run was done once. Merging #62 afterwards changed only Capsule's planner.
+"Before" is the CPU of `3a76acf`, "after" is `0b6cd5c`. Final seeds and round counts were fixed before running.
+
+**This is the second final run.** After the first one, on `d445e64`, a prepared 4-wide showed that level 5 sometimes didn't start its combo. That was fixed, and everything was measured again on fresh seeds. The first run is at the end.
 
 ## New against old, Modern
 
@@ -8,29 +10,29 @@
 
 | Level | New won | 95% interval | Median round | Seeds |
 | --- | --- | --- | --- | --- |
-| **5** | **60.0%** | 53.1–66.5% | 4:18 | 6550000–6550199 |
-| 4 | 53.5% | 46.6–60.3% | 3:45 | 6554000–6554199 |
+| **5** | **60.5%** | 53.6–67.0% | 4:12 | 6560000–6560199 |
+| 4 | 46.5% | 39.7–53.4% | 3:52 | 6564000–6564199 |
 
-Level 5 is stronger. At level 4 the difference is too small to tell.
+Level 5 is stronger. Level 4 isn't: over both final runs it won 200 of 400.
 
 ## How levels 4 and 5 play on Modern
 
-Two equal CPUs against each other, 60 rounds each, seeds 6551000–6551059. A script counts the match's events, averaged per player and round.
+Two equal CPUs against each other, 60 rounds each, seeds 6561000–6561059. A script counts the match's events, averaged per player and round.
 
 | | Level 5 before | Level 5 after | Level 4 before | Level 4 after |
 | --- | --- | --- | --- | --- |
-| **Perfect clears** | 0.34 | **2.28** | 0.06 | **0.51** |
-| **Longest combo,** average | 4.3 | **9.3** | 4.5 | **9.1** |
-| Longest combo of all | 7 | 16 | 7 | 16 |
-| Combos of 7 or more | 0.01 | 2.58 | 0.03 | 2.02 |
-| T-spin doubles | 41.5 | 23.4 | 15.7 | 8.1 |
-| Quads | 52.6 | 36.3 | 19.4 | 12.2 |
-| Lines cleared with quads / T-spins | 48% / 21% | 46% / 16% | 35% / 16% | 26% / 10% |
-| Longest back-to-back | 20.6 | 20.9 | 5.0 | 4.4 |
-| Attack per piece, units (6 are a row) | 4.20 | 4.22 | 3.57 | 3.36 |
-| Attack per minute, units | 787 | 799 | 363 | 347 |
-| Pieces | 843 | 658 | 373 | 323 |
-| Median round | 4:38 | 3:46 | 4:02 | 3:39 |
+| **Perfect clears** | 0.25 | **2.85** | 0.05 | **0.54** |
+| **Longest combo,** average | 4.4 | **9.4** | 4.3 | **8.7** |
+| Longest combo of all | 7 | 16 | 8 | 16 |
+| Combos of 7 or more | 0.03 | 2.67 | 0.03 | 1.85 |
+| T-spin doubles | 42.3 | 22.6 | 16.7 | 7.5 |
+| Quads | 52.8 | 35.0 | 20.1 | 11.1 |
+| Lines cleared with quads / T-spins | 47% / 21% | 43% / 16% | 34% / 16% | 26% / 10% |
+| Longest back-to-back | 21.0 | 20.2 | 4.7 | 3.9 |
+| Attack per piece, units (6 are a row) | 4.21 | 4.18 | 3.54 | 3.34 |
+| Attack per minute, units | 788 | 792 | 360 | 343 |
+| Pieces | 850 | 653 | 395 | 296 |
+| Median round | 4:41 | 3:44 | 4:10 | 3:25 |
 
 - **It doesn't attack more, but in bursts.** A 4-wide sends nothing while it is built and then up to 4 rows with every piece. That probably explains the shorter rounds.
 - Combos count every clear, so a combo of 9 is nine clears in a row.
@@ -51,17 +53,17 @@ Yes. These are tuning rounds against the old level 5, with few rounds each and e
 ## Prepared boards
 
 - **Perfect clears** with 2, 4 and 6 pieces are made with exactly that many placements.
-- **A 4-wide of 12 rows** with 3 blocks in it: in 10 of 12 random piece orders, both levels cleared with 12 pieces in a row, as many as it has rows. In the other two they made 7, and 9 or 11. In one of those, no order of straight drops does better than 6.
+- **A 4-wide of 12 rows** with 3 blocks in it: in 10 of 12 random piece orders, both levels cleared 12 times in a row, as many as it has rows. In the other two, straight drops allow only 6 and 1. There the CPUs made 6, and 9 or 11 with the pieces after them.
 
 ## Levels
 
-`new-vs-old.mjs` with the new CPU on both sides, 80 rounds per step. Modern uses seeds 6553000–6553079 and Classic 6553100–6553179.
+`new-vs-old.mjs` with the new CPU on both sides, 80 rounds per step. Modern uses seeds 6563000–6563079 and Classic 6563100–6563179.
 
 | Levels | Classic | Modern |
 | --- | --- | --- |
-| 2 vs 1 | 78.8% (68.6–86.3) | 85.0% (75.6–91.2) |
-| 3 vs 2 | 97.5% (91.3–99.3) | 100% (95.4–100) |
-| 4 vs 3 | 95.0% (87.8–98.0) | 100% (95.4–100) |
+| 2 vs 1 | 80.0% (70.0–87.3) | 88.8% (80.0–94.0) |
+| 3 vs 2 | 96.3% (89.5–98.7) | 100% (95.4–100) |
+| 4 vs 3 | 96.3% (89.5–98.7) | 100% (95.4–100) |
 | 5 vs 4 | 95.0% (87.8–98.0) | 98.8% (93.3–99.8) |
 
 Classic at every level, and levels 1 to 3 on Modern, press exactly the same buttons as before: 10 rounds per level and preset, seeds 1–10.
@@ -70,11 +72,11 @@ Classic at every level, and levels 1 to 3 on Modern, press exactly the same butt
 
 | | Level 5 before | Level 5 after | Level 4 before | Level 4 after |
 | --- | --- | --- | --- | --- |
-| **Frames before the first input,** average | 9.00 | 9.00 | 17.97 | 17.98 |
-| Planning and steering per piece | 0.74 ms | 1.22 ms | 0.78 ms | 1.08 ms |
+| **Frames before the first input,** average | 8.99 | 8.99 | 17.98 | 17.97 |
+| Planning and steering per piece | 0.74 ms | 1.20 ms | 0.78 ms | 1.17 ms |
 | `pnpm cpu-cost`, 99 CPUs over all games, average per frame | 2.50 ms | 2.78 ms | 1.55 ms | 1.78 ms |
 
-`cpu-cost` ran twice for each, in turns. The longest frame at level 5 was 9.2 and 9.3 ms before, and 10.7 and 14.1 ms after.
+`cpu-cost` ran twice for each, in turns, just before the fix. The longest frame at level 5 was 9.2 and 9.3 ms before, and 10.7 and 14.1 ms after.
 
 ## Two older tests changed
 
@@ -84,6 +86,19 @@ Classic at every level, and levels 1 to 3 on Modern, press exactly the same butt
 ## Tuning
 
 `TACTICS` was tuned by hand against the old CPU, on seeds 6500000–6504147, not all of them. Neighboring settings won 42–79% in 24 rounds each, too few to tell most of them apart.
+
+## First final run
+
+`d445e64`, seeds as listed. It differs only in when a finished 4-wide starts its combo.
+
+| Check | Result | Seeds |
+| --- | --- | --- |
+| Level 5 against the old one | 60.0% (53.1–66.5) | 6550000–6550199 |
+| Level 4 against the old one | 53.5% (46.6–60.3) | 6554000–6554199 |
+| Perfect clears, level 5 / 4 | 2.28 / 0.51 | 6551000–6551059 |
+| Longest combo on average, level 5 / 4 | 9.3 / 9.1 | 6551000–6551059 |
+| Levels on Modern | 85.0%, 100%, 100%, 98.8% | 6553000–6553079 |
+| Levels on Classic | 78.8%, 97.5%, 95.0%, 95.0% | 6553100–6553179 |
 
 ## Not run
 
