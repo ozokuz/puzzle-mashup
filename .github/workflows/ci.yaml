@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      TRUSTED: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+      # dependabot/* branches are never mirrored, whoever opens the PR
+      TRUSTED: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/') }}
     steps:
       # Trusted: Forgejo runs the tests
       - name: Wait for Forgejo
