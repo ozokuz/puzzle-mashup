@@ -1,6 +1,6 @@
 import type { NavCommand } from "../input/device";
 import type { SoundPlayer } from "../sound/soundPlayer";
-import { el } from "./dom";
+import { el, onPointerMoved } from "./dom";
 
 export interface MenuItem {
   label: string;
@@ -53,7 +53,7 @@ export class Menu {
     this.rows = items.map((item, i) => {
       const detail = el("small");
       const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, detail);
-      row.addEventListener("pointermove", () => this.focus(i));
+      onPointerMoved(row, () => this.focus(i));
       row.addEventListener("click", () => this.select(item));
       return { row, detail };
     });
