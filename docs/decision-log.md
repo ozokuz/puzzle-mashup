@@ -173,3 +173,11 @@ These replace ticket 8's temporary input choices.
 | Colors of waiting garbage | Blue while on the way, red when about to land. The soonest is at the bottom. | `assets/drawnAssets.ts` |
 | Holes of waiting Tetra rows | Shown where they will be, as part of the shape | `tetra/tetraBoard.ts`, `garbageShape` |
 | Units that don't make a row yet | A number beside the word "GARBAGE", such as +4 | `render/boardRenderer.ts` |
+
+## Ticket 11: Step 2 playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Whether Blob's short rounds are a bug | No. Cancelling, scaling, carry-over and landing matched a separate model of GDD 3.3 in about 1,000 rounds, so no number was changed. See the [step 2 report](reports/step-2/README.md). | `core/referee.ts`, `core/seat.ts` |
+| Whether to make the scripted Blob player more cautious | No. It survives steady garbage longer but attacks less, and most Modern Blob rounds still end within a minute. | `tools/playtest/scriptedBlob.ts` |
+| Garbage that lands while the attacker's chain is still going | Allowed, because GDD 3.3 lets it land 20 frames after each clear. The original game holds it until the chain ends. | `core/referee.ts` |
