@@ -47,7 +47,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
-| `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
+| `tetra/` | Tetra's pieces, kicks, T-spin check, rules as data, attack scoring and board |
 | `capsule/` | Capsule's rules as data with the attack table, board, and virus placement. `capsuleCells.ts` has the tiles, falling and lines on bare cells, for players that plan ahead |
 | `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
 | `fusion/` | Fusion: several games on one board. See [Fusion](#fusion) |
@@ -105,9 +105,10 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces. `perFrame` is how many boards a planner follows in one frame |
-| `tetraPlanner.ts` | Tetra's placements, all straight drops, and its search. Levels 1–3 use `expandTidily`. Levels 4 and 5 use `expandForQuads`, which also lets the visible garbage land and be cancelled while it looks ahead |
-| `tetraRating.ts` | How Tetra rates a board: `WEIGHTS` for levels 1–3, `TACTICS` for levels 4 and 5 |
-| `blobPlanner.ts` | How Blob rates its boards |
+| `tetraPlanner.ts` | Tetra's placements and its search. Levels 1–3 use `expandTidily`. Levels 4 and 5 use `expandWithTactics`, which also lets the visible garbage land and be cancelled while it looks ahead. Only there, and only with Modern's bonuses, does a placement need more than a straight drop |
+| `tetraReach.ts` | Where a Tetra piece can go with slides, soft drops, turns and kicks. `restsBelow` finds all such places for the search at once, with one bit per column. `nextPress` finds the way to one of them, button by button, and looks for another way if gravity moved the piece |
+| `tetraRating.ts` | How Tetra rates a board: `WEIGHTS` for levels 1–3, `TACTICS` for levels 4 and 5. `rateForSpins` rates a board as if a T that is coming already filled the best T-spin slot |
+| `blobPlanner.ts` | How Blob rates its boards. Every board on the way has a mood: `build`, `hurry` or `survive`. It decides which chains are worth setting off. Waiting garbage lands on the imagined board as soon as a pair pops nothing |
 | `capsulePlanner.ts` | How Capsule rates its boards, with all points in `WEIGHTS`. It also plays the garbage rows from `BoardView.incoming` in advance, one landing per capsule |
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. If nothing clears, it prepares a clear, evens out its columns or raises. Garbage never counts as panels. Everything in a plan is relative to the cursor, which rises with the stack |
@@ -215,7 +216,7 @@ A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats c
 | `placements` | Fusion only: the best placement without and with hold, by the level's own look-ahead over just those. `considered` says whether the CPU scored it for this decision; it doesn't score hold at level 1, which never holds. Their `ahead` is what the CPU would have found with only that sort to follow, so it can beat the chosen option's: the CPU may not have looked that far from it. `withHold` is null while the rules don't allow hold |
 | `followed` | Clears, the furthest chain link, and garbage sent and cancelled |
 
-In a plan, `x` is where a piece goes: the leftmost column in Tetra, the pivot in Blob, the left or bottom half in Capsule, and the piece's origin in Fusion, which can be outside the board. `rotation` counts clockwise turns. `first` is what comes before moving. With `"raise"`, the option was scored for the board without the new row, and the CPU decides again once the board has risen, so the placement itself rarely happens.
+In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for its lowest row, `spin`, and `straight` for whether a straight drop leads there), the pivot in Blob, the left or bottom half in Capsule, and the piece's origin in Fusion, which can be outside the board. `rotation` counts clockwise turns. `first` is what comes before moving. With `"raise"`, the option was scored for the board without the new row, and the CPU decides again once the board has risen, so the placement itself rarely happens.
 
 **What followed is a window of time, not an effect.** It runs from the decision's frame until the same seat's next decision or the end of the round. A clear can come from an earlier decision, and one that this decision causes can come after the next has started. In Panel that is common. In Fusion a swap changes the board, so the CPU decides again at once, and the swap's own clear nearly always shows two decisions later. Never read an empty window after a swap as a swap without a clear: follow the seat's next lines. To prove a cause, change that one thing and play the same seeds again.
 

@@ -191,9 +191,9 @@ These replace ticket 8's temporary input choices.
 | Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown. Since #63, levels 4 and 5 also weigh every piece that could follow. | `core/cpu/beamSearch.ts` |
 | What a mistake is | One of the next five options after the best, never a random placement | `core/cpu/cpuPlayer.ts` |
 | Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
-| Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |
+| Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. Issue 66 has what levels 4 and 5 add. | `cpu/blobPlanner.ts` |
 | Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
-| Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose | `tetraPlanner.ts` |
+| Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose. Since #64, levels 4 and 5 do on Modern. | `tetraPlanner.ts` |
 | Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
 | "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
 | Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
@@ -554,3 +554,32 @@ Results are in the [report](reports/spec-58/issue-63.md).
 | How far do levels 4 and 5 look ahead? | One piece further than in other games, and along twice as many boards. They follow 3 or 4 boards per frame, so the first input doesn't come later. **[Start]** | `tetraPlanner.ts`, `WIDER`, `BOARDS_PER_FRAME` |
 | Looking past Classic's only next piece | The CPU averages over all seven pieces. It knows no more than a person, but doesn't count on the piece it needs. | `expectAnyPiece` |
 | Same numbers for both presets? | Yes. Both were tuned and ended close together. | `TACTICS` |
+
+## Issue 66: Blob CPUs choose their attack
+
+All numbers are **[Start]**, tuned mostly against the CPU before this change. Before and after are in the [report](reports/spec-58/issue-66.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **When is time short?** | With 6 or more garbage waiting or lying on the board, or more than 38 blobs on the board and on the way. The CPU sees only its own board, so the garbage there has to tell what the opponent's attacks leave time for. | `cpu/blobPlanner.ts`, `moodOf` |
+| When does only survival count? | With more than 44 on the board and on the way, or a spawn column 8 high. Then every blob that goes counts, single pops included. | `moodOf` |
+| Chains of 4 and 5 | Not aimed at, but set off when time is short and nothing longer is ready. Holding them back until the garbage has landed would lose them. | `SHORT_CHAIN_COST` |
+| Which levels save up for 6 or more? | 4 and 5. Level 3 still takes any chain from 3. | `levels.ts`, `tactics` |
+| **Why did CPUs fill their own board (#54)?** | They counted on chains whose spot no pair could reach any more, waited for the one color that sets off the best chain, and built towers beside empty columns. Now only spots within reach count, chains for several colors are worth more than one, and towers cost points. This goes for every level that builds chains. | `chainWorth`, `rate` |
+| What the CPU expects of waiting garbage | That it lands in full rows after the next pair that pops nothing, at most 24 at once. Where the rest goes is random, so that is left out. | `land` |
+| How much an attack cancels in its plans | 10%, the lowest of Blob's percentages. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
+| Look-ahead and thinking time | Unchanged. Looking a fourth pair ahead took too many frames and won less. | `levels.ts` |
+
+## Ticket 64: Tetra CPUs make T-spins
+
+Results are in the [report](reports/spec-58/issue-64.md). All new numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which CPUs slide and spin? | Levels 4 and 5 on Modern. Classic and levels 1 to 3 play exactly as before. Classic would allow slides, but the ticket keeps it as it is. | `cpu/tetraPlanner.ts`, `expandWithTactics` |
+| Which slots does it build? | Those for a T that points down, with a block over one end. It rates the board as if the T were already in the best one. Other T-spins, minis and spins with other pieces are only taken when they turn up. | `cpu/tetraRating.ts`, `rateForSpins` |
+| When does it build one? | Only while a T is falling, held or among the visible next pieces | `readyForT` |
+| What does the time for a slide cost? | A few points for each row the piece is lowered through, because soft dropping takes longer than a hard drop | `TACTICS.slowRow` |
+| What if gravity moves the piece off its way? | It looks for another way from where the piece is, and plans again if there is none | `cpu/tetraReach.ts`, `nextPress` |
+| Slides on a high stack | None above 16 rows. Kicks need room, and there it has to clear quickly. | `HIGHEST` |
+| How does it know how far an I, S or Z has turned? | From the order of the falling cells in its view. Two of their turns look alike but turn on differently. A person knows from their own presses. | `poseOf` |
