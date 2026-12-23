@@ -56,6 +56,9 @@ function levels(board: BoardSetup, rounds: number): PlaytestCase[] {
 /** Every pairing of these boards once, a board against itself included. */
 const pairings = (all: BoardSetup[]) => all.flatMap((a, i) => all.slice(i).map((b) => [a, b] as const));
 
+/** Every board in the first seat against every board in the second. */
+const bothWays = (all: BoardSetup[]) => all.flatMap((a) => all.map((b) => [a, b] as const));
+
 /** One way, in frames of 17 ms. "Poor" also holds up every hundredth message for half a second. */
 const LINKS: Record<string, LinkQuality> = {
   good: { delay: 1, jitter: 1 },
@@ -100,6 +103,21 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
         boards("tetra", "blob").map((b) => ({ ...against(a, b, `${quality} link`, { kind: "cpu", level: 3 }, 20), link })),
       ),
     ),
+  /**
+   * All four games: step 3 again for every one of the 16 matchups, both ways around. The random and online
+   * rounds are the volume behind the same checks in `pnpm test`, which plays fewer seeds.
+   */
+  "step-5": () => [
+    ...bothWays(builtBoards()).flatMap(([a, b]) => CPU_LEVELS.map((level) => evenly(a, b, level, 2))),
+    // Neighboring levels are closest in Blob and Panel, and Capsule's rounds are the longest.
+    ...boards("tetra").flatMap((board) => levels(board, 80)),
+    ...boards("blob", "panel").flatMap((board) => levels(board, 200)),
+    ...boards("capsule").flatMap((board) => levels(board, 80)),
+    ...bothWays(builtBoards()).map(([a, b]) => against(a, b, "random buttons", { kind: "random" }, 25)),
+    ...bothWays(builtBoards()).map(([a, b]) => ({
+      ...against(a, b, "poor link", { kind: "cpu", level: 4 }, 2), link: LINKS.poor!,
+    })),
+  ],
   /** Panel's CPU levels against each other, and Panel alone. The whole of step 5 has its own plan. */
   panel: () => [
     ...boards("panel").flatMap((board) => [

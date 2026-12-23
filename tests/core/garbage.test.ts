@@ -4,7 +4,8 @@ import type { BoardSetup } from "../../src/core/board";
 import { restoreMatch } from "../../src/core/match";
 import { DEFAULT_TUNING } from "../../src/core/tuning";
 import { Button, printStack } from "../support/drive";
-import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, TWO_CHAIN, VersusDriver } from "../support/versus";
+import { panelSetup, printPanels } from "../support/panel";
+import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, start, TWO_CHAIN, VersusDriver } from "../support/versus";
 
 const MINUTE = 3600;
 const totalSent = (d: VersusDriver, seat: number) => d.of("garbageSent", seat).reduce((sum, e) => sum + e.units, 0);
@@ -31,6 +32,51 @@ describe("matchup percentages (GDD 3.2)", () => {
       expect(d.of("attack", 0)).toMatchObject([{ units: 5 }]);
       expect(d.waiting).toEqual([0, units]);
     }
+  });
+});
+
+describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
+  /** Column 4 gets red below blue: four lines, which are 12 units to another game. */
+  const FOUR_LINES = start("capsule", ["yy......", "yy......", "yy......", "bbb.....", "rrr.....", "yybb...."], "RBYRBYRR");
+  const EMPTY_CAPSULE = start("capsule", ["R......B"], "RBYRBYRR");
+  const EMPTY_PANEL = panelSetup(["RGBYRG"]);
+
+  test("a Capsule clear reaches Panel in full, as solid rows", () => {
+    const d = new VersusDriver(FOUR_LINES, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+    d.until(() => d.of("attack", 0).length > 0);
+    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 12 }]);
+    d.frames(60);
+    expect(d.of("garbageLanded", 1)).toMatchObject([{ units: 12 }]);
+    expect(printPanels(d.view(1))).toEqual(["######", "######", "RGBYRG"]);
+  });
+
+  test("a virus is worth 2 units to Panel", () => {
+    const virus = start("capsule", ["bbb.....", "Rrr....."], "RBYRBYRR");
+    const d = new VersusDriver(virus, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+    d.until(() => d.of("attack", 0).length > 0);
+    // Two lines (4), a virus (2) and an emptied bottle (12).
+    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 18 }]);
+  });
+
+  test("a Panel combo reaches Capsule at 33%, as loose halves", () => {
+    // Twelve panels at once: 6 + 6 units. 33% is 3.96, and the fraction waits for the next attack.
+    const twelve = panelSetup(["RRRGGG", "BBBYYY"]);
+    const d = new VersusDriver(twelve, EMPTY_CAPSULE).frames(1);
+    expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
+    expect(d.of("garbageSent", 0)).toMatchObject([{ units: 3 }]);
+    d.frames(30).frames(1, 0, Button.HardDrop);
+    d.until(() => d.of("garbageLanded", 1).length > 0);
+    expect(d.of("garbageLanded", 1)).toMatchObject([{ units: 3 }]);
+    expect(d.view(1).waitingGarbage).toBe(0);
+  });
+
+  test("Capsule takes at most 4 halves at once and Panel at most 4 full rows", () => {
+    const d = new VersusDriver(EMPTY_CAPSULE, EMPTY_PANEL).give(0, 10).give(1, 40);
+    d.frames(1, Button.HardDrop);
+    d.until(() => d.of("garbageLanded", 0).length > 0 && d.of("garbageLanded", 1).length > 0);
+    d.frames(10);
+    expect(d.of("garbageLanded", 0)).toMatchObject([{ units: 4 }]);
+    expect(d.of("garbageLanded", 1).reduce((sum, e) => sum + e.units, 0)).toBe(24);
   });
 });
 
