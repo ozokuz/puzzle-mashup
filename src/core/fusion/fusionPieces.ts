@@ -118,13 +118,20 @@ export function placed(piece: FusionPiece, x: number, y: number, rotation: numbe
   return shape(piece, rotation).map(([dx, dy], i) => ({ x: x + dx, y: y + dy, tile: turnedTile?.(piece.tiles[i]!, i, rotation) ?? piece.tiles[i]! }));
 }
 
+/** Pieces never change, and boards show the same ones for many frames. */
+const PREVIEWS = new WeakMap<FusionPiece, PiecePreview>();
+
 export function previewOf(piece: FusionPiece): PiecePreview {
+  const known = PREVIEWS.get(piece);
+  if (known) return known;
   const cells = placed(piece, 0, 0, 0);
   const left = Math.min(...cells.map(({ x }) => x));
   const low = Math.min(...cells.map(({ y }) => y));
-  return {
+  const preview = {
     width: Math.max(...cells.map(({ x }) => x)) - left + 1,
     height: Math.max(...cells.map(({ y }) => y)) - low + 1,
     cells: cells.map(({ x, y, tile }) => ({ x: x - left, y: y - low, tile })),
   };
+  PREVIEWS.set(piece, preview);
+  return preview;
 }
