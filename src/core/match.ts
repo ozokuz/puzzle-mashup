@@ -118,7 +118,7 @@ export class Match {
   }
 
   view(seat: number): BoardView {
-    return viewSeat(this.seat(seat), this.setup.seats[seat]!.board, this.roundFrame);
+    return viewSeat(this.seat(seat), this.rules[seat]!, this.roundFrame);
   }
 
   views(): BoardView[] {
