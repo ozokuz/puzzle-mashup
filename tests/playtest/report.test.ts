@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { PlaytestCase, RoundResult } from "../../tools/playtest/playRound";
-import { buildReport, compareLevels, summarize, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
+import { PLANS } from "../../tools/playtest/plans";
+import { buildReport, compareLevels, compareMatchups, summarize, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
 
 const duel: PlaytestCase = {
   name: "duel",
@@ -72,4 +73,43 @@ test("CPU levels are compared over both seats, and must be clearly apart to pass
   expect(toMarkdown(judge(40))).toContain("| tetra classic | 3 vs 2 | 80% | 71.1–86.7% | 100 | 0 |");
   // 54 of 100 could easily be luck.
   expect(judge(27).passed).toBe(false);
+});
+
+/** One matchup of the balance plan with made-up rounds: per level the share that Tetra wins, and every round's length. */
+function judgeBalance(tetraWins: Record<number, number>, seconds: (level: number) => number, games = "tetra modern vs blob modern") {
+  const [a, b] = games.split(" vs ") as [string, string];
+  const cases = PLANS.balance!().filter(({ name }) => name.startsWith(`${a} vs ${b},`) || name.startsWith(`${b} vs ${a},`));
+  const rounds = cases.map((c) => {
+    const level = Number(c.name.at(-1));
+    const tetraSeat = c.match.seats.findIndex(({ board }) => board.gameMode === "tetra");
+    return Array.from({ length: 20 }, (_, i) => round(i, seconds(level), [i < tetraWins[level]! * 20 ? tetraSeat : 1 - tetraSeat]));
+  });
+  return compareMatchups(cases, rounds);
+}
+
+test("a matchup is judged over both seat orders and levels 3 to 5, by wins and by length", () => {
+  const fair = { 1: 1, 2: 1, 3: 0.8, 4: 0.5, 5: 0.2 };
+  const [fine] = judgeBalance(fair, () => 60);
+  // 60 of 120. The interval is Wilson's, from a published calculator.
+  expect(fine).toMatchObject({
+    matchup: "tetra vs blob", rulePreset: "modern", decided: 120, seconds: 60, meetsWins: true, meetsLength: true,
+    winRate: { percent: 50, low: 41.2, high: 58.8 },
+  });
+  expect(fine!.levels.map(({ level, winRate }) => [level, winRate!.percent])).toEqual([[1, 100], [2, 100], [3, 80], [4, 50], [5, 20]]);
+
+  expect(judgeBalance({ ...fair, 3: 0.85 }, () => 60)[0]).toMatchObject({ meetsWins: false });
+  expect(judgeBalance({ ...fair, 3: 0.7, 4: 0.7, 5: 0.7 }, () => 60)[0]).toMatchObject({ meetsWins: false });
+  expect(judgeBalance(fair, () => 59)[0]).toMatchObject({ meetsWins: true, meetsLength: false });
+  expect(judgeBalance(fair, () => 301)[0]).toMatchObject({ meetsLength: false });
+  // Levels 1 and 2 are only reported.
+  expect(judgeBalance(fair, (level) => (level < 3 ? 900 : 100))[0]).toMatchObject({ seconds: 100, meetsLength: true });
+  // A game against itself has only a length to meet.
+  expect(judgeBalance({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, () => 60, "tetra classic vs tetra classic")[0]).toMatchObject({ winRate: null, meetsWins: null, meetsLength: true });
+});
+
+test("missed balance targets are shown, but only broken rounds fail the playtest", () => {
+  const matchups = judgeBalance({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, () => 30);
+  const report = buildReport("balance", [summarize(duel, [round(10, 30, [0])])], [], matchups);
+  expect(report.passed).toBe(true);
+  expect(toMarkdown(report)).toContain("| tetra vs blob | modern | 100% (96.9–100%) | **missed** | 0:30 | **missed** |");
 });

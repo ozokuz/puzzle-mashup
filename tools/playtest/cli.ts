@@ -10,7 +10,7 @@ import { chooseCases, PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
 import { replayOnline, type OnlineRecording } from "./playOnline";
 import { replay, type Recording } from "./recording";
-import { buildReport, compareLevels, summarize, toMarkdown } from "./report";
+import { buildReport, compareLevels, compareMatchups, summarize, toMarkdown } from "./report";
 
 const USAGE = `pnpm playtest <plan> [options]     plans: ${Object.keys(PLANS).join(", ")}
   --case <text>     only cases with this in their name
@@ -46,7 +46,8 @@ async function main(): Promise<number> {
   const started = performance.now();
   const rounds = await playAll(cases, join(out, "problems"), workers);
   const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
-  const report = buildReport(name, summaries, compareLevels(cases, summaries));
+  const matchups = name === "balance" ? compareMatchups(cases, rounds) : [];
+  const report = buildReport(name, summaries, compareLevels(cases, summaries), matchups);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));
