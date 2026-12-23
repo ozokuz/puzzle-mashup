@@ -188,7 +188,7 @@ These replace ticket 8's temporary input choices.
 | --- | --- | --- |
 | What each level does | Thinks for 48, 34, 24, 15 or 8 frames, presses every 12, 9, 6, 4 or 2 frames, looks at 1, 1, 2, 2 or 3 pieces, and makes mistakes in 30, 16, 8, 3 or 0% of decisions. These are starting values, tested only against each other. | `core/cpu/levels.ts` |
 | Uneven thinking time | Up to a quarter shorter or longer, at random per decision. Otherwise two level 5 CPUs with the same pieces mirror each other and no round ends. | `cpu/cpuPlayer.ts`, `unevenly` |
-| Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown | `core/cpu/beamSearch.ts` |
+| Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown. Since #63, levels 4 and 5 also weigh every piece that could follow. | `core/cpu/beamSearch.ts` |
 | What a mistake is | One of the next five options after the best, never a random placement | `core/cpu/cpuPlayer.ts` |
 | Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
 | Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |

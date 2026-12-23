@@ -34,6 +34,8 @@ export const WEIGHTS = {
   well: -68,
   line: 68,
   attackUnit: 8,
+  /** What a unit loses for every piece that comes first. */
+  laterUnit: 2,
   /** For a line that doesn't help towards an attack, while the board is safe. */
   wastedLine: -160,
   /** For a block in the well while the board is safe. */
@@ -46,7 +48,7 @@ export const WEIGHTS = {
  */
 export const TACTICS = {
   /** With the stack and the waiting rows up to this height, there is time to wait for a quad. Less while garbage shows. */
-  safeHeight: { calm: 14, attacked: 6 },
+  safeHeight: { calm: 14, attacked: 8 },
   /** For clearing 0 to 4 lines, on top of what they send. */
   clear: {
     calm: [0, -400, -400, -300, 300],
@@ -54,6 +56,8 @@ export const TACTICS = {
     danger: [0, 60, 100, 170, 300],
   },
   attackUnit: 8,
+  /** What a unit loses for every piece that comes first. */
+  laterUnit: 2,
   /** For a back-to-back streak that is still going. */
   streak: 18,
   height: -24,

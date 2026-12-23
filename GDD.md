@@ -365,6 +365,7 @@ Eliminated players keep watching. Others can join a room as spectators without t
 
 - CPUs can play every game and every match type. They may be weaker at Fusion at first.
 - There are **5 difficulty levels**, set per seat, with the middle one as the default. Levels change speed, how far ahead the CPU looks and how often it makes mistakes.
+- **Levels 4 and 5 use the strongest tactics.** In Tetra, they keep a well and save up for quads, unless they have to clear to survive. **[Start]**
 - CPUs use the same inputs as people and see only the visible next pieces.
 
 ---

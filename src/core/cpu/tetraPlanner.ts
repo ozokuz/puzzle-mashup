@@ -39,6 +39,8 @@ interface Node {
   cancelled: number;
   /** Earned by the clears so far. */
   gained: number;
+  /** Pieces placed so far. */
+  placed: number;
 }
 
 /** More presses than any placement needs. The piece must be stuck, so drop it. */
@@ -47,12 +49,9 @@ const STUCK_PRESSES = 14;
 /** The most rows that land at once (GDD 3.3). A host can change it, but nobody can see that on the board. */
 const LANDING_ROWS = 8;
 
-/** For level 5, which has to see quads coming. Rating a Tetra board is quick, so a frame has time for several. */
-const DEEP_SEARCH: Record<RulePreset, { lookAhead: number; breadth: number }> = {
-  /** Two pieces show. The third is every piece at once. */
-  classic: { lookAhead: 3, breadth: 8 },
-  modern: { lookAhead: 4, breadth: 8 },
-};
+/** Levels 4 and 5 look one piece further than in other games, along this many times as many boards. */
+const WIDER = 2;
+/** Rating a Tetra board is quick, so a frame has time for several. In Classic, one of them stands for all seven pieces. */
 const BOARDS_PER_FRAME: Record<RulePreset, number> = { classic: 3, modern: 4 };
 
 const SHAPES: readonly Shape[][] = TETRA_PIECES.map(({ rotations }) => {
@@ -161,7 +160,7 @@ function expandForQuads(node: Node, rules: TetraRules): Candidate<Placement, Nod
     let survives = true;
     if (lines > 0) {
       const { units } = scoreClear(rules, streaks, lines, "none", false);
-      gained += clears[lines]! + TACTICS.attackUnit * units;
+      gained += clears[lines]! + (TACTICS.attackUnit - TACTICS.laterUnit * node.placed) * units;
       cancelled += units;
       waiting = waiting.slice(Math.floor(cancelled / UNITS_PER_ROW));
       cancelled = waiting.length > 0 ? cancelled % UNITS_PER_ROW : 0;
@@ -177,7 +176,7 @@ function expandForQuads(node: Node, rules: TetraRules): Candidate<Placement, Nod
       open: () => {
         place(node.rows, plan.shape, plan.column, row);
         if (lines === 0) raise(node.waiting.slice(0, LANDING_ROWS));
-        return { ...node, ...streaks, ...after, ...copyOfScratch(), waiting, cancelled, gained };
+        return { ...node, ...streaks, ...after, ...copyOfScratch(), waiting, cancelled, gained, placed: node.placed + 1 };
       },
     });
   }
@@ -214,6 +213,7 @@ function readBoard(view: BoardView, lookAhead: number): Node {
     attacked: view.waitingGarbage > 0 || view.cells.includes(Tile.TetraGarbage),
     cancelled: 0,
     gained: 0,
+    placed: 0,
   };
 }
 
@@ -222,7 +222,9 @@ export const tetraPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
   search(view, skill, report) {
     const rules = TETRA_RULES[view.rulePreset!];
-    const { lookAhead, breadth } = skill.lookAhead > 2 ? DEEP_SEARCH[view.rulePreset!] : skill;
+    // Beyond the pieces that show, it can only expect any piece, and only once.
+    const lookAhead = skill.tactics ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
+    const breadth = skill.tactics ? skill.breadth * WIDER : skill.breadth;
     const expand = (node: Node) => {
       if (!skill.tactics) return expandTidily(node, rules);
       return node.queue.length > 0 ? expandForQuads(node, rules) : expectAnyPiece(node, rules);
