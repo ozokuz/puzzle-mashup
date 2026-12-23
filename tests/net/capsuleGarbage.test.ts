@@ -1,4 +1,4 @@
-// Capsule's garbage takes turns between pieces and raised rows (GDD 3.3), alike on both computers.
+// Capsule's garbage takes turns between pieces and garbage rows (GDD 3.3), alike on both computers.
 import { describe, expect, test } from "vitest";
 import type { MatchSetup } from "../../src/core/match";
 import type { LinkQuality } from "../../src/net/simulatedLink";
@@ -12,7 +12,7 @@ const LINKS: [string, LinkQuality][] = [
   ["poor", { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } }],
 ];
 const PLACES = [["the host", 0], ["the guest", 1]] as const;
-/** Rows of garbage on every Capsule board. Pieces come 4 at a time at most. */
+/** Garbage rows on every Capsule board. Pieces come 4 at a time at most. */
 const rowsLanded = (online: OnlinePair, side: 0 | 1) =>
   online.events[side].filter(
     (event) => event.type === "garbageLanded" && online.setup.seats[event.seat]!.board.gameMode === "capsule" && event.units === 8,
@@ -21,7 +21,7 @@ const rowsLanded = (online: OnlinePair, side: 0 | 1) =>
 const isRowDue = (online: OnlinePair) => online.rounds[1].view(1).incoming[0]?.units === 8;
 
 describe.each(LINKS)("over a %s link", (_name, quality) => {
-  test("Capsule's rows of garbage come in alike on both computers", () => {
+  test("Capsule's garbage rows come in alike on both computers", () => {
     for (const [board, seed] of [[blob, 31], [capsule, 32]] as const) {
       const online = new OnlinePair(against(board), seed, quality);
       online.finish(online.cpus(5, 5));

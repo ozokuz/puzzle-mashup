@@ -38,7 +38,9 @@ export type BoardSetup = GameBoardSetup | FusionBoardSetup;
 
 /** Waiting garbage that lands together, and how it looks until then. */
 export interface IncomingPiece {
-  garbage: WaitingGarbage;
+  units: number;
+  /** Until this frame, at least part of it is on the way. */
+  readyFrame: number;
   shape: PiecePreview;
 }
 

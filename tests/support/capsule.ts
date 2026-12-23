@@ -5,6 +5,9 @@ import { Button, SoloDriver } from "./drive";
 
 export { Button };
 
+/** An upright capsule in column 4, red below blue, clears four lines here: 12 units, or 4 pieces to another Capsule. */
+export const FOUR_LINES = ["yy......", "yy......", "yy......", "bbb.....", "rrr.....", "yybb...."];
+
 /** Plays one Capsule board. Without rows it starts with random viruses. `pieces` are pairs of colors, left then right. */
 export class CapsuleDriver extends SoloDriver {
   constructor(rulePreset: RulePreset, rows?: string[], pieces = "", seed = 1) {

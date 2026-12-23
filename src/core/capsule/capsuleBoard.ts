@@ -2,7 +2,7 @@ import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "..
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
-import { GARBAGE_SHAPES, takeExactly, takeGarbage, type WaitingGarbage } from "../garbage";
+import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -47,9 +47,9 @@ export interface CapsuleState {
   virusStream: RandomStream;
   /** Which columns garbage lands in. */
   columnStream: RandomStream;
-  /** The viruses in rows of garbage. */
+  /** The viruses in garbage rows. */
   rowStream: RandomStream;
-  /** Garbage takes turns: a raised row comes next, not pieces. */
+  /** Garbage takes turns: a garbage row comes next, not pieces. */
   rowDue: boolean;
   heldBefore: number;
   sideways: SidewaysRepeat;
@@ -270,17 +270,22 @@ function hasStalled(state: CapsuleState, context: BoardContext): boolean {
 function raise(state: CapsuleState, context: BoardContext): boolean {
   const { cells, falling } = state;
   if (falling.y + (falling.upright ? 1 : 0) === CAPSULE_HEIGHT - 1 || !canShiftUp(cells)) return false;
-  shiftUp(cells);
   falling.y++;
   state.lockDelay.lowestRow++;
   state.raiseWait = RAISE_WAIT;
   state.raiseAsked = false;
-  context.emit({ type: "virusesRaised", viruses: placeRaisedViruses(cells, state.virusStream) });
+  context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, state.virusStream) });
   return true;
 }
 
 function canShiftUp(cells: number[]): boolean {
   return cells.slice((CAPSULE_HEIGHT - 1) * CAPSULE_WIDTH).every((tile) => tile === Tile.Empty);
+}
+
+/** Moves the stack up over a new row of viruses. Returns how many there are. */
+function addVirusRow(cells: number[], stream: RandomStream): number {
+  shiftUp(cells);
+  return placeRaisedViruses(cells, stream);
 }
 
 const noResult = (): MoveResult & { chain: number } => ({ chain: 0, lines: 0, viruses: 0, emptied: false });
@@ -338,8 +343,8 @@ function garbageColor({ roll }: WaitingGarbage, index: number): number {
 type Landing = "none" | "landed" | "overflowed";
 
 /**
- * What lands next: a row if one is due and enough is ready to pay for it, and pieces otherwise. The row then
- * stays due.
+ * What lands next: a garbage row if one is due and enough is ready to pay for it, and pieces otherwise. The
+ * row then stays due.
  */
 function nextLanding(rowDue: boolean, take: BoardContext["takeGarbage"]): { isRow: boolean; garbage: WaitingGarbage[] } {
   const row = rowDue ? take(GARBAGE_ROW_UNITS) : [];
@@ -353,11 +358,10 @@ function landGarbage(state: CapsuleState, context: BoardContext): Landing {
   return isRow ? landRow(state, context) : landPieces(state, garbage, context);
 }
 
-/** Like the player's own raise, but with its own random viruses and no wait. */
+/** Like a raise, but with its own random viruses and no wait. */
 function landRow({ cells, rowStream }: CapsuleState, context: BoardContext): Landing {
   if (!canShiftUp(cells)) return "overflowed";
-  shiftUp(cells);
-  context.emit({ type: "virusesRaised", viruses: placeRaisedViruses(cells, rowStream) });
+  context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, rowStream), garbage: true });
   context.emit({ type: "garbageLanded", units: GARBAGE_ROW_UNITS });
   return "landed";
 }
@@ -404,22 +408,19 @@ function garbageShape(garbage: WaitingGarbage): PiecePreview {
 function incoming(state: CapsuleState, waiting: WaitingGarbage[], landingLimit: number, frame: number): IncomingPiece[] {
   const pieces: IncomingPiece[] = [];
   if (waiting.length === 0) return pieces;
-  const shape = GARBAGE_SHAPES.capsule;
   const cells = [...state.cells];
   const viruses: RandomStream = [...state.rowStream];
   let { rowDue } = state;
   // The next landing takes only what is ready. By the ones after it, the rest has arrived.
   let readyBy = waiting[0]!.readyFrame <= frame ? frame : Infinity;
   while (waiting.length > 0) {
-    const { isRow, garbage } = nextLanding(rowDue, (exactly) =>
-      exactly === undefined ? takeGarbage(waiting, shape, landingLimit, readyBy) : takeExactly(waiting, shape, exactly, readyBy));
+    const { isRow, garbage } = nextLanding(rowDue, (exactly) => takeGarbage(waiting, GARBAGE_SHAPES.capsule, landingLimit, readyBy, exactly));
     if (garbage.length === 0) break;
     if (isRow) {
-      shiftUp(cells);
-      placeRaisedViruses(cells, viruses);
-      const row = { units: GARBAGE_ROW_UNITS, roll: 0, readyFrame: Math.max(...garbage.map((part) => part.readyFrame)) };
-      pieces.push({ garbage: row, shape: rowShape(cells) });
-    } else pieces.push(...garbage.map((piece) => ({ garbage: piece, shape: garbageShape(piece) })));
+      addVirusRow(cells, viruses);
+      const readyFrame = Math.max(...garbage.map((part) => part.readyFrame));
+      pieces.push({ units: GARBAGE_ROW_UNITS, readyFrame, shape: rowShape(cells) });
+    } else pieces.push(...garbage.map((piece) => ({ ...piece, shape: garbageShape(piece) })));
     rowDue = !isRow;
     readyBy = Infinity;
   }
