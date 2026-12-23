@@ -19,7 +19,7 @@ export const FUSION_RULES = {
   repeatInterval: 2,
   /** Per row that a Tetra piece sinks, unless it was hard dropped. */
   sinkFrames: 2,
-  /** How long the shared chain lasts without a clear. It waits while the board settles. */
+  /** How long the shared chain lasts without a clear. It starts once the clear has settled. */
   chainFrames: 30,
   /** What Tetra, Capsule and Panel clears gain per earlier link. */
   unitsPerEarlierLink: 6,

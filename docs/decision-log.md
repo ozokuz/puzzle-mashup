@@ -339,7 +339,7 @@ The values in #3's table (gravity, lock delay, repeat, next pieces, removing gar
 | How crushed pieces come back | Each in its own column and in the same order, before anything is checked for clears. They land at once, as Blob's garbage does. What has no room is lost. | `rain` |
 | When the next piece comes | After sinking, rain and clears are over. The original lets the player go on meanwhile. | `settleStep` |
 | Pauses | Blob's 18 frames before the first check and 24 between links | `blob/blobRules.ts` |
-| The chain's half second | 30 frames, counted only while a piece is in play. A quick next clear extends the chain. | `FUSION_RULES.chainFrames` |
+| The chain's half second | 30 frames, counted on every frame once the last clear has settled, also while later pieces settle. A piece that locks in time can still extend the chain when it has settled. | `FUSION_RULES.chainFrames` |
 | Several games in one link | One link. Each game's own attack counts, and the 6 units per earlier link are added once. Blob uses its power table instead. | `fusion/fusionAttack.ts` |
 | Tetra's combo, back-to-back, spins and perfect clear, and Blob's all clear | Left out. They belong to a rule preset, and the shared chain already rewards clears in a row. | `fusionAttack.ts` |
 | Garbage that finds a column full | It is lost. Only the middle of the top row decides a loss. | `landGarbage` |
