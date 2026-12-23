@@ -28,12 +28,12 @@ export const SAFE_HEIGHT = 10;
 /** For levels 1 to 3. El-Tetris weights in twentieths. The attack and well values are this game's own. */
 export const WEIGHTS = {
   landing: -45,
-  rowChange: -64,
+  rowChange: -30,
   columnChange: -186,
-  hole: -158,
+  hole: -216,
   well: -68,
   line: 68,
-  attackUnit: 45,
+  attackUnit: 8,
   /** For a line that doesn't help towards an attack, while the board is safe. */
   wastedLine: -160,
   /** For a block in the well while the board is safe. */
@@ -45,25 +45,32 @@ export const WEIGHTS = {
  * Under pressure they clear whatever makes room.
  */
 export const TACTICS = {
-  /** With the stack and the waiting rows up to this height, there is time to wait for a quad. */
-  safeHeight: { classic: 6, modern: 11 },
+  /** With the stack and the waiting rows up to this height, there is time to wait for a quad. Less while garbage shows. */
+  safeHeight: { calm: 14, attacked: 6 },
   /** For clearing 0 to 4 lines, on top of what they send. */
-  clear: { safe: [0, -220, -170, -110, 260], danger: [0, 60, 120, 180, 300] },
-  attackUnit: 12,
+  clear: {
+    calm: [0, -400, -400, -300, 300],
+    attacked: [0, -180, -170, -140, 300],
+    danger: [0, 60, 100, 170, 300],
+  },
+  attackUnit: 8,
   /** For a back-to-back streak that is still going. */
-  streak: 60,
-  height: -30,
+  streak: 18,
+  height: -24,
   /** For each row above half of the board, and again above three quarters. */
-  highRow: -60,
-  topRow: -200,
-  hole: -190,
+  highRow: -38,
+  topRow: -112,
+  hole: -216,
   /** For each block above a column's highest hole, up to `MAX_COVER`. */
-  cover: -20,
-  rowChange: -14,
-  bump: -20,
-  bumpSquared: -6,
-  /** For each row that only lacks its block in the well, up to four. */
-  wellRow: 55,
+  cover: -15,
+  rowChange: -30,
+  bump: -16,
+  bumpSquared: -7,
+  /** For each row that only lacks its block in the well, up to `wellDepth`. */
+  wellRow: 60,
+  wellDepth: 4,
+  /** For a well at a wall, where the stack stays in one piece. */
+  wellAtWall: 60,
 };
 const MAX_COVER = 6;
 
@@ -188,7 +195,8 @@ export function rateForQuads(waitingRows: number): number {
     left = x;
   }
   let depth = 0;
-  while (depth < 4 && (scratch[heights[well]! + depth]! | (1 << well)) === FULL_ROW) depth++;
+  while (depth < TACTICS.wellDepth && (scratch[heights[well]! + depth]! | (1 << well)) === FULL_ROW) depth++;
+  if (well === 0 || well === TETRA_WIDTH - 1) score += TACTICS.wellAtWall;
   const height = highest + waitingRows;
   return (
     score + TACTICS.wellRow * depth + TACTICS.height * height +

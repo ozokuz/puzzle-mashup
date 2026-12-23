@@ -4,6 +4,7 @@ import { UNITS_PER_ROW } from "../garbage";
 import { scoreClear } from "../tetra/tetraAttack";
 import { TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
+import { Tile } from "../tiles";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
 import { hold, newPieceInPlay, tap, type CpuPlanner } from "./planner";
@@ -32,6 +33,8 @@ interface Node {
   backToBack: number;
   /** Garbage rows that haven't landed, as bit masks, soonest first. */
   waiting: readonly number[];
+  /** Whether any garbage shows, landed or not. */
+  attacked: boolean;
   /** Attack units that count towards cancelling the first of them. */
   cancelled: number;
   /** Earned by the clears so far. */
@@ -148,8 +151,9 @@ function expectAnyPiece(node: Node, rules: TetraRules): Candidate<Placement, Nod
 /** For levels 4 and 5: plays for quads, and expects waiting garbage to land. */
 function expandForQuads(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
-  const safeHeight = rules.bonuses ? TACTICS.safeHeight.modern : TACTICS.safeHeight.classic;
-  const safe = Math.max(...node.heights) + node.waiting.length <= safeHeight;
+  const situation = node.attacked ? "attacked" : "calm";
+  const safe = Math.max(...node.heights) + node.waiting.length <= TACTICS.safeHeight[situation];
+  const clears = TACTICS.clear[safe ? situation : "danger"];
   for (const { plan, row, after } of straightDrops(node)) {
     const lines = place(node.rows, plan.shape, plan.column, row);
     const streaks = { combo: node.combo, backToBack: node.backToBack };
@@ -157,7 +161,7 @@ function expandForQuads(node: Node, rules: TetraRules): Candidate<Placement, Nod
     let survives = true;
     if (lines > 0) {
       const { units } = scoreClear(rules, streaks, lines, "none", false);
-      gained += TACTICS.clear[safe ? "safe" : "danger"][lines]! + TACTICS.attackUnit * units;
+      gained += clears[lines]! + TACTICS.attackUnit * units;
       cancelled += units;
       waiting = waiting.slice(Math.floor(cancelled / UNITS_PER_ROW));
       cancelled = waiting.length > 0 ? cancelled % UNITS_PER_ROW : 0;
@@ -207,6 +211,7 @@ function readBoard(view: BoardView, lookAhead: number): Node {
     combo: streak("combo"),
     backToBack: streak("backToBack"),
     waiting: view.incoming.flatMap(({ shape }) => rowsOf(shape)),
+    attacked: view.waitingGarbage > 0 || view.cells.includes(Tile.TetraGarbage),
     cancelled: 0,
     gained: 0,
   };
