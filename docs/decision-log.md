@@ -399,6 +399,22 @@ GDD 5.6 allows CPUs to be weaker at Fusion at first.
 | --- | --- | --- |
 | Is knowing the combination visible information? | Yes. The lobby shows everyone's games, so the planner is told them. Everything else comes from the board's view. | `fusionPlanner(games)` |
 | Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
-| Swapping | One swap at a time, only if it clears something at once and at least 30% of the meter is left | `bestSwap` |
+| Swapping | One swap at a time, only if it clears something at once, at least 30% of the meter is left, and it beats placing the piece (below) | `clearingSwaps`, `search` |
 | Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
 | Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |
+
+### Swap or place? (ticket 23)
+
+Until this ticket, the CPU took any swap that cleared something. That cost level 2 its lead over level 1 in Blob + Panel, because small swaps used up much better placements. Ticket 23 has the evidence.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When does a swap beat placing the piece? | When the best placement after the swap, with what the swap clears added, scores higher than the best one without it. Both are ordinary placement scores and include hold where the level uses it. On a tie it places, since a swap takes time. | `search` |
+| Which swap is compared? | Only the one that clears the most, counted as for placements: on a high stack, clears count triple. Comparing all of them won no more in tuning (65% against 64%) and costs more. | `search` |
+| Every placement loses | It swaps if any swap clears, which at least puts the loss off | `search` |
+| How far ahead does the comparison look? | One piece, at every level, so it takes no extra frame. The placements it has scored are used again for the search. | `search` |
+| Keeping the thinking time | Tiles are looked up in a list instead of a map, which more than pays for the comparison. The rules are the same. | `fusionCells.ts` |
+| Rounds in the step 6 playtest | 200 for level 2 vs 1 in Blob + Panel and in Blob + Capsule + Panel, 400 for level 3 vs 2 in Tetra + Capsule, which tuning put at 62%, and 40 for every other step | `CLOSE_FUSION_STEPS` |
+| Seeds of the level steps | From 60001. They were chosen, with the rounds, before any of them was played. | `plans.ts` |
+
+Seeds that are used up, so a later change needs others for its final check: 10001–10100 (finding the cause), 200001–200100 (choosing between variants), 210001–210050 (all level steps, to set the rounds), 90001–90006 (measuring thinking time) and, from the final check, 60001–60400.

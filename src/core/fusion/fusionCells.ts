@@ -19,12 +19,14 @@ export interface FusionTile {
   loose: boolean;
 }
 
-const TILES = new Map<number, FusionTile>([[Tile.BlobGarbage, { game: null, color: -1, loose: true }]]);
-for (let tile: number = Tile.TetraI; tile <= Tile.TetraZ; tile++) TILES.set(tile, { game: "tetra", color: -1, loose: false });
+/** By tile. A plain list, because CPUs look tiles up all the time. */
+const TILES: (FusionTile | undefined)[] = Array.from({ length: 256 }, () => undefined);
+TILES[Tile.BlobGarbage] = { game: null, color: -1, loose: true };
+for (let tile: number = Tile.TetraI; tile <= Tile.TetraZ; tile++) TILES[tile] = { game: "tetra", color: -1, loose: false };
 for (let color = 0; color < 4; color++) {
-  TILES.set(Tile.BlobRed + color, { game: "blob", color, loose: true });
-  for (const form of Object.values(Form)) TILES.set(capsuleOf(color, form), { game: "capsule", color, loose: form !== Form.Virus });
-  TILES.set(Tile.PanelRed + color, { game: "panel", color, loose: true });
+  TILES[Tile.BlobRed + color] = { game: "blob", color, loose: true };
+  for (const form of Object.values(Form)) TILES[capsuleOf(color, form)] = { game: "capsule", color, loose: form !== Form.Virus };
+  TILES[Tile.PanelRed + color] = { game: "panel", color, loose: true };
 }
 
 /** A capsule half or virus in one of Fusion's colors. Capsule counts its own in another order. */
@@ -69,11 +71,11 @@ export const BLOCKED = 255;
 
 /** Undefined for an empty cell and for tiles that have no place in Fusion. */
 export function fusionTile(tile: number): FusionTile | undefined {
-  return TILES.get(tile);
+  return TILES[tile];
 }
 
 export function isLoose(tile: number): boolean {
-  return TILES.get(tile)?.loose ?? false;
+  return TILES[tile]?.loose ?? false;
 }
 
 function isGarbage(tile: number): boolean {

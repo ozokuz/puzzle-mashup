@@ -1,5 +1,6 @@
-import { builtBoards, describeBoard, fusionBoards, type BoardSetup } from "../../src/core/board";
+import { builtBoards, describeBoard, fusionBoards, type BoardSetup, type FusionBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import type { GameMode } from "../../src/core/gameModes";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
@@ -43,7 +44,7 @@ function evenly(a: BoardSetup, b: BoardSetup, level: CpuLevel, rounds: number): 
 }
 
 /** Each level against the one below it, half of the rounds in each seat. The report adds the halves up. */
-function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number)): PlaytestCase[] {
+function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number), firstSeed = 1): PlaytestCase[] {
   return CPU_LEVELS.slice(1).flatMap((level, i) => {
     const rounds = typeof roundsFor === "number" ? roundsFor : roundsFor(level);
     const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
@@ -52,7 +53,7 @@ function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => nu
       match: { matchType: matchTypeOf(board), seats: [{ board }, { board }] },
       players,
       rounds: rounds / 2,
-      firstSeed: 1 + (seat * rounds) / 2,
+      firstSeed: firstSeed + (seat * rounds) / 2,
     }));
   });
 }
@@ -69,6 +70,18 @@ const LINKS: Record<string, LinkQuality> = {
   average: { delay: 3, jitter: 3 },
   poor: { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } },
 };
+
+/** The level steps nearest to 50%, which get more rounds than the others. */
+const CLOSE_FUSION_STEPS: { games: GameMode[]; higher: CpuLevel; rounds: number }[] = [
+  { games: ["blob", "panel"], higher: 2, rounds: 200 },
+  { games: ["blob", "capsule", "panel"], higher: 2, rounds: 200 },
+  { games: ["tetra", "capsule"], higher: 3, rounds: 400 },
+];
+
+function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
+  const close = CLOSE_FUSION_STEPS.find(({ games, higher: level }) => level === higher && games.join() === board.games.join());
+  return close?.rounds ?? 40;
+}
 
 /** One plan per build step, by name. A plan is only data: setups, who plays them, and seeds. */
 export const PLANS: Record<string, () => PlaytestCase[]> = {
@@ -140,8 +153,8 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     return [
       ...all.flatMap((board) => CPU_LEVELS.map((level) => evenly(board, board, level, 2))),
       ...all.flatMap((board, i) => CPU_LEVELS.map((level) => evenly(board, next(i), level, 1))),
-      // Levels 1 and 2 are closest.
-      ...all.flatMap((board) => levels(board, (higher) => (higher === 2 ? 40 : 16))),
+      // The seeds weren't used while the CPU was tuned. See the decision log.
+      ...all.flatMap((board) => levels(board, (higher) => fusionStepRounds(board, higher), 60_001)),
       ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 20)),
       ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
     ];

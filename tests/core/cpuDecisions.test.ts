@@ -67,10 +67,10 @@ test("Panel's raise and waiting have no score", () => {
 });
 
 describe("in Fusion", () => {
-  // Moving the 1 on the right next to the other two clears a line.
-  const swappable = fusion({ rows: ["11.1...."], pieces: "rg by rg by" });
+  // Moving the 1 on the right next to the other two clears a line, which neither piece can.
+  const swappable = fusion({ rows: ["11.1...."], pieces: "gb yg gb yg" });
 
-  test("a swap also comes with the best placements it was taken instead of", () => {
+  test("a swap also comes with what it was compared with", () => {
     const [{ decision }] = watch(swappable, 2, 3).decisions as [Started];
     expect(decision.chosen).toBe(0);
     const swap = decision.options[0]!;
@@ -81,8 +81,21 @@ describe("in Fusion", () => {
     expect(swap.board).toEqual({ before: expect.any(Number), after: 0 });
 
     const { withoutHold, withHold } = decision.placements!;
-    expect(withoutHold).toMatchObject({ plan: { kind: "place", first: null }, scoreKind: "placement", considered: false });
-    expect(withHold).toMatchObject({ plan: { kind: "place", first: "hold" }, scoreKind: "placement", considered: false });
+    expect(withoutHold).toMatchObject({ plan: { kind: "place", first: null }, scoreKind: "placement", considered: true });
+    expect(withHold).toMatchObject({ plan: { kind: "place", first: "hold" }, scoreKind: "placement", considered: true });
+    const { withoutSwap, afterSwap } = swap.placementScores!;
+    expect(withoutSwap).toBe(Math.max(withoutHold!.score!, withHold!.score!));
+    expect(afterSwap).toBeGreaterThan(withoutSwap);
+  });
+
+  test("a swap that was turned down comes after the placements", () => {
+    // Placed between the 1s, the red blob clears one more than the swap.
+    const [{ decision }] = watch(fusion({ rows: ["11.1...."], pieces: "rg yb gb yg" }), 5, 30).decisions as [Started];
+    expect(chosenOf(decision)!.plan.kind).toBe("place");
+    const kinds = decision.options.map(({ plan }) => plan.kind);
+    expect(kinds.lastIndexOf("place")).toBeLessThan(kinds.indexOf("swap"));
+    const { withoutSwap, afterSwap } = decision.options.find(({ plan }) => plan.kind === "swap")!.placementScores!;
+    expect(afterSwap).toBeLessThanOrEqual(withoutSwap);
   });
 
   test("a level that never swaps or holds shows what holding would have given", () => {

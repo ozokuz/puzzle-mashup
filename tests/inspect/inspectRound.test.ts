@@ -40,7 +40,7 @@ test("a decision has its case, seed, seat, game, level and at most the six optio
   }
   const swaps = records.filter(({ options }) => options[0]?.plan.kind === "swap");
   expect(swaps.length).toBeGreaterThan(0);
-  for (const { placements } of swaps) expect(placements!.withoutHold!.considered).toBe(false);
+  for (const { placements } of swaps) expect(placements!.withoutHold!.considered).toBe(true);
 });
 
 test("a decision that ends before the CPU has chosen is still there, with nothing chosen", () => {

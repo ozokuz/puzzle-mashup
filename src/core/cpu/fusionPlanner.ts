@@ -93,6 +93,9 @@ function topOf(cells: Uint8Array, x: number): number {
   return y;
 }
 
+const topsOf = (cells: Uint8Array) => Array.from({ length: FUSION_WIDTH }, (_, x) => topOf(cells, x));
+const isHigh = (tops: readonly number[]) => Math.max(...tops) >= HIGH_STACK;
+
 /** Lands the piece as the board would after a hard drop. False means it has no room. */
 function drop(cells: Uint8Array, piece: FusionPiece, x: number, rotation: number, tops: readonly number[]): boolean {
   const own = placed(piece, x, 0, rotation);
@@ -209,8 +212,8 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
   const [piece, ...queue] = node.queue;
   if (!piece) return [];
   const found: Candidate<Plan, Node>[] = [];
-  const tops = Array.from({ length: FUSION_WIDTH }, (_, x) => topOf(node.cells, x));
-  const high = Math.max(...tops) >= HIGH_STACK;
+  const tops = topsOf(node.cells);
+  const high = isHigh(tops);
   for (const rotation of usefulTurns(piece)) {
     // An origin can be outside when the piece's own cells aren't.
     for (let x = -2; x < FUSION_WIDTH; x++) {
@@ -236,12 +239,21 @@ function searchRoots(view: BoardView): { root: Node; afterHold: Node } {
   return { root, afterHold: { ...root, queue: held ? [pieceOf(held.cells), ...queue.slice(1)] : queue.slice(1) } };
 }
 
-/** The one swap that clears the most right away. `rated` is for tools, and collects every swap that clears. */
-function bestSwap(view: BoardView, games: readonly GameMode[], rated?: RatedPlan<Plan>[]): Plan | null {
+/** A swap that clears something at once, and what it leads to. */
+interface Swap {
+  plan: Extract<Plan, { kind: "swap" }>;
+  /** What it clears. */
+  worth: number;
+  /** The board once everything has settled. */
+  cells: Uint8Array;
+}
+
+/** Every swap that clears something right away, the one that clears the most first. */
+function clearingSwaps(view: BoardView, games: readonly GameMode[]): Swap[] {
   const { swapMeter } = view;
-  if (!swapMeter || swapMeter.left * 100 < swapMeter.full * SWAP_METER_PERCENT || view.clearing.length > 0) return null;
-  let best: Plan | null = null;
-  let most = 0;
+  if (!swapMeter || swapMeter.left * 100 < swapMeter.full * SWAP_METER_PERCENT || view.clearing.length > 0) return [];
+  const high = isHigh(topsOf(view.cells));
+  const found: Swap[] = [];
   for (let y = 0; y < FUSION_VISIBLE_HEIGHT; y++) {
     for (let x = 0; x < FUSION_WIDTH - 1; x++) {
       const at = y * FUSION_WIDTH + x;
@@ -250,15 +262,12 @@ function bestSwap(view: BoardView, games: readonly GameMode[], rated?: RatedPlan
       const cells = view.cells.slice();
       if (!swapCells(cells, { x, y })) continue;
       settle(cells);
-      const worth = runChain(cells, games, false);
-      if (rated && worth > 0) {
-        const board = { before: rateResting(view.cells), after: rateResting(cells) };
-        rated.push({ plan: { kind: "swap", x, y }, score: worth, scoreKind: "swap", ahead: null, board });
-      }
-      if (worth > most) [most, best] = [worth, { kind: "swap", x, y }];
+      const worth = runChain(cells, games, high);
+      if (worth > 0) found.push({ plan: { kind: "swap", x, y }, worth, cells });
     }
   }
-  return best;
+  // Sorting keeps the order of equals.
+  return found.sort((a, b) => b.worth - a.worth);
 }
 
 function wantsRaise(view: BoardView, skill: CpuSkill, games: readonly GameMode[]): boolean {
@@ -276,34 +285,55 @@ function steerCursor(view: BoardView, { x, y }: Extract<Plan, { kind: "swap" }>,
   return { buttons: frozen | toward, held: false, between: frozen };
 }
 
+/** Looking no further ahead, so that comparing takes no extra frame. */
+const bestScore = (placements: readonly Candidate<Plan, Node>[]) => placements.reduce((best, { score }) => Math.max(best, score), LOST);
+
+/** The swaps as options, for tools. The first is the one that was compared with placing the piece. */
+function rateSwaps(view: BoardView, swaps: readonly Swap[], placementScores: RatedPlan<Plan>["placementScores"] & {}): RatedPlan<Plan>[] {
+  const before = rateResting(view.cells);
+  return swaps.map(({ plan, worth, cells }, i) => ({
+    plan, score: worth, scoreKind: "swap", ahead: null, board: { before, after: rateResting(cells) }, ...(i === 0 && { placementScores }),
+  }));
+}
+
 const swapsAndHolds = ({ reach }: CpuSkill) => reach > 1;
 
 /**
  * Fusion's basic CPU, for any combination: it places pieces as in the single games, and with Panel
- * makes a swap when that clears something at once. It knows the chosen games, as everyone in the match does.
+ * makes a swap when that clears something at once and the best placement is then better than without it, or every
+ * placement without it loses.
+ * It knows the chosen games, as everyone in the match does.
  */
 export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
   return {
     // Raising and swapping change the board too, so it thinks again after them.
     decides: newPieceInPlay,
     *search(view: BoardView, skill: CpuSkill, report) {
-      if (swapsAndHolds(skill)) {
-        const rated: RatedPlan<Plan>[] | undefined = report && [];
-        const swap = bestSwap(view, games, rated);
-        if (swap) {
-          // The first of the best is the one it takes, and sorting keeps the order of equals.
-          report?.(rated!.sort((a, b) => b.score! - a.score!));
-          return [swap];
-        }
-      }
       const { root, afterHold } = searchRoots(view);
       const mayHold = view.hold?.available && swapsAndHolds(skill);
+      const placements = (cells: Uint8Array, gained: number) => [
+        ...expand(games, { ...root, cells, gained }), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold) : []),
+      ];
+      const now = placements(root.cells, 0);
+      const swaps = swapsAndHolds(skill) ? clearingSwaps(view, games) : [];
+      const [swap] = swaps;
+      let swapOptions: RatedPlan<Plan>[] = [];
+      if (swap) {
+        // Both are what the board is worth once the piece has landed, so they can be compared.
+        const withoutSwap = bestScore(now);
+        const afterSwap = bestScore(placements(swap.cells, swap.worth));
+        if (report) swapOptions = rateSwaps(view, swaps, { withoutSwap, afterSwap });
+        // When every placement loses, a swap at least puts that off.
+        if (afterSwap > withoutSwap || withoutSwap === LOST) {
+          report?.(swapOptions);
+          return [swap.plan];
+        }
+      }
       const raises = wantsRaise(view, skill, games);
       const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
-        root, skill,
-        (node: Node, depth) => [...expand(games, node), ...(depth === 0 && mayHold ? expand(games, afterHold, Button.Hold) : [])],
-        report && ((options) => report(options.map((option) => ({ ...option, plan: withRaise(option.plan) })))),
+        root, skill, (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
+        report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...swapOptions])),
       );
       return plans.map(withRaise);
     },
@@ -329,7 +359,6 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     },
     bestPlacements(view, skill) {
       const { root, afterHold } = searchRoots(view);
-      const swaps = swapsAndHolds(skill) && bestSwap(view, games) !== null;
       /** What the same search would take if it had only these. */
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
@@ -340,8 +369,8 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
         return found ? { ...found, considered } : null;
       };
       return {
-        withoutHold: best(root, null, !swaps),
-        withHold: view.hold?.available ? best(afterHold, Button.Hold, !swaps && swapsAndHolds(skill)) : null,
+        withoutHold: best(root, null, true),
+        withHold: view.hold?.available ? best(afterHold, Button.Hold, swapsAndHolds(skill)) : null,
       };
     },
   };

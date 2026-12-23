@@ -36,6 +36,12 @@ export interface RatedPlan<Plan> {
   ahead: { score: number; pieces: number } | null;
   /** For a swap: how a placement's rating sees the board before it, and once everything has settled after it. */
   board?: { before: number; after: number };
+  /**
+   * For the one swap that the CPU compared with placing the piece: the best placement's score without it, and
+   * after it with the swap's own clear included. Both are placement scores. It swaps only for a better one, or
+   * when every placement without the swap loses.
+   */
+  placementScores?: { withoutSwap: number; afterSwap: number };
 }
 
 /**
