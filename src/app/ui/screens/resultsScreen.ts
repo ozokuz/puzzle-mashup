@@ -9,6 +9,9 @@ export interface RoundSummary {
   frames: number;
   lines: number;
   pieces: number;
+  /** Blob only. */
+  points: number;
+  longestChain: number;
 }
 
 /** Keys mashed as the round ended must not pick an item before the player has seen it. */
@@ -41,8 +44,13 @@ export function resultsScreen(app: App, setup: MatchSetup, summary: RoundSummary
           "dl",
           { class: "stats" },
           row("Time", clock(summary.frames)),
-          row("Lines", String(summary.lines)),
-          row("Pieces", String(summary.pieces)),
+          ...(gameMode === "blob"
+            ? [
+                row("Score", String(summary.points)),
+                row("Longest chain", String(summary.longestChain)),
+                row("Pairs", String(summary.pieces)),
+              ]
+            : [row("Lines", String(summary.lines)), row("Pieces", String(summary.pieces))]),
         ),
         menu.element,
       ),

@@ -3,6 +3,7 @@ import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
+import { blobBoard } from "./blob/blobBoard";
 import { tetraBoard } from "./tetra/tetraBoard";
 
 /**
@@ -43,6 +44,7 @@ export interface BoardModule<State = unknown> {
 
 const BOARDS: Partial<Record<GameMode, BoardModule>> = {
   tetra: tetraBoard,
+  blob: blobBoard,
 };
 
 export function boardModule(setup: BoardSetup): BoardModule {

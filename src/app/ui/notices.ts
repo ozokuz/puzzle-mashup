@@ -1,4 +1,4 @@
-import type { ClearDetails, MatchEvent } from "../../core/events";
+import type { ClearDetails, MatchEvent, PopDetails } from "../../core/events";
 
 /** A clear notice on one board. */
 export interface Notice {
@@ -21,6 +21,10 @@ function wording({ lines, spin, combo, backToBack, perfectClear }: ClearDetails)
   ];
 }
 
+function popWording({ chain, allClear }: PopDetails): string[] {
+  return [chain >= 2 ? `${chain}-chain` : "Pop", ...(allClear ? ["All clear"] : [])];
+}
+
 /** The newest clear notice of each board. Ages in match frames, so pausing holds it. */
 export class Notices {
   private readonly newest = new Map<number, { lines: string[]; frame: number }>();
@@ -28,6 +32,7 @@ export class Notices {
   add(events: readonly MatchEvent[], frame: number): void {
     for (const event of events) {
       if (event.type === "linesCleared") this.newest.set(event.seat, { lines: wording(event), frame });
+      if (event.type === "blobsPopped") this.newest.set(event.seat, { lines: popWording(event), frame });
     }
   }
 

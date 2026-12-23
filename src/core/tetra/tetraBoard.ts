@@ -347,6 +347,7 @@ export const tetraBoard: BoardModule<TetraState> = {
       cells: Uint8Array.from(state.cells),
       falling,
       ghost: holdGhostHardDrop ? falling.map((c) => ({ ...c, y: c.y - drop })) : [],
+      clearing: [],
       next: state.next.slice(0, nextShown).map(preview),
       hold: holdGhostHardDrop
         ? { piece: state.held === null ? null : preview(state.held), available: !state.holdUsed }

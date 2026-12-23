@@ -3,24 +3,26 @@ import { createMatch, type Match, type MatchSetup } from "../../src/core/match";
 import type { MatchEvent } from "../../src/core/events";
 import type { BoardView } from "../../src/core/boardView";
 import type { PreparedBoard } from "../../src/core/board";
-import type { RulePreset } from "../../src/core/gameModes";
+import type { GameMode, RulePreset } from "../../src/core/gameModes";
 
 export { Button };
 
-export function soloTetra(rulePreset: RulePreset, start?: PreparedBoard): MatchSetup {
+export function solo(gameMode: GameMode, rulePreset: RulePreset, start?: PreparedBoard): MatchSetup {
   return {
     matchType: "versus",
-    seats: [{ board: { gameMode: "tetra", rulePreset, ...(start ? { start } : {}) } }],
+    seats: [{ board: { gameMode, rulePreset, ...(start ? { start } : {}) } }],
   };
 }
+
+export const soloTetra = (rulePreset: RulePreset, start?: PreparedBoard) => solo("tetra", rulePreset, start);
 
 /** Drives one seat by frame, collecting events. */
 export class SoloDriver {
   readonly match: Match;
   readonly events: MatchEvent[] = [];
 
-  constructor(start?: PreparedBoard, seed = 1, rulePreset: RulePreset = "classic") {
-    this.match = createMatch(soloTetra(rulePreset, start), seed);
+  constructor(start?: PreparedBoard, seed = 1, rulePreset: RulePreset = "classic", gameMode: GameMode = "tetra") {
+    this.match = createMatch(solo(gameMode, rulePreset, start), seed);
   }
 
   /** Runs frames with the same buttons held. Garbage units take effect on the first of them. */
@@ -85,7 +87,8 @@ export class SoloDriver {
   }
 }
 
-const LETTERS = ".IJLOSTZ#";
+/** By tile id. The letters after the first "#" are Blob's. */
+const LETTERS = ".IJLOSTZ#RGBYP#";
 
 export function printStack(view: BoardView): string[] {
   const rows: string[] = [];

@@ -28,6 +28,10 @@ export type SoundSource = (context: BaseAudioContext, output: AudioNode, level: 
 export interface AssetSet {
   /** Paints one tile into a size × size square at 0,0. */
   drawTile(context: CanvasRenderingContext2D, tile: number, size: number): void;
+  /** Marks a tile that is about to clear, over the tile itself. */
+  drawClearing(context: CanvasRenderingContext2D, size: number): void;
+  /** Whether equal tiles side by side are drawn joined, as blobs are. */
+  joins(tile: number): boolean;
   /** A flat color per tile, for boards too small to show shapes. */
   tileColor(tile: number): Color;
   colors: {

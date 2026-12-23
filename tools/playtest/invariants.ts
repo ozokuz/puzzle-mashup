@@ -2,9 +2,10 @@ import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
+import { Tile } from "../../src/core/tiles";
 
 /** Rules every board must keep, whatever the game. */
-export function checkBoard(view: BoardView): void {
+function checkBoard(view: BoardView): void {
   if (view.cells.length !== view.width * view.height) throw new Error("The board changed size");
   if (!Number.isSafeInteger(view.waitingGarbage) || view.waitingGarbage < 0) {
     throw new Error(`Waiting garbage is ${view.waitingGarbage}`);
@@ -16,7 +17,7 @@ export function checkBoard(view: BoardView): void {
   }
 }
 
-export function checkTetra(view: BoardView): void {
+function checkTetra(view: BoardView): void {
   checkBoard(view);
   if (view.rulePreset === "classic" && (view.ghost.length > 0 || view.hold || view.streaks.length > 0)) {
     throw new Error("Classic shows a Modern extra");
@@ -55,11 +56,52 @@ function checkTetraFrame(before: BoardView, after: BoardView, events: readonly M
   if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} tiles, not ${expected}`);
 }
 
+function checkBlob(view: BoardView): void {
+  checkBoard(view);
+  const { width, height, cells } = view;
+  if (view.rulePreset === "classic" && view.ghost.length > 0) throw new Error("Classic shows a Modern extra");
+  if (view.falling.length !== 0 && view.falling.length !== 2) throw new Error("The falling pair lost a blob");
+  for (const { x, y } of view.alive ? view.ghost : []) {
+    if (cells[y * width + x] !== 0) throw new Error(`Ghost cell inside a blob at ${x},${y}`);
+    if (view.ghost.every((c) => c.y >= y) && y > 0 && cells[(y - 1) * width + x] === 0) throw new Error("The ghost floats");
+  }
+  for (let i = 0; i < width * height; i++) {
+    const tile = cells[i]!;
+    if (tile === 0) continue;
+    if (tile < Tile.BlobRed || tile > Tile.BlobGarbage) throw new Error(`Unknown tile ${tile}`);
+    if (view.rulePreset === "modern" && tile === Tile.BlobPurple) throw new Error("Modern has 4 colors");
+    if (i >= width && cells[i - width] === 0) throw new Error(`A blob floats at ${i % width},${Math.floor(i / width)}`);
+  }
+  if (!view.alive || view.falling.length === 0) return;
+  if (view.clearing.length > 0) throw new Error("A pair appeared while blobs were popping");
+  if (cells[(view.visibleHeight - 1) * width + 2] !== 0) throw new Error("A pair appeared over a filled spawn cell");
+}
+
+/** Blobs come only from locked pairs and garbage, and go only by popping. */
+function checkBlobFrame(before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
+  checkBlob(after);
+  if (!after.alive) return; // garbage above the hidden row is gone
+  let expected = filled(before);
+  for (const event of events) {
+    if (event.type === "pieceLocked") expected += 2;
+    if (event.type === "blobsPopped") {
+      expected -= event.blobs + event.garbage;
+      if (event.blobs < 4 || event.points < 10 * event.blobs) throw new Error(`${event.blobs} blobs popped for ${event.points}`);
+      if (before.clearing.length !== event.blobs + event.garbage) throw new Error("The board showed other blobs as popping");
+    }
+    if (event.type === "garbageLanded") {
+      expected += event.units;
+      if (event.units > 24) throw new Error(`${event.units} garbage landed at once`);
+    }
+  }
+  if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} blobs, not ${expected}`);
+}
+
 /** Compares a seat before and after a frame, given its own events. Throws on a broken rule. */
 export type FrameCheck = (before: BoardView, after: BoardView, events: readonly MatchEvent[]) => void;
 
 /** A game mode without its own check gets `checkBoard`. Add one when you build a game. */
-const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = { tetra: checkTetraFrame };
+const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = { tetra: checkTetraFrame, blob: checkBlobFrame };
 
 export const checkFrame: FrameCheck = (before, after, events) => {
   const check = FRAME_CHECKS[after.gameMode];

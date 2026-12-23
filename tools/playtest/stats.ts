@@ -32,6 +32,13 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
       if (event.backToBack > 0) raise(counters, "longest back-to-back", event.backToBack);
       return;
     }
+    case "blobsPopped":
+      add(counters, "blobs popped", event.blobs);
+      add(counters, "points", event.points);
+      if (event.garbage > 0) add(counters, "garbage popped", event.garbage);
+      if (event.allClear) add(counters, "all clears");
+      add(counters, `links: ${event.chain}`);
+      return raise(counters, "longest chain", event.chain);
     case "attack":
       return add(counters, "garbage sent", event.units);
     case "garbageLanded":

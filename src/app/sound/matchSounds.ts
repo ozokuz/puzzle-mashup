@@ -1,6 +1,9 @@
 import type { MatchEvent } from "../../core/events";
 import type { SoundPlayer } from "./soundPlayer";
 
+/** From this link on, a chain sounds bigger. */
+const BIG_CHAIN = 3;
+
 /** Plays what one simulation message calls for. Each sound plays at most once per message. */
 export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent[]): void {
   const has = (type: MatchEvent["type"]) => events.some((event) => event.type === type);
@@ -11,6 +14,10 @@ export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent
   if (clear) {
     const special = clear.lines === 4 || clear.spin !== "none";
     player.play(clear.perfectClear ? "perfectClear" : special ? "bigClear" : "clear", Math.max(0, clear.combo - 1));
+  }
+  const popped = events.findLast((event) => event.type === "blobsPopped");
+  if (popped) {
+    player.play(popped.allClear ? "perfectClear" : popped.chain >= BIG_CHAIN ? "bigClear" : "clear", popped.chain - 1);
   }
   if (has("hardDropped")) player.play("hardDrop");
   else if (has("pieceLocked")) player.play("lock");

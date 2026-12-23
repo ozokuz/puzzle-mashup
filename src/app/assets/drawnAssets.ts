@@ -13,6 +13,12 @@ const TILE_COLORS: Record<number, string> = {
   [Tile.TetraT]: "#c26bf5",
   [Tile.TetraZ]: "#ff5c72",
   [Tile.TetraGarbage]: "#8c8aa6",
+  [Tile.BlobRed]: "#ff4f64",
+  [Tile.BlobGreen]: "#3ecf5c",
+  [Tile.BlobBlue]: "#3f8cff",
+  [Tile.BlobYellow]: "#ffc928",
+  [Tile.BlobPurple]: "#b65cf0",
+  [Tile.BlobGarbage]: "#b9bdd0",
 };
 
 function hex(color: string, alpha = 1): Color {
@@ -59,12 +65,71 @@ function drawTetraGarbage(c: CanvasRenderingContext2D, color: string, size: numb
   c.stroke();
 }
 
+/** Where each color looks, so that colors differ in more than hue. */
+const GLANCES: Record<number, readonly [number, number]> = {
+  [Tile.BlobRed]: [-1, 0],
+  [Tile.BlobGreen]: [1, 0],
+  [Tile.BlobBlue]: [0, -1],
+  [Tile.BlobYellow]: [0, 1],
+  [Tile.BlobPurple]: [0, 0],
+};
+
+function disc(c: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string): void {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, radius, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** Blob: a round body with eyes. */
+function drawBlob(c: CanvasRenderingContext2D, tile: number, color: string, size: number): void {
+  const [lookX, lookY] = GLANCES[tile]!;
+  disc(c, size * 0.5, size * 0.5, size * 0.46, color);
+  c.fillStyle = "rgb(255 255 255 / 0.35)";
+  c.beginPath();
+  c.ellipse(size * 0.36, size * 0.2, size * 0.14, size * 0.07, -0.5, 0, Math.PI * 2);
+  c.fill();
+  for (const side of [-1, 1]) {
+    const x = size * (0.5 + side * 0.17);
+    disc(c, x, size * 0.5, size * 0.135, "#ffffff");
+    disc(c, x + lookX * size * 0.05, size * (0.5 + lookY * 0.05), size * 0.07, "#1c1538");
+  }
+}
+
+/** Blob garbage: a pale glassy ball with closed eyes. */
+function drawBlobGarbage(c: CanvasRenderingContext2D, color: string, size: number): void {
+  disc(c, size * 0.5, size * 0.5, size * 0.46, "rgb(255 255 255 / 0.55)");
+  disc(c, size * 0.5, size * 0.5, size * 0.39, color);
+  c.strokeStyle = "#4a4763";
+  c.lineWidth = size * 0.055;
+  c.lineCap = "round";
+  c.beginPath();
+  for (const x of [0.33, 0.67]) {
+    c.moveTo(size * (x - 0.08), size * 0.52);
+    c.lineTo(size * (x + 0.08), size * 0.52);
+  }
+  c.stroke();
+}
+
+function drawClearing(c: CanvasRenderingContext2D, size: number): void {
+  disc(c, size * 0.5, size * 0.5, size * 0.46, "rgb(255 255 255 / 0.4)");
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = size * 0.09;
+  c.beginPath();
+  c.arc(size * 0.5, size * 0.5, size * 0.43, 0, Math.PI * 2);
+  c.stroke();
+}
+
 export const drawnAssets: AssetSet = {
   drawTile(context, tile, size) {
     const color = TILE_COLORS[tile] ?? "#ffffff";
     if (tile === Tile.TetraGarbage) drawTetraGarbage(context, color, size);
+    else if (tile === Tile.BlobGarbage) drawBlobGarbage(context, color, size);
+    else if (tile in GLANCES) drawBlob(context, tile, color, size);
     else drawTetraTile(context, color, size);
   },
+  drawClearing,
+  joins: (tile) => tile in GLANCES,
   tileColor: (tile) => hex(TILE_COLORS[tile] ?? "#ffffff"),
   colors: {
     background: hex("#171432"),
