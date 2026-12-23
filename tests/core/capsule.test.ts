@@ -3,7 +3,7 @@
 // whose partner is the letter to the right; 4 5 6 are bottom halves whose partner is the letter above.
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
-import { colorOf } from "../../src/core/capsule/capsuleCells";
+import { colorOf, isVirus } from "../../src/core/capsule/capsuleCells";
 import { CapsuleDriver, Button } from "../support/capsule";
 import { EMPTY_BLOB, EMPTY_TETRA, QUAD, TWO_CHAIN, VersusDriver } from "../support/versus";
 
@@ -305,6 +305,10 @@ describe.each(PRESETS)("%s attack", (preset) => {
 
 describe.each(PRESETS)("%s receiving garbage", (preset) => {
   const landed = (d: CapsuleDriver) => d.of("garbageLanded").map((e) => e.units);
+  /** Rows that came in, the player's own raises included. */
+  const rows = (d: CapsuleDriver) => d.of("virusesRaised").length;
+  /** Capsules that don't clear anything when they pile up in the middle. */
+  const CALM = "YBBYYBBYYBBYYBBYYBBY";
 
   test("at most 4 loose halves land after a placement that clears nothing, and the rest waits", () => {
     const d = new CapsuleDriver(preset, [SAFE], "YB").place(7);
@@ -315,10 +319,94 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
     expect(landed(d)).toEqual([4, 3]);
   });
 
-  test("none lands after a clear", () => {
+  test("garbage also lands after a capsule that clears something", () => {
     const d = new CapsuleDriver(preset, ONE_LINE, "RBYY").tap(Button.RotateCcw).place(2);
-    expect(landed(d)).toEqual([]);
-    expect(landed(d.place())).toEqual([2]);
+    expect(d.of("capsulesCleared")).toHaveLength(1);
+    expect(landed(d)).toEqual([2]);
+  });
+
+  test("4 pieces and a raised row for 8 take turns, starting over with pieces once nothing waits", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).place(40);
+    for (let i = 1; i < 7; i++) d.place();
+    expect(d.of("capsulesCleared")).toEqual([]);
+    expect(landed(d)).toEqual([4, 8, 4, 8, 4, 8, 4]);
+    expect(rows(d)).toBe(3);
+    const again = new CapsuleDriver(preset, [SAFE], CALM).place(4).place(12).place();
+    expect(landed(again)).toEqual([4, 4, 8]);
+    // Also when more arrives while the last of it settles.
+    const soon = new CapsuleDriver(preset, [SAFE], CALM).frames(1, 0, 4).dropPiece();
+    soon.until(() => landed(soon).length > 0);
+    soon.frames(1, 0, 12).until(() => soon.view.falling.length > 0);
+    expect(landed(soon.place().place())).toEqual([4, 4, 8]);
+  });
+
+  test("a row also comes after a capsule that clears something, and moves the settled stack up", () => {
+    const d = new CapsuleDriver(preset, ["RYBRYBRY"], "YBRYYYYYYB").place(12).place(0);
+    expect(rows(d)).toBe(1);
+    const clearing = new CapsuleDriver(preset, [...ONE_LINE, "BYBYBYBY", "BYBYBYBY"], "BYRBYYYY").tap(Button.Right, 4).place(12);
+    clearing.tap(Button.RotateCcw).place();
+    expect(clearing.of("capsulesCleared")).toHaveLength(1);
+    expect(landed(clearing)).toEqual([4, 8]);
+    expect(clearing.stack.slice(-3, -1)).toEqual(["BYBYBYBY", "BYBYBYBY"]);
+  });
+
+  test("with fewer than 8 ready, pieces land and the row stays due", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).place(11).place();
+    expect(landed(d)).toEqual([4, 4]);
+    expect(rows(d)).toBe(0);
+    expect(landed(d.place(5))).toEqual([4, 4, 8]);
+    expect(d.view.waitingGarbage).toBe(0);
+  });
+
+  test("garbage still on the way doesn't pay for a row", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).place(9);
+    const frame = d.match.roundFrame;
+    d.events.push(...d.match.step([], [{ seat: 0, units: 10, frame, readyFrame: frame + 3000 }]));
+    d.place();
+    expect(landed(d)).toEqual([4, 4]);
+  });
+
+  test("a row has 3 or 4 viruses and never makes a match by itself", () => {
+    const counts = new Set<number>();
+    for (let seed = 1; seed <= 100; seed++) {
+      const d = new CapsuleDriver(preset, ["BRYBRYBR", "YBRYBRYB", ...Array<string>(3).fill("RYBRYBRY")], CALM, seed).place(12).dropPiece();
+      d.until(() => rows(d) > 0);
+      expect(d.view.clearing, `seed ${seed}`).toEqual([]);
+      expect(hasLine(d.view.cells), `seed ${seed}`).toBe(false);
+      counts.add(d.of("virusesRaised")[0]!.viruses);
+      expect(d.viruses).toBe(40 + d.of("virusesRaised")[0]!.viruses);
+    }
+    expect([...counts].sort()).toEqual([3, 4]);
+  });
+
+  test("a row that pushes something past the top loses", () => {
+    for (const [height, alive] of [[17, true], [18, false]] as const) {
+      let tried = 0;
+      for (let seed = 1; seed <= 10; seed++) {
+        const d = new CapsuleDriver(preset, tall(height), CALM, seed).place(12);
+        if (!d.view.alive || d.view.cells[17 * 8 + 0] && height === 17) continue; // the pieces came down on the full column
+        tried++;
+        d.place();
+        expect(d.view.alive, `${height} rows, seed ${seed}`).toBe(alive);
+        expect(rows(d)).toBe(alive ? 1 : 0);
+      }
+      expect(tried).toBeGreaterThan(0);
+    }
+  });
+
+  test("rows change neither the next capsules, nor when the player can raise, nor where those viruses are", () => {
+    const play = (garbage: number) => {
+      const d = new CapsuleDriver(preset, [SAFE], "", 3).place(garbage).place();
+      const next: unknown[] = [];
+      for (let i = 0; i < 3; i++) {
+        d.frames(i === 0 ? 1 : 60, Button.Raise);
+        next.push(d.view.next, d.stack.at(-1)!.replace(/[RYB]/g, "V"));
+      }
+      return { next, raised: d.of("virusesRaised").length };
+    };
+    const [quiet, hit] = [play(0), play(12)];
+    expect(hit.next).toEqual(quiet.next);
+    expect([quiet.raised, hit.raised]).toEqual([3, 4]);
   });
 
   test("they come down in their own columns, apart from each other, in all colors", () => {
@@ -352,6 +440,64 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
     d.until(() => landed(d).length > 0);
     const fresh = [...d.view.cells].flatMap((tile, i) => (tile !== before[i] ? [{ x: i % 8, color: colorOf(tile) }] : []));
     expect(fresh.sort((a, b) => a.x - b.x).map((c) => c.color)).toEqual(shown);
+  });
+
+  /** What is shown, soonest first: pieces as their number, rows as "row", and a "~" for what is on the way. */
+  const shown = (d: CapsuleDriver) =>
+    d.view.incoming.map((g) => `${g.onTheWay ? "~" : ""}${g.shape.cells.every((c) => isVirus(c.tile)) ? "row" : g.units}`);
+  const send = (d: CapsuleDriver, units: number, travel: number) => {
+    const frame = d.match.roundFrame;
+    d.events.push(...d.match.step([], [{ seat: 0, units, frame, readyFrame: frame + travel }]));
+  };
+
+  test("pieces and rows are shown in the order they will land", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).frames(1, 0, 30);
+    expect(shown(d)).toEqual(["4", "row", "4", "row", "4", "2"]);
+    expect(d.view.incoming[1]).toMatchObject({ units: 8, shape: { width: 8, height: 1 } });
+    expect(shown(d.place())).toEqual(["row", "4", "row", "4", "2"]);
+    expect(shown(d.place())).toEqual(["4", "row", "4", "2"]);
+  });
+
+  test("a due row that isn't paid for yet comes after the pieces that land instead", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).place(9);
+    expect(shown(d)).toEqual(["4", "1"]);
+    // By the capsule after next, what is on the way has arrived.
+    send(d, 10, 3000);
+    expect(shown(d)).toEqual(["4", "~row", "~3"]);
+    const travelling = new CapsuleDriver(preset, [SAFE], CALM);
+    send(travelling, 14, 3000);
+    expect(shown(travelling)).toEqual(["~4", "~row", "~2"]);
+  });
+
+  test("what is shown first is what lands, down to a row's viruses", () => {
+    let rowsSeen = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const d = new CapsuleDriver(preset, undefined, "", seed);
+      for (let i = 0; i < 12; i++) {
+        d.until(() => d.view.falling.length > 0 || !d.view.alive);
+        if (!d.view.alive) break;
+        if (i % 3 === 0) d.frames(1, 0, 5 + ((seed * 7 + i) % 20));
+        d.tap(i % 2 === 0 ? Button.Left : Button.Right, i % 4).dropPiece();
+        const [before, cancelled] = [landed(d).length, d.of("garbageCancelled").length];
+        let last = d.view;
+        d.until(() => {
+          if (landed(d).length > before || d.view.falling.length > 0 || !d.view.alive) return true;
+          last = d.view;
+          return false;
+        });
+        if (landed(d).length === before || d.of("garbageCancelled").length > cancelled || !d.view.alive) continue;
+        const units = landed(d).at(-1)!;
+        const [first] = last.incoming;
+        expect(first!.onTheWay).toBe(false);
+        if (first!.shape.cells.every((c) => isVirus(c.tile))) {
+          rowsSeen++;
+          expect(units).toBe(8);
+          const bottom = [...d.view.cells.slice(0, 8)].flatMap((tile, x) => (tile ? [{ x, y: 0, tile }] : []));
+          expect([...first!.shape.cells].sort((a, b) => a.x - b.x)).toEqual(bottom);
+        } else expect(units).toBeLessThanOrEqual(4);
+      }
+    }
+    expect(rowsSeen).toBeGreaterThan(20);
   });
 
   test("a column filled past the hidden rows loses", () => {
@@ -392,6 +538,25 @@ describe("against other games", () => {
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.view(0).waitingGarbage).toBe(0);
     expect(d.waiting[1]).toBe(8); // 275% of 4 pieces is 11
+  });
+
+  test("a clear cancels waiting garbage before any of it lands", () => {
+    for (const [given, left] of [[24, 0], [26, 2]] as const) {
+      const d = new VersusDriver(start(FOUR_LINES), EMPTY_TETRA, { openerPlacements: 0 }).give(0, given);
+      d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+      d.until(() => d.view(0).falling.length > 0);
+      expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 24 }]); // 200% of 12
+      expect(d.of("garbageLanded", 0).map((e) => e.units)).toEqual(left ? [left] : []);
+    }
+  });
+
+  test("two Capsule players take turns between pieces and rows too", () => {
+    const d = new VersusDriver(start(["R......B"], "YBBYYBBY"), EMPTY).give(0, 16);
+    for (let i = 1; i <= 3; i++) {
+      d.frames(1, Button.HardDrop).until(() => d.view(0).falling.length > 0);
+    }
+    expect(d.of("garbageLanded", 0).map((e) => e.units)).toEqual([4, 8, 4]);
+    expect(d.of("virusesRaised", 0)).toHaveLength(1);
   });
 
   test("two Capsule players start with the same viruses and capsules", () => {

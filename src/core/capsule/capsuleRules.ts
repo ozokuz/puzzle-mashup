@@ -28,6 +28,8 @@ export const VIRUS_ROWS = 6;
 /** A raised row has this many viruses, or one more. */
 export const RAISED_VIRUSES = 3;
 export const RAISE_WAIT = 60;
+/** What a row of garbage uses up of the waiting garbage. */
+export const GARBAGE_ROW_UNITS = 8;
 /** This long without viruses, and the board raises itself. */
 export const STALL_FRAMES = 600;
 /** It doesn't while the stack is higher than this. */

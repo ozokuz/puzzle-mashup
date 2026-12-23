@@ -57,7 +57,7 @@ Rules to keep:
 
 - **State is JSON-shaped and integer-only.** Save, restore and checksum are generic because of this, and `checksum` throws on a fraction.
 - **A seat depends only on its setup, seeds, own buttons and stamped garbage.** Garbage stamped for a frame already played is refused. Garbage for a later frame is left out of the checksum, since computers may hear of it at different times.
-- **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. `context.garbageWaiting()` only asks, for rules such as Capsule's stall protection. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
+- **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. `takeGarbage(8)` takes exactly that many or nothing, regardless of the landing limit, which Capsule's raised rows use. `context.garbageWaiting()` only asks, for rules such as Capsule's stall protection. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
 - **Garbage goes board → own seat (scale, cancel) → referee (cancel same-frame attacks, stamp) → other seat (wait, land).** Offline, `Match` asks the referee after every frame, so garbage reaches the other seat on the next one. Online, only the host asks it, once it has every seat's report for a frame, and passes `nextFrame` so that nothing is stamped for a frame the receiver has played. A delivery has the `frame` it appears on and the `readyFrame` it can land from.
 - **What scaling leaves over is part of the seat,** in `SeatState.fraction`, so it is in the board's checksum and travels with a repaired board.
 - **Attacks have a target only between two seats.** `opponentOf` in `seat.ts` is where targeting goes.
@@ -68,6 +68,8 @@ Rules to keep:
 - **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
+
+- **A row of garbage in Capsule** emits `virusesRaised` and `garbageLanded` with 8 units on the same frame. The player's own raise emits only the first. Whether a row is due is `rowDue` in the board's state, and its viruses come from `rowStream`.
 
 ## Fusion
 
@@ -154,7 +156,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. An item with `beside` shares a row with the one before it, as Classic and Modern do on the title. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen. `characters` replaces the rows of keys.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
-- **Waiting garbage:** `BoardView.incoming` holds it in the receiver's shapes, from the board module's `garbageShape`. The renderer draws it left of the board.
+- **Waiting garbage:** `BoardView.incoming` holds it in the receiver's shapes, from the board module's `garbageShape`. A game whose landings differ from each other has `incoming` instead, which plays them in advance: Capsule's pieces and raised rows both there and in play come from `nextLanding`. The renderer draws it left of the board.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
 - **Changing garbage defaults:** saved setups hold every value. Raise `DEFAULTS_VERSION` in `core/tuning.ts` and teach `renewTuning` the values you replace, so that hosts who never changed them get the new ones. Settings store the version as `tuningDefaultsVersion`, so old values that a host picks after the update stay. Keep the old values in `TUNING_CHOICES`, or a host's own setup loses them. `readLobbySetup` never does this, because guests read the host's setup with it and must play exactly that.
 

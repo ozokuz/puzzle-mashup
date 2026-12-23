@@ -36,13 +36,22 @@ export interface FusionBoardSetup {
 
 export type BoardSetup = GameBoardSetup | FusionBoardSetup;
 
+/** Waiting garbage that lands together, and how it looks until then. */
+export interface IncomingPiece {
+  garbage: WaitingGarbage;
+  shape: PiecePreview;
+}
+
 /** What the outside gives a board during a step. */
 export interface BoardContext {
   /** Falling and rising speed in tenths of normal: 10 is normal, 40 is the cap (GDD 3.4). */
   speed: number;
   emit(event: BoardEvent): void;
-  /** Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES. */
-  takeGarbage(): WaitingGarbage[];
+  /**
+   * Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES.
+   * With `exactly`, that is this many units regardless of the landing limit, or nothing if fewer are ready.
+   */
+  takeGarbage(exactly?: number): WaitingGarbage[];
   /** Whether any garbage waits, on the way or about to land. */
   garbageWaiting(): boolean;
 }
@@ -58,6 +67,11 @@ export interface BoardModule<State = unknown, Setup extends BoardSetup = BoardSe
   view(state: State, setup: Setup): Omit<BoardView, "gameMode" | "rulePreset" | "waitingGarbage" | "incoming" | "alive">;
   /** How a piece of garbage looks while it waits. */
   garbageShape(garbage: WaitingGarbage): PiecePreview;
+  /**
+   * For a game whose landings differ from each other: all waiting garbage as it will land, soonest first, and
+   * how it looks. `waiting` is a copy that this may use up. Without it, everything lands in GARBAGE_SHAPES.
+   */
+  incoming?(state: State, waiting: WaitingGarbage[], landingLimit: number, frame: number): IncomingPiece[];
 }
 
 export interface GameModule<State = unknown> extends BoardModule<State, GameBoardSetup> {
