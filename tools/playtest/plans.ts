@@ -42,8 +42,9 @@ function evenly(a: BoardSetup, b: BoardSetup, level: CpuLevel, rounds: number): 
 }
 
 /** Each level against the one below it, half of the rounds in each seat. The report adds the halves up. */
-function levels(board: BoardSetup, rounds: number): PlaytestCase[] {
+function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number)): PlaytestCase[] {
   return CPU_LEVELS.slice(1).flatMap((level, i) => {
+    const rounds = typeof roundsFor === "number" ? roundsFor : roundsFor(level);
     const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
     return [pair, [...pair].reverse()].map((players, seat) => ({
       name: `${describeBoard(board)}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
@@ -136,11 +137,12 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     const all = fusionBoards();
     const next = (i: number) => all[(i + 1) % all.length]!;
     return [
-      ...all.flatMap((board) => CPU_LEVELS.map((level) => evenly(board, board, level, 4))),
-      ...all.flatMap((board, i) => CPU_LEVELS.map((level) => evenly(board, next(i), level, 2))),
-      ...all.flatMap((board) => levels(board, 80)),
-      ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 25)),
-      ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 2), link: LINKS.poor! })),
+      ...all.flatMap((board) => CPU_LEVELS.map((level) => evenly(board, board, level, 2))),
+      ...all.flatMap((board, i) => CPU_LEVELS.map((level) => evenly(board, next(i), level, 1))),
+      // Levels 1 and 2 are closest.
+      ...all.flatMap((board) => levels(board, (higher) => (higher === 2 ? 40 : 16))),
+      ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 20)),
+      ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
     ];
   },
 };

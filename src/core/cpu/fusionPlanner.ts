@@ -280,7 +280,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const root: Node = { cells, gained: 0, queue };
       const { hold } = view;
       const others = hold?.piece ? [pieceOf(hold.piece.cells), ...queue.slice(1)] : queue.slice(1);
-      const mayHold = hold?.available && skill.lookAhead > 1;
+      const mayHold = hold?.available && skill.reach > 1;
       const plans = yield* beamSearch(root, skill, (node: Node, depth) => [
         ...expand(games, node),
         ...(depth === 0 && mayHold ? expand(games, { ...node, queue: others }, Button.Hold) : []),

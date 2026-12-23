@@ -398,7 +398,7 @@ GDD 5.6 allows CPUs to be weaker at Fusion at first.
 | Question | Choice | Where |
 | --- | --- | --- |
 | Is knowing the combination visible information? | Yes. The lobby shows everyone's games, so the planner is told them. Everything else comes from the board's view. | `fusionPlanner(games)` |
-| Levels | The same speeds, look-ahead and mistakes as in the other games. Hold starts at level 3 and swapping at level 2. | `levels.ts`, `fusionPlanner.ts` |
+| Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
 | Swapping | One swap at a time, only if it clears something at once and at least 30% of the meter is left | `bestSwap` |
 | Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
 | Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |
