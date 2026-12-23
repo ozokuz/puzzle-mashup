@@ -1,4 +1,4 @@
-import type { BoardView, PlacedTile } from "../boardView";
+import type { BoardView, PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { UNITS_PER_ROW } from "../garbage";
 import { scoreClear } from "../tetra/tetraAttack";
@@ -6,6 +6,9 @@ import { TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
 import { beamSearch, type Candidate } from "./beamSearch";
 import { hold, newPieceInPlay, tap, type CpuPlanner } from "./planner";
+import {
+  heights, LOST, measureHeights, place, raise, rate, rateForQuads, SAFE_HEIGHT, scratch, TACTICS, WEIGHTS, type Shape,
+} from "./tetraRating";
 
 /** A straight drop. */
 interface Placement {
@@ -15,67 +18,34 @@ interface Placement {
   column: number;
 }
 
-/** One orientation of a piece. */
-interface Shape {
-  rotation: number;
-  /** For recognising it on the board. */
-  text: string;
-  width: number;
-  height: number;
-  /** Bit masks from its bottom row up, at column 0. */
-  rows: number[];
-  /** The lowest cell of each of its columns. */
-  bottoms: number[];
-}
-
 /** A board while planning. */
 interface Node {
   /** One bit mask per row, bottom row first. */
   rows: Uint16Array;
+  heights: Uint8Array;
   /** The falling piece and those after it, as piece numbers. */
   queue: readonly number[];
   held: number | null;
   mayHold: boolean;
   combo: number;
   backToBack: number;
+  /** Garbage rows that haven't landed, as bit masks, soonest first. */
+  waiting: readonly number[];
+  /** Attack units that count towards cancelling the first of them. */
+  cancelled: number;
   /** Earned by the clears so far. */
   gained: number;
 }
 
-const FULL_ROW = (1 << TETRA_WIDTH) - 1;
-/** Rows 21 and 22, columns 4 to 7: where pieces appear. */
-const SPAWN_ROW = TETRA_HEIGHT - 2;
-const SPAWN_MASK = 0b1111000;
-const LOST = -1_000_000;
 /** More presses than any placement needs. The piece must be stuck, so drop it. */
 const STUCK_PRESSES = 14;
 
-/** The column left open for quads. */
-const WELL = TETRA_WIDTH - 1;
-const WELL_BIT = 1 << WELL;
-/** With the stack and the waiting rows above this height, tidying up matters more than quads. */
-const SAFE_HEIGHT = 10;
+/** The most rows that land at once (GDD 3.3). A host can change it, but nobody can see that on the board. */
+const LANDING_ROWS = 8;
 
-/** El-Tetris weights in twentieths. The attack and well values are this game's own. */
-const WEIGHTS = {
-  landing: -45,
-  rowChange: -64,
-  columnChange: -186,
-  hole: -158,
-  well: -68,
-  line: 68,
-  attackUnit: 45,
-  /** For a line that doesn't help towards an attack, while the board is safe. */
-  wastedLine: -160,
-  /** For a block in the well while the board is safe. */
-  blockedWell: -170,
-};
-
-const BIT_COUNT = Uint8Array.from({ length: 1 << (TETRA_WIDTH + 2) }, (_, n) => {
-  let count = 0;
-  for (let rest = n; rest > 0; rest >>= 1) count += rest & 1;
-  return count;
-});
+/** For level 5, which has to see quads coming. Rating a Tetra board is quick, so a frame has time for several. */
+const DEEP_SEARCH = { lookAhead: 4, breadth: 8 };
+const BOARDS_PER_FRAME = 4;
 
 const SHAPES: readonly Shape[][] = TETRA_PIECES.map(({ rotations }) => {
   const shapes: Shape[] = [];
@@ -105,129 +75,116 @@ function shapeText(cells: readonly { x: number; y: number }[]): string {
 
 const pieceOf = ([cell]: readonly PlacedTile[]) => TETRA_PIECES.findIndex(({ tile }) => tile === cell!.tile);
 
-/** Reused for every board that is rated, because CPUs rate very many. */
-const scratch = new Uint16Array(TETRA_HEIGHT);
-const heights = new Uint8Array(TETRA_WIDTH);
-
-function measureHeights(rows: Uint16Array): void {
-  heights.fill(0);
-  let seen = 0;
-  for (let y = TETRA_HEIGHT - 1; y >= 0 && seen !== FULL_ROW; y--) {
-    const fresh = rows[y]! & ~seen;
-    if (fresh === 0) continue;
-    for (let x = 0; x < TETRA_WIDTH; x++) if (fresh & (1 << x)) heights[x] = y + 1;
-    seen |= fresh;
-  }
-}
-
-/** Puts the shape into `scratch` and removes full rows. Returns the lines cleared. */
-function place(rows: Uint16Array, shape: Shape, column: number, row: number): number {
-  let to = 0;
-  for (let y = 0; y < TETRA_HEIGHT; y++) {
-    const part = y >= row && y < row + shape.height ? shape.rows[y - row]! << column : 0;
-    const filled = rows[y]! | part;
-    if (filled !== FULL_ROW) scratch[to++] = filled;
-  }
-  const lines = TETRA_HEIGHT - to;
-  while (to < TETRA_HEIGHT) scratch[to++] = 0;
-  return lines;
-}
-
-/** Rates `scratch`: tidy, low and without holes is good. */
-function rate(safe: boolean): number {
-  if ((scratch[SPAWN_ROW]! | scratch[SPAWN_ROW + 1]!) & SPAWN_MASK) return LOST;
-  let rowChanges = 0;
-  let columnChanges = 0;
-  let holes = 0;
-  let wells = 0;
-  let blocked = 0;
-  let above = 0;
-  let covered = 0;
-  let wellDepth = 0;
-  for (let y = TETRA_HEIGHT - 1; y >= 0; y--) {
-    const row = scratch[y]!;
-    if ((row | covered) === 0) continue;
-    // Walls are filled. A clean well counts as filled too while it is wanted.
-    const wellOpen = safe && !((row | covered) & WELL_BIT);
-    const walled = ((wellOpen ? row | WELL_BIT : row) << 1) | 1 | (1 << (TETRA_WIDTH + 1));
-    rowChanges += BIT_COUNT[(walled ^ (walled >> 1)) & ((1 << (TETRA_WIDTH + 1)) - 1)]!;
-    columnChanges += BIT_COUNT[row ^ above]!;
-    covered |= row;
-    holes += BIT_COUNT[covered & ~row]!;
-    if (safe && row & WELL_BIT) blocked++;
-    // Empty cells with both neighbors filled. A well costs more the deeper it is.
-    let pits = ~walled & (walled << 1) & (walled >> 1) & (FULL_ROW << 1);
-    while (pits !== 0) {
-      const bit = pits & -pits;
-      for (let depth = y; depth >= 0 && !(scratch[depth]! & (bit >> 1)); depth--) wells++;
-      pits ^= bit;
-    }
-    above = row;
-    if (wellOpen) wellDepth++;
-  }
-  columnChanges += BIT_COUNT[FULL_ROW & ~above]!;
-  // The well has to end somewhere, but that isn't untidy.
-  if (wellDepth > 0) columnChanges--;
-  return (
-    WEIGHTS.rowChange * rowChanges + WEIGHTS.columnChange * columnChanges + WEIGHTS.hole * holes +
-    WEIGHTS.well * wells + WEIGHTS.blockedWell * blocked
-  );
-}
-
-function expand(node: Node, rules: TetraRules, waitingRows: number): Candidate<Placement, Node>[] {
+/** Every straight drop of the falling piece, and of the one that holding brings. */
+function* straightDrops(node: Node): Generator<{ plan: Placement; row: number; after: Pick<Node, "queue" | "held"> }> {
   const [current, next] = node.queue;
-  const found: Candidate<Placement, Node>[] = [];
-  if (current === undefined) return found;
-  measureHeights(node.rows);
-  const safe = Math.max(...heights) + waitingRows <= SAFE_HEIGHT;
+  if (current === undefined) return;
   const swapped = node.held ?? next;
   const choices = [{ piece: current, held: false }];
   if (node.mayHold && swapped !== undefined && swapped !== current) choices.push({ piece: swapped, held: true });
   for (const { piece, held } of choices) {
-    const queue = node.queue.slice(held && node.held === null ? 2 : 1);
+    const after = { queue: node.queue.slice(held && node.held === null ? 2 : 1), held: held ? current : node.held };
     for (const shape of SHAPES[piece]!) {
       for (let column = 0; column + shape.width <= TETRA_WIDTH; column++) {
         let row = 0;
-        for (let x = 0; x < shape.width; x++) row = Math.max(row, heights[column + x]! - shape.bottoms[x]!);
-        if (row + shape.height > TETRA_HEIGHT) continue;
-        const lines = place(node.rows, shape, column, row);
-        const streaks = { combo: node.combo, backToBack: node.backToBack };
-        let gained = node.gained + WEIGHTS.landing * (2 * row + shape.height - 1);
-        if (lines > 0) {
-          const { units } = scoreClear(rules, streaks, lines, "none", false);
-          gained += WEIGHTS.line * lines + WEIGHTS.attackUnit * units;
-          if (safe && units < UNITS_PER_ROW * 2) gained += WEIGHTS.wastedLine * lines;
-        } else {
-          streaks.combo = 0;
-        }
-        found.push({
-          plan: { hold: held, shape, column },
-          score: gained + rate(safe),
-          open: () => {
-            place(node.rows, shape, column, row);
-            return { ...node, ...streaks, rows: scratch.slice(), queue, held: held ? current : node.held, gained };
-          },
-        });
+        for (let x = 0; x < shape.width; x++) row = Math.max(row, node.heights[column + x]! - shape.bottoms[x]!);
+        if (row + shape.height <= TETRA_HEIGHT) yield { plan: { hold: held, shape, column }, row, after };
       }
     }
+  }
+}
+
+/** For levels 1 to 3: keeps the board tidy. */
+function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
+  const found: Candidate<Placement, Node>[] = [];
+  const safe = Math.max(...node.heights) + node.waiting.length <= SAFE_HEIGHT;
+  for (const { plan, row, after } of straightDrops(node)) {
+    const { shape, column } = plan;
+    const lines = place(node.rows, shape, column, row);
+    const streaks = { combo: node.combo, backToBack: node.backToBack };
+    let gained = node.gained + WEIGHTS.landing * (2 * row + shape.height - 1);
+    if (lines > 0) {
+      const { units } = scoreClear(rules, streaks, lines, "none", false);
+      gained += WEIGHTS.line * lines + WEIGHTS.attackUnit * units;
+      if (safe && units < UNITS_PER_ROW * 2) gained += WEIGHTS.wastedLine * lines;
+    } else {
+      streaks.combo = 0;
+    }
+    found.push({
+      plan,
+      score: gained + rate(safe),
+      open: () => {
+        place(node.rows, shape, column, row);
+        return { ...node, ...streaks, ...after, ...copyOfScratch(), gained };
+      },
+    });
   }
   return found;
 }
 
+/** For levels 4 and 5: plays for quads, and expects waiting garbage to land. */
+function expandForQuads(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
+  const found: Candidate<Placement, Node>[] = [];
+  const safeHeight = rules.bonuses ? TACTICS.safeHeight.modern : TACTICS.safeHeight.classic;
+  const safe = Math.max(...node.heights) + node.waiting.length <= safeHeight;
+  for (const { plan, row, after } of straightDrops(node)) {
+    const lines = place(node.rows, plan.shape, plan.column, row);
+    const streaks = { combo: node.combo, backToBack: node.backToBack };
+    let { waiting, cancelled, gained } = node;
+    let survives = true;
+    if (lines > 0) {
+      const { units } = scoreClear(rules, streaks, lines, "none", false);
+      gained += TACTICS.clear[safe ? "safe" : "danger"][lines]! + TACTICS.attackUnit * units;
+      cancelled += units;
+      waiting = waiting.slice(Math.floor(cancelled / UNITS_PER_ROW));
+      cancelled = waiting.length > 0 ? cancelled % UNITS_PER_ROW : 0;
+    } else {
+      streaks.combo = 0;
+      survives = raise(waiting.slice(0, LANDING_ROWS));
+      waiting = waiting.slice(LANDING_ROWS);
+    }
+    const score = gained + (streaks.backToBack > 0 ? TACTICS.streak : 0) + (survives ? rateForQuads(waiting.length) : LOST);
+    found.push({
+      plan,
+      score,
+      open: () => {
+        place(node.rows, plan.shape, plan.column, row);
+        if (lines === 0) raise(node.waiting.slice(0, LANDING_ROWS));
+        return { ...node, ...streaks, ...after, ...copyOfScratch(), waiting, cancelled, gained };
+      },
+    });
+  }
+  return found;
+}
+
+function copyOfScratch(): Pick<Node, "rows" | "heights"> {
+  measureHeights(scratch);
+  return { rows: scratch.slice(), heights: heights.slice() };
+}
+
+/** A block of garbage rows as bit masks. */
+function rowsOf({ height, cells }: PiecePreview): number[] {
+  const rows = Array.from({ length: height }, () => 0);
+  for (const { x, y } of cells) rows[y]! |= 1 << x;
+  return rows;
+}
+
 function readBoard(view: BoardView, lookAhead: number): Node {
-  const rows = new Uint16Array(TETRA_HEIGHT);
+  scratch.fill(0);
   view.cells.forEach((tile, at) => {
-    if (tile !== 0) rows[Math.floor(at / TETRA_WIDTH)]! |= 1 << at % TETRA_WIDTH;
+    if (tile !== 0) scratch[Math.floor(at / TETRA_WIDTH)]! |= 1 << at % TETRA_WIDTH;
   });
   const streak = (kind: string) => view.streaks.find((own) => own.kind === kind)?.length ?? 0;
   const held = view.hold?.piece;
   return {
-    rows,
+    ...copyOfScratch(),
     queue: [pieceOf(view.falling), ...view.next.slice(0, lookAhead - 1).map(({ cells }) => pieceOf(cells))],
     held: held ? pieceOf(held.cells) : null,
     mayHold: lookAhead > 1 && (view.hold?.available ?? false),
     combo: streak("combo"),
     backToBack: streak("backToBack"),
+    waiting: view.incoming.flatMap(({ shape }) => rowsOf(shape)),
+    cancelled: 0,
     gained: 0,
   };
 }
@@ -237,8 +194,9 @@ export const tetraPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
   search(view, skill, report) {
     const rules = TETRA_RULES[view.rulePreset!];
-    const waitingRows = Math.floor(view.waitingGarbage / UNITS_PER_ROW);
-    return beamSearch(readBoard(view, skill.lookAhead), skill, (node) => expand(node, rules, waitingRows), report);
+    const expand = skill.tactics ? expandForQuads : expandTidily;
+    const { lookAhead, breadth } = skill.lookAhead > 2 ? DEEP_SEARCH : skill;
+    return beamSearch(readBoard(view, lookAhead), { lookAhead, breadth }, (node) => expand(node, rules), report, BOARDS_PER_FRAME);
   },
   steer(view, plan, presses) {
     const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);

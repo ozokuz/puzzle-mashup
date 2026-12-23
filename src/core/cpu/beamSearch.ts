@@ -12,22 +12,24 @@ export interface Candidate<Plan, Node> {
 
 /**
  * Looks several pieces ahead, following only the best few placements at each step. `expand` lists every
- * placement of the piece at this depth, or nothing where no further piece is visible. One expansion is one
- * frame of thinking. The plans are for the first piece, best first. `report` is for tools: see `CpuPlanner`.
+ * placement of the piece at this depth, or nothing where no further piece is visible. A frame of thinking has
+ * time for `perFrame` expansions, and the first one takes a frame of its own. The plans are for the first piece, best first. `report` is for tools: see `CpuPlanner`.
  */
 export function* beamSearch<Plan, Node>(
   root: Node,
-  { lookAhead, breadth }: CpuSkill,
+  { lookAhead, breadth }: Pick<CpuSkill, "lookAhead" | "breadth">,
   expand: (node: Node, depth: number) => Candidate<Plan, Node>[],
   report?: ReportOptions<Plan>,
+  perFrame = 1,
 ): Generator<void, Plan[]> {
   const first = expand(root, 0).sort((a, b) => b.score - a.score);
   let beam = first.slice(0, breadth).map((candidate, index) => ({ candidate, first: index }));
+  let expansions = 0;
   const ahead = report && new Map<number, { score: number; pieces: number }>();
   for (let depth = 1; depth < lookAhead; depth++) {
     const further: typeof beam = [];
     for (const { candidate, first: index } of beam) {
-      yield;
+      if (expansions++ % perFrame === 0) yield;
       for (const next of expand(candidate.open(), depth)) further.push({ candidate: next, first: index });
     }
     if (further.length === 0) break;
