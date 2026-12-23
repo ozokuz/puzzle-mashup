@@ -235,10 +235,10 @@ function readBoard(view: BoardView, lookAhead: number): Node {
 /** Straight drops only: it never spins or slides under an overhang on purpose. Holding counts as looking ahead. */
 export const tetraPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
-  search(view, skill) {
+  search(view, skill, report) {
     const rules = TETRA_RULES[view.rulePreset!];
     const waitingRows = Math.floor(view.waitingGarbage / UNITS_PER_ROW);
-    return beamSearch(readBoard(view, skill.lookAhead), skill, (node) => expand(node, rules, waitingRows));
+    return beamSearch(readBoard(view, skill.lookAhead), skill, (node) => expand(node, rules, waitingRows), report);
   },
   steer(view, plan, presses) {
     const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);
@@ -252,4 +252,5 @@ export const tetraPlanner: CpuPlanner<Placement> = {
     if (column !== plan.column) return tap(column < plan.column ? Button.Right : Button.Left);
     return drop;
   },
+  describe: ({ hold: first, shape, column }) => ({ kind: "place", first: first ? "hold" : null, x: column, rotation: shape.rotation }),
 };

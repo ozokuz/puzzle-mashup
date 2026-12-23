@@ -11,6 +11,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `pnpm test` | Headless tests, as in CI |
 | `pnpm test:app` | Builds and drives the real app. Needs a display. Screenshots go to `test-results/screenshots/` |
 | `pnpm playtest step-1` | Plays a step's automated playtest on worker threads. Without a name it lists plans and options |
+| `pnpm inspect` | For agents: a playtest round's boards at one frame, or every CPU decision of many rounds. See [Inspecting rounds](#inspecting-rounds) |
 | `pnpm benchmark` | Builds, then measures 99 boards against GDD 9.3. Run nothing else meanwhile |
 | `pnpm cpu-cost` | Measures how long 99 CPU players think per frame. Run nothing else meanwhile |
 | `pnpm opener-swaps` | Measures `PANEL_OPENER_SWAPS`: how many swaps opener protection lasts in Panel |
@@ -20,7 +21,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 
 - **`src/core/`**: the simulation. It imports nothing from the other parts and uses no DOM, Node, clock or `Math.random`.
 - **`src/app/`**: Electron, screens, input, drawing and the simulation worker.
-- **`tools/`**: the playtest and the benchmark. They may import from `src/`, never the other way round. `scripts/tool.ts` bundles and runs `tools/<name>/cli.ts`.
+- **`tools/`**: the playtest, `pnpm inspect` and the benchmark. They may import from `src/`, never the other way round. `scripts/tool.ts` bundles and runs `tools/<name>/cli.ts`.
 - **`src/net/`**: online rooms and rounds. It may import `core`, not `app`. Only `net/node/` uses Node. See [Online play](#online-play).
 
 ## Core
@@ -95,7 +96,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | --- | --- |
 | `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth and mistake chance, the same for every game |
 | `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
-| `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first) and `steer` (the next input towards a plan) |
+| `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
 | `tetraPlanner.ts`, `blobPlanner.ts`, `capsulePlanner.ts` | How each game rates its boards |
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes single swaps that clear at once |
@@ -103,7 +104,8 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
-- **To add a game,** write a planner and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/support/cpu.ts` and its files to `tests/core/cpu/`, `tests/core/pairings/` and `tests/net/pairs/`.
+- **Watching never changes play.** `createCpu` takes an optional observer, which gets a `CpuDecision` when a decision starts; the CPU fills it in once it has chosen. Whatever only a tool needs, such as Fusion's `bestPlacements`, is worked out only with an observer, without the CPU's random stream and without frames of its search.
+- **To add a game,** write a planner with `report` and `describe`, and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/support/cpu.ts` and its files to `tests/core/cpu/`, `tests/core/pairings/` and `tests/net/pairs/`.
 
 ## Online play
 
@@ -158,11 +160,12 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed and optional garbage from nobody |
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
+| `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
-| `pool.ts`, `report.ts` | Worker threads; summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
+| `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` is the largest plan, with all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 10 minutes on 8 threads on a busy machine. `--case ", level "` plays only the comparison of CPU levels.
@@ -170,6 +173,37 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
 - Reports hold no times or machine details, so the same code and plan give the same bytes.
+
+## Inspecting rounds
+
+Playtest reports only have totals. When you need to know why a board or CPU did something, look at the round instead of guessing:
+
+```sh
+pnpm inspect step-6 --case "fusion blob+panel, level 2 vs 1, higher in seat 1" --seed 10001 --frame 1200
+pnpm inspect step-6 --case "fusion blob+panel, level 2 vs 1" --seed 10001 --rounds 100 --decisions test-results/decisions.jsonl
+pnpm inspect --replay test-results/playtest/step-6/problems/<file>.json --frame 1200
+```
+
+- **One frame** prints both boards as they are before that frame is played, which is what the CPUs see, and each CPU's latest decision. The first lines explain the letters. `--state <file>` saves the full state for `restoreMatch`. `--case` must fit one case, or be the whole name of one; a text that fits several lists their names.
+- **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. The file gets its name when every round is done; a run that was killed leaves a `.part` file. To see the board of a decision, inspect its `seed` and `frame`.
+- **A recording** has boards but no decisions, because it doesn't hold the CPU levels. To see those, inspect the case and seed it came from.
+- Online rounds and simulated links can't be inspected.
+
+A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats count from 1, as in case names; in a saved state they count from 0. Columns, rows and frames count from 0.
+
+| Field | Holds |
+| --- | --- |
+| `options`, `optionCount` | The first 6 options in the CPU's order, which include every one it can take, and how many there were |
+| `chosen`, `mistake` | An index into `options`, and whether the CPU deliberately took less than the best. `chosen` is null when the board changed or the round ended before the CPU chose |
+| `score`, `scoreKind` | An option's score at once. Compare only scores of the same kind and game: a Fusion `swap` counts what it clears, and a `placement` also how the board looks afterwards. Panel's raising and waiting have none. A score of a million or a billion below 0 stands for losing |
+| `ahead` | The best score that looking ahead reached from that option, and after how many pieces. It can put an option first whose own score is lower. Null for options that weren't followed |
+| `board` | For a swap: the rating of the board before it and after everything has settled, with the rating that placements use |
+| `placements` | Fusion only: the best placement without and with hold, by the level's own look-ahead over just those. `considered` says whether the CPU scored it for this decision; it doesn't when it swaps, or never holds. Their `ahead` is what the CPU would have found with only that sort to follow, so it can beat the chosen option's: the CPU may not have looked that far from it. `withHold` is null while the rules don't allow hold |
+| `followed` | Clears, the furthest chain link, and garbage sent and cancelled |
+
+In a plan, `x` is where a piece goes: the leftmost column in Tetra, the pivot in Blob, the left or bottom half in Capsule, and the piece's origin in Fusion, which can be outside the board. `rotation` counts clockwise turns. `first` is what comes before moving. With `"raise"`, the option was scored for the board without the new row, and the CPU decides again once the board has risen, so the placement itself rarely happens.
+
+**What followed is a window of time, not an effect.** It runs from the decision's frame until the same seat's next decision or the end of the round. A clear can come from an earlier decision, and one that this decision causes can come after the next has started. In Panel that is common. In Fusion a swap changes the board, so the CPU decides again at once, and the swap's own clear nearly always shows two decisions later. Never read an empty window after a swap as a swap without a clear: follow the seat's next lines. To prove a cause, change that one thing and play the same seeds again.
 
 ## Benchmark
 
@@ -191,6 +225,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. Capsule: `RYB` are viruses, `ryb` single halves, `123` left halves whose partner is the letter to the right, and `456` bottom halves whose partner is above; `CapsuleDriver` is in `tests/support/capsule.ts`. Without `start`, a Capsule board gets random viruses. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
+- `tests/inspect/` tests `pnpm inspect`: that it changes no round, what it prints and what it refuses. `tests/core/cpuDecisions.test.ts` tests what CPUs report.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
 - `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests. `reliability.test.ts` has poor links, damaged boards, bad data and lost connections. `tests/support/twoApps.ts` launches two real apps.

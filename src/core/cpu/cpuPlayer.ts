@@ -6,7 +6,7 @@ import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
 import { fusionPlanner } from "./fusionPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
-import type { CpuPlanner } from "./planner";
+import type { BestPlacements, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
 import { panelPlanner } from "./panelPlanner";
 import { tetraPlanner } from "./tetraPlanner";
 
@@ -23,8 +23,25 @@ const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
 
 /** A mistake takes one of this many options after the best one. */
 const MISTAKE_OPTIONS = 5;
+/** So a CPU only ever takes one of the first this many. */
+export const OPTIONS_IN_REACH = 1 + MISTAKE_OPTIONS;
 /** Keeps a CPU's random choices apart from every stream of the match. */
 const CPU_STREAM = 0xc90;
+
+/** What a tool learns about one decision. The CPU fills it in when it has chosen. */
+export interface CpuDecision {
+  /** In the order in which the CPU ranks them. Empty until it has chosen. */
+  options: RatedPlan<PlanInfo>[];
+  /** An index into `options`. Stays null if the board changed, or the round ended, before the CPU chose. */
+  chosen: number | null;
+  /** It took one of the next best options on purpose. */
+  mistake: boolean;
+  /** Only in Fusion, where a CPU may leave placements out. */
+  placements?: BestPlacements<PlanInfo>;
+}
+
+/** Called when a decision starts, while the CPU chooses its buttons for that frame. */
+export type CpuObserver = (decision: CpuDecision) => void;
 
 /**
  * Plays one seat with the buttons a person has. It is given only its own board's view, once for every
@@ -43,11 +60,15 @@ export class CpuPlayer {
   private presses = 0;
   /** Held until the next press. */
   private between = 0;
+  /** The current decision, for the observer. */
+  private watched: CpuDecision | null = null;
 
   constructor(
     private readonly planner: CpuPlanner<unknown>,
     private readonly skill: CpuSkill,
     seed: number,
+    /** For tools. It never changes what the CPU does. */
+    private readonly observer?: CpuObserver,
   ) {
     this.random = createStream(seed);
   }
@@ -82,11 +103,26 @@ export class CpuPlayer {
   }
 
   private decide(view: BoardView): void {
-    this.search = this.planner.search(view, this.skill);
+    this.search = this.planner.search(view, this.skill, this.observer && this.watch(view, this.observer));
     this.plan = null;
     this.between = 0;
     this.thinking = this.unevenly(this.skill.thinkFrames);
     this.presses = 0;
+  }
+
+  /** Tells the observer of a new decision. Returns where the search reports its options. */
+  private watch(view: BoardView, observer: CpuObserver): ReportOptions<unknown> {
+    const { planner } = this;
+    const describe = <T extends RatedPlan<unknown>>(option: T) => ({ ...option, plan: planner.describe(option.plan) });
+    const decision: CpuDecision = { options: [], chosen: null, mistake: false };
+    const best = planner.bestPlacements?.(view, this.skill);
+    if (best) {
+      const { withoutHold, withHold } = best;
+      decision.placements = { withoutHold: withoutHold && describe(withoutHold), withHold: withHold && describe(withHold) };
+    }
+    this.watched = decision;
+    observer(decision);
+    return (options) => (decision.options = options.map(describe));
   }
 
   /**
@@ -107,12 +143,14 @@ export class CpuPlayer {
     if (plans.length === 0) return;
     const others = Math.min(MISTAKE_OPTIONS, plans.length - 1);
     const mistaken = nextInt(this.random, 100) < this.skill.mistakePercent && others > 0;
-    this.plan = { value: plans[mistaken ? 1 + nextInt(this.random, others) : 0] };
+    const chosen = mistaken ? 1 + nextInt(this.random, others) : 0;
+    this.plan = { value: plans[chosen] };
+    if (this.watched) Object.assign(this.watched, { chosen, mistake: mistaken });
   }
 }
 
 /** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
-export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number): CpuPlayer {
+export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver): CpuPlayer {
   const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode];
-  return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat));
+  return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat), observer);
 }

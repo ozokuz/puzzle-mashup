@@ -1,0 +1,112 @@
+// What a tool can learn about a CPU's decisions, and that asking changes nothing.
+import { describe, expect, test } from "vitest";
+import { builtBoards, describeBoard, type BoardSetup } from "../../src/core/board";
+import { Button } from "../../src/core/buttons";
+import { createCpu, type CpuDecision } from "../../src/core/cpu/cpuPlayer";
+import type { CpuLevel } from "../../src/core/cpu/levels";
+import { createMatch, type MatchSetup } from "../../src/core/match";
+
+const fusion = (start?: { rows: string[]; pieces?: string }): BoardSetup => ({ gameMode: "fusion", games: ["blob", "panel"], ...(start ? { start } : {}) });
+
+interface Started {
+  frame: number;
+  decision: CpuDecision;
+}
+
+/** One CPU alone. Every decision it starts, updated once it has chosen. */
+function watch(board: BoardSetup, level: CpuLevel, frames: number, seed = 1) {
+  const setup: MatchSetup = { matchType: board.gameMode === "fusion" ? "fusion" : "versus", seats: [{ board }] };
+  const match = createMatch(setup, seed);
+  const decisions: Started[] = [];
+  const cpu = createCpu(board, level, seed, 0, (decision) => decisions.push({ frame: match.roundFrame, decision }));
+  while (match.roundFrame < frames && match.phase === "playing") match.step([cpu.buttons(match.view(0))]);
+  return { match, decisions };
+}
+
+const chosenOf = ({ options, chosen }: CpuDecision) => (chosen === null ? null : options[chosen]!);
+
+describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: describeBoard(board) })))("$name", ({ board }) => {
+  test("a CPU that looks ahead tells its options and which one it took", () => {
+    const { decisions } = watch(board, 4, 3000);
+    const chosen = decisions.flatMap(({ decision }) => chosenOf(decision) ?? []);
+    expect(chosen.length).toBeGreaterThan(10);
+    for (const { options } of decisions.map(({ decision }) => decision)) {
+      for (const { score, scoreKind } of options) expect(score === null).toBe(scoreKind === null);
+    }
+    if (board.gameMode === "panel") return;
+    const placements = decisions.filter(({ decision }) => decision.chosen === 0 && decision.options[0]!.plan.kind === "place");
+    expect(placements.length).toBeGreaterThan(10);
+    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead));
+    expect(followed.length).toBeGreaterThan(10);
+    for (const { decision: { options } } of followed) {
+      const best = options[0]!;
+      // As far ahead as anyone got, nothing did better.
+      const alike = options.flatMap(({ ahead }) => (ahead?.pieces === best.ahead?.pieces ? [ahead?.score ?? 0] : []));
+      expect(best.ahead!.score).toBe(Math.max(...alike));
+    }
+  });
+
+  test("a level without look-ahead has no look-ahead scores, and marks its mistakes", () => {
+    const { decisions } = watch(board, 1, 6000);
+    const all = decisions.map(({ decision }) => decision);
+    expect(all.every(({ options }) => options.every(({ ahead }) => ahead === null))).toBe(true);
+    const mistakes = all.filter(({ mistake }) => mistake);
+    expect(mistakes.length).toBeGreaterThan(0);
+    for (const { chosen } of mistakes) expect(chosen).toBeGreaterThan(0);
+    for (const { chosen } of all.filter(({ mistake }) => !mistake)) expect(chosen ?? 0).toBe(0);
+  });
+});
+
+test("Panel's raise and waiting have no score", () => {
+  const { decisions } = watch({ gameMode: "panel", rulePreset: "modern" }, 4, 3000);
+  const options = decisions.flatMap(({ decision }) => decision.options);
+  const raises = options.filter(({ plan }) => String(plan.buttons) === "Raise");
+  expect(raises.length).toBeGreaterThan(0);
+  for (const option of raises) expect(option).toMatchObject({ score: null, scoreKind: null, ahead: null });
+  expect(options.some(({ score }) => score !== null)).toBe(true);
+});
+
+describe("in Fusion", () => {
+  // Moving the 1 on the right next to the other two clears a line.
+  const swappable = fusion({ rows: ["11.1...."], pieces: "rg by rg by" });
+
+  test("a swap also comes with the best placements it was taken instead of", () => {
+    const [{ decision }] = watch(swappable, 2, 3).decisions as [Started];
+    expect(decision.chosen).toBe(0);
+    const swap = decision.options[0]!;
+    expect(swap.plan).toEqual({ kind: "swap", x: 2, y: 0 });
+    expect(swap.scoreKind).toBe("swap");
+    expect(swap.score).toBeGreaterThan(0);
+    // The board is empty afterwards, which rates 0.
+    expect(swap.board).toEqual({ before: expect.any(Number), after: 0 });
+
+    const { withoutHold, withHold } = decision.placements!;
+    expect(withoutHold).toMatchObject({ plan: { kind: "place", first: null }, scoreKind: "placement", considered: false });
+    expect(withHold).toMatchObject({ plan: { kind: "place", first: "hold" }, scoreKind: "placement", considered: false });
+  });
+
+  test("a level that never swaps or holds shows what holding would have given", () => {
+    const [{ decision }] = watch(swappable, 1, 3).decisions as [Started];
+    expect(chosenOf(decision)!.plan.kind).toBe("place");
+    expect(decision.placements!.withoutHold!.considered).toBe(true);
+    expect(decision.placements!.withHold!.considered).toBe(false);
+  });
+
+  test("a level that holds has considered both", () => {
+    const { decisions } = watch(fusion(), 3, 6000);
+    const placing = decisions.filter(({ decision }) => decision.options[0]?.plan.kind === "place" && decision.placements!.withHold);
+    expect(placing.length).toBeGreaterThan(5);
+    for (const { decision: { placements } } of placing) {
+      expect(placements).toMatchObject({ withHold: { considered: true }, withoutHold: { considered: true } });
+    }
+  });
+
+  test("hold isn't offered while the rules don't allow it", () => {
+    const match = createMatch({ matchType: "fusion", seats: [{ board: swappable }] }, 1);
+    match.step([Button.Hold]);
+    expect(match.view(0).hold!.available).toBe(false);
+    const decisions: CpuDecision[] = [];
+    createCpu(swappable, 1, 1, 0, (decision) => decisions.push(decision)).buttons(match.view(0));
+    expect(decisions[0]!.placements).toMatchObject({ withoutHold: { considered: true }, withHold: null });
+  });
+});
