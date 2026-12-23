@@ -1,19 +1,26 @@
-import type { GameMode, RulePreset } from "../../core/gameModes";
+import type { BoardGame, GameMode, RulePreset } from "../../core/gameModes";
+import type { MatchType } from "../../core/match";
+import type { BoardChoice } from "../../core/room/lobby";
 import type { Action, BindingSet } from "../input/bindings";
 import type { DeviceKind } from "../input/device";
 import type { DeviceChoice } from "../shared/localPlayers";
 
-export const GAME_NAMES: Record<GameMode, string> = {
+const MODE_NAMES: Record<GameMode, string> = {
   tetra: "Tetra",
   blob: "Blob",
   capsule: "Capsule",
   panel: "Panel",
 };
 
+export const GAME_NAMES: Record<BoardGame, string> = { ...MODE_NAMES, fusion: "Fusion" };
+
+export const MATCH_TYPE_NAMES: Record<MatchType, string> = { versus: "Versus", fusion: "Fusion" };
+
 export const PRESET_NAMES: Record<RulePreset, string> = { classic: "Classic", modern: "Modern" };
 
-export function boardName({ gameMode, rulePreset }: { gameMode: GameMode; rulePreset: RulePreset }): string {
-  return `${GAME_NAMES[gameMode]} ${PRESET_NAMES[rulePreset]}`;
+export function boardName(board: BoardChoice): string {
+  if (board.gameMode === "fusion") return board.games.map((game) => GAME_NAMES[game]).join(" + ");
+  return `${GAME_NAMES[board.gameMode]} ${PRESET_NAMES[board.rulePreset]}`;
 }
 
 export const DEVICE_NAMES: Record<DeviceChoice, string> = {
@@ -26,7 +33,7 @@ export const DEVICE_NAMES: Record<DeviceChoice, string> = {
 
 export const DEVICE_KIND_NAMES: Record<DeviceKind, string> = { keyboard: "Keyboard", controller: "Controller" };
 
-export const BINDING_SET_NAMES: Record<BindingSet, string> = { ...GAME_NAMES, fusion: "Fusion" };
+export const BINDING_SET_NAMES: Record<BindingSet, string> = GAME_NAMES;
 
 const ACTION_NAMES: Record<Action, string> = {
   Left: "Move left",

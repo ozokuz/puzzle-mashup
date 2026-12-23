@@ -4,6 +4,7 @@ import { createCpu, type CpuPlayer } from "../core/cpu/cpuPlayer";
 import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
 import {
+  type BoardChoice,
   canStart, changeSetup, chooseBoard, createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, setCpu, setOnlineSeat, setReady,
   type Lobby, type LobbySetup,
 } from "../core/room/lobby";
@@ -120,14 +121,18 @@ export class HostRoom implements OnlineRoom {
     switch (message.type) {
       case "hello":
         return false;
-      case "choose": {
-        const { gameMode, rulePreset } = message;
+      case "choose":
+      case "chooseFusion": {
+        const board: BoardChoice =
+          message.type === "choose" ? { gameMode: message.gameMode, rulePreset: message.rulePreset } : { gameMode: "fusion", games: message.games };
         try {
-          boardModule({ gameMode, rulePreset });
+          boardModule(board);
         } catch {
           return false;
         }
-        if (phase === "lobby" && lobby.setup.selection === "perPlayer") this.setLobby(chooseBoard(lobby, GUEST_SEAT, { gameMode, rulePreset }));
+        // The host may have changed the match type meanwhile.
+        const fits = (board.gameMode === "fusion") === (lobby.setup.matchType === "fusion");
+        if (phase === "lobby" && fits && lobby.setup.selection === "perPlayer") this.setLobby(chooseBoard(lobby, GUEST_SEAT, board));
         return true;
       }
       case "ready":

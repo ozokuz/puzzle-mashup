@@ -1,4 +1,4 @@
-import type { BoardContext, BoardModule, BoardSetup } from "../board";
+import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
@@ -65,7 +65,7 @@ function rulesOf(state: CapsuleState): CapsuleRules {
   return CAPSULE_RULES[state.rulePreset];
 }
 
-function create(setup: BoardSetup, seeds: BoardSeeds): CapsuleState {
+function create(setup: GameBoardSetup, seeds: BoardSeeds): CapsuleState {
   const { start } = setup;
   const state: CapsuleState = {
     rulePreset: setup.rulePreset,
@@ -360,7 +360,7 @@ function garbageShape(garbage: WaitingGarbage): PiecePreview {
   };
 }
 
-export const capsuleBoard: BoardModule<CapsuleState> = {
+export const capsuleBoard: GameModule<CapsuleState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,

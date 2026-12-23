@@ -1,7 +1,8 @@
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import { Form, formOf, isCapsuleTile, linedUp } from "../../src/core/capsule/capsuleCells";
-import type { GameMode } from "../../src/core/gameModes";
+import { fusionTile, isLoose } from "../../src/core/fusion/fusionCells";
+import type { BoardGame } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
 import { isPanel, isPanelGarbage, JOINED } from "../../src/core/panel/panelCells";
 import { Tile } from "../../src/core/tiles";
@@ -186,15 +187,36 @@ function checkPanelFrame(before: BoardView, after: BoardView, events: readonly M
   }
 }
 
+function checkFusionFrame(_: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
+  checkBoard(after);
+  if (after.rulePreset !== null) throw new Error("Fusion has no rule preset");
+  const tileAt = (x: number, y: number) => after.cells[y * after.width + x]!;
+  after.cells.forEach((tile, i) => {
+    if (tile === Tile.Empty) return;
+    if (!fusionTile(tile)) throw new Error(`Unknown tile ${tile}`);
+    const [x, y] = [i % after.width, Math.floor(i / after.width)];
+    if (isLoose(tile) && y > 0 && tileAt(x, y - 1) === Tile.Empty) throw new Error(`A loose piece floats at ${x}, ${y}`);
+  });
+  if (after.falling.length > 0 && [3, 4].some((x) => tileAt(x, after.visibleHeight - 1) !== Tile.Empty) && after.alive) {
+    throw new Error("Play goes on with the middle of the top row blocked");
+  }
+  for (const event of events) {
+    if (event.type !== "fusionCleared") continue;
+    if (event.games.length === 0 || event.chain < 1) throw new Error("A clear without a rule or a chain");
+    if (event.lines > 0 !== event.games.includes("tetra")) throw new Error("Lines without Tetra");
+  }
+}
+
 /** Compares a seat before and after a frame, given its own events. Throws on a broken rule. */
 export type FrameCheck = (before: BoardView, after: BoardView, events: readonly MatchEvent[]) => void;
 
 /** A game mode without its own check gets `checkBoard`. Add one when you build a game. */
-const FRAME_CHECKS: Partial<Record<GameMode, FrameCheck>> = {
+const FRAME_CHECKS: Partial<Record<BoardGame, FrameCheck>> = {
   tetra: checkTetraFrame,
   blob: checkBlobFrame,
   capsule: checkCapsuleFrame,
   panel: checkPanelFrame,
+  fusion: checkFusionFrame,
 };
 
 export const checkFrame: FrameCheck = (before, after, events) => {

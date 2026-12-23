@@ -1,5 +1,5 @@
 import type { ClearDetails } from "../events";
-import type { BoardContext, BoardModule, BoardSetup } from "../board";
+import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { UNITS_PER_ROW } from "../garbage";
@@ -47,7 +47,7 @@ function rulesOf(state: TetraState): TetraRules {
   return TETRA_RULES[state.rulePreset];
 }
 
-function create(setup: BoardSetup, seeds: { pieces: number }): TetraState {
+function create(setup: GameBoardSetup, seeds: { pieces: number }): TetraState {
   const start = setup.start ?? { rows: [] };
   const state: TetraState = {
     rulePreset: setup.rulePreset,
@@ -332,7 +332,7 @@ function preview(piece: number): PiecePreview {
   };
 }
 
-export const tetraBoard: BoardModule<TetraState> = {
+export const tetraBoard: GameModule<TetraState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,

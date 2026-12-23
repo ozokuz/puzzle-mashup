@@ -1,4 +1,4 @@
-import type { CapsuleClearDetails, ClearDetails, MatchEvent, PanelClearDetails, PopDetails } from "../../core/events";
+import type { CapsuleClearDetails, ClearDetails, FusionClearDetails, MatchEvent, PanelClearDetails, PopDetails } from "../../core/events";
 
 /** A clear notice on one board. */
 export interface Notice {
@@ -39,6 +39,11 @@ function panelWording({ panels, chain }: PanelClearDetails): string[] {
   return [...(chain >= 2 ? [`${chain}-chain`] : []), ...(panels >= 4 ? [`Combo ${panels}`] : [])];
 }
 
+/** Lines, or a pop when nothing else says what cleared, and the chain that every clear extends. */
+function fusionWording({ chain, lines }: FusionClearDetails): string[] {
+  return [...(chain >= 2 ? [`${chain}-chain`] : []), ...(lines > 0 ? [LINE_NAMES[lines] ?? `${lines} lines`] : chain === 1 ? ["Pop"] : [])];
+}
+
 /** The newest clear notice of each board. Ages in match frames, so pausing holds it. */
 export class Notices {
   private readonly newest = new Map<number, { lines: string[]; frame: number }>();
@@ -47,6 +52,7 @@ export class Notices {
     for (const event of events) {
       if (event.type === "linesCleared") this.newest.set(event.seat, { lines: wording(event), frame });
       if (event.type === "blobsPopped") this.newest.set(event.seat, { lines: popWording(event), frame });
+      if (event.type === "fusionCleared") this.newest.set(event.seat, { lines: fusionWording(event), frame });
       if (event.type === "capsulesCleared") this.newest.set(event.seat, { lines: capsuleWording(event), frame });
       if (event.type === "panelsCleared" && panelWording(event).length > 0) {
         this.newest.set(event.seat, { lines: panelWording(event), frame });

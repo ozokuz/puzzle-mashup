@@ -1,4 +1,4 @@
-import type { GameMode } from "../../core/gameModes";
+import type { BoardGame } from "../../core/gameModes";
 import { GARBAGE_SHAPES, UNITS_PER_ROW } from "../../core/garbage";
 import { matchupPercent, openerActions, type MatchTuning } from "../../core/tuning";
 import { GAME_NAMES } from "./names";
@@ -7,7 +7,7 @@ export function multiplierText({ multiplierPercent }: MatchTuning): string {
   return `× ${multiplierPercent / 100}`;
 }
 
-export function limitText({ landingLimits }: MatchTuning, receiver: GameMode): string {
+export function limitText({ landingLimits }: MatchTuning, receiver: BoardGame): string {
   const units = landingLimits[receiver];
   if (GARBAGE_SHAPES[receiver].whole === 1) return String(units);
   const rows = units / UNITS_PER_ROW;
@@ -18,7 +18,7 @@ export function travelText({ travelFrames }: MatchTuning): string {
   return `${travelFrames} frames`;
 }
 
-export function openerText(tuning: MatchTuning, games: readonly GameMode[]): string {
+export function openerText(tuning: MatchTuning, games: readonly BoardGame[]): string {
   const { openerPlacements } = tuning;
   if (openerPlacements === 0) return "Off";
   const swaps = `${openerActions(tuning, "panel")} swaps`;
@@ -28,7 +28,7 @@ export function openerText(tuning: MatchTuning, games: readonly GameMode[]): str
 }
 
 /** The settings that count between these games, for everyone in the lobby to see. */
-export function tuningSummary(tuning: MatchTuning, games: readonly GameMode[]): string {
+export function tuningSummary(tuning: MatchTuning, games: readonly BoardGame[]): string {
   const different = [...new Set(games)];
   const matchups = games.flatMap((sender, i) =>
     games.flatMap((receiver, j) => (i === j ? [] : [`${GAME_NAMES[sender]} → ${GAME_NAMES[receiver]} ${matchupPercent(tuning, sender, receiver)}%`])),

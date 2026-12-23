@@ -9,6 +9,10 @@ import { createReferee, judgeFrame, type RefereeState } from "./referee";
 import { createSeat, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
 import type { MatchTuning } from "./tuning";
 
+export const MATCH_TYPES = ["versus", "fusion"] as const;
+/** Versus gives each player one game mode, and Fusion a combination of them. */
+export type MatchType = (typeof MATCH_TYPES)[number];
+
 export const FRAMES_PER_SECOND = 60;
 
 export interface SeatSetup {
@@ -17,7 +21,7 @@ export interface SeatSetup {
 
 /** Fixed for the whole match. */
 export interface MatchSetup {
-  matchType: "versus";
+  matchType: MatchType;
   seats: SeatSetup[];
   /** The host's garbage settings. Left out, they are the defaults. */
   tuning?: MatchTuning;

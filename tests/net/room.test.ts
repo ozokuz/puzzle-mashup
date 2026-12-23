@@ -68,6 +68,24 @@ describe("joining", () => {
 });
 
 describe("the lobby", () => {
+  test("Fusion works online too: the guest's choice arrives, and both end with the same boards", () => {
+    const table = new RoomTable({ matchType: "fusion", scoring: { mode: "firstTo", wins: 1 } }, { delay: 3, jitter: 2 });
+    const { guest, ended, raw } = table.join();
+    table.wait(20);
+    guest.act({ type: "choose", board: { gameMode: "fusion", games: ["tetra", "blob"] } });
+    table.wait(20);
+    expect(table.host.state.lobby.setup.fusionBoards[1]).toEqual({ gameMode: "fusion", games: ["tetra", "blob"] });
+    ready(table, guest);
+    table.host.act({ type: "startMatch" });
+    table.play(guest, [mashing(), nothing], () => guest.state!.phase === "matchOver");
+    expect(shared(guest)).toEqual(shared(table.host));
+    expect(guest.state!.series!.winners).toEqual([1]);
+    expect(ended).toEqual([]);
+    raw.send(JSON.stringify({ type: "chooseFusion", games: ["blob", "tetra"] }));
+    table.wait(20);
+    expect(table.host.state.notice, "not a combination").toBe("guestBroke");
+  });
+
   test("the guest chooses a game and readiness, and any change clears the guest's readiness but not the host's", () => {
     const table = new RoomTable();
     const { guest } = table.join();

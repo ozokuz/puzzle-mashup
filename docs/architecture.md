@@ -44,6 +44,7 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `tetra/` | Tetra's pieces, kicks, rules as data, attack scoring and board |
 | `capsule/` | Capsule's rules as data with the attack table, board, and virus placement. `capsuleCells.ts` has the tiles, falling and lines on bare cells, for players that plan ahead |
 | `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
+| `fusion/` | Fusion: several games on one board. See [Fusion](#fusion) |
 | `panel/` | Panel's rules as data, attacks, and board. `panelCells.ts` has matching and the garbage tiles, for players that plan ahead |
 
 Rules to keep:
@@ -60,6 +61,25 @@ Rules to keep:
 - **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
+
+## Fusion
+
+A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; the lobby keeps each seat's Versus and Fusion choices apart, and `boardOf` gives the one that counts.
+
+| File in `src/core/fusion/` | Holds |
+| --- | --- |
+| `fusionRules.ts` | Sizes, timings and `FUSION_GAMES`, from which `fusionCombinations` makes every combination of 2–4 |
+| `fusionCells.ts` | What each tile is (`fusionTile`: game, shared color, loose or solid), falling, `CLEAR_RULES` with one rule per game, and removing matches |
+| `fusionPieces.ts` | `KINDS`: per game how pieces look, spawn and turn, and its share of a bag |
+| `fusionAttack.ts` | `ATTACKS`: per game what its matches of one link send, plus the bonus for later links |
+| `fusionBoard.ts` | Play: the falling piece, sinking, rain, the shared chain and garbage |
+
+- **After a piece locks** the board settles in this order: sink, rain, links until nothing clears, garbage, next piece. The view's `falling` is empty meanwhile, and a sinking piece is in `cells`.
+- **All clears of one check are one link** and give one `fusionCleared` event and at most one `attack`.
+- **To add a game:** add it to `FUSION_GAMES`, its tiles to `TILES`, and an entry each to `CLEAR_RULES`, `KINDS` and `ATTACKS`. Solid tiles have `loose: false`; everything else already treats them as ground, and rows moving down stop on whatever is still there. Its letters go in `tileOf` and `parsePieces` in `fusionBoard.ts`.
+- **Buttons without an effect so far:** `FreezePiece`, `Swap`, `Raise` and `ChangeShifter` are bound as in GDD 6.
+- **CPUs:** `mayHaveCpus` in `room/lobby.ts` keeps CPUs out of Fusion until `PLANNERS` has a `fusion` entry. Then the lobby offers them by itself.
+- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs and `#` garbage. `pieces` are separated by spaces, such as `"T rg O"`.
 
 ## CPU players
 

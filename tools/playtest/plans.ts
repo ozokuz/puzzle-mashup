@@ -1,4 +1,4 @@
-import { builtBoards, type BoardSetup } from "../../src/core/board";
+import { builtBoards, describeBoard, type BoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import type { PlaytestCase, Pressure } from "./playRound";
@@ -14,7 +14,7 @@ const pressure: Pressure = { everyFrames: 600, units: 12, growth: 3 };
 
 function alone(board: BoardSetup, style: string, player: PlayerSpec, rounds: number, garbage?: Pressure): PlaytestCase {
   return {
-    name: `${board.gameMode} ${board.rulePreset}, ${style}`,
+    name: `${describeBoard(board)}, ${style}`,
     match: { matchType: "versus", seats: [{ board }] },
     players: [player],
     rounds,
@@ -26,7 +26,7 @@ function alone(board: BoardSetup, style: string, player: PlayerSpec, rounds: num
 /** Two of the same kind of player against each other. */
 function against(a: BoardSetup, b: BoardSetup, style: string, player: PlayerSpec, rounds: number): PlaytestCase {
   return {
-    name: `${a.gameMode} ${a.rulePreset} vs ${b.gameMode} ${b.rulePreset}, ${style}`,
+    name: `${describeBoard(a)} vs ${describeBoard(b)}, ${style}`,
     match: { matchType: "versus", seats: [{ board: a }, { board: b }] },
     players: [player, player],
     rounds,
@@ -44,7 +44,7 @@ function levels(board: BoardSetup, rounds: number): PlaytestCase[] {
   return CPU_LEVELS.slice(1).flatMap((level, i) => {
     const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
     return [pair, [...pair].reverse()].map((players, seat) => ({
-      name: `${board.gameMode} ${board.rulePreset}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
+      name: `${describeBoard(board)}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
       match: { matchType: "versus" as const, seats: [{ board }, { board }] },
       players,
       rounds: rounds / 2,

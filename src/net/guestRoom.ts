@@ -104,8 +104,9 @@ export class GuestRoom implements OnlineRoom {
     const { state } = this;
     if (!state || this.ended) return;
     if (action.type === "choose" && state.phase === "lobby") {
-      const { gameMode, rulePreset } = action.board;
-      this.send({ type: "choose", gameMode, rulePreset });
+      const { board } = action;
+      if (board.gameMode === "fusion") this.send({ type: "chooseFusion", games: board.games });
+      else this.send({ type: "choose", gameMode: board.gameMode, rulePreset: board.rulePreset });
     } else if (action.type === "ready" && state.phase === "lobby") {
       this.send({ type: "ready", ready: action.ready, setup: checksumPlain(state.lobby.setup) });
     } else if (action.type === "pause" && this.play && !this.play.winners && mayPauseOnline(state.lobby, GUEST_SEAT)) {

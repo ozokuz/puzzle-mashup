@@ -1,3 +1,4 @@
+import { describeBoard } from "../../src/core/board";
 import { relative } from "node:path";
 import { FRAMES_PER_SECOND } from "../../src/core/match";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
@@ -67,7 +68,7 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
     endedInFirstMinute: seconds.filter((s) => s < 60).length,
     simulatedMinutes: Math.round(rounds.reduce((sum, r) => sum + r.frames, 0) / FRAMES_PER_SECOND / 60),
     seats: test.match.seats.map(({ board }, seat) => ({
-      label: `${board.gameMode} ${board.rulePreset} (${describePlayer(test.players[seat]!)})`,
+      label: `${describeBoard(board)} (${describePlayer(test.players[seat]!)})`,
       wins: finished.filter((r) => r.winners.length === 1 && r.winners[0] === seat).length,
       totals: mergeCounters(rounds.map((r) => r.seats[seat]!)),
     })),
@@ -91,7 +92,7 @@ export function compareLevels(cases: readonly PlaytestCase[], summaries: readonl
   const steps = new Map<string, Omit<LevelStep, "winRate">>();
   cases.forEach(({ match, players }, i) => {
     const [a, b] = players;
-    const [first, second] = match.seats.map(({ board }) => `${board.gameMode} ${board.rulePreset}`);
+    const [first, second] = match.seats.map(({ board }) => `${describeBoard(board)}`);
     if (a?.kind !== "cpu" || b?.kind !== "cpu" || a.level === b.level || first !== second) return;
     const [higher, lower] = [Math.max(a.level, b.level), Math.min(a.level, b.level)];
     const key = `${first} ${higher} ${lower}`;

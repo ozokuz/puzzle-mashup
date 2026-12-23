@@ -236,7 +236,7 @@ function readBoard(view: BoardView, lookAhead: number): Node {
 export const tetraPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
   search(view, skill) {
-    const rules = TETRA_RULES[view.rulePreset];
+    const rules = TETRA_RULES[view.rulePreset!];
     const waitingRows = Math.floor(view.waitingGarbage / UNITS_PER_ROW);
     return beamSearch(readBoard(view, skill.lookAhead), skill, (node) => expand(node, rules, waitingRows));
   },

@@ -321,3 +321,36 @@ The timings come from an open-source clone of the original that was tuned agains
 | Fewer seeds in `pnpm test` | Random play went from 25 seeds per setup to 10, and online CPU pairings from 2 seeds to 1, because the suite took 105 s. Every pairing is still tested. The `step-5` plan plays 25 random and 2 online rounds of all 64 pairings with the same checks. | `tests/support/determinism.ts`, `onlinePairs.ts` |
 | Time limit per headless test | 60 s instead of 20, because long online rounds took up to 16 s on a busy computer | `vitest.config.ts` |
 | Long test files | Split by game, so that they run side by side. A test fails if a new game lacks its files. | `tests/core/cpu.test.ts` |
+
+## Ticket 18: Fusion with Tetra and Blob
+
+The values in #3's table (gravity, lock delay, repeat, next pieces, removing garbage) are used as given.
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where pieces appear | In 2 hidden rows above the 16. Blocks left there stay, as in Tetra. They take no part in color matches. | `fusion/fusionRules.ts` |
+| The middle of the top row | Columns 4 and 5 of row 16, checked once everything has settled. A new or held piece without room is a top-out too. | `FUSION_LOSS_COLUMNS` |
+| Equal shares of a bag | 7 pieces per game: one of each Tetra shape, and 7 blob pairs with random colors | `fusion/fusionPieces.ts` |
+| Turning | Tetra pieces kick as in Modern. Blob pairs turn and quick-turn as in Blob. No half turns, since GDD 6 gives Fusion none. | `fusionPieces.ts` |
+| When a Tetra piece sinks | After it locks on whatever it touches first. The ghost shows that place, not where it ends up. | `fusionBoard.ts` |
+| Sinking speed | 2 frames per row, or at once after a hard drop | `FUSION_RULES.sinkFrames` |
+| How crushed pieces come back | Each in its own column and in the same order, before anything is checked for clears. They land at once, as Blob's garbage does. What has no room is lost. | `rain` |
+| When the next piece comes | After sinking, rain and clears are over. The original lets the player go on meanwhile. | `settleStep` |
+| Pauses | Blob's 18 frames before the first check and 24 between links | `blob/blobRules.ts` |
+| The chain's half second | 30 frames, counted only while a piece is in play. A quick next clear extends the chain. | `FUSION_RULES.chainFrames` |
+| Several games in one link | One link. Each game's own attack counts, and the 6 units per earlier link are added once. Blob uses its power table instead. | `fusion/fusionAttack.ts` |
+| Tetra's combo, back-to-back, spins and perfect clear, and Blob's all clear | Left out. They belong to a rule preset, and the shared chain already rewards clears in a row. | `fusionAttack.ts` |
+| Garbage that finds a column full | It is lost. Only the middle of the top row decides a loss. | `landGarbage` |
+| Fusion against single games | Can't happen: the match type holds for everyone, so only Fusion → Fusion has a percentage | `core/tuning.ts` |
+
+### Setup and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
+| CPUs | Not offered until ticket 20. Choosing Fusion gives a CPU's seat back to a person. | `mayHaveCpus` |
+| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Swapping, raising and shifting do nothing yet. | `input/bindings.ts` |
+| Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
+| Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
