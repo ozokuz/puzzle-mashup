@@ -56,9 +56,9 @@ export const TACTICS = {
   },
   attackUnit: 8,
   /** For clearing 0 to 3 lines with a T-spin, in any situation. */
-  tSpin: [0, 0, 250, 350],
-  /** For a T that is placed without a T-spin. */
-  wastedT: -40,
+  tSpin: [0, 0, 400, 500],
+  /** For a T that clears nothing with a T-spin. */
+  wastedT: -120,
   /** For every row that a piece is lowered through before a slide or a turn, because that takes time. */
   slowRow: -2,
   /** For a slot where a T would clear 0 to 2 lines with a T-spin, on top of how the board looks after it. */

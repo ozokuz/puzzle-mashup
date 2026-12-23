@@ -289,12 +289,12 @@ function* movesFrom(rows: Uint16Array, piece: number, { rotation, x, y }: Pose):
 /**
  * The next button on the way to a place. It keeps the route in `plan`, and looks for another when gravity has moved the piece off it. Null means no way is left.
  */
-export function nextPress(plan: { route: Route | null }, rows: Uint16Array, piece: number, falling: readonly PlacedTile[], goal: Rest): number | null {
+export function nextPress(plan: Rest & { route: Route | null }, rows: Uint16Array, piece: number, falling: readonly PlacedTile[]): number | null {
   const pose = poseOf(piece, falling);
   if (!pose) return null;
   const key = keyOf(pose);
   const { route } = plan;
   if (route?.steps[route.next + 1]?.pose === key) route.next++;
-  else if (route?.steps[route.next]!.pose !== key) plan.route = findRoute(rows, piece, pose, goal);
+  else if (route?.steps[route.next]!.pose !== key) plan.route = findRoute(rows, piece, pose, plan);
   return plan.route ? plan.route.steps[plan.route.next]!.button : null;
 }

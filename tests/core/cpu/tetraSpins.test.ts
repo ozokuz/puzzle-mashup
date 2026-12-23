@@ -48,6 +48,22 @@ function play(level: CpuLevel, rows: string[], pieces: string, placements: numbe
   return played;
 }
 
+/** Empty cells with a block somewhere above them. */
+const holesIn = (stack: string[]) =>
+  stack.flatMap((row, y) => [...row].filter((cell, x) => cell === "." && stack.slice(0, y).some((above) => above[x] !== "."))).length;
+
+/** Clears that kept back-to-back going, streak by streak. */
+function streaksOf(clears: Clear[]): Clear[][] {
+  const streaks: Clear[][] = [];
+  for (const clear of clears) {
+    if (clear.backToBack === 1) streaks.push([]);
+    if (clear.backToBack > 0) streaks.at(-1)!.push(clear);
+  }
+  return streaks;
+}
+
+const hasBoth = (streak: Clear[]) => streak.some(({ lines }) => lines === 4) && streak.some(({ spin }) => spin === "tSpin");
+
 const firstClear = ({ clears }: Played) => clears.find((clear) => clear !== null);
 
 describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
@@ -61,14 +77,26 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     const slot = ["..JJ......", "JJJ...JJJJ", "JJJJ.JJJ.J"];
     expect(firstClear(play(level, slot, "TOSZL", 2))).toMatchObject({ lines: 1, spin: "tSpin" });
   });
-});
 
-test("probe", () => {
-  for (const level of LEVELS) for (const seed of [1,2,3]) {
-    const p = play(level, [], "", 200, { seed, garbageEvery: 600 });
-    const bad = p.places.filter((q) => q.planned !== q.locked);
-    const spins = p.clears.filter((c) => c?.spin === "tSpin").map((c) => c!.lines);
-    const kinds = p.clears.filter(Boolean).map((c) => (c!.spin === "none" ? "" : c!.spin[0]) + c!.lines).join(" ");
-    console.log(level, seed, p.places.length, "routes", p.places.filter((q) => !q.straight).length, "bad", bad.length, JSON.stringify(bad.slice(0, 4)), "tsd", spins.length, kinds);
-  }
+  test("slides a piece under an overhang to repair a hole", () => {
+    // The gap below the fifth column opens to the left. No straight drop fills it.
+    const rows = ["....JJJJJJ", ".....JJJJJ"];
+    expect(holesIn(play(level, rows, "IOTSZ", 2).stack)).toBe(0);
+  });
+
+  test("builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak", () => {
+    const rounds = [1, 2, 3].map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 }).clears.filter((clear) => clear !== null));
+    const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
+    expect(doubles.length).toBeGreaterThanOrEqual(3 * rounds.length);
+    const mixed = rounds.map((clears) => Math.max(...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
+    expect(Math.min(...mixed)).toBeGreaterThanOrEqual(4);
+  });
+
+  test("brings every piece to the planned place, with the planned spin", () => {
+    for (const seed of [1, 2, 3]) {
+      const { places } = play(level, [], "", 150, { seed, garbageEvery: 600 });
+      expect(places.filter(({ straight }) => !straight).length, `seed ${seed}`).toBeGreaterThan(5);
+      for (const { planned, locked } of places) expect(locked, `seed ${seed}`).toBe(planned);
+    }
+  });
 });

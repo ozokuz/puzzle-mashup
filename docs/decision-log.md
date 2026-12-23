@@ -193,7 +193,7 @@ These replace ticket 8's temporary input choices.
 | Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
 | Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |
 | Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
-| Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose | `tetraPlanner.ts` |
+| Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose. Since #64, levels 4 and 5 do on Modern. | `tetraPlanner.ts` |
 | Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
 | "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
 | Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
@@ -538,3 +538,17 @@ Results are in the [report](reports/spec-58/issue-63.md).
 | How far do levels 4 and 5 look ahead? | One piece further than in other games, and along twice as many boards. They follow 3 or 4 boards per frame, so the first input doesn't come later. **[Start]** | `tetraPlanner.ts`, `WIDER`, `BOARDS_PER_FRAME` |
 | Looking past Classic's only next piece | The CPU averages over all seven pieces. It knows no more than a person, but doesn't count on the piece it needs. | `expectAnyPiece` |
 | Same numbers for both presets? | Yes. Both were tuned and ended close together. | `TACTICS` |
+
+## Ticket 64: Tetra CPUs make T-spins
+
+Results are in the [report](reports/spec-58/issue-64.md). All new numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which CPUs slide and spin? | Levels 4 and 5 on Modern. Classic and levels 1 to 3 play exactly as before. Classic would allow slides, but the ticket keeps it as it is. | `cpu/tetraPlanner.ts`, `expandWithTactics` |
+| Which slots does it build? | Those for a T that points down, with a block over one end. It rates the board as if the T were already in the best one. Other T-spins, minis and spins with other pieces are only taken when they turn up. | `cpu/tetraRating.ts`, `rateForSpins` |
+| When does it build one? | Only while a T is falling, held or among the visible next pieces | `readyForT` |
+| What does the time for a slide cost? | A few points for each row the piece is lowered through, because soft dropping takes longer than a hard drop | `TACTICS.slowRow` |
+| What if gravity moves the piece off its way? | It looks for another way from where the piece is, and plans again if there is none | `cpu/tetraReach.ts`, `nextPress` |
+| Slides on a high stack | None above 16 rows. Kicks need room, and there it has to clear quickly. | `HIGHEST` |
+| How does it know how far an I, S or Z has turned? | From the order of the falling cells in its view. Two of their turns look alike but turn on differently. A person knows from their own presses. | `poseOf` |

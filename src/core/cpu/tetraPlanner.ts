@@ -178,7 +178,7 @@ function expandWithTactics(node: Node, rules: TetraRules): Candidate<Placement, 
       waiting = waiting.slice(LANDING_ROWS);
     }
     if (!straight) gained += TACTICS.slowRow * Math.max(0, TETRA_VISIBLE_HEIGHT - row);
-    if (spins && shape.isT && spin !== "tSpin") gained += TACTICS.wastedT;
+    if (spins && shape.isT && (lines === 0 || spin !== "tSpin")) gained += TACTICS.wastedT;
     const readyForT = spins && (comesT || after.held === T_PIECE || after.queue.includes(T_PIECE));
     const rating = !survives ? LOST : readyForT ? rateForSpins(waiting.length) : rateForQuads(waiting.length);
     const score = gained + (streaks.backToBack > 0 ? TACTICS.streak : 0) + rating;
@@ -256,7 +256,7 @@ export const tetraPlanner: CpuPlanner<Placement> = {
     // The hold must come first. Afterwards it isn't available, so this is the piece the plan is for.
     if (plan.hold && view.hold?.available) return tap(Button.Hold);
     if (!plan.straight) {
-      const button = nextPress(plan, readRows(view, scratch), pieceOf(view.falling), view.falling, plan);
+      const button = nextPress(plan, readRows(view, scratch), pieceOf(view.falling), view.falling);
       if (button === null) return null;
       return button === Button.SoftDrop ? hold(button) : tap(button);
     }
