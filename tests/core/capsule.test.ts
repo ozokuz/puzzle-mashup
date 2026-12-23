@@ -3,7 +3,7 @@
 // whose partner is the letter to the right; 4 5 6 are bottom halves whose partner is the letter above.
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
-import { colorOf } from "../../src/core/capsule/capsuleCells";
+import { colorOf, isVirus } from "../../src/core/capsule/capsuleCells";
 import { CapsuleDriver, Button } from "../support/capsule";
 import { EMPTY_BLOB, EMPTY_TETRA, QUAD, TWO_CHAIN, VersusDriver } from "../support/versus";
 
@@ -440,6 +440,64 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
     d.until(() => landed(d).length > 0);
     const fresh = [...d.view.cells].flatMap((tile, i) => (tile !== before[i] ? [{ x: i % 8, color: colorOf(tile) }] : []));
     expect(fresh.sort((a, b) => a.x - b.x).map((c) => c.color)).toEqual(shown);
+  });
+
+  /** What is shown, soonest first: pieces as their number, rows as "row", and a "~" for what is on the way. */
+  const shown = (d: CapsuleDriver) =>
+    d.view.incoming.map((g) => `${g.onTheWay ? "~" : ""}${g.shape.cells.every((c) => isVirus(c.tile)) ? "row" : g.units}`);
+  const send = (d: CapsuleDriver, units: number, travel: number) => {
+    const frame = d.match.roundFrame;
+    d.events.push(...d.match.step([], [{ seat: 0, units, frame, readyFrame: frame + travel }]));
+  };
+
+  test("pieces and rows are shown in the order they will land", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).frames(1, 0, 30);
+    expect(shown(d)).toEqual(["4", "row", "4", "row", "4", "2"]);
+    expect(d.view.incoming[1]).toMatchObject({ units: 8, shape: { width: 8, height: 1 } });
+    expect(shown(d.place())).toEqual(["row", "4", "row", "4", "2"]);
+    expect(shown(d.place())).toEqual(["4", "row", "4", "2"]);
+  });
+
+  test("a due row that isn't paid for yet comes after the pieces that land instead", () => {
+    const d = new CapsuleDriver(preset, [SAFE], CALM).place(9);
+    expect(shown(d)).toEqual(["4", "1"]);
+    // By the capsule after next, what is on the way has arrived.
+    send(d, 10, 3000);
+    expect(shown(d)).toEqual(["4", "~row", "~3"]);
+    const travelling = new CapsuleDriver(preset, [SAFE], CALM);
+    send(travelling, 14, 3000);
+    expect(shown(travelling)).toEqual(["~4", "~row", "~2"]);
+  });
+
+  test("what is shown first is what lands, down to a row's viruses", () => {
+    let rowsSeen = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const d = new CapsuleDriver(preset, undefined, "", seed);
+      for (let i = 0; i < 12; i++) {
+        d.until(() => d.view.falling.length > 0 || !d.view.alive);
+        if (!d.view.alive) break;
+        if (i % 3 === 0) d.frames(1, 0, 5 + ((seed * 7 + i) % 20));
+        d.tap(i % 2 === 0 ? Button.Left : Button.Right, i % 4).dropPiece();
+        const [before, cancelled] = [landed(d).length, d.of("garbageCancelled").length];
+        let last = d.view;
+        d.until(() => {
+          if (landed(d).length > before || d.view.falling.length > 0 || !d.view.alive) return true;
+          last = d.view;
+          return false;
+        });
+        if (landed(d).length === before || d.of("garbageCancelled").length > cancelled || !d.view.alive) continue;
+        const units = landed(d).at(-1)!;
+        const [first] = last.incoming;
+        expect(first!.onTheWay).toBe(false);
+        if (first!.shape.cells.every((c) => isVirus(c.tile))) {
+          rowsSeen++;
+          expect(units).toBe(8);
+          const bottom = [...d.view.cells.slice(0, 8)].flatMap((tile, x) => (tile ? [{ x, y: 0, tile }] : []));
+          expect([...first!.shape.cells].sort((a, b) => a.x - b.x)).toEqual(bottom);
+        } else expect(units).toBeLessThanOrEqual(4);
+      }
+    }
+    expect(rowsSeen).toBeGreaterThan(20);
   });
 
   test("a column filled past the hidden rows loses", () => {

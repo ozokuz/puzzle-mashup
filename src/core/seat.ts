@@ -2,7 +2,7 @@ import { boardModule, type BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import type { BoardEvent, SeatEvent } from "./events";
 import {
-  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, piecesWaiting, sumOf, takeExactly, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
+  acceptGarbage, cancelGarbage, GARBAGE_SHAPES, inLandingOrder, piecesWaiting, sumOf, takeExactly, takeFrom, takeGarbage, totalUnits, type WaitingGarbage,
 } from "./garbage";
 import { speedAt } from "./longRounds";
 import type { MatchSetup } from "./match";
@@ -126,18 +126,16 @@ function defend(
 }
 
 /** `frame` is the next one to be played. */
-export function viewSeat(seat: SeatState, setup: BoardSetup, frame: number): BoardView {
+export function viewSeat(seat: SeatState, { board: setup, landingLimit }: SeatRules, frame: number): BoardView {
   const module = boardModule(setup);
+  const incoming = module.incoming?.(seat.board, inLandingOrder(seat.waiting, frame), landingLimit, frame)
+    ?? piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((garbage) => ({ garbage, shape: module.garbageShape(garbage) }));
   return {
     gameMode: setup.gameMode,
     rulePreset: setup.gameMode === "fusion" ? null : setup.rulePreset,
     ...module.view(seat.board, setup),
     waitingGarbage: totalUnits(seat.waiting),
-    incoming: piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((garbage) => ({
-      units: garbage.units,
-      onTheWay: garbage.readyFrame > frame,
-      shape: module.garbageShape(garbage),
-    })),
+    incoming: incoming.map(({ garbage, shape }) => ({ units: garbage.units, onTheWay: garbage.readyFrame > frame, shape })),
     alive: seat.toppedOutFrame < 0,
   };
 }

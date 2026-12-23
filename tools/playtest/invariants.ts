@@ -133,6 +133,8 @@ function checkCapsuleFrame(before: BoardView, after: BoardView, events: readonly
   checkCapsule(after, events.some((event) => event.type === "pieceLocked" || event.type === "capsulesCleared"));
   if (!after.alive) return; // garbage above the hidden rows is gone
   let expected = filled(before);
+  // Garbage lands as pieces, or as a raised row that uses up more than it brings.
+  const isRow = events.some((event) => event.type === "virusesRaised");
   for (const event of events) {
     if (event.type === "pieceLocked") expected += 2;
     if (event.type === "virusesRaised") {
@@ -144,8 +146,8 @@ function checkCapsuleFrame(before: BoardView, after: BoardView, events: readonly
       if (before.clearing.length !== event.tiles) throw new Error("The board showed other halves as clearing");
     }
     if (event.type === "garbageLanded") {
-      expected += event.units;
-      if (event.units > 4) throw new Error(`${event.units} garbage landed at once`);
+      if (!isRow) expected += event.units;
+      if (isRow ? event.units !== 8 : event.units > 4) throw new Error(`${event.units} garbage landed at once`);
     }
   }
   if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} tiles, not ${expected}`);

@@ -1,8 +1,8 @@
-import type { BoardContext, GameModule, GameBoardSetup } from "../board";
+import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
-import type { WaitingGarbage } from "../garbage";
+import { GARBAGE_SHAPES, takeExactly, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -400,6 +400,37 @@ function garbageShape(garbage: WaitingGarbage): PiecePreview {
   };
 }
 
+/** Plays the coming landings in advance. Rows show the viruses they would bring if the stack stayed as it is. */
+function incoming(state: CapsuleState, waiting: WaitingGarbage[], landingLimit: number, frame: number): IncomingPiece[] {
+  const pieces: IncomingPiece[] = [];
+  if (waiting.length === 0) return pieces;
+  const shape = GARBAGE_SHAPES.capsule;
+  const cells = [...state.cells];
+  const viruses: RandomStream = [...state.rowStream];
+  let { rowDue } = state;
+  // The next landing takes only what is ready. By the ones after it, the rest has arrived.
+  let readyBy = waiting[0]!.readyFrame <= frame ? frame : Infinity;
+  while (waiting.length > 0) {
+    const { isRow, garbage } = nextLanding(rowDue, (exactly) =>
+      exactly === undefined ? takeGarbage(waiting, shape, landingLimit, readyBy) : takeExactly(waiting, shape, exactly, readyBy));
+    if (garbage.length === 0) break;
+    if (isRow) {
+      shiftUp(cells);
+      placeRaisedViruses(cells, viruses);
+      const row = { units: GARBAGE_ROW_UNITS, roll: 0, readyFrame: Math.max(...garbage.map((part) => part.readyFrame)) };
+      pieces.push({ garbage: row, shape: rowShape(cells) });
+    } else pieces.push(...garbage.map((piece) => ({ garbage: piece, shape: garbageShape(piece) })));
+    rowDue = !isRow;
+    readyBy = Infinity;
+  }
+  return pieces;
+}
+
+function rowShape(cells: number[]): PiecePreview {
+  const row = cells.slice(0, CAPSULE_WIDTH).map((tile, x) => ({ x, y: 0, tile }));
+  return { width: CAPSULE_WIDTH, height: 1, cells: row.filter(({ tile }) => tile !== Tile.Empty) };
+}
+
 export const capsuleBoard: GameModule<CapsuleState> = {
   rulePresets: ["classic", "modern"],
   create,
@@ -409,6 +440,7 @@ export const capsuleBoard: GameModule<CapsuleState> = {
     if (!context.garbageWaiting()) state.rowDue = false;
   },
   garbageShape,
+  incoming,
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling } = state;

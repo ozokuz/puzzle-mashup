@@ -96,12 +96,16 @@ export function cancelGarbage(waiting: WaitingGarbage[], units: number): void {
   dropSpent(waiting);
 }
 
+/** A copy of the waiting garbage in the order it can land. */
+export function inLandingOrder(waiting: readonly WaitingGarbage[], frame: number): WaitingGarbage[] {
+  const isReady = (w: WaitingGarbage) => w.readyFrame <= frame;
+  return [...waiting.filter(isReady), ...waiting.filter((w) => !isReady(w))].map((w) => ({ ...w }));
+}
+
 /** All waiting garbage as the pieces it would land in, soonest first, with no limit. */
 export function piecesWaiting(waiting: readonly WaitingGarbage[], shape: GarbageShape, frame: number): WaitingGarbage[] {
   if (waiting.length === 0) return [];
-  const isReady = (w: WaitingGarbage) => w.readyFrame <= frame;
-  const copy = [...waiting.filter(isReady), ...waiting.filter((w) => !isReady(w))].map((w) => ({ ...w }));
-  return takeGarbage(copy, shape, Infinity, Infinity);
+  return takeGarbage(inLandingOrder(waiting, frame), shape, Infinity, Infinity);
 }
 
 export function sumOf(parts: readonly number[]): number {
