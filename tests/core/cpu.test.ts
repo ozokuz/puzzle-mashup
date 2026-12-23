@@ -84,9 +84,11 @@ describe.each(builtBoards())("a CPU at $gameMode $rulePreset", (board) => {
     const cpu = createCpu(board, level, seed, 0);
     // Until a new piece has just come into play, so that a whole decision lies ahead.
     playOn(original, [cpu], 400);
-    // In Panel, rows that rise are what comes next.
-    const next = () => JSON.stringify([original.view(0).next, original.view(0).rising?.row]);
-    for (const before = next(); next() === before; ) playOn(original, [cpu], 1);
+    // Panel has no next piece. Its stack holds still from the start of a clear, and then no new row shows.
+    const next = () => JSON.stringify(original.view(0).next);
+    const before = next();
+    const isWaiting = () => (board.gameMode === "panel" ? original.view(0).clearing.length === 0 : next() === before);
+    while (isWaiting()) playOn(original, [cpu], 1);
 
     // The same board, but every piece not shown yet and all later random choices are different.
     const saved = original.save();

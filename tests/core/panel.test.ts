@@ -352,7 +352,9 @@ describe("opener protection counts swaps", () => {
     for (let i = 0; i < swaps - 1; i++) d.frames(1, Button.Swap).frames(5);
     if ((swaps - 1) % 2 === 1) throw new Error("Use an odd number of swaps");
     d.frames(1, Button.Up).frames(1);
-    d.give(0, 20).frames(1, Button.Swap).frames(6);
+    // On its way, so that it can be cancelled but doesn't land yet.
+    d.match.step([], [{ seat: 0, units: 20, frame: d.match.roundFrame, readyFrame: d.match.roundFrame + 60 }]);
+    d.frames(1, Button.Swap).frames(6);
     return d.of("garbageCancelled", 0).reduce((sum, e) => sum + e.units, 0);
   }
 

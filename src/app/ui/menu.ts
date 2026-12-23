@@ -13,6 +13,8 @@ export interface MenuItem {
   hidden?(): boolean;
   /** Dimmed, because selecting it does nothing for now. */
   dimmed?(): boolean;
+  /** Stands to the right of the item before it. Left and right go between the two. */
+  beside?: boolean;
   /** Left and right change a value. */
   adjust?(direction: -1 | 1): void;
 }
@@ -38,6 +40,8 @@ export class Menu {
   /** For what a screen shows beside the list. Runs whenever the details are read again. */
   onRefresh?: () => void;
   private focused = 0;
+  /** Which side of a pair was focused last, so that moving up and down stays in one column. */
+  private rightSide = false;
   private items: readonly MenuItem[] = [];
   private rows: { row: HTMLElement; detail: HTMLElement }[] = [];
 
@@ -58,7 +62,10 @@ export class Menu {
     this.rows = items.map((item, i) => {
       const detail = el("small");
       const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, detail);
-      onPointerMoved(row, () => this.focus(i));
+      onPointerMoved(row, () => {
+        if (this.partnerOf(i) !== null) this.rightSide = item.beside ?? false;
+        this.focus(i);
+      });
       row.addEventListener("click", () => this.select(item));
       return { row, detail };
     });
@@ -67,6 +74,7 @@ export class Menu {
       if (heading) this.element.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
       const { row } = this.rows[i]!;
       row.dataset.group = group;
+      if (this.partnerOf(i) !== null) row.classList.add("paired");
       this.element.append(row);
     });
     this.refresh();
@@ -77,11 +85,15 @@ export class Menu {
 
   onNav(command: NavCommand): void {
     const item = this.items[this.focused]!;
-    if (command === "up") this.focus(this.nextShown(-1));
-    else if (command === "down") this.focus(this.nextShown(1));
+    const partner = this.partnerOf(this.focused);
+    if (command === "up") this.focus(this.nextRow(-1));
+    else if (command === "down") this.focus(this.nextRow(1));
     else if (command === "confirm") this.select(item);
     else if (command === "back") this.onBack?.();
-    else if (item.adjust) {
+    else if (partner !== null) {
+      this.rightSide = partner > this.focused;
+      this.focus(partner);
+    } else if (item.adjust) {
       item.adjust(command === "left" ? -1 : 1);
       this.changed();
     }
@@ -104,6 +116,24 @@ export class Menu {
   focusItem(label: string, group: string): void {
     const index = this.items.findIndex((item, i) => item.label === label && this.rows[i]!.row.dataset.group === group);
     if (index >= 0) this.focus(index);
+  }
+
+  /** The other item of a pair. */
+  private partnerOf(index: number): number | null {
+    if (this.items[index]!.beside) return index - 1;
+    return this.items[index + 1]?.beside ? index + 1 : null;
+  }
+
+  private nextRow(direction: -1 | 1): number {
+    const from = this.focused;
+    let index = this.nextShown(direction);
+    if (index === this.partnerOf(from)) {
+      this.focused = index;
+      index = this.nextShown(direction);
+      this.focused = from;
+    }
+    const partner = this.partnerOf(index);
+    return partner !== null && (this.items[index]!.beside ?? false) !== this.rightSide ? partner : index;
   }
 
   private nextShown(direction: -1 | 1): number {

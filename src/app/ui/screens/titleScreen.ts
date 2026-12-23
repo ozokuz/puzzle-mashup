@@ -9,9 +9,11 @@ export function titleScreen(app: App, message = ""): Screen {
   const menu = new Menu(app.sounds, [
     { label: "Host", detail: "2 players", run: () => app.hostHere() },
     { label: "Join", detail: "A friend's room", run: () => app.openJoin() },
-    ...builtBoards().map((board) => ({
+    // One row per game: Classic on the left, Modern on the right.
+    ...builtBoards().map((board, i, all) => ({
       label: boardName(board),
-      detail: "Play alone",
+      beside: all[i - 1]?.gameMode === board.gameMode,
+      ...(i === 0 ? { heading: "Play alone" } : {}),
       run: () => app.playAlone(board),
     })),
     { label: "Options", run: () => app.openOptions() },
@@ -24,7 +26,7 @@ export function titleScreen(app: App, message = ""): Screen {
       el("h1", {}, el("span", {}, "Puzzle"), el("span", {}, "Mashup")),
       el("p", { class: "warning", role: "status" }, message),
       menu.element,
-      el("p", { class: "hint" }, "↑ ↓ choose · Enter or Ⓐ select · F11 fullscreen"),
+      el("p", { class: "hint" }, "↑ ↓ ← → choose · Enter or Ⓐ select · F11 fullscreen"),
     ),
     onNav: (command) => menu.onNav(command),
   };

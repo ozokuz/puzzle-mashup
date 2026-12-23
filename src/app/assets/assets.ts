@@ -11,6 +11,7 @@ export type SoundName =
   | "hold"
   | "hardDrop"
   | "lock"
+  | "swap"
   | "clear"
   | "bigClear"
   | "perfectClear"
@@ -30,6 +31,8 @@ export interface AssetSet {
   drawTile(context: CanvasRenderingContext2D, tile: number, size: number): void;
   /** Marks a tile that is about to clear, over the tile itself. */
   drawClearing(context: CanvasRenderingContext2D, size: number): void;
+  /** Paints a cursor that covers cells side by side, into a rectangle at 0,0. */
+  drawCursor(context: CanvasRenderingContext2D, width: number, height: number): void;
   /** Whether equal tiles side by side are drawn joined, as blobs are. */
   joins(tile: number): boolean;
   /** A flat color per tile, for boards too small to show shapes. */

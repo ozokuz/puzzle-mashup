@@ -18,7 +18,11 @@ export interface RoundSummary {
   pieces: number;
   /** Blob only. */
   points: number;
+  /** Blob and Panel. */
   longestChain: number;
+  /** Panel only. */
+  panels: number;
+  swaps: number;
 }
 
 export interface RoundPlan {
@@ -43,7 +47,7 @@ export interface RoundPlan {
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
 export function playScreen(app: App, { play, people, pausers, controls, captions, mayPause, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
-  const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0 };
+  const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for the other computer…");
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
@@ -86,6 +90,11 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
       if (event.type === "linesCleared") summary.lines += event.lines;
       if (event.type === "blobsPopped") {
         summary.points += event.points;
+        summary.longestChain = Math.max(summary.longestChain, event.chain);
+      }
+      if (event.type === "panelsSwapped") summary.swaps++;
+      if (event.type === "panelsCleared") {
+        summary.panels += event.panels;
         summary.longestChain = Math.max(summary.longestChain, event.chain);
       }
       if (event.type === "roundOver") {

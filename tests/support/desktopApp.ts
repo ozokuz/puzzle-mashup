@@ -136,6 +136,13 @@ export class DesktopApp {
     for (let i = 0; i < 40; i++) {
       const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
       if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
+      // Some items stand two to a row.
+      const isPaired = await this.page.locator(".screen:last-child .focused.paired").count();
+      if (isPaired > 0) {
+        await this.press("ArrowRight");
+        if ((await this.focusedItem()) === label) return;
+        await this.press("ArrowLeft");
+      }
       await this.press("ArrowDown");
     }
     throw new Error(`No menu item ${group ?? ""} ${label}`);

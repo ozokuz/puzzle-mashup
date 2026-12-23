@@ -102,6 +102,7 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   panel: () => [
     ...boards("panel").flatMap((board) => [
       alone(board, "random buttons under garbage", { kind: "random" }, 50, pressure),
+      alone(board, "careful script under garbage", careful, 50, pressure),
       ...levels(board, 200),
     ]),
   ],

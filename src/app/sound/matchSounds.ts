@@ -3,6 +3,8 @@ import type { SoundPlayer } from "./soundPlayer";
 
 /** From this link on, a chain sounds bigger. */
 const BIG_CHAIN = 3;
+/** From this many panels on, one clear does. */
+const BIG_COMBO = 6;
 
 /** Plays what one simulation message calls for. Each sound plays at most once per message. */
 export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent[]): void {
@@ -19,6 +21,9 @@ export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent
   if (popped) {
     player.play(popped.allClear ? "perfectClear" : popped.chain >= BIG_CHAIN ? "bigClear" : "clear", popped.chain - 1);
   }
+  const cleared = events.findLast((event) => event.type === "panelsCleared");
+  if (cleared) player.play(cleared.chain >= BIG_CHAIN || cleared.panels >= BIG_COMBO ? "bigClear" : "clear", cleared.chain - 1);
+  if (has("panelsSwapped")) player.play("swap");
   if (has("hardDropped")) player.play("hardDrop");
   else if (has("pieceLocked")) player.play("lock");
   if (has("pieceHeld")) player.play("hold");
