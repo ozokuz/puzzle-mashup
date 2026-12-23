@@ -176,6 +176,15 @@ export class DesktopApp {
     );
   }
 
+  /** The same screen in a new window's size and in the smallest one, whatever the desktop made of the real window. */
+  async screenshotSizes(name: string): Promise<void> {
+    for (const [width, height] of [[960, 600], [1280, 800]] as const) {
+      await this.page.setViewportSize({ width, height });
+      await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await this.screenshot(`${name}-${width}x${height}`);
+    }
+  }
+
   async screenshot(name: string): Promise<void> {
     mkdirSync(SCREENSHOTS, { recursive: true });
     await this.page.screenshot({ path: join(SCREENSHOTS, `${name}.png`) });

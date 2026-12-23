@@ -81,3 +81,28 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
 | Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
 | Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
+
+## Ticket 8: Local two-player Versus
+
+### Match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| A draw that takes both players to the winning number | They share the match win. GDD 5.3 gives each tied player the round win and has tiebreaks only for Placement. | `core/room/series.ts` |
+| How many wins can be chosen | 1 to 9 | `core/room/lobby.ts`, `MAX_WINS` |
+| Defaults the GDD doesn't give | Per-player selection, and Tetra Modern for both | `lobby.ts`, `DEFAULT_LOBBY_SETUP` |
+| What counts as changing the setup | Selection, a game or preset, the number of wins, and who may pause. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
+| The guest's choice while selection is shared | Kept, and back when selection is per player again | `lobby.ts`, `boardOf` |
+| Between rounds | The score shows for 2.2 seconds, then the next round starts by itself. It can't be paused there. | `ui/screens/roundResultScreen.ts` |
+| Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. | `room/localRoom.ts` |
+
+### Controls and interface
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Separate inputs for two local players until profiles exist | Each picks the keyboard, a second set of keys, or one controller. The keyboard has the GDD's defaults unchanged. No two players can have the same input: taking one swaps them. The choice is remembered. | `shared/inputChoices.ts` |
+| The second set of keys | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. It shares no key with any game's defaults in GDD 6.1. It does use I J K L, which GDD 6.3 gives to targeting in step 7. | `input/seatControls.ts` |
+| Escape when only the host may pause | It pauses, because it belongs to the host's computer | `ui/screens/playScreen.ts` |
+| Who moves through the lobby | Any device can change and ready either seat | `ui/screens/lobbyScreen.ts` |
+| Title screen | "Host" comes first, as in GDD 7. Playing alone stays below it. | `ui/screens/titleScreen.ts` |
+| Game and preset | One lobby item goes through every built pair | `lobbyScreen.ts` |

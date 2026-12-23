@@ -52,7 +52,7 @@ test("two players set up a match, play it at one keyboard, and choose a rematch"
   await app.focus("First to");
   await app.press("ArrowLeft");
   expect(await app.focusedDetail()).toBe("2 wins");
-  await app.screenshot("lobby");
+  await app.screenshotSizes("lobby");
   expect(await detailOf("Ready", HOST)).toBe("✔ Ready");
   expect(await detailOf("Ready", GUEST)).toBe("Not ready");
   expect(await detailOf("Start")).toBe("Waiting for Player 2");
@@ -61,7 +61,7 @@ test("two players set up a match, play it at one keyboard, and choose a rematch"
 
   await app.screen("play");
   await app.press("KeyA", "KeyJ", "KeyI", "Space", "Semicolon", "KeyC", "KeyH", "KeyD", "KeyL", "Space", "Semicolon");
-  await app.screenshot("versus-play");
+  await app.screenshotSizes("versus-play");
 
   // Either player can pause with their own key.
   for (const key of ["KeyP", "Backspace"]) {
@@ -74,14 +74,14 @@ test("two players set up a match, play it at one keyboard, and choose a rematch"
   await pileUp("Space");
   await app.screen("round-result");
   expect(await heading()).toBe("Player 2 wins the round");
-  await app.screenshot("versus-round-result");
+  await app.screenshotSizes("versus-round-result");
   await expect.poll(() => app.topScreen(), { timeout: 5000 }).toBe("play");
   expect(await wins()).toEqual([0, 1]);
   await pileUp("Space");
   await app.screen("match-results");
   expect(await heading()).toBe("Player 2 wins the match");
   expect(await app.focusedItem()).toBe("Rematch");
-  await app.screenshot("versus-match-results");
+  await app.screenshotSizes("versus-match-results");
 
   await app.page.waitForTimeout(500);
   await app.press("Enter");
