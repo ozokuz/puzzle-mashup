@@ -51,6 +51,7 @@ export function* findSequences(start: Position, rules: TetraRules, worth: (seque
 }
 
 class SequenceSearch {
+  /** Looked at on this frame. */
   private boards = 0;
   /** What a combo sends from a board on. */
   private readonly continuations = new Map<string, Continuation>();
@@ -58,6 +59,14 @@ class SequenceSearch {
   private readonly hopeless = new Set<string>();
 
   constructor(private readonly rules: TetraRules, private readonly worth: (sequence: Sequence) => number) {}
+
+  /** Counts boards before they are looked at, and ends the frame when it has no time for them. */
+  private *spend(boards: number): Generator<void, void> {
+    this.boards += boards;
+    if (this.boards <= BOARDS_PER_FRAME) return;
+    this.boards = boards;
+    yield;
+  }
 
   /** Finds the pieces that clear without a break and send the most. */
   *findCombo(start: Position, found: Sequences): Generator<void, void> {
@@ -70,12 +79,12 @@ class SequenceSearch {
   }
 
   private *comboFrom(from: Position): Generator<void, Continuation> {
-    if (from.queue.length === 0) return { units: this.expected(from), pieces: 0, backToBack: from.backToBack };
     const key = keyOf(from, from.rows.length);
     const known = this.continuations.get(key);
     if (known) return known;
-    if (++this.boards % BOARDS_PER_FRAME === 0) yield;
-    let best: Continuation = { units: 0, pieces: 0, backToBack: from.backToBack };
+    const isEnd = from.queue.length === 0;
+    yield* this.spend(isEnd ? SHAPES.length : 1);
+    let best: Continuation = { units: isEnd ? this.expected(from) : 0, pieces: 0, backToBack: from.backToBack };
     for (const { plan, lines, next } of this.clears(from)) {
       const units = this.score(next, plan, lines);
       const later = yield* this.comboFrom(next);
@@ -130,7 +139,7 @@ class SequenceSearch {
   private *empty(from: Position, height: number, before: Sequence | null, found: Sequences): Generator<void, boolean> {
     const key = keyOf(from, height);
     if (this.hopeless.has(key)) return false;
-    if (++this.boards % BOARDS_PER_FRAME === 0) yield;
+    yield* this.spend(1);
     const steps: Step[] = [];
     for (const { plan, after } of everyPlacement(from)) {
       const { shape, column, row } = plan;
