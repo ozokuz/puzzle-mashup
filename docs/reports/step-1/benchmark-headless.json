@@ -1,0 +1,77 @@
+{
+ "lineup": "tetra",
+ "boards": 99,
+ "seed": 1,
+ "date": "2026-12-23T05:25:27.290Z",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
+  "threads": 20,
+  "memoryGB": 13,
+  "system": "linux 7.3.9-1-cachyos",
+  "node": "v24.18.0"
+ },
+ "verdicts": {
+  "simulation": "met",
+  "screen": "met"
+ },
+ "simulation": {
+  "frames": 1200,
+  "step": {
+   "mean": 0.062,
+   "median": 0.043,
+   "p99": 0.25,
+   "longest": 4.101
+  },
+  "views": {
+   "mean": 0.468,
+   "median": 0.381,
+   "p99": 3.457,
+   "longest": 8.824
+  },
+  "boardsAlive": 99
+ },
+ "screen": {
+  "gpu": "ANGLE (Intel, Mesa Intel(R) Iris(R) Xe Graphics (RPL-P), OpenGL ES 3.2)",
+  "width": 1920,
+  "height": 1080,
+  "pixelRatio": 1,
+  "seconds": 19,
+  "fps": 60,
+  "interval": {
+   "mean": 16.666,
+   "median": 16.7,
+   "p99": 16.8,
+   "longest": 16.8
+  },
+  "lateShare": 0,
+  "draw": {
+   "mean": 1.286,
+   "median": 1.3,
+   "p99": 2.2,
+   "longest": 3.4
+  },
+  "drawAndFinish": {
+   "mean": 3.477,
+   "median": 3.4,
+   "p99": 7.2,
+   "longest": 8.9
+  },
+  "simulation": {
+   "frames": 1200,
+   "step": {
+    "mean": 0.235,
+    "median": 0.2,
+    "p99": 0.7,
+    "longest": 1
+   },
+   "views": {
+    "mean": 0.915,
+    "median": 0.9,
+    "p99": 1.5,
+    "longest": 1.8
+   },
+   "boardsAlive": 99
+  },
+  "window": "headless"
+ }
+}

@@ -10,12 +10,15 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `pnpm typecheck` | Checks the core alone (no DOM or Node types), then everything |
 | `pnpm test` | Headless tests, as in CI |
 | `pnpm test:app` | Builds and drives the real app. Needs a display. Screenshots go to `test-results/screenshots/` |
+| `pnpm playtest step-1` | Plays a step's automated playtest on worker threads. Without a name it lists plans and options |
+| `pnpm benchmark` | Builds, then measures 99 boards against GDD 9.3. Run nothing else meanwhile |
 | `pnpm build` | Bundles into `dist/` with esbuild. Downloads the Electron binary the first time |
 
 ## Parts
 
 - **`src/core/`**: the simulation. It imports nothing from the other parts and uses no DOM, Node, clock or `Math.random`.
 - **`src/app/`**: Electron, screens, input, drawing and the simulation worker.
+- **`tools/`**: the playtest and the benchmark. They may import from `src/`, never the other way round. `scripts/tool.ts` bundles and runs `tools/<name>/cli.ts`.
 - **`src/net/`**: doesn't exist yet. Networking goes here and may import `core`, not `app`.
 
 ## Core
@@ -54,11 +57,34 @@ Rules to keep:
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. Options opens over any screen with `app.openOptions()`.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
 
+## Playtests
+
+A playtest is data plus a runner. Reports from finished steps are in `docs/reports/`.
+
+| File in `tools/playtest/` | Holds |
+| --- | --- |
+| `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed and optional garbage from nobody |
+| `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
+| `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
+| `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
+| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
+| `pool.ts`, `report.ts` | Worker threads; summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
+
+- A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
+- Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
+- Reports hold no times or machine details, so the same code and plan give the same bytes.
+
+## Benchmark
+
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". The large-lobby layout lives in `screenPage.ts`, not in the game.
+
 ## Adding a game mode
 
 1. Write `src/core/<game>/` with a `BoardModule`, and its rules as data.
 2. Register it in `BOARDS` (`board.ts`) and `LANDING_LIMIT` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
 3. Add its tile looks to `drawnAssets.ts` and its keys to `input/bindings.ts`.
+
+4. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
 
 It then appears on the title screen and in the randomized and determinism tests, which cover everything `builtBoards()` lists. Extend `BoardView` if the game shows something new. A new rule preset only needs its rules and an entry in the module's `rulePresets`.
 
@@ -67,5 +93,6 @@ It then appears on the title screen and in the randomized and determinism tests,
 - `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame.
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. `pieces` are dealt before the random ones.
 - `playRandomly` in `tests/support/randomPlay.ts` prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
+- `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2.
 - `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors.

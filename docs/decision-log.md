@@ -70,3 +70,14 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
 | Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
 | A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |
+
+## Ticket 6: Benchmark and step 1 playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When 99 boards count as "under 4 ms per frame" | 99% of frames must be under it, not only the average. Only the simulation counts, not building views for the screen. | `tools/benchmark/results.ts` |
+| When the screen counts as 60 fps | At least 59.5 on average, and at most 1% of pictures over 25 ms after the last | `results.ts` |
+| Which GPU | The one the app gets by default, the integrated one on the reference machine | `tools/benchmark/screen.ts` |
+| What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
+| Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
+| Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
