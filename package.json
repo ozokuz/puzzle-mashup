@@ -12,7 +12,9 @@
     "test": "vitest run",
     "build": "node scripts/build.ts",
     "start": "pnpm build && electron .",
-    "test:app": "pnpm build && vitest run --config vitest.app.config.ts"
+    "test:app": "pnpm build && vitest run --config vitest.app.config.ts",
+    "playtest": "node scripts/tool.ts playtest",
+    "benchmark": "pnpm build && node scripts/tool.ts benchmark"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

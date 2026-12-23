@@ -3,3 +3,4 @@ dist/
 coverage/
 *.log
 test-results/
+dist-tools/
