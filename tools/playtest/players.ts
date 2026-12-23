@@ -4,6 +4,7 @@ import { ALL_BUTTONS, Button } from "../../src/core/buttons";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode } from "../../src/core/gameModes";
 import { createStream, nextInt } from "../../src/core/random";
+import { scriptedBlob } from "./scriptedBlob";
 import { scriptedTetra } from "./scriptedTetra";
 
 /** Plays one seat. It gets what a person gets: the board view and its own board's events. */
@@ -24,7 +25,10 @@ export type PlayerSpec =
 type ScriptedSpec = Extract<PlayerSpec, { kind: "scripted" }>;
 
 /** Add a game's scripted player here. */
-const SCRIPTED: Partial<Record<GameMode, (spec: ScriptedSpec, seed: number) => Player>> = { tetra: scriptedTetra };
+const SCRIPTED: Partial<Record<GameMode, (spec: ScriptedSpec, seed: number) => Player>> = {
+  tetra: scriptedTetra,
+  blob: scriptedBlob,
+};
 
 export function hasScriptedPlayer(gameMode: GameMode): boolean {
   return SCRIPTED[gameMode] !== undefined;

@@ -129,6 +129,15 @@ export class DesktopApp {
     });
   }
 
+  /** Moves through the menu until this item has the focus. */
+  async focusItem(label: string, next: () => Promise<void> = () => this.press("ArrowDown")): Promise<void> {
+    for (let i = 0; i < 20; i++) {
+      if ((await this.focusedItem()) === label) return;
+      await next();
+    }
+    throw new Error(`No menu item "${label}"`);
+  }
+
   /** How many clearly different colors the canvas shows. A blank canvas has one. */
   async canvasColors(): Promise<number> {
     return this.page.evaluate(
