@@ -1,0 +1,95 @@
+name: release
+
+# Pushing a tag like v1.2.3 publishes that version.
+# Running it by hand only builds the zips, to try them out.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Test
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+
+  package:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Package
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            pnpm package "${GITHUB_REF_NAME#v}"
+          else
+            pnpm package
+          fi
+
+      - name: Keep the zips for the release job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # Apart from the others, so that build scripts never have a token that can write
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [test, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the zips
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ./*.zip --verify-tag --generate-notes \
+            --notes "Extract the whole zip, then run **Puzzle Mashup**. Windows may warn about an unsigned app: choose *More info*, then *Run anyway*. To play online, both computers need the same version."
