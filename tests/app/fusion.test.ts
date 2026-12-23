@@ -1,4 +1,4 @@
-// Step 6: a local Fusion match from setup to results.
+// Step 6: local Fusion matches from setup to results.
 import { afterEach, expect, test } from "vitest";
 import type { PreparedBoard } from "../../src/core/board";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
@@ -12,6 +12,17 @@ afterEach(async () => {
   await close?.();
   close = undefined;
 });
+
+/** Starts the next round from these boards. */
+async function prepare(app: DesktopApp, starts: PreparedBoard[]): Promise<void> {
+  await app.page.evaluate((boards) => {
+    const post = Worker.prototype.postMessage as (message: unknown) => void;
+    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
+      if (message.type === "start") message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: boards[i] }));
+      post.call(this, message);
+    };
+  }, starts);
+}
 
 test("two people at one computer play Fusion from setup to results", async () => {
   const userData = temporaryUserData();
@@ -37,13 +48,7 @@ test("two people at one computer play Fusion from setup to results", async () =>
     { rows: ["r.......", "III..III", "TTT..LLL", "rg.OO.yy", "rrbOO.#b"], pieces: "O rg T by I J" },
     { rows: ["...gb...", "...rg...", "JJ.by.SS", "ggby#rrb"], pieces: "O by L rr S gb" },
   ];
-  await app.page.evaluate((boards) => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-      if (message.type === "start") message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: boards[i] }));
-      post.call(this, message);
-    };
-  }, starts);
+  await prepare(app, starts);
   await app.choose("Ready", HOST);
   await app.choose("Ready", GUEST);
   await app.choose("Start");
@@ -69,5 +74,62 @@ test("two people at one computer play Fusion from setup to results", async () =>
   await top(app, "match-results");
   expect(await heading(app)).toBe("Player 1 wins the match");
   await app.screenshotSizes("fusion-results");
+  expect(app.errors).toEqual([]);
+});
+
+test("all four games together: viruses, raising, and swapping within the meter", async () => {
+  const userData = temporaryUserData();
+  const app = await DesktopApp.launch(userData.folder);
+  close = async () => {
+    await app.close();
+    userData.remove();
+  };
+  await app.choose("Host");
+  await app.screen("lobby");
+  await app.focus("Match type");
+  await app.press("ArrowRight");
+  for (const seat of [HOST, GUEST]) {
+    await app.focus("Game", seat);
+    for (let i = 0; i < 11 && (await app.focusedDetail()) !== "Tetra + Blob + Capsule + Panel"; i++) await app.press("ArrowRight");
+    expect(await app.focusedDetail()).toBe("Tetra + Blob + Capsule + Panel");
+  }
+  await app.focus("First to");
+  await app.press("ArrowLeft", "ArrowLeft");
+  await app.screenshotSizes("fusion-four-lobby");
+
+  await prepare(app, [
+    // The panel at the cursor goes over the edge and lands beside a red virus and two red pieces.
+    { rows: [".......3", ".1....2x", "gb.Rur.B", "TTGTLL4Y", "TT.R.LL#"], pieces: "T uv 123 rg O vw 341" },
+    { rows: ["R.G.B.Y.", "uvwx1234", "rgby#JJJ"], pieces: "xu 412 O by I uw 324" },
+  ]);
+  await app.choose("Ready", HOST);
+  await app.choose("Ready", GUEST);
+  await app.choose("Start");
+  await app.screen("play");
+  const { keyboard } = app.page;
+  await keyboard.down("KeyA");
+  // The cursor starts at columns 4 and 5 of row 2.
+  await app.press("ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowUp");
+  await app.page.waitForTimeout(200);
+  await app.screenshotSizes("fusion-swapping");
+  await app.press("KeyZ");
+  await app.page.waitForTimeout(100);
+  await app.screenshot("fusion-swap-match");
+  await app.page.waitForTimeout(600);
+  await keyboard.up("KeyA");
+  await app.screenshotSizes("fusion-swap-cleared");
+  await app.press("ShiftLeft");
+  await app.press("Space");
+  await app.page.waitForTimeout(700);
+  await app.press("Space");
+  await app.press("Semicolon");
+  await app.page.waitForTimeout(700);
+  await app.screenshotSizes("fusion-raised");
+  for (let i = 0; i < 120 && (await app.topScreen()) === "play"; i++) {
+    await app.press("Semicolon");
+    await app.page.waitForTimeout(200);
+  }
+  await top(app, "match-results");
+  expect(await heading(app)).toBe("Player 1 wins the match");
   expect(app.errors).toEqual([]);
 });

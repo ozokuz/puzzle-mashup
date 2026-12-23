@@ -72,14 +72,20 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `fusionCells.ts` | What each tile is (`fusionTile`: game, shared color, loose or solid), falling, `CLEAR_RULES` with one rule per game, and removing matches |
 | `fusionPieces.ts` | `KINDS`: per game how pieces look, spawn and turn, and its share of a bag |
 | `fusionAttack.ts` | `ATTACKS`: per game what its matches of one link send, plus the bonus for later links |
-| `fusionBoard.ts` | Play: the falling piece, sinking, rain, the shared chain and garbage |
+| `fusionViruses.ts` | Starting viruses, and the row that a raise brings in |
+| `fusionSwap.ts` | The swap cursor, its meter, and trading two cells |
+| `fusionBoard.ts` | Play: the falling piece, sinking, rain, the shared chain, garbage, raising and freezing |
 
 - **After a piece locks** the board settles in this order: sink, rain, links until nothing clears, garbage, next piece. The view's `falling` is empty meanwhile, and a sinking piece is in `cells`.
 - **All clears of one check are one link** and give one `fusionCleared` event and at most one `attack`.
-- **To add a game:** add it to `FUSION_GAMES`, its tiles to `TILES`, and an entry each to `CLEAR_RULES`, `KINDS` and `ATTACKS`. Solid tiles have `loose: false`; everything else already treats them as ground, and rows moving down stop on whatever is still there. Its letters go in `tileOf` and `parsePieces` in `fusionBoard.ts`.
-- **Buttons without an effect so far:** `FreezePiece`, `Swap`, `Raise` and `ChangeShifter` are bound as in GDD 6.
+- **Solid tiles** have `loose: false`. Viruses are solid too, and unlike Tetra blocks they also stay when a line below them clears.
+- **Linked capsule halves** say in their tile where the partner is, as in Capsule. Empty a cell with `removeCell`, so that the other half becomes single. `CAPSULE_TILE_COLORS` counts the green that only Fusion uses.
+- **Swapping** keeps the piece in play. A match made by a swap starts a `Settling` with `afterSwap`, which goes back to the same piece and lets no garbage land. While the board changes around the frozen piece, its cells hold `BLOCKED`. The view has `swapMeter` whenever Panel is chosen, and `cursor` only while the piece is frozen.
+- **Loose pieces can float** after a raise or on a frozen piece. The next lock lets them fall.
+- **Rows for a new clear rule, piece or attack** go in `CLEAR_RULES`, `KINDS` and `ATTACKS`. Letters go in `tileOf` and `parsePieces` in `fusionBoard.ts`.
+- **A button without an effect so far:** `ChangeShifter` is bound as in GDD 6.
 - **CPUs:** `mayHaveCpus` in `room/lobby.ts` keeps CPUs out of Fusion until `PLANNERS` has a `fusion` entry. Then the lobby offers them by itself.
-- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs and `#` garbage. `pieces` are separated by spaces, such as `"T rg O"`.
+- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs, `uvwx` single capsule halves, `RGBY` viruses, `1234` panels and `#` garbage, with colors always red, green, blue, yellow. `pieces` are separated by spaces, such as `"T rg uv 123"`. A prepared board gets no starting viruses. `tests/core/fusionCombinations/` plays random rounds of every combination.
 
 ## CPU players
 

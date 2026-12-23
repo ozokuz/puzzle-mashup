@@ -351,6 +351,42 @@ The values in #3's table (gravity, lock delay, repeat, next pieces, removing gar
 | --- | --- | --- |
 | Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
 | CPUs | Not offered until ticket 20. Choosing Fusion gives a CPU's seat back to a person. | `mayHaveCpus` |
-| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Swapping, raising and shifting do nothing yet. | `input/bindings.ts` |
+| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Shifting does nothing yet. | `input/bindings.ts` |
 | Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
 | Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
+
+## Ticket 19: Capsule and Panel in Fusion
+
+### Open questions for the owner
+
+GDD 11 leaves these three open until all games are built. The values below come from #3 and exist only so that the prototype runs.
+
+| Question in GDD 11 | Provisional value | Where |
+| --- | --- | --- |
+| How many viruses does a Fusion board start with? | 4, one of each color, in the bottom 6 rows | `FUSION_RULES.startingViruses` |
+| What does raising do when Capsule isn't chosen? | Nothing | `fusionBoard.ts`, `step` |
+| What else removes grey garbage when Tetra isn't chosen? | Nothing else: only a clear beside it | `fusionCells.ts`, `cellsRemoved` |
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Does a virus count as Capsule's piece? | Yes. Three pieces of any game and a virus in a line clear by Capsule's rule. | `CLEAR_RULES` |
+| Panel's piece | It always stays a row. Turning clockwise moves the right end to the left. The panels fall apart when they land. | `fusionPieces.ts` |
+| Turning a capsule | As in Modern Capsule, without a half turn | `fusionPieces.ts` |
+| A crushed capsule | Its halves come back as single ones, and a half that wasn't crushed is single too | `sinkRow` |
+| A virus above a line that clears | It stays, since viruses never fall, and holds up what is on it | `removeMatches` |
+| Raising | As in Capsule: 3–4 viruses, no ready-made match, 1 second between raises, and pushing the stack past the top loses. A press during the wait or while the piece is frozen is remembered. | `raise` |
+| Raising while the piece is in the top hidden row | The piece stays and only the stack moves up. Losing for it would punish a raise right after a piece appears. | `raise` |
+| Capsule's stall protection | Left out: GDD 4.3 says the stack never rises by itself | |
+| Capsule's attack | Per link, not per move, because the shared chain rewards later links. Virus and emptied-bottle units need a Capsule match; other games' matches remove viruses for no extra units. | `ATTACKS` |
+| Panel's attack | Its combo table, counting every cell of the link's Panel matches. Its chain blocks are left out, since the 6 units per earlier link are worth the same. | `ATTACKS` |
+| What can be swapped | Blobs, capsule halves and panels, also with an empty cell. Not garbage, viruses, Tetra blocks, the frozen piece, or what is about to clear. | `swapCells` |
+| Swapping a capsule half | It leaves its partner. With both halves under the cursor, they trade colors and stay linked. | `swapCells` |
+| The meter | 180 frames, full at the start. It runs down while Swap is held, and every link gives back 45 frames. | `FUSION_RULES` |
+| Time while the piece is frozen | Gravity and lock delay stop. The chain's half second goes on, so freezing doesn't keep a chain alive. | `step` |
+| Swap still held with an empty meter | The piece falls and can be moved, but turning and hard drop do nothing, so that a button meant for the cursor doesn't drop it | `step` |
+| A swap that makes a match | Clears after the usual pauses while the piece stays frozen. The player can go on swapping. No garbage lands, as nothing was placed. | `Settling.afterSwap` |
+| Moving the cursor up | ↑, and D-pad up or the stick. GDD 6 gives Fusion no key for it. On the D-pad it shares hard drop's button, which only works when the piece isn't frozen. | `input/bindings.ts` |
+| Opener protection | Counts only locked pieces in Fusion, not swaps | `core/seat.ts` |
+| The meter's place | Under the hold. It turns red in the last quarter. | `boardRenderer.ts` |
