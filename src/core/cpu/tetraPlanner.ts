@@ -5,6 +5,7 @@ import { scoreClear } from "../tetra/tetraAttack";
 import { TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
 import { beamSearch, type Candidate } from "./beamSearch";
+import type { RulePreset } from "../gameModes";
 import { hold, newPieceInPlay, tap, type CpuPlanner } from "./planner";
 import {
   heights, LOST, measureHeights, place, raise, rate, rateForQuads, SAFE_HEIGHT, scratch, TACTICS, WEIGHTS, type Shape,
@@ -44,8 +45,12 @@ const STUCK_PRESSES = 14;
 const LANDING_ROWS = 8;
 
 /** For level 5, which has to see quads coming. Rating a Tetra board is quick, so a frame has time for several. */
-const DEEP_SEARCH = { lookAhead: 4, breadth: 8 };
-const BOARDS_PER_FRAME = 4;
+const DEEP_SEARCH: Record<RulePreset, { lookAhead: number; breadth: number }> = {
+  /** Two pieces show. The third is every piece at once. */
+  classic: { lookAhead: 3, breadth: 8 },
+  modern: { lookAhead: 4, breadth: 8 },
+};
+const BOARDS_PER_FRAME: Record<RulePreset, number> = { classic: 3, modern: 4 };
 
 const SHAPES: readonly Shape[][] = TETRA_PIECES.map(({ rotations }) => {
   const shapes: Shape[] = [];
@@ -122,6 +127,24 @@ function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>
   return found;
 }
 
+/**
+ * One candidate for a board after which no piece shows: how good it is on average, when every piece may come.
+ * It keeps a CPU from relying on the piece it needs.
+ */
+function expectAnyPiece(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
+  let total = 0;
+  let plan: Placement | undefined;
+  for (let piece = 0; piece < SHAPES.length; piece++) {
+    let best = LOST;
+    for (const candidate of expandForQuads({ ...node, queue: [piece] }, rules)) {
+      plan = candidate.plan;
+      best = Math.max(best, candidate.score);
+    }
+    total += best;
+  }
+  return plan ? [{ plan, score: total / SHAPES.length, open: () => node }] : [];
+}
+
 /** For levels 4 and 5: plays for quads, and expects waiting garbage to land. */
 function expandForQuads(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
@@ -194,9 +217,12 @@ export const tetraPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
   search(view, skill, report) {
     const rules = TETRA_RULES[view.rulePreset!];
-    const expand = skill.tactics ? expandForQuads : expandTidily;
-    const { lookAhead, breadth } = skill.lookAhead > 2 ? DEEP_SEARCH : skill;
-    return beamSearch(readBoard(view, lookAhead), { lookAhead, breadth }, (node) => expand(node, rules), report, BOARDS_PER_FRAME);
+    const { lookAhead, breadth } = skill.lookAhead > 2 ? DEEP_SEARCH[view.rulePreset!] : skill;
+    const expand = (node: Node) => {
+      if (!skill.tactics) return expandTidily(node, rules);
+      return node.queue.length > 0 ? expandForQuads(node, rules) : expectAnyPiece(node, rules);
+    };
+    return beamSearch(readBoard(view, lookAhead), { lookAhead, breadth }, expand, report, BOARDS_PER_FRAME[view.rulePreset!]);
   },
   steer(view, plan, presses) {
     const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);

@@ -46,7 +46,7 @@ export const WEIGHTS = {
  */
 export const TACTICS = {
   /** With the stack and the waiting rows up to this height, there is time to wait for a quad. */
-  safeHeight: { classic: 10, modern: 11 },
+  safeHeight: { classic: 6, modern: 11 },
   /** For clearing 0 to 4 lines, on top of what they send. */
   clear: { safe: [0, -220, -170, -110, 260], danger: [0, 60, 120, 180, 300] },
   attackUnit: 12,
