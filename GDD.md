@@ -195,6 +195,19 @@ There are two exceptions to the originals in same-game matches: Capsule vs Capsu
 
 ### 3.2 Matchup percentages
 
+Each sender and receiver has one percentage for Classic and one for Modern. **The receiver's rule preset decides** when two players use different ones; mixed presets aren't balanced for. Fusion has no preset and keeps a single percentage (4.3).
+
+**To a Classic receiver:**
+
+| Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
+| --- | --- | --- | --- | --- |
+| **Tetra** | 100% | 35% **[Start]** | 75% **[Start]** | 25% **[Start]** |
+| **Blob** | 45% **[Start]** | 10% **[Start]** | 33% **[Start]** | 10% **[Start]** |
+| **Capsule** | 200% **[Start]** | 60% **[Start]** | 275% **[Start]** | 40% **[Start]** |
+| **Panel** | 100% **[Start]** | 40% **[Start]** | 60% **[Start]** | 50% **[Start]** |
+
+**To a Modern receiver:**
+
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
 | **Tetra** | 100% | 35% **[Start]** | 75% **[Start]** | 25% **[Start]** |
@@ -209,7 +222,7 @@ The values come from rounds between equal CPUs ([balance report](docs/reports/ve
 ### 3.3 From clear to landing
 
 1. A clear produces an attack at full strength.
-2. The attack is multiplied by the overall multiplier, the matchup percentage against the opponent it goes to, and the growth of 3.4. Leftover fractions carry over to the sender's next attack.
+2. The attack is multiplied by the overall multiplier, the matchup percentage for the game and rule preset of the opponent it goes to, and the growth of 3.4. Leftover fractions carry over to the sender's next attack.
 3. The scaled attack first cancels the sender's own waiting garbage. What's left is sent. So cancelling 10 garbage takes an attack that would send 10.
 4. Attacks that two players send each other on the same frame cancel out.
 5. The rest travels for 20 frames, then waits for a chance to land.
@@ -243,7 +256,7 @@ Countdowns and pauses stop these clocks.
 
 ### 3.5 Match tuning
 
-The host can change five things: the overall multiplier, matchup percentages, how much lands at once, travel time and opener protection. Everyone can see them. The prototype's other garbage options stay fixed in code until a playtest shows a need.
+The host can change five things: the overall multiplier, matchup percentages for each rule preset, how much lands at once, travel time and opener protection. Everyone can see them. The prototype's other garbage options stay fixed in code until a playtest shows a need.
 
 ---
 
@@ -265,7 +278,7 @@ Each player rotates through 2–4 games, with a separate board for each.
   - If the player never touched it, it vanishes when it lands.
   - If the board ends up blocked, the player loses when it swaps back in, not immediately.
 - **Swap combo:** clears on different boards within 5 seconds of each other form a combo. Each further clear sends 25% more, up to double. **[Start]** For example, a quad that lands after the swap can be extended with a Blob pop.
-- **Garbage** targets the active board. Waiting garbage follows the player and is recalculated for the new game's matchup percentage. Garbage already on a board stays there.
+- **Garbage** targets the active board. Waiting garbage follows the player and is recalculated for the new game's matchup percentage, by its rule preset. Garbage already on a board stays there.
 - A loss on the same frame as a swap is decided before the swap.
 
 ### 4.3 Fusion

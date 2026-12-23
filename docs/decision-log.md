@@ -452,12 +452,12 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 | Question | Choice | Where |
 | --- | --- | --- |
 | **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and the placements per unit missed too. They cancelled no clearly larger share of Blob's chains, but did of Panel's, which the bar left out. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | [Report](reports/versus-balance/README.md#the-chain-rule) |
-| When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them. | `renewTuning`, `DEFAULTS_VERSION` |
+| When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them, until the defaults change again (#67). | `renewTuning`, `DEFAULTS_VERSION` |
 | What does a guest do with a host's old values? | Plays with them. Only a computer's own saved setup moves. | `readLobbySetup` |
 | Can the old defaults still be picked? | Yes, each of them, 33% included | `TUNING_CHOICES` |
 | Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` became 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
 | Panel's opener protection | Not measured again, because the default placements didn't change | `PANEL_OPENER_SWAPS` |
-| Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
+| Two parts of a matchup's target missed in different presets | A percentage counted for both presets until #67. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
 
 ## Issue 59: Capsule's garbage alternates
 
@@ -505,3 +505,20 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
 | Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
+
+## Issue 67: Percentages per rule preset
+
+Classic and Modern have their own matchup percentages, and the receiver's rule preset decides. Both start with the values of #56; #68 tunes them. The check that results didn't change is in the [report](reports/spec-58/issue-67.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which attacks and cancelling does the receiver's preset scale? | Both, since #70 scales an attack once, before it cancels | `core/seat.ts`, `seatRules` |
+| Where is Fusion's percentage? | Beside the two tables, as `fusionPercent` | `core/tuning.ts` |
+| Which preset does the tuning screen show first? | The one player 1 last chose for Versus. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
+| Does "Restore defaults" restore both presets? | Yes, and everything else, as before | `tuningScreen.ts` |
+| How does the lobby show mixed presets? | It names the receiver's preset: "Tetra → Blob Classic 35%". With equal presets it shows only the games. | `ui/tuning.ts`, `tuningSummary` |
+| **Which saved tuning moves to the new defaults?** | Any that equals the first defaults or those of #56 in every value and was saved before this. That includes first defaults that a host picked again by hand after #56, because #58 counts both as old. | `OLD_DEFAULTS`, `renewTuning` |
+| What if a host had changed anything? | Every value stays, and each percentage now counts for both presets | `readTuning` |
+| What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
+| Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 12 | `net/protocol.ts` |

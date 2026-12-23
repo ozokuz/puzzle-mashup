@@ -86,6 +86,31 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   expect(app.errors).toEqual([]);
 });
 
+test("the tuning screen shows one rule preset at a time, and the lobby the receiver's own", async () => {
+  await app.choose("Host");
+  await app.screen("lobby");
+  await chooseGame(HOST, "Tetra Modern");
+  await chooseGame(GUEST, "Blob Classic");
+  await app.choose("Match tuning");
+  await app.screen("tuning");
+  await adjust("Receiver's rule preset", "Classic");
+  await adjust("Tetra → Blob", "80%");
+  await adjust("Receiver's rule preset", "Modern");
+  await adjust("Tetra → Blob", "55%");
+  await app.screenshotSizes("tuning-modern");
+  await adjust("Receiver's rule preset", "Classic");
+  await app.focus("Tetra → Blob");
+  expect(await app.focusedDetail()).toBe("80%");
+  await app.press("Escape");
+  await app.screen("lobby");
+  expect(await summary()).toContain("Tetra → Blob Classic 80%");
+  expect(await summary()).not.toContain("55%");
+  await app.screenshotSizes("lobby-mixed-tuning");
+  await chooseGame(GUEST, "Blob Modern");
+  expect(await summary()).toContain("Tetra → Blob 55%");
+  expect(app.errors).toEqual([]);
+});
+
 test("Tetra rows wait with their hole and land", async () => {
   await app.choose("Host");
   await app.screen("lobby");

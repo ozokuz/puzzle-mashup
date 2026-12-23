@@ -2,24 +2,46 @@
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
 import { restoreMatch } from "../../src/core/match";
-import { DEFAULT_TUNING } from "../../src/core/tuning";
+import { DEFAULT_TUNING, setMatchup } from "../../src/core/tuning";
 import { Button, printStack } from "../support/drive";
 import { panelSetup, printPanels } from "../support/panel";
+import { percentages } from "../support/percentages";
 import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, start, TWO_CHAIN, VersusDriver } from "../support/versus";
 
 const MINUTE = 3600;
 /** Round percentages for rules that don't depend on the balance. */
-const PLAIN = { matchups: { tetra: { tetra: 100, blob: 50 }, blob: { tetra: 100, blob: 100 } } };
+const PLAIN = percentages({ tetra: { tetra: 100, blob: 50 }, blob: { tetra: 100, blob: 100 } });
 const totalSent = (d: VersusDriver, seat: number) => d.of("garbageSent", seat).reduce((sum, e) => sum + e.units, 0);
 
 describe("matchup percentages (GDD 3.2)", () => {
-  test("the whole table", () => {
-    const { matchups } = DEFAULT_TUNING;
+  test.each(["classic", "modern"] as const)("the whole table for %s", (rulePreset) => {
+    const matchups = DEFAULT_TUNING.matchups[rulePreset];
     expect(matchups.tetra).toEqual({ tetra: 100, blob: 35, capsule: 75, panel: 25 });
     expect(matchups.blob).toEqual({ tetra: 45, blob: 10, capsule: 33, panel: 10 });
     expect(matchups.capsule).toEqual({ tetra: 200, blob: 60, capsule: 275, panel: 40 });
     expect(matchups.panel).toEqual({ tetra: 100, blob: 40, capsule: 60, panel: 50 });
-    expect(matchups.fusion).toEqual({ fusion: 100 }); // GDD 4.3
+  });
+
+  test("Fusion has a single percentage (GDD 4.3)", () => {
+    expect(DEFAULT_TUNING.fusionPercent).toBe(100);
+  });
+
+  test("the receiver's rule preset decides which percentage counts, for sending and for cancelling", () => {
+    const classic = (setup: BoardSetup): BoardSetup => ({ ...setup, rulePreset: "classic" }) as BoardSetup;
+    const blob = { gameMode: "blob" } as const;
+    const tuning = setMatchup(setMatchup(DEFAULT_TUNING, "tetra", { ...blob, rulePreset: "classic" }, 100), "tetra", { ...blob, rulePreset: "modern" }, 50);
+    // A double is 6 units on both presets. Classic has no hard drop.
+    const attack = (sender: BoardSetup, receiver: BoardSetup, waiting: number) => {
+      const d = new VersusDriver(sender, receiver, { ...tuning, openerPlacements: 0 }).give(0, waiting);
+      d.until(() => d.frames(1, Button.SoftDrop).of("attack", 0).length > 0);
+      return [d.of("attack", 0)[0]!.units, d.of("garbageCancelled", 0)[0]?.units, d.of("garbageSent", 0)[0]?.units];
+    };
+    for (const sender of [DOUBLE, classic(DOUBLE)]) {
+      expect(attack(sender, EMPTY_BLOB, 2)).toEqual([6, 2, 1]);
+      expect(attack(sender, classic(EMPTY_BLOB), 2)).toEqual([6, 2, 4]);
+      expect(attack(sender, EMPTY_BLOB, 6)).toEqual([6, 3, undefined]);
+      expect(attack(sender, classic(EMPTY_BLOB), 6)).toEqual([6, 6, undefined]);
+    }
   });
 
   test("a Tetra quad is 24 units to Tetra and 8 to Blob", () => {

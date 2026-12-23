@@ -10,6 +10,7 @@ import { readHostMessage } from "../../src/net/protocol";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { OnlinePair, RoomTable, type Buttons } from "../support/online";
 import { Button } from "../support/drive";
+import { percentages } from "../support/percentages";
 import { EMPTY_TETRA, QUAD } from "../support/versus";
 
 const tetra = { gameMode: "tetra", rulePreset: "modern" } as const;
@@ -74,7 +75,7 @@ describe.each(LINKS)("over a %s link", (_name, quality) => {
 test.each(PLACES)("a repair on %s's computer keeps the fraction of the last attack", (_where, side) => {
   const rows = Array<string>(4).fill("####..####");
   const twice = { ...EMPTY_TETRA, start: { rows: [...rows, "....##...."], pieces: "OOO" } };
-  const half = { ...DEFAULT_TUNING, matchups: { ...DEFAULT_TUNING.matchups, tetra: { ...DEFAULT_TUNING.matchups.tetra, blob: 25 } } };
+  const half = { ...DEFAULT_TUNING, ...percentages({ tetra: { blob: 25 } }) };
   const online = new OnlinePair({ ...setupOf(twice, blob), tuning: half }, 1, LINKS[2]![1]);
   // Two doubles of 6 units, 1.5 each to Blob: 1 now and 2 later.
   const buttons = [(frame: number) => (frame === 10 || frame === 300 ? Button.HardDrop : 0), () => 0] as const;

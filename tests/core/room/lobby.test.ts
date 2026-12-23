@@ -2,13 +2,14 @@
 import { expect, test } from "vitest";
 import { builtBoards, type BoardSetup } from "../../../src/core/board";
 import { DEFAULT_CPU_LEVEL } from "../../../src/core/cpu/levels";
+import { GAME_MODES } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
 import { DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES } from "../../../src/core/tuning";
 import {
   boardOf, canStart, changeSetup, chooseBoard, createLobby, matchSetupOf, mayPause, readLobbySetup, setCpu, setReady,
   type Lobby,
 } from "../../../src/core/room/lobby";
-import { FIRST_DEFAULTS } from "../../support/firstDefaults";
+import { forBothPresets, SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS } from "../../support/oldDefaults";
 
 const CLASSIC: BoardSetup = { gameMode: "tetra", rulePreset: "classic" };
 const MODERN: BoardSetup = { gameMode: "tetra", rulePreset: "modern" };
@@ -85,7 +86,9 @@ test("any player can pause unless the host keeps pausing to themselves", () => {
 test("the host can change all five garbage settings, which reach the match and clear the guest's readiness", () => {
   const settings = [
     { ...DEFAULT_TUNING, multiplierPercent: 150 },
-    setMatchup(DEFAULT_TUNING, "tetra", "blob", 80),
+    setMatchup(DEFAULT_TUNING, "tetra", { gameMode: "blob", rulePreset: "classic" }, 80),
+    setMatchup(DEFAULT_TUNING, "tetra", { gameMode: "blob", rulePreset: "modern" }, 80),
+    setMatchup(DEFAULT_TUNING, "fusion", { gameMode: "fusion" }, 80),
     setLandingLimit(DEFAULT_TUNING, "blob", 30),
     { ...DEFAULT_TUNING, travelFrames: 60 },
     { ...DEFAULT_TUNING, openerPlacements: 0 },
@@ -99,23 +102,25 @@ test("the host can change all five garbage settings, which reach the match and c
 });
 
 test("garbage settings a host couldn't have picked fall back to their defaults", () => {
-  const raw = { multiplierPercent: -5, matchups: { tetra: { blob: 1e9 } }, landingLimits: { tetra: 1.5 }, travelFrames: "x", openerPlacements: null };
+  const raw = { multiplierPercent: -5, matchups: { classic: { tetra: { blob: 1e9 } }, modern: 3 }, fusionPercent: "100", landingLimits: { tetra: 1.5 }, travelFrames: "x", openerPlacements: null };
   expect(readLobbySetup({ tuning: raw }).tuning).toEqual(DEFAULT_TUNING);
 });
 
 const saved = (value: unknown) => JSON.parse(JSON.stringify(value));
 test("a guest gets the host's garbage settings as they are, even the old defaults", () => {
-  expect(readLobbySetup(saved({ ...createLobby().setup, tuning: FIRST_DEFAULTS })).tuning).toEqual(FIRST_DEFAULTS);
+  for (const tuning of [SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS].map(forBothPresets)) {
+    expect(readLobbySetup(saved({ ...createLobby().setup, tuning })).tuning).toEqual(tuning);
+  }
 });
 
 test("the host can pick every default, the old ones too", () => {
-  for (const tuning of [DEFAULT_TUNING, FIRST_DEFAULTS]) {
-    for (const [sender, row] of Object.entries(tuning.matchups)) {
-      for (const receiver of Object.keys(row)) {
-        const pair = [sender, receiver] as [keyof typeof tuning.matchups, keyof typeof tuning.matchups];
-        expect(TUNING_CHOICES.matchup(...pair), pair.join()).toContain(matchupPercent(tuning, ...pair));
+  for (const tuning of [DEFAULT_TUNING, ...[SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS].map(forBothPresets)]) {
+    for (const receiver of builtBoards()) {
+      for (const sender of GAME_MODES) {
+        expect(TUNING_CHOICES.matchup(sender, receiver), `${sender}, ${JSON.stringify(receiver)}`).toContain(matchupPercent(tuning, sender, receiver));
       }
     }
+    expect(TUNING_CHOICES.matchup("fusion", { gameMode: "fusion" })).toContain(tuning.fusionPercent);
     for (const [game, units] of Object.entries(tuning.landingLimits)) {
       expect(TUNING_CHOICES.landingLimit(game as keyof typeof tuning.landingLimits)).toContain(units);
     }
