@@ -5,6 +5,7 @@ export interface Shape {
   rotation: number;
   /** For recognising it on the board. */
   text: string;
+  isT: boolean;
   width: number;
   height: number;
   /** Bit masks from its bottom row up, at column 0. */
@@ -54,6 +55,14 @@ export const TACTICS = {
     danger: [0, 60, 100, 170, 300],
   },
   attackUnit: 8,
+  /** For clearing 0 to 3 lines with a T-spin, in any situation. */
+  tSpin: [0, 0, 250, 350],
+  /** For a T that is placed without a T-spin. */
+  wastedT: -40,
+  /** For every row that a piece is lowered through before a slide or a turn, because that takes time. */
+  slowRow: -2,
+  /** For a slot where a T would clear 0 to 2 lines with a T-spin, on top of how the board looks after it. */
+  slot: [0, 60, 220],
   /** What a unit loses for every piece that comes first. */
   laterUnit: 2,
   /** For a back-to-back streak that is still going. */
@@ -215,4 +224,39 @@ export function rateForQuads(waitingRows: number): number {
     TACTICS.highRow * Math.max(0, height - TETRA_VISIBLE_HEIGHT / 2) +
     TACTICS.topRow * Math.max(0, height - (TETRA_VISIBLE_HEIGHT * 3) / 4)
   );
+}
+
+/** Rates `scratch` for when a T will come: as if it already filled the best slot. */
+export function rateForSpins(waitingRows: number): number {
+  let bonus = 0;
+  let best = -1;
+  let center = 0;
+  measureHeights(scratch);
+  for (let y = 1; y < TETRA_VISIBLE_HEIGHT; y++) {
+    const middle = scratch[y]!;
+    if (middle === 0) break;
+    const below = scratch[y - 1]!;
+    const above = scratch[y + 1]!;
+    // A T that points down: three empty cells, an empty one below their middle, and a block over one end.
+    const open = ~middle & FULL_ROW;
+    const slots = open & (open << 1) & (open >> 1) & ~below & (below << 1) & (below >> 1) & ~above & ((above << 1) | (above >> 1));
+    for (let rest = slots; rest !== 0; rest &= rest - 1) {
+      const x = 31 - Math.clz32(rest & -rest);
+      // It gets in only from above, past the block.
+      if (heights[x]! >= y || (heights[x - 1]! > y && heights[x + 1]! > y)) continue;
+      const lines = Number((middle | (0b111 << (x - 1))) === FULL_ROW) + Number((below | (1 << x)) === FULL_ROW);
+      if (best >= 0 && TACTICS.slot[lines]! <= bonus) continue;
+      best = y;
+      center = x;
+      bonus = TACTICS.slot[lines]!;
+    }
+  }
+  if (best >= 0) {
+    scratch[best]! |= 0b111 << (center - 1);
+    scratch[best - 1]! |= 1 << center;
+    let to = 0;
+    for (let y = 0; y < TETRA_HEIGHT; y++) if (scratch[y] !== FULL_ROW) scratch[to++] = scratch[y]!;
+    while (to < TETRA_HEIGHT) scratch[to++] = 0;
+  }
+  return bonus + rateForQuads(waitingRows);
 }
