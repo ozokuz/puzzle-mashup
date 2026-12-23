@@ -107,17 +107,21 @@ function checkCapsule(view: BoardView, hasLocked: boolean): void {
   const { width, cells } = view;
   if (view.rulePreset === "classic" && view.ghost.length > 0) throw new Error("Classic shows a Modern extra");
   if (view.falling.length !== 0 && view.falling.length !== 2) throw new Error("The falling capsule lost a half");
+  /** Where each linked form's partner is, and its form. */
+  const partners: Partial<Record<number, readonly [offset: number, form: number]>> = {
+    [Form.Left]: [1, Form.Right], [Form.Right]: [-1, Form.Left], [Form.Bottom]: [width, Form.Top], [Form.Top]: [-width, Form.Bottom],
+  };
   const formAt = (at: number) => (cells[at] ? formOf(cells[at]!) : -1);
   for (let at = 0; at < cells.length; at++) {
     const form = formAt(at);
     if (form < 0) continue;
-    const where = `${at % width},${Math.floor(at / width)}`;
-    if (!isCapsuleTile(cells[at]!)) throw new Error(`Unknown tile at ${where}`);
-    const partner = { [Form.Left]: [1, Form.Right], [Form.Right]: [-1, Form.Left], [Form.Bottom]: [width, Form.Top], [Form.Top]: [-width, Form.Bottom] }[form];
-    if (partner && formAt(at + partner[0]!) !== partner[1]) throw new Error(`The half at ${where} lost its partner`);
+    const where = () => `${at % width},${Math.floor(at / width)}`;
+    if (!isCapsuleTile(cells[at]!)) throw new Error(`Unknown tile at ${where()}`);
+    const partner = partners[form];
+    if (partner && formAt(at + partner[0]) !== partner[1]) throw new Error(`The half at ${where()} lost its partner`);
     // A raise leaves gaps, and what is above them falls with the next lock.
     if (!hasLocked || at < width || form === Form.Virus || form === Form.Top) continue;
-    if (cells[at - width] === 0 && (!partner || form === Form.Bottom || cells[at + partner[0]! - width] === 0)) throw new Error(`A half floats at ${where}`);
+    if (cells[at - width] === 0 && (!partner || form === Form.Bottom || cells[at + partner[0] - width] === 0)) throw new Error(`A half floats at ${where()}`);
   }
   if (view.falling.length > 0 && linedUp(cells).length > 0) throw new Error("A line was not cleared");
 }
