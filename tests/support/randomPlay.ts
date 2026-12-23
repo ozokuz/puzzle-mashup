@@ -83,6 +83,12 @@ export function checkBoard(view: BoardView): void {
 
 export function checkTetra(view: BoardView): void {
   checkBoard(view);
+  if (view.rulePreset === "classic" && (view.ghost.length > 0 || view.hold || view.streaks.length > 0)) {
+    throw new Error("Classic shows a Modern extra");
+  }
+  for (const { x, y } of view.alive ? view.ghost : []) {
+    if (y < 0 || view.cells[y * view.width + x] !== 0) throw new Error(`Ghost cell inside a block at ${x},${y}`);
+  }
   if (view.falling.length !== 4) throw new Error("The falling piece lost a cell");
   for (let y = 0; y < view.height; y++) {
     const row = view.cells.subarray(y * view.width, (y + 1) * view.width);

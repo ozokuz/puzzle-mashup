@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { createMatch, type MatchSetup } from "../../src/core/match";
-import { classicTetra } from "../support/drive";
+import { soloTetra } from "../support/drive";
 
-const board = classicTetra().seats[0]!.board;
+const board = soloTetra("classic").seats[0]!.board;
 const doomed = { ...board, start: { rows: Array.from({ length: 20 }, () => "....ZZ...."), pieces: "OO" } };
 const versus = (...boards: MatchSetup["seats"][number]["board"][]): MatchSetup => ({
   matchType: "versus",

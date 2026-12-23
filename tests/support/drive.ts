@@ -3,13 +3,14 @@ import { createMatch, type Match, type MatchSetup } from "../../src/core/match";
 import type { MatchEvent } from "../../src/core/events";
 import type { BoardView } from "../../src/core/boardView";
 import type { PreparedBoard } from "../../src/core/board";
+import type { RulePreset } from "../../src/core/gameModes";
 
 export { Button };
 
-export function classicTetra(start?: PreparedBoard): MatchSetup {
+export function soloTetra(rulePreset: RulePreset, start?: PreparedBoard): MatchSetup {
   return {
     matchType: "versus",
-    seats: [{ board: { gameMode: "tetra", rulePreset: "classic", ...(start ? { start } : {}) } }],
+    seats: [{ board: { gameMode: "tetra", rulePreset, ...(start ? { start } : {}) } }],
   };
 }
 
@@ -18,8 +19,8 @@ export class SoloDriver {
   readonly match: Match;
   readonly events: MatchEvent[] = [];
 
-  constructor(start?: PreparedBoard, seed = 1) {
-    this.match = createMatch(classicTetra(start), seed);
+  constructor(start?: PreparedBoard, seed = 1, rulePreset: RulePreset = "classic") {
+    this.match = createMatch(soloTetra(rulePreset, start), seed);
   }
 
   /** Runs frames with the same buttons held. Garbage units take effect on the first of them. */
@@ -35,6 +36,18 @@ export class SoloDriver {
   tap(buttons: number, times = 1): this {
     for (let i = 0; i < times; i++) this.frames(1, buttons).frames(1);
     return this;
+  }
+
+  /** Holds soft drop until the piece's lowest cell is on this row. */
+  lowerTo(row: number): this {
+    for (let i = 0; i < 100 && this.lowestFallingRow > row; i++) this.frames(1, Button.SoftDrop);
+    if (this.lowestFallingRow !== row) throw new Error(`the piece never reached row ${row}`);
+    return this.frames(1);
+  }
+
+  /** Garbage units sent by the board so far. */
+  get sent(): number {
+    return this.of("attack").reduce((sum, e) => sum + e.units, 0);
   }
 
   /** Holds soft drop until the falling piece locks, then releases. */

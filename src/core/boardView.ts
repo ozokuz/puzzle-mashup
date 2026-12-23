@@ -13,6 +13,11 @@ export interface PiecePreview {
   cells: PlacedTile[];
 }
 
+export interface Streak {
+  kind: "combo" | "backToBack";
+  length: number;
+}
+
 /**
  * Everything a person can see of one board, in the same form for every game. The renderer and CPUs
  * read this and nothing else, so nothing hidden (random state, unseen pieces) may be added here.
@@ -29,7 +34,10 @@ export interface BoardView {
   falling: PlacedTile[];
   ghost: PlacedTile[];
   next: PiecePreview[];
-  hold: PiecePreview | null;
+  /** Null when the rules have no hold. Not available means it was used for this piece. */
+  hold: { piece: PiecePreview | null; available: boolean } | null;
+  /** Active streaks only, counting every clear in them. */
+  streaks: Streak[];
   /** Units accepted but not landed. */
   waitingGarbage: number;
   alive: boolean;

@@ -189,6 +189,14 @@ describe("lock and clears", () => {
     d.tap(Button.RotateCw).dropPiece();
     expect(d.stack).toEqual([]);
     expect(d.of("attack").map((e) => e.units)).toEqual([24, 24]);
+    expect(d.view.streaks).toEqual([]);
+  });
+
+  test("a T-spin is worth no more than any other clear", () => {
+    const d = new SoloDriver({ rows: ["...#......", "###...####", "####.#####"], pieces: "T" });
+    d.tap(Button.RotateCw).lowerTo(0).tap(Button.RotateCw).dropPiece();
+    expect(d.of("linesCleared")).toMatchObject([{ lines: 2, spin: "none" }]);
+    expect(d.of("attack").map((e) => e.units)).toEqual([6]);
   });
 });
 
