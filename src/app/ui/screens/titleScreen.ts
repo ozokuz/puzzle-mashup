@@ -2,15 +2,16 @@ import { builtBoards } from "../../../core/board";
 import type { App } from "../../app";
 import { el } from "../dom";
 import { Menu } from "../menu";
-import { GAME_NAMES, PRESET_NAMES } from "../names";
+import { boardName } from "../names";
 import type { Screen } from "../screen";
 
 export function titleScreen(app: App): Screen {
   const menu = new Menu(app.sounds, [
+    { label: "Host", detail: "2 players", run: () => app.host() },
     ...builtBoards().map((board) => ({
-      label: `${GAME_NAMES[board.gameMode]} ${PRESET_NAMES[board.rulePreset]}`,
+      label: boardName(board),
       detail: "Play alone",
-      run: () => app.play({ matchType: "versus", seats: [{ board }] }),
+      run: () => app.playAlone(board),
     })),
     { label: "Options", run: () => app.openOptions() },
     { label: "Quit", run: () => void window.desktop.quit() },

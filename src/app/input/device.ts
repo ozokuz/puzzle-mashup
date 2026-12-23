@@ -7,6 +7,8 @@ export type NavCommand = "up" | "down" | "left" | "right" | "confirm" | "back";
 export interface Press {
   device: DeviceKind;
   input: string;
+  /** Which controller, counted from 0. */
+  pad?: number;
 }
 
 export interface DeviceHandlers {
@@ -19,6 +21,8 @@ export interface DeviceHandlers {
 /** What a device offers the rest of the app. */
 export interface InputDevice {
   readonly kind: DeviceKind;
+  /** Which controller, counted from 0. */
+  readonly pad?: number;
   isDown(input: string): boolean;
   /** Stops everything held now from acting on the next screen. */
   releaseAll(): void;

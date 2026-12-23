@@ -1,11 +1,11 @@
 import type { App } from "../../app";
-import { type Bindings, isBoundTo } from "../../input/bindings";
+import type { Press } from "../../input/device";
 import { el } from "../dom";
 import { Menu } from "../menu";
 import type { Screen } from "../screen";
 
-/** The pause inputs also resume. */
-export function pauseScreen(app: App, bindings: readonly Bindings[], resume: () => void): Screen {
+/** The inputs that may pause also resume. */
+export function pauseScreen(app: App, isPause: (press: Press) => boolean, resume: () => void): Screen {
   const menu = new Menu(
     app.sounds,
     [
@@ -23,7 +23,7 @@ export function pauseScreen(app: App, bindings: readonly Bindings[], resume: () 
     ),
     onNav: (command) => menu.onNav(command),
     onPress: (press) => {
-      if (bindings.some((b) => isBoundTo(b, "Pause", press))) resume();
+      if (isPause(press)) resume();
     },
   };
 }

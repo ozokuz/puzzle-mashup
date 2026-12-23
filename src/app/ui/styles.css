@@ -135,3 +135,89 @@ dd {
   font-size: 1.8rem;
   font-weight: 800;
 }
+
+.menu-item[hidden] {
+  display: none;
+}
+
+.menu-item.dimmed:not(.focused) {
+  opacity: 0.55;
+}
+
+.lobby {
+  padding: 1rem;
+}
+
+.lobby .card {
+  gap: 0.6rem;
+  padding: 1rem 2rem;
+}
+
+.lobby .menu {
+  gap: 0.3rem;
+  width: 34rem;
+}
+
+.lobby .menu-item {
+  padding: 0.3rem 1rem;
+  font-size: 1.1rem;
+}
+
+.menu-heading {
+  margin-top: 0.4rem;
+  font-weight: 800;
+  color: var(--soft);
+}
+
+/* The boards make room for the strip with names and scores. */
+body:has(.captions) canvas {
+  top: 3rem;
+  height: calc(100% - 3rem);
+}
+
+.captions {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  height: 3rem;
+}
+
+.captions .caption {
+  flex: 1;
+  justify-content: center;
+}
+
+.score {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.score .caption {
+  justify-content: space-between;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.pips {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.pip {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--soft);
+  border-radius: 50%;
+}
+
+.pip.won {
+  background: var(--focus);
+  border-color: var(--focus);
+}

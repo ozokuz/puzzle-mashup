@@ -129,6 +129,32 @@ export class DesktopApp {
     });
   }
 
+  /** Moves down the top menu to an item. `group` is the heading it stands under. */
+  async focus(label: string, group?: string): Promise<void> {
+    for (let i = 0; i < 40; i++) {
+      const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
+      if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
+      await this.press("ArrowDown");
+    }
+    throw new Error(`No menu item ${group ?? ""} ${label}`);
+  }
+
+  /** Selects an item of the top menu by its label. */
+  async choose(label: string, group?: string): Promise<void> {
+    await this.focus(label, group);
+    await this.press("Enter");
+  }
+
+  /** The text beside the focused item. */
+  async focusedDetail(): Promise<string> {
+    return (await this.page.locator(".screen:last-child .focused small").textContent()) ?? "";
+  }
+
+  /** The screen that gets input. */
+  async topScreen(): Promise<string> {
+    return this.page.evaluate(() => document.querySelector<HTMLElement>(".screen:last-child")!.dataset.screen!);
+  }
+
   /** How many clearly different colors the canvas shows. A blank canvas has one. */
   async canvasColors(): Promise<number> {
     return this.page.evaluate(

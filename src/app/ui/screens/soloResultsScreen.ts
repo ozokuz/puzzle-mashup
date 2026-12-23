@@ -1,0 +1,58 @@
+import type { BoardSetup } from "../../../core/board";
+import { FRAMES_PER_SECOND } from "../../../core/match";
+import type { App } from "../../app";
+import { soloControls } from "../../input/seatControls";
+import { randomSeed } from "../../room/randomSeed";
+import { el } from "../dom";
+import { delayedNav, Menu } from "../menu";
+import { boardName } from "../names";
+import type { Screen } from "../screen";
+import { playScreen, type RoundSummary } from "./playScreen";
+
+/** One player until they top out, then their results. */
+export function playAlone(app: App, board: BoardSetup): void {
+  app.screens.show(
+    playScreen(app, {
+      setup: { matchType: "versus", seats: [{ board }] },
+      seed: randomSeed(),
+      controls: [soloControls(board.gameMode, app.devices)],
+      mayPause: () => true,
+      onOver: (_winners, summary) => app.screens.push(soloResultsScreen(app, board, summary)),
+    }),
+  );
+}
+
+function clock(frames: number): string {
+  const seconds = Math.floor(frames / FRAMES_PER_SECOND);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): Screen {
+  const menu = new Menu(app.sounds, [
+    { label: "Play again", run: () => app.playAlone(board) },
+    { label: "Options", run: () => app.openOptions() },
+    { label: "Title screen", run: () => app.showTitle() },
+  ]);
+  const row = (name: string, value: string) => el("div", {}, el("dt", {}, name), el("dd", {}, value));
+  return {
+    element: el(
+      "section",
+      { class: "screen overlay", "data-screen": "results" },
+      el(
+        "div",
+        { class: "card" },
+        el("h2", {}, "Topped out"),
+        el("p", { class: "subtitle" }, boardName(board)),
+        el(
+          "dl",
+          { class: "stats" },
+          row("Time", clock(summary.frames)),
+          row("Lines", String(summary.lines)),
+          row("Pieces", String(summary.pieces)),
+        ),
+        menu.element,
+      ),
+    ),
+    onNav: delayedNav(menu),
+  };
+}

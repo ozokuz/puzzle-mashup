@@ -1,0 +1,94 @@
+import { builtBoards } from "../../../core/board";
+import {
+  boardOf, canStart, changeSetup, chooseBoard, HOST_SEAT, MAX_WINS, setReady, type LobbySetup,
+} from "../../../core/room/lobby";
+import type { App } from "../../app";
+import { isConnected, SECOND_KEYBOARD_HELP } from "../../input/seatControls";
+import type { LocalRoom } from "../../room/localRoom";
+import { INPUT_CHOICES } from "../../shared/inputChoices";
+import { el } from "../dom";
+import { Menu, type MenuItem } from "../menu";
+import { boardName, INPUT_NAMES } from "../names";
+import type { Screen } from "../screen";
+
+/** The value after or before this one, going around. */
+function cycle<T>(values: readonly T[], at: number, direction: number): T {
+  return values[(at + direction + values.length) % values.length]!;
+}
+
+/** Match setup for the players on this computer. Any device can move through all of it. */
+export function lobbyScreen(app: App, room: LocalRoom): Screen {
+  const change = (changes: Partial<LobbySetup>) => room.update(changeSetup(room.lobby, changes));
+  const isShared = () => room.lobby.setup.selection === "shared";
+
+  /** A value that left and right change. Selecting it moves on to the next. */
+  const choice = (label: string, detail: () => string, adjust: (direction: -1 | 1) => void): MenuItem => ({
+    label, detail, adjust, run: () => adjust(1),
+  });
+  const game = (seat: number) =>
+    choice("Game", () => boardName(boardOf(room.lobby, seat)), (direction) => {
+      const built = builtBoards();
+      const { gameMode, rulePreset } = boardOf(room.lobby, seat);
+      const at = built.findIndex((b) => b.gameMode === gameMode && b.rulePreset === rulePreset);
+      room.update(chooseBoard(room.lobby, seat, cycle(built, at, direction)));
+    });
+  const input = (seat: number) =>
+    choice(
+      "Controls",
+      () => INPUT_NAMES[room.inputs[seat]!] + (isConnected(room.inputs[seat]!) ? "" : " (not connected)"),
+      (direction) => {
+        const available = INPUT_CHOICES.filter((c) => c === room.inputs[seat] || isConnected(c));
+        room.setInput(seat, cycle(available, available.indexOf(room.inputs[seat]!), direction));
+      },
+    );
+  const ready = (seat: number) =>
+    choice("Ready", () => (room.lobby.seats[seat]!.ready ? "✔ Ready" : "Not ready"), () =>
+      room.update(setReady(room.lobby, seat, !room.lobby.seats[seat]!.ready)),
+    );
+  const waitingFor = () => room.lobby.seats.filter((seat) => !seat.ready).map((seat) => seat.player.name);
+
+  const menu = new Menu(
+    app.sounds,
+    [
+      choice("Game choice", () => (isShared() ? "Same for everyone" : "Each player picks"), () =>
+        change({ selection: isShared() ? "perPlayer" : "shared" }),
+      ),
+      { ...game(HOST_SEAT), hidden: () => !isShared() },
+      choice("First to", () => `${room.lobby.setup.scoring.wins} ${room.lobby.setup.scoring.wins === 1 ? "win" : "wins"}`, (direction) =>
+        change({ scoring: { mode: "firstTo", wins: ((room.lobby.setup.scoring.wins - 1 + direction + MAX_WINS) % MAX_WINS) + 1 } }),
+      ),
+      choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
+        change({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),
+      ),
+      ...room.lobby.seats.flatMap(({ player }, seat): MenuItem[] => [
+        { ...input(seat), heading: seat === HOST_SEAT ? `${player.name} (host)` : player.name },
+        { ...game(seat), hidden: isShared },
+        ready(seat),
+      ]),
+      {
+        heading: "Match",
+        label: "Start",
+        detail: () => (canStart(room.lobby) ? "" : `Waiting for ${waitingFor().join(" and ")}`),
+        dimmed: () => !canStart(room.lobby),
+        run: () => room.startMatch(),
+      },
+      { label: "Options", run: () => app.openOptions() },
+      { label: "Title screen", run: () => app.showTitle() },
+    ],
+    () => app.showTitle(),
+  );
+  return {
+    element: el(
+      "section",
+      { class: "screen lobby", "data-screen": "lobby" },
+      el(
+        "div",
+        { class: "card" },
+        el("h2", {}, "Versus"),
+        menu.element,
+        el("p", { class: "hint" }, `← → change · Keyboard, second set: ${SECOND_KEYBOARD_HELP}`),
+      ),
+    ),
+    onNav: (command) => menu.onNav(command),
+  };
+}
