@@ -188,3 +188,17 @@ test("the lobby warns about overlapping bindings without blocking, and a rebound
   await onTop("pause");
   expect(app.errors).toEqual([]);
 });
+
+test("a resting mouse doesn't take the focus when the page shifts under it, but a moving one does", async () => {
+  await app.choose("Options");
+  await app.focus("Player profiles");
+  const pointerOverBack = (movementX: number) =>
+    app.page.locator(".screen:last-child .menu-item", { hasText: "Back" }).evaluate(
+      (row, movementX) => row.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, movementX })),
+      movementX,
+    );
+  await pointerOverBack(0);
+  expect(await app.focusedItem()).toBe("Player profiles");
+  await pointerOverBack(3);
+  expect(await app.focusedItem()).toBe("Back");
+});

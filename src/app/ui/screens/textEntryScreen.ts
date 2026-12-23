@@ -1,6 +1,6 @@
 import type { App } from "../../app";
 import type { NavCommand } from "../../input/device";
-import { el } from "../dom";
+import { el, onPointerMoved } from "../dom";
 import type { Screen } from "../screen";
 
 export interface TextEntry {
@@ -60,7 +60,7 @@ export function textEntryScreen(app: App, { title, initial, maxLength, onDone }:
   const cells = keys.map((row, y) =>
     row.map((key, x) => {
       const cell = el("span", { class: "key", role: "button" }, key.label);
-      cell.addEventListener("pointermove", () => focus(y, x));
+      onPointerMoved(cell, () => focus(y, x));
       cell.addEventListener("click", key.run);
       return cell;
     }),
