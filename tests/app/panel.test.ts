@@ -16,20 +16,6 @@ afterEach(async () => {
 
 const stat = (name: string) => app.page.locator(".stats div", { hasText: name }).locator("dd").textContent();
 
-/** Starts the next round from a prepared board. */
-async function prepare(rows: string[], pieces: string): Promise<void> {
-  await app.page.evaluate(
-    (start) => {
-      const post = Worker.prototype.postMessage as (message: unknown) => void;
-      Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-        if (message.type === "start") Object.assign(message.setup!.seats[0]!.board, { start });
-        post.call(this, message);
-      };
-    },
-    { rows, pieces },
-  );
-}
-
 test("the title shows every game without scrolling, and all of it can be reached", async () => {
   await app.focus("Panel Modern");
   await app.screenshotSizes("title-with-panel");
@@ -55,7 +41,7 @@ test("the title shows every game without scrolling, and all of it can be reached
 });
 
 test("Modern Panel plays from title to results by keyboard, with a chain built by hand", async () => {
-  await prepare(["######", "######", "..G...", "RRRGYG", "YBYBGB"], "RGBYRGBYRGBYGBYRGB");
+  await app.prepare({ rows: ["######", "######", "..G...", "RRRGYG", "YBYBGB"], pieces: "RGBYRGBYRGBYGBYRGB" });
   await app.choose("Panel Modern");
   await app.screen("play");
   await app.countTones();

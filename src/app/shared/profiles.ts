@@ -1,4 +1,5 @@
 import { Button, type ButtonName } from "../../core/buttons";
+import { fields } from "../../core/plainData";
 import { BINDING_SETS, DEFAULT_BINDINGS, type Action, type Bindings, type BindingSet } from "../input/bindings";
 import { CONTROLLER_INPUTS } from "../input/controllers";
 import type { DeviceKind } from "../input/device";
@@ -152,8 +153,4 @@ function pick<K extends string, T>(keys: readonly K[], raw: unknown, read: (valu
   const source = fields(raw);
   const known = keys.filter((key) => source[key] !== undefined).map((key) => [key, read(source[key], key)]);
   return Object.fromEntries(known) as Partial<Record<K, T>>;
-}
-
-function fields(raw: unknown): Record<string, unknown> {
-  return (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 }

@@ -17,22 +17,8 @@ afterEach(async () => {
 const stat = (name: string) => app.page.locator(".stats div", { hasText: name }).locator("dd").textContent();
 const resultsShown = async () => (await app.page.locator('[data-screen="results"]').count()) > 0;
 
-/** Starts the next round from a prepared board. */
-async function prepare(rows: string[], pieces: string): Promise<void> {
-  await app.page.evaluate(
-    (start) => {
-      const post = Worker.prototype.postMessage as (message: unknown) => void;
-      Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-        if (message.type === "start") Object.assign(message.setup!.seats[0]!.board, { start });
-        post.call(this, message);
-      };
-    },
-    { rows, pieces },
-  );
-}
-
 test("Modern Blob plays from title to results by keyboard, with a chain on the way", async () => {
-  await prepare(["..G...", "..R..Y", "Y.R#.B", "GGRG#B"], "RBGYBPYG");
+  await app.prepare({ rows: ["..G...", "..R..Y", "Y.R#.B", "GGRG#B"], pieces: "RBGYBPYG" });
   await app.focus("Blob Modern");
   await app.screenshotSizes("title-with-blob");
   await app.press("Enter");

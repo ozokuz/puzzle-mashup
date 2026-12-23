@@ -2,7 +2,7 @@ import { builtBoards, fusionBoards, type FusionBoardSetup, type GameBoardSetup }
 import { hasCpu } from "../cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
 import { MATCH_TYPES, type MatchSetup, type MatchType } from "../match";
-import { checksumPlain } from "../plainData";
+import { checksumPlain, fields } from "../plainData";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
 import { DEFAULT_SCORING, type Scoring } from "./series";
 
@@ -170,8 +170,4 @@ function readFusionBoard(raw: unknown): FusionChoice | undefined {
 function readBoard(raw: unknown): GameChoice | undefined {
   const { gameMode, rulePreset } = fields(raw);
   return builtBoards().find((built) => built.gameMode === gameMode && built.rulePreset === rulePreset);
-}
-
-function fields(raw: unknown): Record<string, unknown> {
-  return (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 }

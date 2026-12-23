@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
+import type { PreparedBoard } from "../../src/core/board";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const SCREENSHOTS = join(ROOT, "test-results/screenshots");
@@ -56,6 +57,30 @@ export class DesktopApp {
 
   async press(...keys: string[]): Promise<void> {
     for (const key of keys) await this.page.keyboard.press(key, { delay: 40 });
+  }
+
+  /** Starts the next rounds from these boards, one per seat. */
+  async prepare(...starts: PreparedBoard[]): Promise<void> {
+    await this.changeStart({ starts });
+  }
+
+  /** Plays the next rounds with this seed. */
+  async fixSeed(seed: number): Promise<void> {
+    await this.changeStart({ seed });
+  }
+
+  /** Changes the message that starts a round on its way to the simulation. */
+  private async changeStart(changes: { starts?: PreparedBoard[]; seed?: number }): Promise<void> {
+    await this.page.evaluate(({ starts, seed }) => {
+      const post = Worker.prototype.postMessage as (message: unknown) => void;
+      Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object }[] } }) {
+        if (message.type === "start") {
+          if (starts) message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: starts[i] }));
+          if (seed !== undefined) message.seed = seed;
+        }
+        post.call(this, message);
+      };
+    }, changes);
   }
 
   /** Plugs in a pretend controller. The browser offers no virtual one. */

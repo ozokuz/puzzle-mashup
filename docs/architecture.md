@@ -178,7 +178,8 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 1. Write `src/core/<game>/` with a `BoardModule`, and its rules as data.
 2. Register it in `BOARDS` (`board.ts`), check its entry in `GARBAGE_SHAPES` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
 3. Add its tile looks to `drawnAssets.ts` and its default keys to `input/bindings.ts`. The ready-made second profile must rebind all its actions (`SECOND_KEYBOARD` in `shared/profiles.ts`); a test checks this.
-4. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
+4. Say what its own events mean to the player: clear notices in `ui/notices.ts`, sounds in `sound/matchSounds.ts`, what a round adds up in `RoundSummary` (`ui/screens/playScreen.ts`), and the rows shown after playing alone in `ui/screens/soloResultsScreen.ts`. Nothing fails if one is missing.
+5. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
 
 It then appears on the title screen, in the lobby and in the randomized and determinism tests, which cover everything `builtBoards()` lists. Extend `BoardView` if the game shows something new. A new rule preset only needs its rules and an entry in the module's `rulePresets`.
 
@@ -192,4 +193,4 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
 - `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests. `reliability.test.ts` has poor links, damaged boards, bad data and lost connections. `tests/support/twoApps.ts` launches two real apps.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.
-- `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.
+- `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. `prepare` starts rounds from given boards and `fixSeed` with a given seed. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.

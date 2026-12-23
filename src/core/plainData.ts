@@ -1,5 +1,10 @@
 /** Simulation state is JSON-shaped data with integer numbers only. That is what makes save, restore and checksum generic. */
 
+/** The fields of untrusted JSON. Anything but an object has none. */
+export function fields(raw: unknown): Record<string, unknown> {
+  return (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+}
+
 export function clonePlain<T>(value: T): T {
   if (Array.isArray(value)) return value.map(clonePlain) as T;
   if (value !== null && typeof value === "object") {

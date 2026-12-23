@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import type { PreparedBoard } from "../../src/core/board";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
 const HOST = "Player 1 (host)";
@@ -21,17 +20,6 @@ afterEach(async () => {
 const stat = (name: string) => app.page.locator(".stats div", { hasText: name }).locator("dd").textContent();
 const resultsShown = async () => (await app.page.locator('[data-screen="results"]').count()) > 0;
 
-/** Starts the next rounds from prepared boards, one per seat. */
-async function prepare(...starts: PreparedBoard[]): Promise<void> {
-  await app.page.evaluate((boards) => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-      if (message.type === "start") message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: boards[i] }));
-      post.call(this, message);
-    };
-  }, starts);
-}
-
 async function chooseGame(group: string, game: string): Promise<void> {
   await app.focus("Game", group);
   while ((await app.focusedDetail()) !== game) await app.press("ArrowRight");
@@ -39,7 +27,7 @@ async function chooseGame(group: string, game: string): Promise<void> {
 
 test("Modern Capsule plays from title to results by keyboard, with viruses, a clear and raises", async () => {
   // Every form in every color, and a clear of two lines with a virus on the way.
-  await prepare({
+  await app.prepare({
     rows: ["y.....r.", "y.....4.", "y....2b.", "bbb..RYB", "Rrr..1yY", "yybb.B.R"],
     pieces: "RBYRBYRR",
   });
@@ -91,7 +79,7 @@ test("a friend's Tetra and Capsule attack each other", async () => {
   await chooseGame(HOST, "Tetra Modern");
   await chooseGame(GUEST, "Capsule Modern");
   await app.screenshotSizes("lobby-with-capsule");
-  await prepare(
+  await app.prepare(
     { rows: [...Array<string>(4).fill("#####.####"), "....##...."], pieces: "IOOOOO" },
     { rows: ["yy......", "yy......", "yy......", "bbb.....", "Rrr.....", "yybb...R"], pieces: "YYRBYBRY" },
   );

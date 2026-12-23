@@ -6,7 +6,7 @@ import { Form } from "../capsule/capsuleCells";
 import { RAISE_WAIT } from "../capsule/capsuleRules";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
 import type { GameMode } from "../gameModes";
-import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
+import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { TETRA_LETTERS } from "../tetra/tetraPieces";
 import { Tile } from "../tiles";
@@ -475,12 +475,7 @@ function landGarbage(state: FusionState, context: BoardContext): boolean {
   const landing = context.takeGarbage();
   if (landing.length === 0) return false;
   const units = landing.reduce((sum, garbage) => sum + garbage.units, 0);
-  const stream = createStream(landing[0]!.roll);
-  const columns = Array.from({ length: FUSION_WIDTH }, (_, x) => x);
-  for (let i = FUSION_WIDTH - 1; i > 0; i--) {
-    const j = nextInt(stream, i + 1);
-    [columns[i], columns[j]] = [columns[j]!, columns[i]!];
-  }
+  const columns = shuffledColumns(FUSION_WIDTH, landing[0]!.roll);
   // A full column at the side isn't a loss by itself: only the middle counts.
   for (let i = 0; i < units; i++) dropFromTop(state.cells, columns[i % FUSION_WIDTH]!, Tile.BlobGarbage);
   context.emit({ type: "garbageLanded", units });

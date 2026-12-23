@@ -13,17 +13,6 @@ afterEach(async () => {
   close = undefined;
 });
 
-/** Starts the next round from these boards. */
-async function prepare(app: DesktopApp, starts: PreparedBoard[]): Promise<void> {
-  await app.page.evaluate((boards) => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-      if (message.type === "start") message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: boards[i] }));
-      post.call(this, message);
-    };
-  }, starts);
-}
-
 test("two people at one computer play Fusion from setup to results", async () => {
   const userData = temporaryUserData();
   const app = await DesktopApp.launch(userData.folder);
@@ -48,7 +37,7 @@ test("two people at one computer play Fusion from setup to results", async () =>
     { rows: ["r.......", "III..III", "TTT..LLL", "rg.OO.yy", "rrbOO.#b"], pieces: "O rg T by I J" },
     { rows: ["...gb...", "...rg...", "JJ.by.SS", "ggby#rrb"], pieces: "O by L rr S gb" },
   ];
-  await prepare(app, starts);
+  await app.prepare(...starts);
   await app.choose("Ready", HOST);
   await app.choose("Ready", GUEST);
   await app.choose("Start");
@@ -97,11 +86,11 @@ test("all four games together: viruses, raising, and swapping within the meter",
   await app.press("ArrowLeft", "ArrowLeft");
   await app.screenshotSizes("fusion-four-lobby");
 
-  await prepare(app, [
+  await app.prepare(
     // The panel at the cursor goes over the edge and lands beside a red virus and two red pieces.
     { rows: [".......3", ".1....2x", "gb.Rur.B", "TTGTLL4Y", "TT.R.LL#"], pieces: "T uv 123 rg O vw 341" },
     { rows: ["R.G.B.Y.", "uvwx1234", "rgby#JJJ"], pieces: "xu 412 O by I uw 324" },
-  ]);
+  );
   await app.choose("Ready", HOST);
   await app.choose("Ready", GUEST);
   await app.choose("Start");

@@ -55,13 +55,7 @@ test("two friends at one computer play Capsule against Panel to the end, attacki
     // Swapping the third and fourth panel of the upper row clears six, 5 units.
     { rows: ["RRGRGG", "GBYBYG"], pieces: "RGBYRGBYRGBYGBYRGB" },
   ];
-  await app.page.evaluate((boards) => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-      if (message.type === "start") message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: boards[i] }));
-      post.call(this, message);
-    };
-  }, starts);
+  await app.prepare(...starts);
   await app.choose("Ready", HOST);
   await app.choose("Ready", GUEST);
   await app.choose("Start");
@@ -90,13 +84,7 @@ test("a Capsule CPU and a Panel CPU play a whole match", async () => {
   await chooseGame(app, HOST, "Capsule Classic");
   await chooseGame(app, GUEST, "Panel Classic");
   // A fixed round of 74 seconds. With random seeds, one in twelve lasts longer than this test waits.
-  await app.page.evaluate(() => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; seed?: number }) {
-      if (message.type === "start") message.seed = 1;
-      post.call(this, message);
-    };
-  });
+  await app.fixSeed(1);
   await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(15_000);

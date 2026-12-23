@@ -37,6 +37,17 @@ export function nextInt(stream: RandomStream, bound: number): number {
   return value % bound;
 }
 
+/** The columns 0..width-1 in random order. The same roll always gives the same order. */
+export function shuffledColumns(width: number, roll: number): number[] {
+  const stream = createStream(roll);
+  const columns = Array.from({ length: width }, (_, x) => x);
+  for (let i = width - 1; i > 0; i--) {
+    const j = nextInt(stream, i + 1);
+    [columns[i], columns[j]] = [columns[j]!, columns[i]!];
+  }
+  return columns;
+}
+
 /**
  * One seed per kind of random choice, so drawing from one never shifts another (GDD 3.3).
  * Every seat gets the same piece seed: players of the same game are dealt the same pieces.

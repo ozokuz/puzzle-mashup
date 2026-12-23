@@ -20,17 +20,6 @@ afterEach(async () => {
   userData.remove();
 });
 
-/** Starts the next rounds from prepared boards, one per seat. */
-async function prepare(...starts: PreparedBoard[]): Promise<void> {
-  await app.page.evaluate((boards) => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-      if (message.type === "start") message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: boards[i] }));
-      post.call(this, message);
-    };
-  }, starts);
-}
-
 async function chooseGame(group: string, game: string): Promise<void> {
   await app.focus("Game", group);
   while ((await app.focusedDetail()) !== game) await app.press("ArrowRight");
@@ -79,7 +68,7 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   await app.focus("Ready", GUEST);
   expect(await app.focusedDetail()).toBe("Not ready");
 
-  await prepare(TWO_QUADS, TWO_CHAIN.start!);
+  await app.prepare(TWO_QUADS, TWO_CHAIN.start!);
   await startMatch();
   await app.press("KeyW", "Space");
   await app.page.waitForTimeout(500);
@@ -102,7 +91,7 @@ test("Tetra rows wait with their hole and land", async () => {
   await app.screen("lobby");
   await chooseGame(HOST, "Tetra Modern");
   await chooseGame(GUEST, "Tetra Modern");
-  await prepare(TWO_QUADS, { ...QUAD.start!, rows: [], pieces: "TOOO" });
+  await app.prepare(TWO_QUADS, { ...QUAD.start!, rows: [], pieces: "TOOO" });
   await startMatch();
   await app.press("KeyW", "Space", "KeyW", "Space");
   await app.page.waitForTimeout(400);
@@ -127,7 +116,7 @@ test("a whole match in which garbage lands on both players and decides it", asyn
   await adjust("Overall multiplier", "× 3");
   await app.press("Escape");
   await app.screen("lobby");
-  await prepare({ ...TWO_QUADS, pieces: "OIIOTT" }, THREE_CHAIN);
+  await app.prepare({ ...TWO_QUADS, pieces: "OIIOTT" }, THREE_CHAIN);
   await startMatch();
 
   // The chain's 42 units wait beside Tetra's board, then land as 7 rows after a placement without a clear.

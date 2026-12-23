@@ -1,3 +1,4 @@
+import { fields } from "../../core/plainData";
 import { DEFAULT_LOBBY_SETUP, readLobbySetup, type LobbySetup } from "../../core/room/lobby";
 import { readLocalPlayers, type LocalPlayer } from "./localPlayers";
 import { DEFAULT_PROFILES, readProfiles, type Profile } from "./profiles";
@@ -21,7 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** Reads settings from untrusted JSON. Anything missing or wrong falls back to its default. */
 export function readSettings(raw: unknown): Settings {
-  const source = (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const source = fields(raw);
   const { fullscreen } = source;
   const profiles = readProfiles(source.profiles);
   return {

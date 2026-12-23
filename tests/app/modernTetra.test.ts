@@ -127,14 +127,7 @@ test("Modern Tetra and every menu work with the keyboard alone, and Options are 
 
 test("clear notices, hold and streaks are drawn, and quick taps all count", async () => {
   // Starts the round from a prepared board: two quads and a perfect clear.
-  await app.page.evaluate(() => {
-    const post = Worker.prototype.postMessage as (message: unknown) => void;
-    Worker.prototype.postMessage = function (message: { type: string; setup?: { seats: { board: object }[] } }) {
-      const rows = Array.from({ length: 8 }, () => "OOJJLLSZ#.");
-      if (message.type === "start") Object.assign(message.setup!.seats[0]!.board, { start: { rows, pieces: "TIIO" } });
-      post.call(this, message);
-    };
-  });
+  await app.prepare({ rows: Array<string>(8).fill("OOJJLLSZ#."), pieces: "TIIO" });
   await app.choose("Tetra Modern");
   await app.screen("play");
   await app.press("KeyC");

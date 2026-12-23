@@ -1,4 +1,5 @@
 import type { BoardGame } from "./gameModes";
+import { fields } from "./plainData";
 
 export type GarbageGame = BoardGame;
 
@@ -93,8 +94,4 @@ export function readTuning(raw: unknown): MatchTuning {
     tuning = setLandingLimit(tuning, receiver, pick(saved, TUNING_CHOICES.landingLimit(receiver), normal));
   }
   return tuning;
-}
-
-function fields(raw: unknown): Record<string, unknown> {
-  return (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 }

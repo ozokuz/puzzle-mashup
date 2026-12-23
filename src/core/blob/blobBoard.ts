@@ -3,7 +3,7 @@ import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
-import { createStream, nextInt, type RandomStream } from "../random";
+import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { Tile } from "../tiles";
 import { columnHeight, garbageBeside, pop, poppingGroups, settle } from "./blobCells";
@@ -273,7 +273,7 @@ function landGarbage(state: BlobState, context: BoardContext): "none" | "landed"
   const landing = context.takeGarbage();
   if (landing.length === 0) return "none";
   const units = landing.reduce((sum, garbage) => sum + garbage.units, 0);
-  const columns = shuffledColumns(landing[0]!.roll);
+  const columns = shuffledColumns(BLOB_WIDTH, landing[0]!.roll);
   let overflowed = false;
   for (let i = 0; i < units; i++) {
     const x = columns[i % BLOB_WIDTH]!;
@@ -283,16 +283,6 @@ function landGarbage(state: BlobState, context: BoardContext): "none" | "landed"
   }
   context.emit({ type: "garbageLanded", units });
   return overflowed ? "overflowed" : "landed";
-}
-
-function shuffledColumns(roll: number): number[] {
-  const stream = createStream(roll);
-  const columns = Array.from({ length: BLOB_WIDTH }, (_, x) => x);
-  for (let i = BLOB_WIDTH - 1; i > 0; i--) {
-    const j = nextInt(stream, i + 1);
-    [columns[i], columns[j]] = [columns[j]!, columns[i]!];
-  }
-  return columns;
 }
 
 /** What pops when the current wait is over, so that people can see it coming. */
