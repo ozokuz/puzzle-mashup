@@ -339,15 +339,17 @@ Neither range was played before this was committed. There is one attempt with th
 
 ## Checks
 
-The playtests of the single games ran on `d696963`. The rest ran on `693486f`, which differs from it only in an app test. Later commits change only documents.
+All of these ran on `373bb6c`, the last commit that changes code. Later commits change only documents.
 
 | Check | Result |
 | --- | --- |
 | `pnpm typecheck` | Clean |
-| `pnpm test` | 1,009 passed |
+| `pnpm test` | 1,010 passed |
 | `pnpm test:app` | 37 passed. An earlier run had one failure, from #54, and that test now has a fixed seed. |
 | `pnpm playtest balance` | Passed, 20,000 rounds. Missed targets are shown and don't fail it. |
 | CPU levels of all four single games | Passed, 4,480 rounds |
+| Step 5's rounds online over a poor link | Passed, 128 rounds |
+| Step 5's rounds with random buttons | Passed, 1,600 rounds |
 | `pnpm playtest step-6` | Passed, 2,836 rounds. The report is identical to the one from before this work, so Fusion didn't change. |
 
-The rest of the step 5 plan, such as online rounds and random buttons, wasn't run.
+The balance plan and the level checks first ran on `d696963`, which was the final attempt. Playing the same seeds again on `373bb6c` gave the same results.
