@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { builtBoards } from "../../src/core/board";
 import { PANEL_OPENER_SWAPS } from "../../src/core/tuning";
 import { Button } from "../support/drive";
-import { PanelDriver, panelSetup, printPanels } from "../support/panel";
+import { CALM, PanelDriver, panelSetup, printPanels } from "../support/panel";
 import { DOUBLE, EMPTY_BLOB, EMPTY_TETRA, QUAD, VersusDriver } from "../support/versus";
 
 const PRESETS = [
@@ -134,39 +134,75 @@ describe("clearing", () => {
     expect(d.clears.map((c) => c.panels)).toEqual(panels > 0 ? [panels] : []);
   });
 
-  test("three panels are gone after 73 frames, and what lay on them comes down", () => {
+  test("three panels are gone after 42 frames, and what lay on them comes down", () => {
     const d = new PanelDriver(["G.....", "RRR.Y."]).frames(1);
     expect(d.view.clearing).toHaveLength(3);
-    d.frames(72);
+    d.frames(41);
     expect(d.panels).toEqual(["G.....", "RRR.Y."]);
     d.frames(1);
     expect(d.panels).toEqual(["G.....", "....Y."]);
     expect(d.frames(12).panels).toEqual(["G...Y."]);
   });
 
-  test("a clear pauses the rise for 60 frames, counted from when it is over", () => {
-    const d = new PanelDriver(["RRR.Y."]).frames(1 + 73);
+  test.each([[4, 46], [6, 54]])("%i panels are gone after %i frames", (panels, frames) => {
+    const d = new PanelDriver(["R".repeat(panels).padEnd(6, ".")]).frames(1);
+    expect(d.until(() => d.view.clearing.length === 0)).toBe(frames);
+  });
+
+  test("a plain clear of three adds no pause: the stack rises on as soon as it is over", () => {
+    const d = new PanelDriver(["RRR.Y."]).frames(1 + 42);
     expect(d.panels).toEqual(["....Y."]);
-    // The pause has begun on the frame the panels went.
-    d.frames(59 + 239);
+    // The rise has begun on the frame the panels went.
+    d.frames(238);
     expect(d.panels).toHaveLength(1);
     expect(d.frames(1).panels).toHaveLength(2);
   });
 
-  test.each([[1, 60], [2, 120], [3, 180], [4, 180]])("%i clears at a time pause it for %i frames", (count, pause) => {
-    // Each row clears after one swap.
-    const rows = ["YYRY..", "BBYB..", "GGBG..", "RRGR.."].slice(-count);
-    const d = new PanelDriver(rows);
-    for (let y = count - 1; y >= 0; y--) d.swapAt(2, y);
-    d.until(() => d.clears.length === count);
+  test("nor does a second clear of three beside it, which is no chain", () => {
+    const d = new PanelDriver(["RRR...", "BBYBGY"]).frames(1).swapAt(2, 0);
+    d.until(() => d.clears.length === 2);
     d.until(() => d.view.clearing.length === 0);
-    const waited = d.until(() => d.panels.length > count);
+    expect(d.frames(238).panels).toHaveLength(1);
+    expect(d.frames(1).panels).toHaveLength(2);
+  });
+
+  test("the stack stands still while something clears", () => {
+    const d = new PanelDriver(["RRGRGG", "GBYBYG"]).frames(100).swapAt(2, 1);
+    d.until(() => d.view.clearing.length > 0);
+    const { sixteenths } = d.view.rising!;
+    expect(sixteenths).toBeGreaterThan(0);
+    while (d.view.clearing.length > 0) {
+      expect(d.view.rising!.sixteenths).toBe(sixteenths);
+      d.frames(1);
+    }
+  });
+
+  test.each([[1, 60], [2, 120], [3, 180], [4, 180]])("%i combos at a time pause the rise for %i frames", (count, pause) => {
+    // Each row clears six panels after one swap.
+    const rows = ["RRGRGG", "BBYBYY", "RRGRGG", "BBYBYY"].slice(-count);
+    const d = new PanelDriver([...rows, "RGBYRG"]);
+    for (let y = count; y >= 1; y--) d.swapAt(2, y);
+    d.until(() => d.clears.length === count);
+    expect(d.clears.map((c) => c.panels)).toEqual(rows.map(() => 6));
+    d.until(() => d.view.clearing.length === 0);
+    const waited = d.until(() => d.panels.length > 1);
     // It rose for a while before the first clear.
-    const first = new PanelDriver(rows);
-    first.swapAt(2, count - 1);
+    const first = new PanelDriver([...rows, "RGBYRG"]).swapAt(2, count);
     first.until(() => first.clears.length > 0);
     const risenBefore = first.match.roundFrame - 1;
     expect(waited + 1).toBe(pause + 240 - risenBefore);
+  });
+
+  test.each([
+    ["a chain of two", ["..G...", "..R...", "..R...", "Y.RGGY"], 2, 60],
+    ["a chain of three", ["..B...", "..G...", "..R...", "..R...", "BBRGG."], 3, 120],
+  ])("%s pauses the rise once for each link from the second on", (_, rows, links, pause) => {
+    const d = new PanelDriver(rows);
+    d.until(() => d.clears.length === links);
+    expect(d.clears.map((c) => c.panels)).toEqual(Array.from({ length: links }, () => 3));
+    d.until(() => d.view.streaks.length === 0);
+    const height = d.panels.length;
+    expect(d.until(() => d.panels.length > height) + 1).toBe(pause + 240);
   });
 });
 
@@ -178,10 +214,57 @@ describe("raising the stack by hand", () => {
     expect(d.frames(48, Button.Raise).panels).toHaveLength(5);
   });
 
-  test("ends the pause after a clear, but does nothing during one", () => {
-    const d = new PanelDriver(["RRR.Y."]).frames(1 + 72, Button.Raise);
+  test("holding it during a clear raises as soon as that is over", () => {
+    const d = new PanelDriver(["RRR.Y."]).frames(1 + 41, Button.Raise);
+    expect(d.panels).toEqual(["RRR.Y."]);
+    expect(d.frames(15, Button.Raise).panels).toHaveLength(1);
+    expect(d.frames(1, Button.Raise).panels).toHaveLength(2);
+  });
+
+  test("presses during a clear bring in one row right after it, without its pause", () => {
+    const d = new PanelDriver(["RRRRRR", "GBYBYG"]).frames(10).tap(Button.Raise, 3);
+    d.until(() => d.view.clearing.length === 0);
+    // The raise has begun on the frame the panels went.
+    expect(d.frames(14).panels).toHaveLength(1);
+    expect(d.frames(1).panels).toHaveLength(2);
+    expect(d.frames(230).panels).toHaveLength(2);
+  });
+
+  test("a press while panels of a chain are in the air waits for the chain to end", () => {
+    const d = new PanelDriver(["..G...", "..R...", "..R...", "Y.RGGY"]).frames(2);
+    d.until(() => d.view.clearing.length === 0);
+    d.tap(Button.Raise);
+    d.until(() => d.clears.length === 2);
     expect(d.panels).toHaveLength(1);
-    expect(d.frames(17, Button.Raise).panels).toHaveLength(2);
+    d.until(() => d.view.streaks.length === 0);
+    expect(d.frames(15).panels).toHaveLength(2);
+    expect(d.frames(230).panels).toHaveLength(2);
+  });
+
+  test("a raise that a clear interrupts goes on after it", () => {
+    const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
+    d.until(() => d.clears.length === 1);
+    expect(d.panels).toHaveLength(1);
+    d.until(() => d.view.clearing.length === 0);
+    expect(d.frames(15).panels).toHaveLength(2);
+    expect(d.frames(150).panels).toHaveLength(2);
+  });
+
+  test("a button still held when its own row clears doesn't count as another press", () => {
+    const d = new PanelDriver(["R.....", "R....."], "modern", 1, `RGBYRG${CALM}`).frames(16 + 10, Button.Raise);
+    expect(d.clears).toHaveLength(1);
+    d.until(() => d.view.clearing.length === 0);
+    expect(d.frames(150).panels).toEqual([".GBYRG"]);
+  });
+
+  test("a press during a clear is forgotten when the stack is at the top after it", () => {
+    const tower = Array.from({ length: 11 }, (_, i) => (i % 2 ? "B....." : "G....."));
+    const d = new PanelDriver([...tower, "BRRR.Y"]).frames(1).tap(Button.Raise);
+    d.until(() => d.view.clearing.length === 0);
+    expect(d.panels).toHaveLength(12);
+    // Room again: the topmost panel comes down.
+    d.swapAt(0, 11).frames(60);
+    expect(d.panels).toHaveLength(11);
   });
 
   test("never pushes panels past the top", () => {
@@ -191,6 +274,32 @@ describe("raising the stack by hand", () => {
     d.frames(118, Button.Raise);
     expect(d.view.alive).toBe(true);
     expect(d.frames(1, Button.Raise).view.alive).toBe(false);
+  });
+});
+
+describe("time to act at the top", () => {
+  /** One column up to the top, and three panels that clear after a swap far below it. */
+  const tower = Array.from({ length: 11 }, (_, i) => (i % 2 ? "B....." : "G....."));
+  const board = [...tower, "BRRGRY"];
+
+  test("a clear holds the idle count, however short it is", () => {
+    const d = new PanelDriver(board).swapAt(3, 0);
+    d.until(() => d.clears.length === 1);
+    const idleBefore = d.match.roundFrame - 1;
+    d.frames(41);
+    expect(d.view.clearing).toHaveLength(3);
+    expect(d.view.alive).toBe(true);
+    // The frame on which the clear ends is idle again.
+    expect(d.frames(119 - idleBefore).view.alive).toBe(true);
+    expect(d.frames(1).view.alive).toBe(false);
+  });
+
+  test("the player can swap during it, and coming down from the top starts the count again", () => {
+    const d = new PanelDriver(board).swapAt(3, 0);
+    d.until(() => d.clears.length === 1);
+    d.swapAt(0, 11);
+    d.until(() => d.panels.length === 11);
+    expect(d.frames(200).view.alive).toBe(true);
   });
 });
 
@@ -251,14 +360,24 @@ describe("garbage blocks", () => {
   test("a clear beside a block turns its bottom row into panels, one row at a time", () => {
     const d = new PanelDriver(["######", "######", "RRRGBG"]).frames(1);
     expect(d.clears[0]!.blocks).toBe(1);
-    // 49 frames and 8 for each of 3 panels and 12 cells of garbage.
-    d.frames(168);
+    // 30 frames and 4 for each of 3 panels and the 6 cells of garbage that turn.
+    d.frames(65);
     expect(d.panels.slice(0, 2)).toEqual(["######", "######"]);
     d.frames(1);
     expect(d.panels[0]).toBe("######");
     expect(d.panels[1]).toMatch(/^[RGBY]{6}$/);
     d.frames(60);
     expect(d.panels.filter((row) => row.includes("#"))).toEqual(["######"]);
+  });
+
+  test.each([
+    ["a block of four rows takes no longer than one of a single row", ["######", "######", "######", "######", "RRRGBG"], 1, 66],
+    ["a narrow block counts only its own cells", ["###...", "###...", "RRRGBG"], 1, 54],
+    ["a block that turns because it touches another counts too", ["===...", "######", "RRRGBG"], 2, 78],
+  ])("%s", (_, rows, blocks, frames) => {
+    const d = new PanelDriver(rows).frames(1);
+    expect(d.clears[0]!.blocks).toBe(blocks);
+    expect(d.until(() => d.view.clearing.length === 0)).toBe(frames);
   });
 
   test("a clear that doesn't touch the block leaves it alone", () => {
@@ -323,7 +442,7 @@ describe("garbage between Panel and other games (GDD 3)", () => {
 
   test("nothing lands while panels clear", () => {
     const d = new VersusDriver(panelSetup(["RRR.YG"]), EMPTY_TETRA).frames(1).give(0, 6);
-    d.frames(71);
+    d.frames(40);
     expect(d.view(0).waitingGarbage).toBe(6);
     d.frames(30);
     expect(d.of("garbageLanded", 0)).toHaveLength(1);
