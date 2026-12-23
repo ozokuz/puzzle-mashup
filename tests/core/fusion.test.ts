@@ -225,7 +225,26 @@ describe("the shared chain and attacks (GDD 4.3)", () => {
     expect(d.units, "1 line sends nothing by itself").toEqual([6, 6]);
   });
 
-  test("the chain ends after half a second in play without a clear", () => {
+  test("pieces that clear nothing don't keep the chain alive", () => {
+    const d = new FusionDriver(LINE_THEN_POP).drop();
+    const settled = d.match.roundFrame;
+    for (let i = 0; i < 4 && d.view(0).streaks.length > 0; i++) d.drop();
+    expect(d.view(0).streaks).toEqual([]);
+    // Half a second, and at most the piece that was settling when it ran out.
+    expect(d.match.roundFrame - settled).toBeLessThan(60);
+    expect(d.of("fusionCleared", 0)).toHaveLength(2);
+  });
+
+  test("a piece that locks within the half second extends the chain, even if it clears later", () => {
+    for (const [wait, chain] of [[0, 2], [10, 1]] as const) {
+      const d = new FusionDriver(Array<string>(4).fill("III..III")).drop();
+      // This one lands at the side and clears nothing. The next one clears two lines.
+      d.tap(Button.Left, 3).drop().frames(wait).drop();
+      expect(d.of("fusionCleared", 0).map((clear) => clear.chain), `${wait} frames`).toEqual([1, chain]);
+    }
+  });
+
+  test("the chain ends after half a second without a clear", () => {
     for (const [wait, chain] of [[28, 2], [30, 1]] as const) {
       const d = new FusionDriver(["III..III", "III..III", "III..III"]).drop().frames(wait).drop();
       expect(d.of("fusionCleared", 0).at(-1)!.chain, `${wait} frames`).toBe(chain);
@@ -258,7 +277,7 @@ describe("garbage (GDD 3.3)", () => {
     expect(d.of("garbageLanded", 0)).toEqual([]);
     d.drop();
     expect(d.of("garbageLanded", 0), "no clear, but the chain is still on").toEqual([]);
-    d.frames(31).drop();
+    d.drop();
     expect(d.of("garbageLanded", 0)).toMatchObject([{ units: 16 }]);
   });
 });

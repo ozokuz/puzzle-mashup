@@ -63,7 +63,7 @@ export interface FusionState {
   quickTurnReady: boolean;
   /** Links of the shared chain. 0 when none is active. */
   chain: number;
-  /** Frames in play until the chain ends. */
+  /** Frames until the chain ends. A piece that is still settling at 0 can extend it. */
   chainFrames: number;
   score: FusionScore;
   /** Null without Panel. */
@@ -249,11 +249,13 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   if (pressed & Button.Raise && state.games.includes("capsule")) state.raiseAsked = true;
   state.swapping = frozen;
   if (frozen) swapStep(state, state.swap!, buttons, pressed, context);
+  // The time starts once what the last clear set in motion is over.
+  if (state.chain > 0 && !state.settling?.cleared) state.chainFrames--;
   if (state.settling) {
     settleStep(state, state.settling, context);
     return;
   }
-  if (state.chain > 0 && --state.chainFrames <= 0) state.chain = 0;
+  endChainIfOver(state);
   if (frozen) return;
 
   if (state.games.includes("capsule") && state.raiseWait === 0 && (state.raiseAsked || buttons & Button.Raise) && !raise(state, context)) {
@@ -300,6 +302,10 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
     grounded: !fits(state, 0, -1),
   });
   if (over) lock(state, context, false);
+}
+
+function endChainIfOver(state: FusionState): void {
+  if (state.chainFrames <= 0) state.chain = 0;
 }
 
 /** GDD 4.3: a frozen piece, a cursor, and a meter that runs down meanwhile. */
@@ -425,6 +431,7 @@ function settleStep(state: FusionState, settling: Settling, context: BoardContex
       settling.frames = LINK_FRAMES;
       return;
     }
+    endChainIfOver(state);
     if (settling.afterSwap) {
       state.settling = null;
       return;
