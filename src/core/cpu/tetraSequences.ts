@@ -4,7 +4,7 @@ import { UNITS_PER_ROW } from "../garbage";
 import { scoreClear, type TetraStreaks } from "../tetra/tetraAttack";
 import { TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
 import { everyPlacement, type Hand, type Placement, type Stack } from "./tetraPlacements";
-import { FULL_ROW, heights, measureHeights, place, scratch } from "./tetraRating";
+import { FULL_ROW, heights, measureHeights, place, scratch } from "./tetraBits";
 import { SHAPES } from "./tetraReach";
 
 export interface Position extends Hand, Stack, TetraStreaks {
@@ -33,9 +33,10 @@ const HIGHEST_PERFECT_CLEAR = 4;
 /** How many boards a frame has time for. */
 const BOARDS_PER_FRAME = 60;
 /** A combo isn't expected to go on for longer than this after the last piece that shows. */
-const LONGEST_REST = 4;
+const LONGEST_CONTINUATION = 4;
 
-type Rest = Omit<Sequence, "first">;
+/** What follows the first piece of a combo. */
+type Continuation = Omit<Sequence, "first">;
 
 interface Step {
   plan: Placement;
@@ -52,7 +53,7 @@ export function* findSequences(start: Position, rules: TetraRules, worth: (seque
 class SequenceSearch {
   private boards = 0;
   /** What a combo sends from a board on. */
-  private readonly rest = new Map<string, Rest>();
+  private readonly continuations = new Map<string, Continuation>();
   /** Boards that can't be emptied. */
   private readonly hopeless = new Set<string>();
 
@@ -68,20 +69,20 @@ class SequenceSearch {
     }
   }
 
-  private *comboFrom(from: Position): Generator<void, Rest> {
+  private *comboFrom(from: Position): Generator<void, Continuation> {
     if (from.queue.length === 0) return { units: this.expected(from), pieces: 0, backToBack: from.backToBack };
     const key = keyOf(from, from.rows.length);
-    const known = this.rest.get(key);
+    const known = this.continuations.get(key);
     if (known) return known;
     if (++this.boards % BOARDS_PER_FRAME === 0) yield;
-    let best: Rest = { units: 0, pieces: 0, backToBack: from.backToBack };
+    let best: Continuation = { units: 0, pieces: 0, backToBack: from.backToBack };
     for (const { plan, lines, next } of this.clears(from)) {
       const units = this.score(next, plan, lines);
       const later = yield* this.comboFrom(next);
       const isLonger = units + later.units === best.units && later.pieces >= best.pieces;
       if (units + later.units > best.units || isLonger) best = { ...later, units: units + later.units, pieces: 1 + later.pieces };
     }
-    this.rest.set(key, best);
+    this.continuations.set(key, best);
     return best;
   }
 
@@ -95,7 +96,7 @@ class SequenceSearch {
     let units = 0;
     let likely = chance;
     const streaks = { combo: from.combo, backToBack: 0 };
-    for (let i = 0; i < LONGEST_REST; i++, likely *= chance) units += likely * scoreClear(this.rules, streaks, 1, "none", false).units;
+    for (let i = 0; i < LONGEST_CONTINUATION; i++, likely *= chance) units += likely * scoreClear(this.rules, streaks, 1, "none", false).units;
     return units;
   }
 

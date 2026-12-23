@@ -5,6 +5,7 @@ import { BLOB_HEIGHT, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDT
 import { linkPoints, POINTS_PER_UNIT } from "../blob/blobScore";
 import type { BoardView, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
+import { sumOf } from "../garbage";
 import { Tile } from "../tiles";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
@@ -79,7 +80,6 @@ const PLACEMENTS: readonly Placement[] = [0, 1, 2, 3].flatMap((rotation) =>
   ),
 );
 
-const sumOf = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
 const heightsOf = (cells: BlobCells) => Array.from({ length: BLOB_WIDTH }, (_, x) => columnHeight(cells, x));
 
 /** Whether a pair can move over to this column at the height where it appears. */

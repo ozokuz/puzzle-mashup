@@ -2,11 +2,11 @@
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import type { ClearDetails } from "../events";
-import { kicksFor, LAST_QUARTER_KICK } from "../tetra/tetraKicks";
+import { isLastKick, kicksFor } from "../tetra/tetraKicks";
 import { TETRA_LETTERS, TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_WIDTH } from "../tetra/tetraRules";
-import { judgeTSpin } from "../tetra/tetraSpins";
-import { FULL_ROW, type Shape } from "./tetraRating";
+import { judgeSpin } from "../tetra/tetraSpins";
+import { FULL_ROW, type Shape } from "./tetraBits";
 
 export type Spin = ClearDetails["spin"];
 
@@ -100,7 +100,7 @@ const TURNS: readonly (readonly Turn[])[][] = TETRA_PIECES.map((_, piece) =>
     if (letter === "O") return [];
     return QUARTERS.map(([quarters, button]) => {
       const to = (from + quarters) & 3;
-      const kicks = kicksFor(letter, from, to).map(([dx, dy], i) => ({ dx, dy, isLast: quarters !== 2 && i === LAST_QUARTER_KICK }));
+      const kicks = kicksFor(letter, from, to).map(([dx, dy], i) => ({ dx, dy, isLast: isLastKick(quarters, i) }));
       return { to, button, kicks };
     });
   }),
@@ -129,17 +129,17 @@ function measureFits(rows: Uint16Array, piece: number, top: number): void {
   });
 }
 
+/** Whether the piece that `fits` was measured for has room there. */
+const doesFit = (rotation: number, x: number, y: number) => x >= -LEFT && y >= -BELOW && (fits[at(rotation, y)]! & (1 << (x + LEFT))) !== 0;
+
 function isSolidIn(rows: Uint16Array): (x: number, y: number) => boolean {
   return (x, y) => x < 0 || x >= TETRA_WIDTH || y < 0 || (y < TETRA_HEIGHT && (rows[y]! & (1 << x)) !== 0);
 }
 
 /** What the board would call it if the piece locked here right after a turn. */
 function spinAt(rows: Uint16Array, piece: number, pose: Pose, lastKick: boolean): Spin {
-  if (piece === T_PIECE) return judgeTSpin(isSolidIn(rows), pose, lastKick);
-  const bit = 1 << (pose.x + LEFT);
-  const row = at(pose.rotation, pose.y);
-  const canMove = (fits[row]! & ((bit << 1) | (bit >> 1))) | ((fits[row + 4]! | (pose.y > -BELOW ? fits[row - 4]! : 0)) & bit);
-  return canMove === 0 ? "other" : "none";
+  const canMove = (dx: number, dy: number) => doesFit(pose.rotation, pose.x + dx, pose.y + dy);
+  return judgeSpin(TETRA_LETTERS[piece]!, pose, lastKick, canMove, isSolidIn(rows));
 }
 
 /**
@@ -273,8 +273,6 @@ function findRoute(rows: Uint16Array, piece: number, start: Pose, goal: Rest): R
 
 /** What each button does, with `spin` as the board would judge the piece if it locked there. */
 function* movesFrom(rows: Uint16Array, piece: number, { rotation, x, y }: Pose): Generator<{ to: Pose; button: number; spin: Spin }> {
-  const doesFit = (turn: number, column: number, row: number) =>
-    column >= -LEFT && row >= -BELOW && (fits[at(turn, row)]! & (1 << (column + LEFT))) !== 0;
   if (doesFit(rotation, x - 1, y)) yield { to: { rotation, x: x - 1, y }, button: Button.Left, spin: "none" };
   if (doesFit(rotation, x + 1, y)) yield { to: { rotation, x: x + 1, y }, button: Button.Right, spin: "none" };
   for (const { to: turn, button, kicks } of TURNS[piece]![rotation]!) {
