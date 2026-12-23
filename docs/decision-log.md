@@ -191,7 +191,7 @@ These replace ticket 8's temporary input choices.
 | Look-ahead on Classic Tetra | At most 2 pieces, because only one next piece is shown | `core/cpu/beamSearch.ts` |
 | What a mistake is | One of the next five options after the best, never a random placement | `core/cpu/cpuPlayer.ts` |
 | Hold | Only from level 3, because deciding to hold means looking at another piece | `cpu/tetraPlanner.ts` |
-| Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. | `cpu/blobPlanner.ts` |
+| Building chains in Blob | Only from level 3. Levels 1 and 2 gather colors and pop them. Issue 66 has what levels 4 and 5 add. | `cpu/blobPlanner.ts` |
 | Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
 | Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose | `tetraPlanner.ts` |
 | Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
@@ -505,3 +505,18 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
 | Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
+
+## Issue 66: Blob CPUs choose their attack
+
+All numbers are **[Start]**, tuned only against the CPU before this change. Before and after are in the [report](reports/spec-58/issue-66.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **When is time short?** | With 6 or more garbage waiting or lying on the board, or more than 38 blobs on the board and on the way. The CPU sees only its own board, so the garbage there has to tell what the opponent's attacks leave time for. | `cpu/blobPlanner.ts`, `moodOf` |
+| When does only survival count? | With more than 44 on the board and on the way, or a spawn column 8 high. Then every blob that goes counts, single pops included. | `moodOf` |
+| Chains of 4 and 5 | Not aimed at, but set off when time is short and nothing longer is ready. Holding them back until the garbage has landed would lose them. | `SHORT_CHAIN_COST` |
+| Which levels save up for 6 or more? | 4 and 5. Level 3 still takes any chain from 3. | `levels.ts`, `savesForLongChains` |
+| **Why did CPUs fill their own board (#54)?** | They counted on chains whose spot no pair could reach any more, waited for the one color that sets off the best chain, and built towers beside empty columns. Now only spots within reach count, chains for several colors are worth more than one, and towers cost points. This goes for every level that builds chains. | `chainWorth`, `rate` |
+| What the CPU expects of waiting garbage | That it lands in full rows after the next pair that pops nothing, at most 24 at once. Where the rest goes is random, so that is left out. | `land` |
+| How much an attack cancels in its plans | 10%, the lowest of Blob's percentages. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
+| Look-ahead and thinking time | Unchanged. Looking a fourth pair ahead took too many frames and won less. | `levels.ts` |

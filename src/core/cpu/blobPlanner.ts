@@ -53,9 +53,11 @@ const SURVIVE_LOAD = 44;
 /** So much garbage, on the way or on the board, means that time is short. */
 const PRESSING_GARBAGE = 6;
 /** From this height of the spawn column, only surviving counts. */
-const HIGH_SPAWN_COLUMN = 9;
+const HIGH_SPAWN_COLUMN = 8;
 /** A higher column gets in the way of pairs that have to pass it. The outermost columns don't. */
 const PASSABLE_HEIGHT = 8;
+/** A column this many rows above the average is a tower. It ends rounds while the rest of the board is empty. */
+const TOWER_ROWS = 2;
 const LARGE_CHAIN = 3;
 const LONG_CHAIN = 6;
 /** Points that a chain shorter than wanted costs. While building, that is more than a 4-chain earns. */
@@ -185,7 +187,9 @@ function rate(cells: Uint8Array, mood: Mood, seesChains: boolean): number {
   // In sixths of a row, to stay with integers.
   const uneven = heights.reduce((sum, height) => sum + Math.abs(height * BLOB_WIDTH - total), 0);
   const inTheWay = heights.slice(1, -1).reduce((sum, height) => sum + Math.max(0, height - PASSABLE_HEIGHT), 0);
-  const crowded = Math.max(0, total - 42) * 42 + inTheWay * 600;
+  // Also in sixths of a row.
+  const towers = heights.reduce((sum, height) => sum + Math.max(0, (height - TOWER_ROWS) * BLOB_WIDTH - total), 0);
+  const crowded = Math.max(0, total - 42) * 42 + inTheWay * 600 + towers * 100;
   return (seesChains ? chainWorth(cells, heights, mood) : 0) + neighbors * 12 - Math.floor((uneven * 10) / 6) - crowded;
 }
 
