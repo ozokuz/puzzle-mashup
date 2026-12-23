@@ -3,7 +3,7 @@ import type { BoardView } from "../../src/core/boardView";
 import type { PlanInfo, RatedPlan } from "../../src/core/cpu/planner";
 import type { Match, SavedMatch } from "../../src/core/match";
 import { ROUND_LIMIT_FRAMES, type PlaytestCase } from "../playtest/playRound";
-import { describePlayer } from "../playtest/players";
+import { describePlayer, type PlayerSpec } from "../playtest/players";
 import { replay, type Recording } from "../playtest/recording";
 import { boardText, LEGEND } from "./boardText";
 import { DecisionLog, type DecisionRecord } from "./decisions";
@@ -15,9 +15,9 @@ export interface Moment {
   views: BoardView[];
   saved: SavedMatch;
   seats: {
-    board: string;
+    game: string;
     /** Null for a recording, which doesn't say. */
-    player: string | null;
+    player: PlayerSpec | null;
     /** Null for a player without decisions. */
     decision: DecisionRecord | null;
   }[];
@@ -45,7 +45,7 @@ export function caseMoment(test: PlaytestCase, seed: number, frame: number): Mom
   while (match.phase === "playing" && match.roundFrame < Math.min(frame, ROUND_LIMIT_FRAMES)) log.step();
   if (match.phase === "finished" || match.roundFrame < frame) return endOf(match);
   log.round.choose();
-  return momentOf(match, test.players.map((spec, seat) => ({ player: describePlayer(spec), decision: log.latestOf(seat) })));
+  return momentOf(match, test.players.map((spec, seat) => ({ player: spec, decision: log.latestOf(seat) })));
 }
 
 /** Plays a recording up to the frame. */
@@ -56,10 +56,10 @@ export function recordingMoment(recording: Recording, frame: number): Moment | E
   return momentOf(match, recording.setup.seats.map(() => ({ player: null, decision: null })));
 }
 
-function momentOf(match: Match, seats: Omit<Moment["seats"][number], "board">[]): Moment {
+function momentOf(match: Match, seats: Omit<Moment["seats"][number], "game">[]): Moment {
   return {
     ended: false, frame: match.roundFrame, views: match.views(), saved: match.save(),
-    seats: seats.map((seat, i) => ({ board: describeBoard(match.setup.seats[i]!.board), ...seat })),
+    seats: seats.map((seat, i) => ({ game: describeBoard(match.setup.seats[i]!.board), ...seat })),
   };
 }
 
@@ -70,11 +70,11 @@ export function describeMoment({ frame, views, seats }: Moment): string {
     `Before frame ${frame} is played. Positions are column,row from 0; row 0 is the floor.`,
     ...games.map((game) => `${game}: ${LEGEND[game]}`),
     ...(isRecording ? ["CPU decisions aren't available: a recording doesn't say which seats were CPUs, or their levels."] : []),
-    ...seats.flatMap(({ board, player, decision }, i) => [
+    ...seats.flatMap(({ game, player, decision }, i) => [
       "",
-      `seat ${i + 1}: ${board}${player === null ? "" : `, ${player}`}`,
+      `seat ${i + 1}: ${game}${player === null ? "" : `, ${describePlayer(player)}`}`,
       boardText(views[i]!),
-      ...(player === null ? [] : decision ? decisionLines(decision) : [player.startsWith("CPU") ? "no decision yet" : "no decisions: only CPUs have them"]),
+      ...(player === null ? [] : decision ? decisionLines(decision) : [player.kind === "cpu" ? "no decision yet" : "no decisions: only CPUs have them"]),
     ]),
   ].join("\n");
 }
@@ -84,7 +84,7 @@ function decisionLines({ frame, options, optionCount, chosen, mistake, placement
   options.forEach((option, i) => lines.push(`${i === chosen ? ">" : " "} ${i + 1}. ${optionText(option)}`));
   if (placements) {
     for (const [name, best] of [["without hold", placements.withoutHold], ["with hold", placements.withHold]] as const) {
-      lines.push(`  best placement ${name}: ${best ? `${optionText(best)}, ${best.considered ? "considered" : "not considered"}` : "none"}`);
+      lines.push(`  best placement ${name}: ${best ? `${optionText(best)}, ${best.considered ? "considered" : "not considered"}${best.ahead ? ", looking ahead from these alone" : ""}` : "none"}`);
     }
   }
   const { untilFrame, clears, chainLinks, garbageSent, garbageCancelled } = followed;

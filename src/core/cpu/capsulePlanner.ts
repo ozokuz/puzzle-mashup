@@ -181,11 +181,12 @@ export const capsulePlanner: CpuPlanner<Placement> = {
     settle(cells);
     const limits = raiseLimits(skill);
     const raise = view.waitingGarbage === 0 && countViruses(cells) < limits.viruses && Math.max(...topsOf(view.cells)) <= limits.height;
+    const withRaise = (plan: Placement): Placement => ({ ...plan, raise });
     const plans = yield* beamSearch(
       { cells, gained: 0 }, skill, (node: Node, depth) => expand(node, capsules[depth]),
-      report && ((options) => report(options.map((option) => ({ ...option, plan: { ...option.plan, raise } })))),
+      report && ((options) => report(options.map((option) => ({ ...option, plan: withRaise(option.plan) })))),
     );
-    return plans.map((plan) => ({ ...plan, raise }));
+    return plans.map(withRaise);
   },
   steer(view, plan, presses) {
     if (view.falling.length === 0) return WAIT;

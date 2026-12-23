@@ -229,7 +229,7 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
 }
 
 /** The board as it is, with the piece in play and those after it, and the same pieces if hold is used. */
-function start(view: BoardView): { root: Node; afterHold: Node } {
+function searchRoots(view: BoardView): { root: Node; afterHold: Node } {
   const queue = [view.falling, ...view.next.map((next) => next.cells)].map(pieceOf);
   const held = view.hold?.piece;
   const root: Node = { cells: view.cells.slice(), gained: 0, queue };
@@ -296,15 +296,16 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
           return [swap];
         }
       }
-      const { root, afterHold } = start(view);
+      const { root, afterHold } = searchRoots(view);
       const mayHold = view.hold?.available && swapsAndHolds(skill);
       const raises = wantsRaise(view, skill, games);
+      const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
         root, skill,
         (node: Node, depth) => [...expand(games, node), ...(depth === 0 && mayHold ? expand(games, afterHold, Button.Hold) : [])],
-        report && ((options) => report(raises ? options.map((option) => ({ ...option, plan: { ...option.plan, first: Button.Raise } })) : options)),
+        report && ((options) => report(options.map((option) => ({ ...option, plan: withRaise(option.plan) })))),
       );
-      return raises ? plans.map((plan) => ({ ...plan, first: Button.Raise })) : plans;
+      return plans.map(withRaise);
     },
     steer(view, plan, presses) {
       if (view.falling.length === 0 || view.clearing.length > 0) return WAIT;
@@ -327,7 +328,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       return { kind: "place", first: plan.first === null ? null : plan.first === Button.Hold ? "hold" : "raise", x, rotation };
     },
     bestPlacements(view, skill) {
-      const { root, afterHold } = start(view);
+      const { root, afterHold } = searchRoots(view);
       const swaps = swapsAndHolds(skill) && bestSwap(view, games) !== null;
       /** What the same search would take if it had only these. */
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {

@@ -5,7 +5,7 @@ import { isPanel, isPanelGarbage, matchedCells } from "../panel/panelCells";
 import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH } from "../panel/panelRules";
 import { Tile } from "../tiles";
 import type { CpuSkill } from "./levels";
-import { tap, type CpuPlanner, type RatedPlan } from "./planner";
+import { tap, type CpuPlanner, type ReportOptions } from "./planner";
 
 /** Presses, one after another. They are relative to the cursor, which rises with the stack. */
 type Plan = readonly number[];
@@ -187,7 +187,7 @@ function pressesFor(cursor: Spot, swaps: readonly Spot[]): number[] {
   return presses;
 }
 
-function* search(view: BoardView, skill: CpuSkill, report?: (options: RatedPlan<Plan>[]) => void): Generator<void, Plan[]> {
+function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>): Generator<void, Plan[]> {
   const cells = view.cells.slice();
   const cursor = view.cursor!;
   /** Lower levels only see what clears at once, not what comes of it. */

@@ -1,5 +1,5 @@
 import type { CpuSkill } from "./levels";
-import type { RatedPlan } from "./planner";
+import type { ReportOptions } from "./planner";
 
 /** One way to place one piece. */
 export interface Candidate<Plan, Node> {
@@ -19,7 +19,7 @@ export function* beamSearch<Plan, Node>(
   root: Node,
   { lookAhead, breadth }: CpuSkill,
   expand: (node: Node, depth: number) => Candidate<Plan, Node>[],
-  report?: (options: RatedPlan<Plan>[]) => void,
+  report?: ReportOptions<Plan>,
 ): Generator<void, Plan[]> {
   const first = expand(root, 0).sort((a, b) => b.score - a.score);
   let beam = first.slice(0, breadth).map((candidate, index) => ({ candidate, first: index }));

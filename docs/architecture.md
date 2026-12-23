@@ -96,7 +96,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | --- | --- |
 | `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth and mistake chance, the same for every game |
 | `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
-| `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first) `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
+| `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
 | `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces |
 | `tetraPlanner.ts`, `blobPlanner.ts`, `capsulePlanner.ts` | How each game rates its boards |
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes single swaps that clear at once |
@@ -184,7 +184,7 @@ pnpm inspect step-6 --case "fusion blob+panel, level 2 vs 1" --seed 10001 --roun
 pnpm inspect --replay test-results/playtest/step-6/problems/<file>.json --frame 1200
 ```
 
-- **One frame** prints both boards as they are before that frame is played, which is what the CPUs see, and each CPU's latest decision. The first lines explain the letters. `--state <file>` saves the full state for `restoreMatch`. `--case` must fit one case; a text that fits several lists their names.
+- **One frame** prints both boards as they are before that frame is played, which is what the CPUs see, and each CPU's latest decision. The first lines explain the letters. `--state <file>` saves the full state for `restoreMatch`. `--case` must fit one case, or be the whole name of one; a text that fits several lists their names.
 - **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. To see the board of a decision, inspect its `seed` and `frame`.
 - **A recording** has boards but no decisions, because it doesn't hold the CPU levels. To see those, inspect the case and seed it came from.
 - Online rounds and simulated links can't be inspected.
@@ -198,10 +198,10 @@ A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats c
 | `score`, `scoreKind` | An option's score at once. Compare only scores of the same kind and game: a Fusion `swap` counts what it clears, and a `placement` also how the board looks afterwards. Panel's raising and waiting have none. A score of a million or a billion below 0 stands for losing |
 | `ahead` | The best score that looking ahead reached from that option, and after how many pieces. It can put an option first whose own score is lower. Null for options that weren't followed |
 | `board` | For a swap: the rating of the board before it and after everything has settled, with the rating that placements use |
-| `placements` | Fusion only: the best placement without and with hold, by the level's own look-ahead over just those. `considered` says whether the CPU scored it for this decision; it doesn't when it swaps, or never holds. `withHold` is null while the rules don't allow hold |
+| `placements` | Fusion only: the best placement without and with hold, by the level's own look-ahead over just those. `considered` says whether the CPU scored it for this decision; it doesn't when it swaps, or never holds. Their `ahead` is what the CPU would have found with only that sort to follow, so it can beat the chosen option's: the CPU may not have looked that far from it. `withHold` is null while the rules don't allow hold |
 | `followed` | Clears, the furthest chain link, and garbage sent and cancelled |
 
-In a plan, `x` is where a piece goes: the leftmost column in Tetra, the pivot in Blob, the left or bottom half in Capsule, and the piece's origin in Fusion, which can be outside the board. `rotation` counts clockwise turns.
+In a plan, `x` is where a piece goes: the leftmost column in Tetra, the pivot in Blob, the left or bottom half in Capsule, and the piece's origin in Fusion, which can be outside the board. `rotation` counts clockwise turns. `first` is what comes before moving. With `"raise"`, the option was scored for the board without the new row, and the CPU decides again once the board has risen, so the placement itself rarely happens.
 
 **What followed is a window of time, not an effect.** It runs from the decision's frame until the same seat's next decision or the end of the round. A clear can come from an earlier decision, and one that this decision causes can come after the next has started. In Panel that is common. In Fusion a swap changes the board, so the CPU decides again at once, and the swap's own clear nearly always shows two decisions later. Never read an empty window after a swap as a swap without a clear: follow the seat's next lines. To prove a cause, change that one thing and play the same seeds again.
 

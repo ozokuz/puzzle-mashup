@@ -38,7 +38,10 @@ export interface RatedPlan<Plan> {
   board?: { before: number; after: number };
 }
 
-/** The best placement of its sort. `considered` says whether the CPU scored it for this decision. */
+/**
+ * The best placement of its sort. `considered` says whether the CPU scored it for this decision. `ahead` comes
+ * from a search over its sort alone, so the CPU may not have followed even a considered one that far.
+ */
 export type BestPlacement<Plan> = RatedPlan<Plan> & { considered: boolean };
 
 /** Whether or not the CPU looked at them. Null if there is none, such as while the rules don't allow hold. */
@@ -46,6 +49,9 @@ export interface BestPlacements<Plan> {
   withoutHold: BestPlacement<Plan> | null;
   withHold: BestPlacement<Plan> | null;
 }
+
+/** Takes what a search had to choose from: the plans it returns in the same order, then others it rated but wouldn't take. */
+export type ReportOptions<Plan> = (options: RatedPlan<Plan>[]) => void;
 
 /**
  * How a CPU plays one game: the only part a new game has to write. It sees a `BoardView` and nothing
@@ -58,10 +64,9 @@ export interface CpuPlanner<Plan> {
    * Finds plans, best first. One step of the generator is one simulation frame of work, so yield after
    * a fixed amount of it. It must not depend on time or on unseeded randomness.
    *
-   * Only while a tool watches is there a `report`. The search calls it once, before it ends, with the plans
-   * it returns in the same order. Others that it rated but wouldn't take may follow.
+   * Only while a tool watches is there a `report`. The search calls it once, before it ends.
    */
-  search(view: BoardView, skill: CpuSkill, report?: (options: RatedPlan<Plan>[]) => void): Generator<void, Plan[]>;
+  search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>): Generator<void, Plan[]>;
   /**
    * The next input towards the plan, asked again after every input. `presses` counts the plan's inputs so
    * far, to notice being stuck. Null means the plan is done, and the CPU looks for another at once.

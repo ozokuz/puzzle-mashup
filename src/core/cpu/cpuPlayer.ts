@@ -6,7 +6,7 @@ import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
 import { fusionPlanner } from "./fusionPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
-import type { BestPlacements, CpuPlanner, PlanInfo, RatedPlan } from "./planner";
+import type { BestPlacements, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
 import { panelPlanner } from "./panelPlanner";
 import { tetraPlanner } from "./tetraPlanner";
 
@@ -23,6 +23,8 @@ const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
 
 /** A mistake takes one of this many options after the best one. */
 const MISTAKE_OPTIONS = 5;
+/** So a CPU only ever takes one of the first this many. */
+export const OPTIONS_IN_REACH = 1 + MISTAKE_OPTIONS;
 /** Keeps a CPU's random choices apart from every stream of the match. */
 const CPU_STREAM = 0xc90;
 
@@ -109,7 +111,7 @@ export class CpuPlayer {
   }
 
   /** Tells the observer of a new decision. Returns where the search reports its options. */
-  private watch(view: BoardView, observer: CpuObserver): (options: RatedPlan<unknown>[]) => void {
+  private watch(view: BoardView, observer: CpuObserver): ReportOptions<unknown> {
     const { planner } = this;
     const describe = <T extends RatedPlan<unknown>>(option: T) => ({ ...option, plan: planner.describe(option.plan) });
     const decision: CpuDecision = { options: [], chosen: null, mistake: false };

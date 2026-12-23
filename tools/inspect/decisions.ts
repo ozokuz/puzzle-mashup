@@ -1,12 +1,9 @@
 import { describeBoard } from "../../src/core/board";
-import type { CpuDecision, CpuObserver } from "../../src/core/cpu/cpuPlayer";
+import { OPTIONS_IN_REACH, type CpuDecision, type CpuObserver } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import { CaseRound } from "../playtest/caseRound";
 import { ROUND_LIMIT_FRAMES, type PlaytestCase } from "../playtest/playRound";
-
-/** A CPU takes the best option or, by mistake, one of the five after it. */
-const OPTIONS_SHOWN = 6;
 
 const CLEARS: readonly MatchEvent["type"][] = ["linesCleared", "blobsPopped", "capsulesCleared", "panelsCleared", "fusionCleared"];
 
@@ -98,7 +95,7 @@ export class DecisionLog {
     return {
       case: this.test.name, seed: this.seed, frame, seat: seat + 1,
       game: describeBoard(this.test.match.seats[seat]!.board), level: player.level,
-      options: options.slice(0, OPTIONS_SHOWN), optionCount: options.length, chosen, mistake,
+      options: options.slice(0, OPTIONS_IN_REACH), optionCount: options.length, chosen, mistake,
       ...(placements ? { placements } : {}),
       followed,
     };

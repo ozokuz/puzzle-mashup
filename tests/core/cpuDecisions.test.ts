@@ -1,6 +1,7 @@
 // What a tool can learn about a CPU's decisions, and that asking changes nothing.
 import { describe, expect, test } from "vitest";
 import { builtBoards, describeBoard, type BoardSetup } from "../../src/core/board";
+import { Button } from "../../src/core/buttons";
 import { createCpu, type CpuDecision } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
 import { createMatch, type MatchSetup } from "../../src/core/match";
@@ -102,7 +103,7 @@ describe("in Fusion", () => {
 
   test("hold isn't offered while the rules don't allow it", () => {
     const match = createMatch({ matchType: "fusion", seats: [{ board: swappable }] }, 1);
-    match.step([1 << 8]); // Hold
+    match.step([Button.Hold]);
     expect(match.view(0).hold!.available).toBe(false);
     const decisions: CpuDecision[] = [];
     createCpu(swappable, 1, 1, 0, (decision) => decisions.push(decision)).buttons(match.view(0));
