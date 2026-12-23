@@ -29,16 +29,17 @@ Two equal CPUs against each other, 100 rounds each, seeds 6351000–6351099 for 
 
 ## Levels
 
-The level cases of the `step-5` plan, 80 rounds per step. Classic uses seeds 6352000–6352039 and Modern 6352100–6352139, each in both seat orders.
+The level cases of the `step-5` plan, 80 rounds per step. Classic uses seeds 6353000–6353039 and Modern 6353100–6353139, each in both seat orders.
 
 | Levels | Classic | Modern |
 | --- | --- | --- |
-| 2 vs 1 | 77.5% (67.2–85.3) | 78.8% (68.6–86.3) |
-| 3 vs 2 | 92.5% (84.6–96.5) | 100% (95.4–100) |
-| 4 vs 3 | 95.0% (87.8–98.0) | 100% (95.4–100) |
-| 5 vs 4 | 92.5% (84.6–96.5) | 100% (95.4–100) |
+| 2 vs 1 | 78.8% (68.6–86.3) | 80.0% (70.0–87.3) |
+| 3 vs 2 | 93.8% (86.2–97.3) | 100% (95.4–100) |
+| 4 vs 3 | 96.3% (89.5–98.7) | 98.8% (93.3–99.8) |
+| 5 vs 4 | 87.5% (78.5–93.1) | 100% (95.4–100) |
 
-Levels 1 to 3 press exactly the same buttons as before.
+- **This is the second run.** The first one, on seeds 6352000–6352139, had passed too, but with wrong ratings for levels 1 to 3: an edit had changed them by accident. In it, level 5 won 92.5% on Classic and 100% on Modern against level 4, which the mistake didn't touch.
+- **Levels 1 to 3 press exactly the same buttons as before,** in 10 rounds per level and preset on seeds 1–10, with the old CPU watching the same boards.
 
 ## Planning time at level 5
 
