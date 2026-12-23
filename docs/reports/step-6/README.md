@@ -2,7 +2,7 @@
 
 2026-12-23. Covers tickets #18, #19 and #20. **Whether Fusion is fun is still unanswered.** This step was built to find that out, and only playing it can. Nobody has played it yet, and CPUs can't tell.
 
-**The automated playtest failed on one point: level 2 isn't clearly better than level 1 in 2 of the 11 combinations,** Blob + Panel and Blob + Capsule + Panel. It won 60% and 62.5% of 40 rounds there, which can still be luck. The other 42 of 44 level steps are clear, and no round crashed, broke a rule check or replayed differently.
+**The automated playtest failed on one point: in Blob + Panel, CPU level 2 is no better than level 1.** The other 43 of 44 level steps are clear, counting one that needed more rounds, and no round crashed, broke a rule check or replayed differently.
 
 ## What was built
 
@@ -56,6 +56,17 @@ The higher level's share of rounds, half of them in each seat, with its 95% conf
 | Blob + Capsule + Panel | 62.5% (47–76) (not clear) | 100% (81–100) | 100% (81–100) | 100% (81–100) |
 | Tetra + Blob + Capsule + Panel | 100% (91–100) | 93.8% (72–99) | 93.8% (72–99) | 100% (81–100) |
 
+#### The two unclear steps, played again
+
+The two steps marked "not clear" were played again with 200 new rounds each, seeds 10001–10100 in both seats. The number of rounds was fixed beforehand.
+
+| Level 2 vs 1 | Higher level's share | 95% interval | |
+| --- | --- | --- | --- |
+| Blob + Panel | 52.5% | 45.6–59.3 | **Not better** |
+| Blob + Capsule + Panel | 59% | 52.1–65.6 | Better |
+
+In Blob + Panel, level 2 plays more pieces than level 1 but sends less: about 180 units a round against 250. Level 2 is where hold and swapping start, so the likely cause is that these spend blobs on small Panel clears that would have become chains. That hasn't been tested. `pnpm playtest step-6 --case "fusion blob+panel, level 2 vs 1" --rounds 100 --seed 10001` repeats it.
+
 ### Median length at equal levels
 
 Both players have the same combination. There are only 2 rounds per value, so only large differences mean anything.
@@ -105,7 +116,7 @@ All are in the [decision log](../../decision-log.md). GDD section 11 leaves the 
 ## Missing or failing
 
 - The CPU is basic. It doesn't build long chains on purpose, and swaps only when one swap clears something at once.
-- **Level 2 isn't clearly better than level 1** in Blob + Panel and Blob + Capsule + Panel.
+- **CPU level 2 is no better than level 1 in Blob + Panel.** Ticket #20 stays open for it.
 - The random and online parts have few rounds: 20 and 1 per combination.
 
 ## What to judge by playing

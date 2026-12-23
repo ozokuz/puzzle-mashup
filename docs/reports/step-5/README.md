@@ -21,7 +21,9 @@
 
 ## Playtest
 
-6,848 rounds with fixed seeds, 9,835 simulated minutes. **None crashed, broke a rule check or differed when replayed, and all ended,** the longest after 13:42. The [full results](playtest.md) have every case.
+6,848 rounds with fixed seeds, 9,834 simulated minutes. **None crashed, broke a rule check or differed when replayed, and all ended,** the longest after 13:42. The [full results](playtest.md) have every case.
+
+These numbers come from a second run, after the code review let garbage land on a Panel board whose stack touches the top (GDD 3.3). Nobody's number of wins between equal levels changed, and two Panel level percentages moved by at most one point.
 
 | Part | Rounds | Longest | Ended in 1st minute |
 | --- | --- | --- | --- |
@@ -45,7 +47,7 @@ The higher level's share of rounds, half of them in each seat, with its 95% conf
 | Capsule Classic | 80 | 92.5% (85–96) | 92.5% (85–96) | 88.8% (80–94) | 90% (82–95) |
 | Capsule Modern | 80 | 95% (88–98) | 98.8% (93–100) | 87.5% (78–93) | 97.5% (91–99) |
 | Panel Classic | 200 | 68.5% (62–74) | 73% (66–79) | 85% (79–89) | 73% (66–79) |
-| Panel Modern | 200 | 65.5% (59–72) | 79.5% (73–84) | 76% (70–81) | 78% (72–83) |
+| Panel Modern | 200 | 65.5% (59–72) | 79.5% (73–84) | 76.5% (70–82) | 77% (71–82) |
 
 The closest steps are Blob Classic and Panel Modern from level 1 to 2. Tetra and Blob do as in step 3.
 
