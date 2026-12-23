@@ -11,7 +11,7 @@ These are CPU results. CPUs don't play like people, so every value is still a st
 
 ## Results
 
-CPUs of equal level on the same preset, levels 3–5 together, 600 rounds per row. Wins are the first game's share of rounds with one winner, with a 95% interval. The targets are 35–65% together and 20–80% at each level, and a median of 1–5 minutes. The intervals treat all rounds as independent, but levels 3–5 play the same seeds. If results on a seed are alike across levels, the real intervals are wider. The targets are judged by the shares, not the intervals. The measured share decides, not the interval.
+CPUs of equal level on the same preset, levels 3–5 together, 600 rounds per row. Wins are the first game's share of rounds with one winner, with a 95% interval. The targets are 35–65% together and 20–80% at each level, and a median of 1–5 minutes. The intervals treat all rounds as independent, but levels 3–5 play the same seeds. If results on a seed are alike across levels, the real intervals are wider. The measured share decides, not the interval.
 
 ### Classic
 
