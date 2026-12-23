@@ -155,7 +155,9 @@ A spin that clears no lines sends nothing.
 
 - Three or more of one color in a straight line clear.
 - **The player can keep swapping while panels clear**, which makes it possible to build chains by hand. This is the heart of the game's skill.
-- Clears pause the rise for 60 frames, up to 180. The player can also raise the stack manually.
+- **A clear takes 30 frames plus 4 per panel** and 4 per garbage cell that turns with it. **[Start]** The stack stands still while anything clears.
+- Combos (4 or more panels) and chain links from ×2 on also pause the rise for 60 frames, up to 180. A plain clear of three adds no pause.
+- The player can also raise the stack manually. A raise pressed during a clear or chain happens once, right after it, unless the stack is at the top by then.
 
 **Attack:** solid garbage blocks. One cell is one unit.
 
@@ -186,7 +188,7 @@ Garbage is measured in **units**. 6 units equal one Tetra row.
 | --- | --- |
 | Tetra | Rows with a hole, 6 units each |
 | Blob | Loose garbage, 1 unit each |
-| Capsule | Loose colored halves, 1 unit each |
+| Capsule | Loose colored halves, 1 unit each, taking turns with raised rows of viruses, 8 units each **[Start]** (3.3) |
 | Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
 
 There are two exceptions to the originals in same-game matches: Capsule vs Capsule has raising and virus attacks, and three games run at another strength than 100% (3.2): Blob vs Blob at 10%, Capsule vs Capsule at 275% and Panel vs Panel at 50%. Scaling can change which pieces arrive: at 50%, a small Panel combo waits for the next attack.
@@ -207,8 +209,8 @@ The values come from rounds between equal CPUs ([balance report](docs/reports/ve
 ### 3.3 From clear to landing
 
 1. A clear produces an attack at full strength.
-2. The attack first cancels the sender's own waiting garbage, before any scaling.
-3. What's left is multiplied by the overall multiplier and the matchup percentage. Leftover fractions carry over to the sender's next attack.
+2. The attack is multiplied by the overall multiplier, the matchup percentage against the opponent it goes to, and the growth of 3.4. Leftover fractions carry over to the sender's next attack.
+3. The scaled attack first cancels the sender's own waiting garbage. What's left is sent. So cancelling 10 garbage takes an attack that would send 10.
 4. Attacks that two players send each other on the same frame cancel out.
 5. The rest travels for 20 frames, then waits for a chance to land.
 
@@ -216,13 +218,17 @@ The values come from rounds between equal CPUs ([balance report](docs/reports/ve
 | --- | --- | --- |
 | Tetra | After a placement that clears nothing | 8 rows |
 | Blob | After a placement that pops nothing | 24 **[Tested]** |
-| Capsule | After a placement that clears nothing | 4 |
+| Capsule | After every placement, once everything has settled | 4 halves, or one raised row |
 | Panel | When nothing is clearing | 4 full rows; no limit in Panel vs Panel |
 | Fusion | After a placement that clears nothing, when no chain is active | 16 |
 
 Anything over the limit keeps waiting.
 
-- **Opener protection:** during a player's first 14 placements (Panel counts swaps instead; its number will be tuned in playtests), defense cancels twice as much when the attack is smaller than the waiting garbage.
+- **Opener protection:** during a player's first 14 placements (Panel counts swaps instead; its number will be tuned in playtests), defense cancels twice as much when the scaled attack is smaller than the waiting garbage.
+- **Capsule's garbage alternates**, also in Capsule vs Capsule: up to 4 halves, then one raised row, then halves again. It starts with halves, and starts over when nothing is waiting.
+  - A row uses up 8 waiting garbage **[Start]** and brings 3–4 viruses, like the player's own raise. It never comes with a ready-made match. Pushing anything past the top loses.
+  - With fewer than 8 ready to land when a row is due, halves land instead and the row stays due.
+  - Rows have nothing to do with the player's own raises: they share no wait, and don't change which viruses those bring.
 - **Tetra holes:** each attack gets a new hole position, and its rows line up.
 - Pieces, garbage positions and other random choices use separate random streams, so garbage never changes a player's upcoming pieces.
 
@@ -230,7 +236,7 @@ Anything over the limit keeps waiting.
 
 Two things start after 3 minutes of play:
 
-- Garbage strength grows by 0.008× per second.
+- Garbage strength grows by 0.008× per second, for sending and cancelling alike.
 - Falling and rising speed goes up by 10% of normal every 30 seconds, up to 4× normal. That limit is reached after 15 more minutes, 18 minutes into the round. **[Start]**
 
 Countdowns and pauses stop these clocks.
@@ -432,7 +438,7 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
 
 - **Lobby:** match type at the top, then players, game and preset choices, match tuning, and ready/start. At large sizes, the player list scrolls, readiness is summarized and CPUs can be added in bulk.
 - **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
-- **Beside each local board:** next pieces, hold and active streaks. Waiting garbage appears in the shape it will arrive in, with different colors for "on the way" and "about to land". This display will be judged once it can be seen in play.
+- **Beside each local board:** next pieces, hold and active streaks. Waiting garbage appears in the shape it will arrive in and in landing order, with different colors for "on the way" and "about to land". This display will be judged once it can be seen in play.
 - **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
 - F11 toggles fullscreen, and the choice is remembered.
 

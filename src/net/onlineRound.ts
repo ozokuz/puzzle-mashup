@@ -251,7 +251,7 @@ export class OnlineRound {
       since.forEach((played, i) => this.advance(state, seat, frame + i, played, () => {}));
       // A board that isn't one fails here, before it can do harm.
       checksumPlain(state);
-      viewSeat(state, this.options.setup.seats[seat]!.board, this.played[seat]!);
+      viewSeat(state, this.rules[seat]!, this.played[seat]!);
     } catch {
       return false;
     }
@@ -291,7 +291,7 @@ export class OnlineRound {
   }
 
   view(seat: number): BoardView {
-    return viewSeat(this.seats[seat]!, this.options.setup.seats[seat]!.board, this.played[seat]!);
+    return viewSeat(this.seats[seat]!, this.rules[seat]!, this.played[seat]!);
   }
 
   views(): BoardView[] {
