@@ -268,4 +268,3 @@ These replace ticket 8's temporary input choices.
 | Colors of garbage | Random, also from another Capsule player. The original sends the colors of the cleared lines. | `capsuleBoard.ts`, `garbageColor` |
 | Lines made by landing garbage | They clear and attack like any others | `capsuleBoard.ts`, `settleStep` |
 | When a CPU raises | With few viruses, a low stack and no waiting garbage. Fewer than 2, 4 or 3 viruses for levels that look at 1, 2 or 3 capsules. | `core/cpu/capsulePlanner.ts` |
-| Online tests with CPUs on every pairing | Level 3 with triple garbage instead of level 4 with normal garbage, because even Capsule rounds took 8 minutes | `tests/net/onlineRound.test.ts` |
