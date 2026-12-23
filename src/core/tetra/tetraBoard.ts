@@ -12,6 +12,7 @@ import { scoreClear, type TetraStreaks } from "./tetraAttack";
 import { kicksFor, LAST_QUARTER_KICK } from "./tetraKicks";
 import { TETRA_LETTERS, TETRA_PIECES } from "./tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "./tetraRules";
+import { judgeTSpin } from "./tetraSpins";
 
 interface FallingPiece {
   piece: number;
@@ -249,11 +250,7 @@ function spinOf(state: TetraState): ClearDetails["spin"] {
     const stuck = !canMove(state, -1, 0) && !canMove(state, 1, 0) && !canMove(state, 0, 1) && !canMove(state, 0, -1);
     return stuck ? "other" : "none";
   }
-  // The corners around the T's center, clockwise from the top left. The two beside its point come first.
-  const corners = ([[0, 2], [2, 2], [2, 0], [0, 0]] as const).map(([x, y]) => isSolid(state, f.x + x, f.y + y));
-  if (corners.filter(Boolean).length < 3) return "none";
-  const bothFront = corners[f.rotation]! && corners[(f.rotation + 1) & 3]!;
-  return bothFront || state.lastTurn === "lastKick" ? "tSpin" : "mini";
+  return judgeTSpin((x, y) => isSolid(state, x, y), f, state.lastTurn === "lastKick");
 }
 
 /** Walls and the floor are solid. The space above the board isn't. */

@@ -36,7 +36,8 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
     if (board.gameMode === "panel") return;
     const placements = decisions.filter(({ decision }) => decision.chosen === 0 && decision.options[0]!.plan.kind === "place");
     expect(placements.length).toBeGreaterThan(10);
-    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead));
+    // Tetra also takes perfect clears and combos, for what they send and not for these scores. It says so.
+    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead) && !decision.options[0]!.sequence);
     expect(followed.length).toBeGreaterThan(10);
     for (const { decision: { options } } of followed) {
       const best = options[0]!;
@@ -55,6 +56,16 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
     for (const { chosen } of mistakes) expect(chosen).toBeGreaterThan(0);
     for (const { chosen } of all.filter(({ mistake }) => !mistake)) expect(chosen ?? 0).toBe(0);
   });
+});
+
+test("Tetra tells when it follows a perfect clear, and what that sends", () => {
+  const rows = Array.from({ length: 4 }, () => "JJJJ......");
+  const [{ decision }] = watch({ gameMode: "tetra", rulePreset: "modern", start: { rows, pieces: "OLJOLJT" } }, 5, 30).decisions as [Started];
+  const { sequence } = decision.options[0]!;
+  // The gap has 24 cells. The perfect clear alone sends 6 rows of 6 units, and the lines add to that.
+  expect(sequence).toMatchObject({ kind: "perfectClear", pieces: 6 });
+  expect(sequence!.units).toBeGreaterThan(36);
+  expect(decision.options.slice(1).every(({ sequence }) => sequence === undefined)).toBe(true);
 });
 
 test("Panel's raise and waiting have no score", () => {

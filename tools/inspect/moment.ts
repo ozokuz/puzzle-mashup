@@ -95,11 +95,12 @@ function decisionLines({ frame, options, optionCount, chosen, mistake, placement
   ];
 }
 
-function optionText({ plan: { kind, ...details }, score, scoreKind, ahead, board, placementScores }: RatedPlan<PlanInfo>): string {
+function optionText({ plan: { kind, ...details }, score, scoreKind, ahead, board, placementScores, sequence }: RatedPlan<PlanInfo>): string {
   const words = Object.entries(details).filter(([, value]) => value !== null).map(([name, value]) => `${name}=${Array.isArray(value) ? value.join("+") || "none" : value}`);
   return [
     [kind, ...words].join(" "),
     score === null ? "no score" : `${scoreKind} score ${score}`,
+    ...(sequence ? [`for a ${sequence.kind === "combo" ? "combo" : "perfect clear"} of ${sequence.pieces} pieces that sends ${sequence.units.toFixed(0)} units`] : []),
     ...(ahead ? [`${ahead.score} after ${ahead.pieces} pieces`] : []),
     ...(board ? [`board rating ${board.before} before, ${board.after} after`] : []),
     ...(placementScores ? [`best placement ${placementScores.withoutSwap} without, ${placementScores.afterSwap} after`] : []),

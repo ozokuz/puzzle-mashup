@@ -20,8 +20,9 @@ export function isColoredBlob(tile: number): boolean {
   return tile >= Tile.BlobRed && tile <= Tile.BlobPurple;
 }
 
-/** Drops everything to the bottom of its own column. */
-export function settle(cells: BlobCells): void {
+/** Drops everything to the bottom of its own column. Returns where the tiles that fell are now. */
+export function settle(cells: BlobCells): number[] {
+  const fallen: number[] = [];
   for (let x = 0; x < BLOB_WIDTH; x++) {
     let to = x;
     for (let from = x; from < cells.length; from += BLOB_WIDTH) {
@@ -29,9 +30,11 @@ export function settle(cells: BlobCells): void {
       if (tile === Tile.Empty) continue;
       cells[from] = Tile.Empty;
       cells[to] = tile;
+      if (from !== to) fallen.push(to);
       to += BLOB_WIDTH;
     }
   }
+  return fallen;
 }
 
 /** The lowest free row of a settled column. A full column gives the board's height. */
@@ -86,13 +89,19 @@ export function popsAt(cells: BlobCells, at: number): boolean {
   return search(cells, at) >= GROUP_SIZE;
 }
 
-/** Every group in the visible rows that is large enough to pop. */
-export function poppingGroups(cells: BlobCells): BlobGroup[] {
+const EVERYWHERE: readonly number[] = Array.from({ length: VISIBLE_CELLS }, (_, at) => at);
+
+/**
+ * Every group in the visible rows that is large enough to pop. `among` limits it to groups with one of these
+ * cells. On a board that was at rest, the cells where something has just landed are enough.
+ */
+export function poppingGroups(cells: BlobCells, among = EVERYWHERE): BlobGroup[] {
   const groups: BlobGroup[] = [];
   seen.fill(0);
-  for (let start = 0; start < VISIBLE_CELLS; start++) {
+  for (const start of among) {
+    if (start >= VISIBLE_CELLS || seen[start]) continue;
     const tile = cells[start]!;
-    if (seen[start] || !isColoredBlob(tile)) continue;
+    if (!isColoredBlob(tile)) continue;
     const count = search(cells, start);
     if (count >= GROUP_SIZE) groups.push({ tile, cells: Array.from(found.subarray(0, count)) });
   }
@@ -112,11 +121,10 @@ export function garbageBeside(cells: BlobCells, groups: readonly BlobGroup[]): n
   return [...beside];
 }
 
-/** Removes the groups and the garbage beside them, then lets the rest fall. Returns the garbage removed. */
-export function pop(cells: BlobCells, groups: readonly BlobGroup[]): number {
+/** Removes the groups and the garbage beside them, then lets the rest fall. Returns how much garbage that was, and where tiles fell to. */
+export function pop(cells: BlobCells, groups: readonly BlobGroup[]): { garbage: number; fallen: number[] } {
   const garbage = garbageBeside(cells, groups);
   for (const at of garbage) cells[at] = Tile.Empty;
   for (const group of groups) for (const at of group.cells) cells[at] = Tile.Empty;
-  settle(cells);
-  return garbage.length;
+  return { garbage: garbage.length, fallen: settle(cells) };
 }
