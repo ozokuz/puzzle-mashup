@@ -4,3 +4,4 @@ coverage/
 *.log
 test-results/
 dist-tools/
+release/

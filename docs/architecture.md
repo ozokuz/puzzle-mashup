@@ -16,6 +16,11 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | `pnpm cpu-cost` | Measures how long 99 CPU players think per frame. Run nothing else meanwhile |
 | `pnpm opener-swaps` | Measures `PANEL_OPENER_SWAPS`: how many swaps opener protection lasts in Panel |
 | `pnpm build` | Bundles into `dist/` with esbuild. Downloads the Electron binary the first time |
+| `pnpm package` | Builds, then makes a zip for Windows and one for Linux in `release/`, for players without Node. Needs `zip`. Takes a version like `1.2.3`, or uses the one in `package.json` |
+
+### Releasing
+
+Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the tests, packages that version and publishes both zips as a GitHub Release. The version comes from the tag, so `package.json` needs no change. Started by hand, the workflow only builds the zips and keeps them with the run.
 
 ## Parts
 

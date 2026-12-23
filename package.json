@@ -12,6 +12,7 @@
     "test": "vitest run",
     "build": "node scripts/build.ts",
     "start": "pnpm build && electron .",
+    "package": "pnpm build && node scripts/package.ts",
     "test:app": "pnpm build && vitest run --config vitest.app.config.ts",
     "playtest": "node scripts/tool.ts playtest",
     "inspect": "node scripts/tool.ts inspect",
@@ -20,6 +21,7 @@
     "benchmark": "pnpm build && node scripts/tool.ts benchmark"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "electron": "^45.8.2",
