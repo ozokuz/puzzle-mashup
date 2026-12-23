@@ -57,6 +57,7 @@ canvas,
   max-height: 100%;
   padding: 2rem 2.5rem;
   overflow-y: auto;
+  scrollbar-color: #5a50a8 transparent;
   background: var(--card);
   border-radius: 1.25rem;
 }
