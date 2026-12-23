@@ -111,5 +111,5 @@ Look-ahead, breadth and search steps are unchanged. The first input at level 5 c
 
 - `pnpm cpu-cost`, because other work kept the machine busy. The measurement above covers Blob alone.
 - `pnpm test:app` apart from `cpu.test.ts` and `blob.test.ts`.
-- The final runs were played before the last merge of `feat/58-cpus` (`041b9a7`). 60 rounds on seeds 6616000–6616059 gave the same result before and after it.
+- The final runs again after the last merges of `feat/58-cpus`, which brought #61 and #63. They change nothing in Blob against Blob: 60 rounds on seeds 6616000–6616059 gave the same result before and after. Blob against the new Tetra CPU was not measured.
 - People playing against it.
