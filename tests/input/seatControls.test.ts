@@ -79,7 +79,13 @@ test("Escape pauses only when nobody who could have pressed it is barred from pa
 
 test("settings from before profiles existed still load", () => {
   expect(readSettings({ fullscreen: true, soundVolume: 3, localInputs: ["keyboard", "keyboard2"] })).toMatchObject({
-    fullscreen: true, soundVolume: 3, lobbySetup: { matchType: "versus" }, profiles: DEFAULT_PROFILES,
+    fullscreen: true, lobbySetup: { matchType: "versus" }, profiles: DEFAULT_PROFILES,
     localPlayers: [{ device: "keyboard", profileId: standard.id }, { device: "keyboard", profileId: second.id }],
   });
+});
+
+test("settings from when Options had a sound volume still load, without it", () => {
+  const settings = readSettings({ fullscreen: true, soundVolume: 3 });
+  expect(settings.fullscreen).toBe(true);
+  expect(settings).not.toHaveProperty("soundVolume");
 });

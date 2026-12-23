@@ -41,8 +41,10 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
   }
   await app.pressPad("A");
   await app.screen("options");
-  await app.pressPad("DpadDown", "DpadLeft");
-  expect(await detail()).toBe("6 / 10");
+  await app.pressPad("DpadLeft");
+  await expect.poll(detail).toBe("On");
+  await app.pressPad("DpadRight");
+  await expect.poll(detail).toBe("Off");
   await app.screenshot("options");
   while ((await app.focusedItem()) !== "Back") await app.pressPad("DpadDown");
   await app.pressPad("A");
@@ -85,9 +87,7 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
 test("Modern Tetra and every menu work with the keyboard alone, and Options are remembered", async () => {
   await app.choose("Options");
   await app.screen("options");
-  await app.press("ArrowDown", "ArrowRight", "ArrowRight");
-  expect(await detail()).toBe("9 / 10");
-  await app.press("ArrowUp", "Enter");
+  await app.press("Enter");
   await expect.poll(detail).toBe("On");
   await app.press("F11");
   await expect.poll(detail).toBe("Off");
@@ -112,14 +112,17 @@ test("Modern Tetra and every menu work with the keyboard alone, and Options are 
   await gone("options");
   await app.press("ArrowDown", "Enter");
   await app.screen("title");
+  await app.choose("Options");
+  await app.screen("options");
+  await app.press("Enter");
+  await expect.poll(detail).toBe("On");
   expect(app.errors).toEqual([]);
   await app.close();
 
   app = await DesktopApp.launch(userData.folder);
   await app.choose("Options");
   await app.screen("options");
-  await app.press("ArrowDown");
-  expect(await detail()).toBe("9 / 10");
+  expect(await detail()).toBe("On");
 });
 
 test("clear notices, hold and streaks are drawn, and quick taps all count", async () => {

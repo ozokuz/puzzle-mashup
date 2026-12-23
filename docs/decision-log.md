@@ -66,7 +66,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | --- | --- | --- |
 | "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
 | Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
-| What Options holds | Fullscreen and sound volume (0–10, default 7). Player profiles joined in ticket 9. | `ui/screens/optionsScreen.ts` |
+| What Options holds | Fullscreen, and player profiles since ticket 9. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
 | Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
 | Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
 | A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |

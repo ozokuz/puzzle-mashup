@@ -1,18 +1,16 @@
 import type { AssetSet, SoundName } from "../assets/assets";
 
-/** Plays the asset set's sounds at the chosen volume. */
+/** How loud everything is together, so that sounds that overlap don't distort. */
+const MASTER_GAIN = 0.49;
+
+/** Plays the asset set's sounds. */
 export class SoundPlayer {
   private readonly context = new AudioContext({ latencyHint: "interactive" });
   private readonly master = this.context.createGain();
 
   constructor(private readonly sounds: AssetSet["sounds"]) {
+    this.master.gain.value = MASTER_GAIN;
     this.master.connect(this.context.destination);
-  }
-
-  /** From 0 to 1. */
-  set volume(volume: number) {
-    // Squared, because loudness isn't heard in proportion to amplitude.
-    this.master.gain.value = volume * volume;
   }
 
   /** `level` counts up through a streak, so a sound can rise with it. */

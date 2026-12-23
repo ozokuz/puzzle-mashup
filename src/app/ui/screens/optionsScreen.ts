@@ -1,5 +1,4 @@
 import type { App } from "../../app";
-import { MAX_VOLUME } from "../../shared/settings";
 import { el } from "../dom";
 import { Menu } from "../menu";
 import type { Screen } from "../screen";
@@ -17,11 +16,6 @@ export function optionsScreen(app: App): Screen {
         detail: () => (app.settings.fullscreen ? "On" : "Off"),
         run: toggleFullscreen,
         adjust: toggleFullscreen,
-      },
-      {
-        label: "Sound volume",
-        detail: () => `${app.settings.soundVolume} / ${MAX_VOLUME}`,
-        adjust: (direction) => app.setSoundVolume(app.settings.soundVolume + direction),
       },
       { label: "Player profiles", detail: "Controls", run: () => app.screens.push(profilesScreen(app)) },
       { label: "Back", run: close },

@@ -13,7 +13,7 @@ import { OnlineRoom } from "./room/onlineRoom";
 import { ROOM_LINK } from "./shared/bridge";
 import { readLocalPlayers, type LocalPlayer } from "./shared/localPlayers";
 import { bindingsOf, type Profile } from "./shared/profiles";
-import { MAX_VOLUME, type Settings } from "./shared/settings";
+import type { Settings } from "./shared/settings";
 import { SimClient } from "./sim/simClient";
 import { SoundPlayer } from "./sound/soundPlayer";
 import type { Notice } from "./ui/notices";
@@ -65,7 +65,6 @@ export class App {
     const controllers = new Controllers(handlers);
     this.devices = [new Keyboard(window, handlers), ...controllers.all];
     this.screens = new ScreenStack(root, () => this.devices.forEach((device) => device.releaseAll()));
-    this.sounds.volume = settings.soundVolume / MAX_VOLUME;
 
     const renderer = new BoardRenderer(canvas, drawnAssets);
     const draw = () => {
@@ -170,12 +169,6 @@ export class App {
   async toggleFullscreen(): Promise<void> {
     this.settings.fullscreen = await window.desktop.toggleFullscreen();
     this.screens.top?.onSettingsChanged?.();
-  }
-
-  setSoundVolume(volume: number): void {
-    this.settings.soundVolume = Math.max(0, Math.min(MAX_VOLUME, volume));
-    this.sounds.volume = this.settings.soundVolume / MAX_VOLUME;
-    this.saveSettings({ soundVolume: this.settings.soundVolume });
   }
 
   saveSettings(changes: Partial<Settings>): void {
