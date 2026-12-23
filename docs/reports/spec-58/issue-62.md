@@ -67,7 +67,7 @@ Modern mirror, 10 rounds of up to 3000 frames, seeds 6200100–6200109, while ot
 
 Tuned by playing against the old CPU, with the cross-entropy method, then rounded and compared by hand. That used seeds 6200000–6221039, but not all of them. Tuned with the percentages of #56, before #70 was merged.
 
-After the final runs, #61, #63 and #64 were merged. 30 rounds of the Modern mirror (seeds 6250000–6250009, levels 3–5) gave the same lists and totals with the CPU from before that merge and after it.
+After the final runs, #61, #63, #64 and #66 were merged. 30 rounds of the Modern mirror (seeds 6250000–6250009, levels 3–5) gave the same lists and totals with the CPU from before that merge and after it.
 
 ## Tests
 
