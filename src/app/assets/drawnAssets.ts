@@ -140,6 +140,8 @@ export const drawnAssets: AssetSet = {
     panel: hex("#0e0c22"),
     label: hex("#c9c6f2"),
     notice: hex("#ffffff"),
+    garbageOnTheWay: hex("#2f7fd6"),
+    garbageReady: hex("#e8412f"),
   },
   font: "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif",
   sounds: SYNTH_SOUNDS,

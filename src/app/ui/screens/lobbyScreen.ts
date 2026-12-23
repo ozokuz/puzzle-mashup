@@ -2,6 +2,8 @@ import { builtBoards } from "../../../core/board";
 import {
   boardOf, canStart, changeSetup, chooseBoard, HOST_SEAT, MAX_WINS, setReady, type LobbySetup,
 } from "../../../core/room/lobby";
+import { checksumPlain } from "../../../core/plainData";
+import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
 import type { App } from "../../app";
 import { isConnected, sharedInputs } from "../../input/seatControls";
 import type { LocalRoom } from "../../room/localRoom";
@@ -10,7 +12,9 @@ import { el } from "../dom";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
 import { boardName, DEVICE_NAMES, inputName } from "../names";
 import type { Screen } from "../screen";
+import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
+import { tuningScreen } from "./tuningScreen";
 
 /** How many shared inputs the warning names. */
 const SHARED_SHOWN = 6;
@@ -25,6 +29,10 @@ function overlapWarning(room: LocalRoom): string {
   return `⚠ ${names} share ${shared.slice(0, SHARED_SHOWN).join("  ")}${more}. Pick another profile or device.`;
 }
 
+function isDefault(tuning: MatchTuning): boolean {
+  return checksumPlain(tuning) === checksumPlain(DEFAULT_TUNING);
+}
+
 /** Match setup for the players on this computer. Any device can move through all of it. */
 export function lobbyScreen(app: App, room: LocalRoom): Screen {
   const change = (changes: Partial<LobbySetup>) => room.update(changeSetup(room.lobby, changes));
@@ -32,7 +40,10 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
 
   const player = (seat: number) => app.settings.localPlayers[seat]!;
   const warning = el("p", { class: "warning", role: "status" });
-  const refreshWarning = () => {
+  const tuning = el("p", { class: "hint tuning" });
+  const refreshAround = () => {
+    const games = room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat).gameMode);
+    tuning.textContent = tuningSummary(room.lobby.setup.tuning, games);
     warning.textContent = overlapWarning(room);
   };
   const game = (seat: number) =>
@@ -84,6 +95,11 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
       choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
         change({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),
       ),
+      {
+        label: "Match tuning",
+        detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
+        run: () => app.screens.push(tuningScreen(app, room)),
+      },
       ...room.lobby.seats.flatMap(({ player }, seat): MenuItem[] => [
         { ...input(seat), heading: seat === HOST_SEAT ? `${player.name} (host)` : player.name },
         profile(seat),
@@ -102,8 +118,8 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
     ],
     () => app.showTitle(),
   );
-  menu.onRefresh = refreshWarning;
-  refreshWarning();
+  menu.onRefresh = refreshAround;
+  refreshAround();
   return {
     element: el(
       "section",
@@ -114,6 +130,7 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
         el("h2", {}, "Versus"),
         warning,
         menu.element,
+        tuning,
         el("p", { class: "hint" }, "← → change · Select a profile to see and change its controls"),
       ),
     ),

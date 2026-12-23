@@ -14,6 +14,8 @@ const DETAIL_CELL = 10;
 const MARGIN = 24;
 /** Thickness of the bridge between joined tiles, in cells. */
 const JOIN = 0.56;
+/** Width of waiting garbage, in cells. */
+const INCOMING_CELLS = 4;
 /** Width of the column beside a board, in cells. */
 const SIDE_CELLS = 5;
 
@@ -52,7 +54,8 @@ export class BoardRenderer {
       this.drawBoard(view, x, y, cell);
       const top = y + (view.height - view.visibleHeight) * cell;
       this.drawNext(view, x + view.width * cell + cell, top, cell);
-      this.drawHoldAndStreaks(view, x - cell, top, cell);
+      const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
+      this.drawIncoming(view, x - cell, used, y + view.height * cell, cell);
       const notice = notices[i];
       if (notice) this.drawNotice(notice, x + (view.width * cell) / 2, top + cell * 4, view.width * cell, cell);
     });
@@ -127,8 +130,8 @@ export class BoardRenderer {
     });
   }
 
-  /** Left of the board, against its edge at `right`. */
-  private drawHoldAndStreaks(view: BoardView, right: number, y: number, cell: number): void {
+  /** Left of the board, against its edge at `right`. Returns where it ends. */
+  private drawHoldAndStreaks(view: BoardView, right: number, y: number, cell: number): number {
     const { colors, font } = this.assets;
     const small = cell * 0.8;
     const width = small * 5;
@@ -149,6 +152,46 @@ export class BoardRenderer {
       this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, colors.notice, options);
       top += cell * 3.2;
     }
+    return top;
+  }
+
+  /**
+   * Waiting garbage in the shape it will arrive in (GDD 7), left of the board. What lands soonest is
+   * at the bottom. Rows that don't fit between `top` and `bottom` are counted instead.
+   */
+  private drawIncoming(view: BoardView, right: number, top: number, bottom: number, cell: number): void {
+    if (view.waitingGarbage === 0) return;
+    const { colors, font } = this.assets;
+    const label = cell * 0.6;
+    const small = Math.floor((cell * INCOMING_CELLS) / Math.max(view.width, 8));
+    const edge = Math.max(2, Math.round(small * 0.15));
+    const gap = edge * 2;
+    const width = view.width * small;
+    const left = right - width - edge;
+    let floor = bottom - edge;
+    let hiddenRows = 0;
+    let shown = 0;
+    for (const { units, onTheWay, shape } of view.incoming) {
+      shown += units;
+      const room = Math.floor((floor - edge - top - label * 2.6) / small);
+      const rows = hiddenRows > 0 ? 0 : Math.max(0, Math.min(shape.height, room));
+      hiddenRows += shape.height - rows;
+      if (rows === 0) continue;
+      const height = rows * small;
+      const color = onTheWay ? colors.garbageOnTheWay : colors.garbageReady;
+      this.batch.rect(left - edge, floor - height - edge, width + edge * 2, height + edge * 2, color);
+      const cells = shape.cells.filter((c) => c.y < rows);
+      if (small >= DETAIL_CELL) this.tiles(cells, left, floor, small, WHITE);
+      // Too small for shapes: flat, with a gap so that rows can be counted.
+      else for (const c of cells) this.batch.rect(left + c.x * small, floor - (c.y + 1) * small, small - 1, small - 1, this.assets.tileColor(c.tile));
+      floor -= height + edge * 2 + gap;
+    }
+    // Too little for any shape, such as part of a row, waits for more.
+    const rest = view.waitingGarbage - shown;
+    const text = ["GARBAGE", ...(rest > 0 ? [`+${rest}`] : [])].join(" ");
+    const options = { font, align: "right", maxWidth: cell * INCOMING_CELLS } as const;
+    this.batch.text(text, right, floor - label * 1.3, label, colors.label, options);
+    if (hiddenRows > 0) this.batch.text(`${hiddenRows} MORE ROWS`, right, floor - label * 2.6, label, colors.notice, options);
   }
 
   /** Outlined text without a box (GDD 8). The first line is the largest. */

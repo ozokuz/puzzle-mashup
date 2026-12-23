@@ -26,9 +26,12 @@ How the code is laid out and how to extend it. The rules of the game are in [GDD
 | File | Holds |
 | --- | --- |
 | `match.ts` | `Match`, the main interface: `createMatch(setup, seed)`, `step(buttons, garbage)`, `view`, `checksum`, `save`, `restoreMatch` |
-| `seat.ts` | One player's board and waiting garbage. `createSeat` and `stepSeat` work without a match, for a computer that runs only its own board |
+| `seat.ts` | One player's board and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: attacks left after cancelling, and whether the player topped out |
+| `referee.ts` | Everything between players. `judgeFrame` takes every seat's report for one frame and returns garbage deliveries and the winners |
+| `tuning.ts` | `MatchTuning`, the five settings of GDD 3.5 with the full 3.2 table, the values a host can pick, and `readTuning` for untrusted data |
+| `longRounds.ts` | GDD 3.4: `speedAt` and `strengthAt` for a round frame |
 | `board.ts` | `BoardModule`, the shared board interface; the list of built games; `BoardSetup` and `PreparedBoard` |
-| `garbage.ts` | Waiting garbage and how much lands at once |
+| `garbage.ts` | Waiting garbage: accepting, cancelling, landing, and the shapes each game receives (`GARBAGE_SHAPES`) |
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
@@ -42,8 +45,10 @@ Rules to keep:
 
 - **State is JSON-shaped and integer-only.** Save, restore and checksum are generic because of this, and `checksum` throws on a fraction.
 - **A seat depends only on its setup, seeds, own buttons and stamped garbage.** Garbage stamped for a frame already played is refused. Garbage for a later frame is left out of the checksum, since computers may hear of it at different times.
-- **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage(pieceUnits)` when its rules let garbage land. Nothing routes attacks yet: cancelling, scaling and travel belong between `Match` and `stepSeat`.
-- **Speed is `context.speed`**, in tenths of normal. It is always 10 today.
+- **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
+- **Garbage goes board → own seat (cancel) → referee (scale, cancel same-frame attacks, stamp) → other seat (wait, land).** Offline, `Match` asks the referee after every frame, so garbage reaches the other seat on the next one. Online, only the host asks it, once it has every seat's report for a frame, and passes `nextFrame` so that nothing is stamped for a frame the receiver has played. A delivery has the `frame` it appears on and the `readyFrame` it can land from.
+- **Attacks have a target only between two seats.** `opponentOf` in `seat.ts` is where targeting goes.
+- **Speed is `context.speed`**, in tenths of normal: 10 for the first 3 minutes and up to 40.
 - **Rows count from the bottom.** Row 0 is the floor; rows from `visibleHeight` up are hidden.
 - **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
@@ -65,6 +70,8 @@ Rules to keep:
 - **Rounds:** `playScreen` plays any `RoundPlan`: setup, seed, controls per seat, who may pause, captions, and what happens after. Playing alone is in `soloResultsScreen.ts`.
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen.
+- **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
+- **Waiting garbage:** `BoardView.incoming` holds it in the receiver's shapes, from the board module's `garbageShape`. The renderer draws it left of the board.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
 
 ## Playtests
@@ -91,7 +98,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 ## Adding a game mode
 
 1. Write `src/core/<game>/` with a `BoardModule`, and its rules as data.
-2. Register it in `BOARDS` (`board.ts`) and `LANDING_LIMIT` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
+2. Register it in `BOARDS` (`board.ts`), check its entry in `GARBAGE_SHAPES` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
 3. Add its tile looks to `drawnAssets.ts` and its default keys to `input/bindings.ts`. The ready-made second profile must rebind all its actions (`SECOND_KEYBOARD` in `shared/profiles.ts`); a test checks this.
 
 4. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
@@ -102,6 +109,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 
 - `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame.
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones.
+- `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.

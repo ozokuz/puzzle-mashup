@@ -102,7 +102,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Showing chains | Blobs about to pop are ringed. Each link gets a notice, and the chain counts beside the board from 2. | `ui/notices.ts`, `render/boardRenderer.ts` |
 | Results after playing Blob alone | Time, score, longest chain and pairs | `ui/screens/soloResultsScreen.ts` |
 | Testing the 512 and 999 limits and 3 to 5 colors | On the score function itself, because a real board can't reach the limits | `tests/core/blobChains.test.ts` |
-| Blob's playtest | Started as plan `step-2`, Blob alone. Matchups join it with ticket 10. | `tools/playtest/plans.ts` |
+| Blob's playtest | Started as plan `step-2`, Blob alone. Ticket 10 added the matchups. | `tools/playtest/plans.ts` |
 
 ## Ticket 8: Local two-player Versus
 
@@ -146,3 +146,30 @@ These replace ticket 8's temporary input choices.
 | Deleting | Asks first. Players using the profile get the first one, and the last profile can't be deleted. | `profilesScreen.ts` |
 | Key names on screen | As on a US keyboard, because bindings are key positions | `ui/names.ts` |
 | Rebinding during a pause | Counts as soon as play goes on | `ui/screens/playScreen.ts` |
+
+## Ticket 10: Garbage between players
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When an attack reaches the other player | On the next frame, still on the way. It can be cancelled from then on, and can land 20 frames after the clear. | `core/referee.ts` |
+| Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/garbage.ts`, `cancelGarbage` |
+| **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `defend` |
+| When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `defend` |
+| Growing garbage strength | It multiplies the other scaling, so it comes after cancelling. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
+| Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
+| Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `referee.ts` |
+| Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
+| More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
+
+### Match tuning and display
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Values the host can pick | Multiplier 0.25–3 in steps of 0.25. Percentages 5–200 in steps of 5, plus the default. Most at once: 1–20 rows, or 6–120 in steps of 6 for Blob. Travel 0–120 frames in steps of 5. Opener protection 0–40 placements, where 0 is off. | `core/tuning.ts`, `TUNING_CHOICES` |
+| Where everyone sees them | The lobby always shows the ones that count for the chosen games. All of them are under "Match tuning", for the games that are built. | `ui/tuning.ts`, `ui/screens/tuningScreen.ts` |
+| Colors of waiting garbage | Blue while on the way, red when about to land. The soonest is at the bottom. | `assets/drawnAssets.ts` |
+| Holes of waiting Tetra rows | Shown where they will be, as part of the shape | `tetra/tetraBoard.ts`, `garbageShape` |
+| Units that don't make a row yet | A number beside the word "GARBAGE", such as +4 | `render/boardRenderer.ts` |

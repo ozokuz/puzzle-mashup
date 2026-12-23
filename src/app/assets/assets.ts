@@ -43,6 +43,9 @@ export interface AssetSet {
     panel: Color;
     label: Color;
     notice: Color;
+    /** Behind waiting garbage: still traveling, or landing at the next chance. */
+    garbageOnTheWay: Color;
+    garbageReady: Color;
   };
   font: string;
   sounds: Record<SoundName, SoundSource>;
