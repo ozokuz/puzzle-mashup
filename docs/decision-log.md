@@ -476,7 +476,7 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 | What the display assumes | The next landing takes what is ready now. By the ones after it, everything on the way has arrived. A row with any garbage still on the way in it is shown as on the way. | `incoming` |
 | Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
 | A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
-| CPUs | Unchanged here. They learn to expect rows in #58's second part. | `capsulePlanner.ts` |
+| CPUs | Unchanged here. They expect rows since #62. | `capsulePlanner.ts` |
 | Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 9 | `net/protocol.ts` |
 
 ## Issue 60: Panel's waits
@@ -524,6 +524,22 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | Thinking time | The longer search never delays the first input: at most 5 frames, and level 5 thinks for at least 6 | `STEPS_PER_FRAME` |
 | Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
+
+## Issue 62: Capsule CPUs and full columns
+
+The causes, seeds and results are in the [report](reports/spec-58/issue-62.md). All points are **[Start]** and in `WEIGHTS` in `core/cpu/capsulePlanner.ts`.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Which column stands alone?** | One more than 4.5 rows above the average of the 3rd to 5th highest. It costs points by the square of what is beyond. | `rate` |
+| **How does it come down?** | From above, line by line. The run of one color on its top doesn't count as height and earns extra points. A bonus for lines across the column made the CPU no better, so there is none. | `rate`, `aloneRun` |
+| When is a column too high? | When a line on its top no longer fits below row 17. Less than 4 rows left over already costs points. | `rate`, `stuck`, `nearStuck` |
+| What does the CPU expect of a garbage row? | The one that the incoming display shows, viruses included, after the capsule that it lands after. A placement that leaves no room for it loses. | `landingsOf`, `landRow` |
+| And of pieces? | Nothing, because nobody can see their columns | `landingsOf` |
+| Does a clear cancel a coming row? | Counted at 100% against another Capsule player, because the view shows no percentages | `runMove` |
+| A placement that loses, looked at further ahead | Stays lost, and losing later is better. Before, the scores of later capsules hid the loss. | `expand` |
+| Attack against safety | A unit of garbage counts 32 points instead of 14, and height counts from row 5 instead of 7 | `WEIGHTS` |
+| Which levels? | All of them rate boards alike. Speed, look-ahead and mistakes still make the difference, and no level searches longer than before. | `levels.ts` |
 
 ## Ticket 63: Tetra CPUs play for quads
 
