@@ -155,12 +155,12 @@ These replace ticket 8's temporary input choices.
 | --- | --- | --- |
 | When an attack reaches the other player | On the next frame, still on the way. It can be cancelled from then on, and can land 20 frames after the clear. | `core/referee.ts` |
 | Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/garbage.ts`, `cancelGarbage` |
-| **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `defend` |
-| When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `defend` |
-| Growing garbage strength | It multiplies the other scaling, so it comes after cancelling. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
+| **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `resolveAttack` |
+| When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `resolveAttack` |
+| Growing garbage strength | It multiplies the other scaling, so since #70 it counts for cancelling too. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
 | Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
 | Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
-| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `referee.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `seat.ts` |
 | Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
 | More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
 
@@ -455,6 +455,17 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 | When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them. | `renewTuning`, `DEFAULTS_VERSION` |
 | What does a guest do with a host's old values? | Plays with them. Only a computer's own saved setup moves. | `readLobbySetup` |
 | Can the old defaults still be picked? | Yes, each of them, 33% included | `TUNING_CHOICES` |
-| Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` is 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
+| Do computers with old and new defaults play each other? | No. `PROTOCOL_VERSION` became 8, because an older version can't read 275% and would play with its own value. | `net/protocol.ts` |
 | Panel's opener protection | Not measured again, because the default placements didn't change | `PANEL_OPENER_SWAPS` |
 | Two parts of a matchup's target missed in different presets | A percentage counts for both presets. The value with the smallest misses over both was taken, and one that meets everything in one preset if that costs little in the other. | `DEFAULT_TUNING` |
+
+## Issue 70: Cancelling costs as much as sending
+
+An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.3. No percentage changed; #68 tunes them. Numbers are in the [report](reports/spec-58/issue-70.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does opener protection do with a fraction? | A smaller attack sends nothing, but the fraction that scaling leaves still goes to the next attack. It was never part of what the attack cancels or sends. | `core/seat.ts`, `resolveAttack` |
+| What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
+| What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
+| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |

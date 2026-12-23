@@ -207,8 +207,8 @@ The values come from rounds between equal CPUs ([balance report](docs/reports/ve
 ### 3.3 From clear to landing
 
 1. A clear produces an attack at full strength.
-2. The attack first cancels the sender's own waiting garbage, before any scaling.
-3. What's left is multiplied by the overall multiplier and the matchup percentage. Leftover fractions carry over to the sender's next attack.
+2. The attack is multiplied by the overall multiplier, the matchup percentage against the opponent it goes to, and the growth of 3.4. Leftover fractions carry over to the sender's next attack.
+3. The scaled attack first cancels the sender's own waiting garbage. What's left is sent. So cancelling 10 garbage takes an attack that would send 10.
 4. Attacks that two players send each other on the same frame cancel out.
 5. The rest travels for 20 frames, then waits for a chance to land.
 
@@ -222,7 +222,7 @@ The values come from rounds between equal CPUs ([balance report](docs/reports/ve
 
 Anything over the limit keeps waiting.
 
-- **Opener protection:** during a player's first 14 placements (Panel counts swaps instead; its number will be tuned in playtests), defense cancels twice as much when the attack is smaller than the waiting garbage.
+- **Opener protection:** during a player's first 14 placements (Panel counts swaps instead; its number will be tuned in playtests), defense cancels twice as much when the scaled attack is smaller than the waiting garbage.
 - **Tetra holes:** each attack gets a new hole position, and its rows line up.
 - Pieces, garbage positions and other random choices use separate random streams, so garbage never changes a player's upcoming pieces.
 
@@ -230,7 +230,7 @@ Anything over the limit keeps waiting.
 
 Two things start after 3 minutes of play:
 
-- Garbage strength grows by 0.008× per second.
+- Garbage strength grows by 0.008× per second, for sending and cancelling alike.
 - Falling and rising speed goes up by 10% of normal every 30 seconds, up to 4× normal. That limit is reached after 15 more minutes, 18 minutes into the round. **[Start]**
 
 Countdowns and pauses stop these clocks.
