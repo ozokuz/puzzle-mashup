@@ -3,7 +3,9 @@ import { relative } from "node:path";
 import { FRAMES_PER_SECOND } from "../../src/core/match";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
 import { describePlayer } from "./players";
-import { mergeCounters, percentile, type Counters } from "./stats";
+import { balanceMarkdown, type MatchupResult } from "./balance";
+import { table, time } from "./markdown";
+import { mergeCounters, percentile, winRate, type Counters, type WinRate } from "./stats";
 
 /** A round as the report keeps it: a problem's inputs are in a file of their own. */
 export type ReportedRound = Omit<RoundResult, "problem"> & { problem?: { message: string; file: string } };
@@ -40,7 +42,7 @@ export interface LevelStep {
   wins: number;
   draws: number;
   /** The higher level's share of decided rounds in percent, with its 95% confidence interval. */
-  winRate: { percent: number; low: number; high: number };
+  winRate: WinRate;
 }
 
 export interface PlaytestReport {
@@ -48,6 +50,8 @@ export interface PlaytestReport {
   passed: boolean;
   /** Only in plans where CPU levels play each other. */
   levels?: LevelStep[];
+  /** Only with enough rounds between equal CPUs. Missing a target doesn't fail a playtest. */
+  matchups?: MatchupResult[];
   cases: CaseSummary[];
 }
 
@@ -80,11 +84,17 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
 }
 
 /** Rounds over the limit don't fail a playtest by themselves: #3 has them investigated and reported. */
-export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = []): PlaytestReport {
+export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = []): PlaytestReport {
   const clean = cases.every((c) => c.rounds > 0 && c.outcomes.failed + c.outcomes.replayDiffered === 0);
   // #3: each level wins most rounds against the one below, and luck isn't a likely explanation.
   const ordered = levels.every(({ winRate }) => winRate.low > 50);
-  return { plan, passed: cases.length > 0 && clean && ordered, ...(levels.length > 0 ? { levels } : {}), cases };
+  return {
+    plan,
+    passed: cases.length > 0 && clean && ordered,
+    ...(levels.length > 0 ? { levels } : {}),
+    ...(matchups.length > 0 ? { matchups } : {}),
+    cases,
+  };
 }
 
 /** Adds up the cases in which two CPU levels play the same game and preset. `cases` and `summaries` go together. */
@@ -106,22 +116,7 @@ export function compareLevels(cases: readonly PlaytestCase[], summaries: readonl
   return [...steps.values()].map((step) => ({ ...step, winRate: winRate(step.wins, step.decided) }));
 }
 
-/** Wilson's 95% interval, which also holds near 0 and 100%. */
-function winRate(wins: number, rounds: number): LevelStep["winRate"] {
-  if (rounds === 0) return { percent: 0, low: 0, high: 100 };
-  const z = 1.96;
-  const rate = wins / rounds;
-  const center = rate + (z * z) / (2 * rounds);
-  const spread = z * Math.sqrt((rate * (1 - rate) + (z * z) / (4 * rounds)) / rounds);
-  const percent = (value: number) => Math.round((1000 * value) / (1 + (z * z) / rounds)) / 10;
-  return { percent: Math.round(1000 * rate) / 10, low: percent(center - spread), high: percent(center + spread) };
-}
-
-const table = (head: string[], rows: (string | number)[][]) =>
-  [head, head.map(() => "---"), ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
 const share = (part: number, whole: number) => (whole === 0 ? "–" : `${Math.round((100 * part) / whole)}%`);
-const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-
 export function toMarkdown(report: PlaytestReport): string {
   const { cases } = report;
   const over = cases.reduce((sum, c) => sum + c.outcomes.overLimit, 0);
@@ -149,6 +144,8 @@ export function toMarkdown(report: PlaytestReport): string {
       report.levels.map((l) => [l.board, `${l.higher} vs ${l.lower}`, `${l.winRate.percent}%`, `${l.winRate.low}–${l.winRate.high}%`, l.decided, l.draws]),
     ));
   }
+
+  if (report.matchups) lines.push(...balanceMarkdown(report.matchups));
 
   const versus = cases.filter((c) => c.seats.length > 1);
   if (versus.length > 0) {

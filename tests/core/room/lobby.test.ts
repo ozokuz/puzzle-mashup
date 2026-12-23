@@ -3,11 +3,12 @@ import { expect, test } from "vitest";
 import { builtBoards, type BoardSetup } from "../../../src/core/board";
 import { DEFAULT_CPU_LEVEL } from "../../../src/core/cpu/levels";
 import { createMatch } from "../../../src/core/match";
-import { DEFAULT_TUNING, setLandingLimit, setMatchup } from "../../../src/core/tuning";
+import { DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES } from "../../../src/core/tuning";
 import {
   boardOf, canStart, changeSetup, chooseBoard, createLobby, matchSetupOf, mayPause, readLobbySetup, setCpu, setReady,
   type Lobby,
 } from "../../../src/core/room/lobby";
+import { FIRST_DEFAULTS } from "../../support/firstDefaults";
 
 const CLASSIC: BoardSetup = { gameMode: "tetra", rulePreset: "classic" };
 const MODERN: BoardSetup = { gameMode: "tetra", rulePreset: "modern" };
@@ -100,6 +101,28 @@ test("the host can change all five garbage settings, which reach the match and c
 test("garbage settings a host couldn't have picked fall back to their defaults", () => {
   const raw = { multiplierPercent: -5, matchups: { tetra: { blob: 1e9 } }, landingLimits: { tetra: 1.5 }, travelFrames: "x", openerPlacements: null };
   expect(readLobbySetup({ tuning: raw }).tuning).toEqual(DEFAULT_TUNING);
+});
+
+const saved = (value: unknown) => JSON.parse(JSON.stringify(value));
+test("a guest gets the host's garbage settings as they are, even the old defaults", () => {
+  expect(readLobbySetup(saved({ ...createLobby().setup, tuning: FIRST_DEFAULTS })).tuning).toEqual(FIRST_DEFAULTS);
+});
+
+test("the host can pick every default, the old ones too", () => {
+  for (const tuning of [DEFAULT_TUNING, FIRST_DEFAULTS]) {
+    for (const [sender, row] of Object.entries(tuning.matchups)) {
+      for (const receiver of Object.keys(row)) {
+        const pair = [sender, receiver] as [keyof typeof tuning.matchups, keyof typeof tuning.matchups];
+        expect(TUNING_CHOICES.matchup(...pair), pair.join()).toContain(matchupPercent(tuning, ...pair));
+      }
+    }
+    for (const [game, units] of Object.entries(tuning.landingLimits)) {
+      expect(TUNING_CHOICES.landingLimit(game as keyof typeof tuning.landingLimits)).toContain(units);
+    }
+    expect(TUNING_CHOICES.travelFrames).toContain(tuning.travelFrames);
+    expect(TUNING_CHOICES.openerPlacements).toContain(tuning.openerPlacements);
+    expect(TUNING_CHOICES.multiplierPercent).toContain(tuning.multiplierPercent);
+  }
 });
 
 test("the match setup survives being saved, and nobody is ready afterwards", () => {

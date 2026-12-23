@@ -189,18 +189,20 @@ Garbage is measured in **units**. 6 units equal one Tetra row.
 | Capsule | Loose colored halves, 1 unit each |
 | Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
 
-There are two exceptions to the originals in same-game matches: Blob vs Blob runs at 75%, and Capsule vs Capsule has raising and virus attacks.
+There are two exceptions to the originals in same-game matches: Capsule vs Capsule has raising and virus attacks, and three games run at another strength than 100% (3.2): Blob vs Blob at 10%, Capsule vs Capsule at 275% and Panel vs Panel at 50%. Scaling can change which pieces arrive: at 50%, a small Panel combo waits for the next attack.
 
 ### 3.2 Matchup percentages
 
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
-| **Tetra** | 100% | 50% **[Tested]** | 33% **[Start]** | 50% **[Start]** |
-| **Blob** | 100% | 75% **[Start]** | 33% **[Start]** | 50% **[Start]** |
-| **Capsule** | 100% **[Start]** | 100% **[Start]** | 100% **[Start]** | 100% **[Start]** |
-| **Panel** | 100% **[Start]** | 75% **[Start]** | 33% **[Start]** | 100% **[Start]** |
+| **Tetra** | 100% | 35% **[Start]** | 75% **[Start]** | 25% **[Start]** |
+| **Blob** | 45% **[Start]** | 10% **[Start]** | 33% **[Start]** | 10% **[Start]** |
+| **Capsule** | 200% **[Start]** | 60% **[Start]** | 275% **[Start]** | 40% **[Start]** |
+| **Panel** | 100% **[Start]** | 40% **[Start]** | 60% **[Start]** | 50% **[Start]** |
 
 The aim is room to recover and counter after an early attack, while still rewarding stronger play. In early playtests, Tetra overwhelmed Blob, and the first 4-chain usually won Blob vs Blob.
+
+The values come from rounds between equal CPUs ([balance report](docs/reports/versus-balance/README.md)). They aim at even wins and rounds of 1–5 minutes. Nobody has played with them yet.
 
 ### 3.3 From clear to landing
 

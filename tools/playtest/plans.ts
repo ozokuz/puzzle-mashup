@@ -1,6 +1,6 @@
 import { builtBoards, describeBoard, fusionBoards, type BoardSetup, type FusionBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
-import type { GameMode } from "../../src/core/gameModes";
+import { RULE_PRESETS, type GameMode } from "../../src/core/gameModes";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
@@ -83,6 +83,21 @@ function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
   return close?.rounds ?? 40;
 }
 
+/** Not used by any other plan, nor for tuning. See docs/reports/versus-balance. */
+const BALANCE_SEED = 700_001;
+/** Per matchup, preset and level. Levels 3 to 5 together make 600. */
+const BALANCE_ROUNDS = 200;
+
+/** Two CPUs of the same level on the same preset. Different games play half of the rounds in each seat order. */
+function balanced(a: BoardSetup, b: BoardSetup, level: CpuLevel): PlaytestCase[] {
+  if (a === b) return [{ ...evenly(a, b, level, BALANCE_ROUNDS), firstSeed: BALANCE_SEED }];
+  const half = BALANCE_ROUNDS / 2;
+  return [
+    { ...evenly(a, b, level, half), firstSeed: BALANCE_SEED },
+    { ...evenly(b, a, level, half), firstSeed: BALANCE_SEED + half },
+  ];
+}
+
 /** One plan per build step, by name. A plan is only data: setups, who plays them, and seeds. */
 export const PLANS: Record<string, () => PlaytestCase[]> = {
   "step-1": () =>
@@ -135,6 +150,13 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       ...against(a, b, "poor link", { kind: "cpu", level: 4 }, 2), link: LINKS.poor!,
     })),
   ],
+  /** Versus between equal CPUs on the same preset. The report judges it against the targets of #25. */
+  balance: () =>
+    RULE_PRESETS.flatMap((preset) =>
+      pairings(builtBoards().filter((board) => board.rulePreset === preset)).flatMap(([a, b]) =>
+        CPU_LEVELS.flatMap((level) => balanced(a, b, level)),
+      ),
+    ),
   /** Panel's CPU levels against each other, and Panel alone. The whole of step 5 has its own plan. */
   panel: () => [
     ...boards("panel").flatMap((board) => [

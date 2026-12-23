@@ -46,6 +46,8 @@ test("a player beats nobody by waiting: a CPU opponent wins the round, and is re
   expect(await detailOf("Start", "Match")).toBe("");
   await app.focus("CPU level", GUEST);
   await app.screenshotSizes("lobby-cpu");
+  // A fixed round of 23 seconds that the CPU wins. With random seeds, it tops out by itself in about 2% of them.
+  await app.fixSeed(1);
   await app.choose("Start");
   await app.screen("play");
   expect((await captions())[1]).toContain("CPU 2 (level 5)");
@@ -80,6 +82,8 @@ test("the host fills both seats with CPUs and watches a whole match", async () =
   await setGame("Blob Modern", GUEST);
   await setLevel(4, HOST);
   await setLevel(4, GUEST);
+  // A fixed round of 56 seconds. With random seeds, half last longer than this test waits.
+  await app.fixSeed(5);
   await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(9000);

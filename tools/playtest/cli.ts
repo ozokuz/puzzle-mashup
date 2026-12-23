@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
+import { compareMatchups } from "./balance";
 import { checkFrame } from "./invariants";
 import { chooseCases, PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
@@ -46,7 +47,7 @@ async function main(): Promise<number> {
   const started = performance.now();
   const rounds = await playAll(cases, join(out, "problems"), workers);
   const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
-  const report = buildReport(name, summaries, compareLevels(cases, summaries));
+  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));

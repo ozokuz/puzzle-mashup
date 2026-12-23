@@ -1,0 +1,4976 @@
+{
+ "plan": "step-5",
+ "passed": true,
+ "levels": [
+  {
+   "board": "tetra classic",
+   "higher": 2,
+   "lower": 1,
+   "decided": 80,
+   "wins": 61,
+   "draws": 0,
+   "winRate": {
+    "percent": 76.3,
+    "low": 65.9,
+    "high": 84.2
+   }
+  },
+  {
+   "board": "tetra classic",
+   "higher": 3,
+   "lower": 2,
+   "decided": 80,
+   "wins": 74,
+   "draws": 0,
+   "winRate": {
+    "percent": 92.5,
+    "low": 84.6,
+    "high": 96.5
+   }
+  },
+  {
+   "board": "tetra classic",
+   "higher": 4,
+   "lower": 3,
+   "decided": 80,
+   "wins": 76,
+   "draws": 0,
+   "winRate": {
+    "percent": 95,
+    "low": 87.8,
+    "high": 98
+   }
+  },
+  {
+   "board": "tetra classic",
+   "higher": 5,
+   "lower": 4,
+   "decided": 80,
+   "wins": 78,
+   "draws": 0,
+   "winRate": {
+    "percent": 97.5,
+    "low": 91.3,
+    "high": 99.3
+   }
+  },
+  {
+   "board": "tetra modern",
+   "higher": 2,
+   "lower": 1,
+   "decided": 80,
+   "wins": 72,
+   "draws": 0,
+   "winRate": {
+    "percent": 90,
+    "low": 81.5,
+    "high": 94.8
+   }
+  },
+  {
+   "board": "tetra modern",
+   "higher": 3,
+   "lower": 2,
+   "decided": 80,
+   "wins": 80,
+   "draws": 0,
+   "winRate": {
+    "percent": 100,
+    "low": 95.4,
+    "high": 100
+   }
+  },
+  {
+   "board": "tetra modern",
+   "higher": 4,
+   "lower": 3,
+   "decided": 80,
+   "wins": 80,
+   "draws": 0,
+   "winRate": {
+    "percent": 100,
+    "low": 95.4,
+    "high": 100
+   }
+  },
+  {
+   "board": "tetra modern",
+   "higher": 5,
+   "lower": 4,
+   "decided": 80,
+   "wins": 79,
+   "draws": 0,
+   "winRate": {
+    "percent": 98.8,
+    "low": 93.3,
+    "high": 99.8
+   }
+  },
+  {
+   "board": "blob classic",
+   "higher": 2,
+   "lower": 1,
+   "decided": 200,
+   "wins": 128,
+   "draws": 0,
+   "winRate": {
+    "percent": 64,
+    "low": 57.1,
+    "high": 70.3
+   }
+  },
+  {
+   "board": "blob classic",
+   "higher": 3,
+   "lower": 2,
+   "decided": 200,
+   "wins": 175,
+   "draws": 0,
+   "winRate": {
+    "percent": 87.5,
+    "low": 82.2,
+    "high": 91.4
+   }
+  },
+  {
+   "board": "blob classic",
+   "higher": 4,
+   "lower": 3,
+   "decided": 200,
+   "wins": 145,
+   "draws": 0,
+   "winRate": {
+    "percent": 72.5,
+    "low": 65.9,
+    "high": 78.2
+   }
+  },
+  {
+   "board": "blob classic",
+   "higher": 5,
+   "lower": 4,
+   "decided": 200,
+   "wins": 140,
+   "draws": 0,
+   "winRate": {
+    "percent": 70,
+    "low": 63.3,
+    "high": 75.9
+   }
+  },
+  {
+   "board": "blob modern",
+   "higher": 2,
+   "lower": 1,
+   "decided": 200,
+   "wins": 161,
+   "draws": 0,
+   "winRate": {
+    "percent": 80.5,
+    "low": 74.5,
+    "high": 85.4
+   }
+  },
+  {
+   "board": "blob modern",
+   "higher": 3,
+   "lower": 2,
+   "decided": 200,
+   "wins": 180,
+   "draws": 0,
+   "winRate": {
+    "percent": 90,
+    "low": 85.1,
+    "high": 93.4
+   }
+  },
+  {
+   "board": "blob modern",
+   "higher": 4,
+   "lower": 3,
+   "decided": 200,
+   "wins": 161,
+   "draws": 0,
+   "winRate": {
+    "percent": 80.5,
+    "low": 74.5,
+    "high": 85.4
+   }
+  },
+  {
+   "board": "blob modern",
+   "higher": 5,
+   "lower": 4,
+   "decided": 200,
+   "wins": 152,
+   "draws": 0,
+   "winRate": {
+    "percent": 76,
+    "low": 69.6,
+    "high": 81.4
+   }
+  },
+  {
+   "board": "panel classic",
+   "higher": 2,
+   "lower": 1,
+   "decided": 200,
+   "wins": 146,
+   "draws": 0,
+   "winRate": {
+    "percent": 73,
+    "low": 66.5,
+    "high": 78.7
+   }
+  },
+  {
+   "board": "panel classic",
+   "higher": 3,
+   "lower": 2,
+   "decided": 200,
+   "wins": 163,
+   "draws": 0,
+   "winRate": {
+    "percent": 81.5,
+    "low": 75.5,
+    "high": 86.3
+   }
+  },
+  {
+   "board": "panel classic",
+   "higher": 4,
+   "lower": 3,
+   "decided": 200,
+   "wins": 165,
+   "draws": 0,
+   "winRate": {
+    "percent": 82.5,
+    "low": 76.6,
+    "high": 87.1
+   }
+  },
+  {
+   "board": "panel classic",
+   "higher": 5,
+   "lower": 4,
+   "decided": 200,
+   "wins": 152,
+   "draws": 0,
+   "winRate": {
+    "percent": 76,
+    "low": 69.6,
+    "high": 81.4
+   }
+  },
+  {
+   "board": "panel modern",
+   "higher": 2,
+   "lower": 1,
+   "decided": 200,
+   "wins": 145,
+   "draws": 0,
+   "winRate": {
+    "percent": 72.5,
+    "low": 65.9,
+    "high": 78.2
+   }
+  },
+  {
+   "board": "panel modern",
+   "higher": 3,
+   "lower": 2,
+   "decided": 200,
+   "wins": 168,
+   "draws": 0,
+   "winRate": {
+    "percent": 84,
+    "low": 78.3,
+    "high": 88.4
+   }
+  },
+  {
+   "board": "panel modern",
+   "higher": 4,
+   "lower": 3,
+   "decided": 200,
+   "wins": 170,
+   "draws": 0,
+   "winRate": {
+    "percent": 85,
+    "low": 79.4,
+    "high": 89.3
+   }
+  },
+  {
+   "board": "panel modern",
+   "higher": 5,
+   "lower": 4,
+   "decided": 200,
+   "wins": 157,
+   "draws": 0,
+   "winRate": {
+    "percent": 78.5,
+    "low": 72.3,
+    "high": 83.6
+   }
+  },
+  {
+   "board": "capsule classic",
+   "higher": 2,
+   "lower": 1,
+   "decided": 80,
+   "wins": 74,
+   "draws": 0,
+   "winRate": {
+    "percent": 92.5,
+    "low": 84.6,
+    "high": 96.5
+   }
+  },
+  {
+   "board": "capsule classic",
+   "higher": 3,
+   "lower": 2,
+   "decided": 80,
+   "wins": 78,
+   "draws": 0,
+   "winRate": {
+    "percent": 97.5,
+    "low": 91.3,
+    "high": 99.3
+   }
+  },
+  {
+   "board": "capsule classic",
+   "higher": 4,
+   "lower": 3,
+   "decided": 80,
+   "wins": 79,
+   "draws": 0,
+   "winRate": {
+    "percent": 98.8,
+    "low": 93.3,
+    "high": 99.8
+   }
+  },
+  {
+   "board": "capsule classic",
+   "higher": 5,
+   "lower": 4,
+   "decided": 80,
+   "wins": 66,
+   "draws": 0,
+   "winRate": {
+    "percent": 82.5,
+    "low": 72.7,
+    "high": 89.3
+   }
+  },
+  {
+   "board": "capsule modern",
+   "higher": 2,
+   "lower": 1,
+   "decided": 80,
+   "wins": 79,
+   "draws": 0,
+   "winRate": {
+    "percent": 98.8,
+    "low": 93.3,
+    "high": 99.8
+   }
+  },
+  {
+   "board": "capsule modern",
+   "higher": 3,
+   "lower": 2,
+   "decided": 80,
+   "wins": 78,
+   "draws": 0,
+   "winRate": {
+    "percent": 97.5,
+    "low": 91.3,
+    "high": 99.3
+   }
+  },
+  {
+   "board": "capsule modern",
+   "higher": 4,
+   "lower": 3,
+   "decided": 80,
+   "wins": 74,
+   "draws": 0,
+   "winRate": {
+    "percent": 92.5,
+    "low": 84.6,
+    "high": 96.5
+   }
+  },
+  {
+   "board": "capsule modern",
+   "higher": 5,
+   "lower": 4,
+   "decided": 80,
+   "wins": 77,
+   "draws": 0,
+   "winRate": {
+    "percent": 96.3,
+    "low": 89.5,
+    "high": 98.7
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "tetra classic, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 54.1,
+    "p10": 67.8,
+    "median": 91.4,
+    "p90": 125.3,
+    "longest": 138.7
+   },
+   "endedInFirstMinute": 2,
+   "simulatedMinutes": 62,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 2)",
+     "wins": 26,
+     "totals": {
+      "attack": 1062,
+      "clears: double": 101,
+      "clears: quad": 4,
+      "clears: single": 333,
+      "clears: triple": 30,
+      "garbage cancelled": 36,
+      "garbage landed": 450,
+      "garbage sent": 1026,
+      "lines": 641,
+      "pieces": 2614
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 1)",
+     "wins": 14,
+     "totals": {
+      "attack": 558,
+      "clears: double": 47,
+      "clears: quad": 3,
+      "clears: single": 240,
+      "clears: triple": 17,
+      "garbage cancelled": 72,
+      "garbage landed": 954,
+      "garbage sent": 486,
+      "lines": 397,
+      "pieces": 2083
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 53.5,
+    "p10": 69.3,
+    "median": 89.1,
+    "p90": 121.3,
+    "longest": 132.2
+   },
+   "endedInFirstMinute": 3,
+   "simulatedMinutes": 60,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 1)",
+     "wins": 5,
+     "totals": {
+      "attack": 450,
+      "clears: double": 43,
+      "clears: quad": 1,
+      "clears: single": 230,
+      "clears: triple": 14,
+      "garbage cancelled": 42,
+      "garbage landed": 1134,
+      "garbage sent": 408,
+      "lines": 362,
+      "pieces": 2031
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 2)",
+     "wins": 35,
+     "totals": {
+      "attack": 1200,
+      "clears: double": 80,
+      "clears: quad": 14,
+      "clears: single": 330,
+      "clears: triple": 32,
+      "garbage cancelled": 24,
+      "garbage landed": 384,
+      "garbage sent": 1176,
+      "lines": 642,
+      "pieces": 2448
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 32.3,
+    "p10": 64,
+    "median": 99.9,
+    "p90": 150.2,
+    "longest": 240.2
+   },
+   "endedInFirstMinute": 3,
+   "simulatedMinutes": 70,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 3)",
+     "wins": 36,
+     "totals": {
+      "attack": 2634,
+      "clears: double": 197,
+      "clears: quad": 28,
+      "clears: single": 572,
+      "clears: triple": 65,
+      "garbage cancelled": 150,
+      "garbage landed": 1152,
+      "garbage sent": 2493,
+      "lines": 1273,
+      "pieces": 3603
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 2)",
+     "wins": 4,
+     "totals": {
+      "attack": 1476,
+      "clears: double": 114,
+      "clears: quad": 19,
+      "clears: single": 518,
+      "clears: triple": 28,
+      "garbage cancelled": 195,
+      "garbage landed": 2280,
+      "garbage sent": 1305,
+      "lines": 906,
+      "pieces": 2996
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 41,
+    "p10": 56.4,
+    "median": 85.2,
+    "p90": 117.2,
+    "longest": 129.4
+   },
+   "endedInFirstMinute": 7,
+   "simulatedMinutes": 56,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 2)",
+     "wins": 2,
+     "totals": {
+      "attack": 888,
+      "clears: double": 90,
+      "clears: quad": 4,
+      "clears: single": 378,
+      "clears: triple": 21,
+      "garbage cancelled": 108,
+      "garbage landed": 2148,
+      "garbage sent": 786,
+      "lines": 637,
+      "pieces": 2439
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 3)",
+     "wins": 38,
+     "totals": {
+      "attack": 2334,
+      "clears: double": 123,
+      "clears: quad": 30,
+      "clears: single": 354,
+      "clears: triple": 73,
+      "garbage cancelled": 78,
+      "garbage landed": 708,
+      "garbage sent": 2256,
+      "lines": 939,
+      "pieces": 2772
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 44.4,
+    "p10": 56.9,
+    "median": 112.4,
+    "p90": 206.4,
+    "longest": 273.9
+   },
+   "endedInFirstMinute": 5,
+   "simulatedMinutes": 82,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 4)",
+     "wins": 38,
+     "totals": {
+      "attack": 5268,
+      "clears: double": 350,
+      "clears: quad": 71,
+      "clears: single": 865,
+      "clears: triple": 122,
+      "garbage cancelled": 434,
+      "garbage landed": 2280,
+      "garbage sent": 4888,
+      "lines": 2215,
+      "pieces": 5273
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 3)",
+     "wins": 2,
+     "totals": {
+      "attack": 3198,
+      "clears: double": 277,
+      "clears: quad": 31,
+      "clears: single": 919,
+      "clears: triple": 66,
+      "garbage cancelled": 500,
+      "garbage landed": 4362,
+      "garbage sent": 2714,
+      "lines": 1795,
+      "pieces": 4548
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 40.9,
+    "p10": 64.2,
+    "median": 113,
+    "p90": 210.6,
+    "longest": 268.5
+   },
+   "endedInFirstMinute": 2,
+   "simulatedMinutes": 84,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 3)",
+     "wins": 2,
+     "totals": {
+      "attack": 3264,
+      "clears: double": 308,
+      "clears: quad": 23,
+      "clears: single": 978,
+      "clears: triple": 72,
+      "garbage cancelled": 465,
+      "garbage landed": 4284,
+      "garbage sent": 2817,
+      "lines": 1902,
+      "pieces": 4798
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 4)",
+     "wins": 38,
+     "totals": {
+      "attack": 5154,
+      "clears: double": 351,
+      "clears: quad": 62,
+      "clears: single": 932,
+      "clears: triple": 130,
+      "garbage cancelled": 433,
+      "garbage landed": 2382,
+      "garbage sent": 4790,
+      "lines": 2272,
+      "pieces": 5457
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 56.2,
+    "p10": 71.5,
+    "median": 122.1,
+    "p90": 270.2,
+    "longest": 403.9
+   },
+   "endedInFirstMinute": 3,
+   "simulatedMinutes": 100,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 5)",
+     "wins": 39,
+     "totals": {
+      "attack": 8928,
+      "clears: double": 658,
+      "clears: quad": 112,
+      "clears: single": 1507,
+      "clears: triple": 191,
+      "garbage cancelled": 1119,
+      "garbage landed": 4254,
+      "garbage sent": 8236,
+      "lines": 3844,
+      "pieces": 8654
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 4)",
+     "wins": 1,
+     "totals": {
+      "attack": 6126,
+      "clears: double": 539,
+      "clears: quad": 58,
+      "clears: single": 1611,
+      "clears: triple": 125,
+      "garbage cancelled": 1003,
+      "garbage landed": 7206,
+      "garbage sent": 5373,
+      "lines": 3296,
+      "pieces": 7280
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra classic, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 60.1,
+    "p10": 73.4,
+    "median": 138.4,
+    "p90": 281.3,
+    "longest": 331.9
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 110,
+   "seats": [
+    {
+     "label": "tetra classic (CPU level 4)",
+     "wins": 1,
+     "totals": {
+      "attack": 7020,
+      "clears: double": 610,
+      "clears: quad": 74,
+      "clears: single": 1825,
+      "clears: triple": 132,
+      "garbage cancelled": 1235,
+      "garbage landed": 8058,
+      "garbage sent": 6161,
+      "lines": 3737,
+      "pieces": 8068
+     }
+    },
+    {
+     "label": "tetra classic (CPU level 5)",
+     "wins": 39,
+     "totals": {
+      "attack": 9822,
+      "clears: double": 761,
+      "clears: quad": 123,
+      "clears: single": 1781,
+      "clears: triple": 192,
+      "garbage cancelled": 1114,
+      "garbage landed": 5046,
+      "garbage sent": 9318,
+      "lines": 4371,
+      "pieces": 9640
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 44.5,
+    "p10": 55.8,
+    "median": 79.4,
+    "p90": 101.5,
+    "longest": 135.3
+   },
+   "endedInFirstMinute": 8,
+   "simulatedMinutes": 52,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 2)",
+     "wins": 33,
+     "totals": {
+      "attack": 1734,
+      "clears: double": 100,
+      "clears: quad": 17,
+      "clears: single": 327,
+      "clears: triple": 47,
+      "garbage cancelled": 84,
+      "garbage landed": 534,
+      "garbage sent": 1644,
+      "lines": 736,
+      "longest back-to-back": 2,
+      "longest combo": 5,
+      "pieces": 2626
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 1)",
+     "wins": 7,
+     "totals": {
+      "attack": 714,
+      "clears: double": 58,
+      "clears: quad": 5,
+      "clears: single": 219,
+      "clears: triple": 15,
+      "garbage cancelled": 84,
+      "garbage landed": 1560,
+      "garbage sent": 624,
+      "lines": 400,
+      "longest back-to-back": 1,
+      "longest combo": 4,
+      "pieces": 1931
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 40.1,
+    "p10": 48.3,
+    "median": 72.7,
+    "p90": 96.5,
+    "longest": 135.8
+   },
+   "endedInFirstMinute": 8,
+   "simulatedMinutes": 50,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 1)",
+     "wins": 1,
+     "totals": {
+      "attack": 456,
+      "clears: double": 52,
+      "clears: quad": 1,
+      "clears: single": 217,
+      "clears: triple": 8,
+      "garbage cancelled": 84,
+      "garbage landed": 1644,
+      "garbage sent": 378,
+      "lines": 349,
+      "longest back-to-back": 1,
+      "longest combo": 3,
+      "pieces": 1860
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 2)",
+     "wins": 39,
+     "totals": {
+      "attack": 1788,
+      "clears: double": 94,
+      "clears: perfect": 1,
+      "clears: quad": 17,
+      "clears: single": 321,
+      "clears: triple": 51,
+      "garbage cancelled": 42,
+      "garbage landed": 336,
+      "garbage sent": 1746,
+      "lines": 730,
+      "longest back-to-back": 2,
+      "longest combo": 5,
+      "pieces": 2502
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 21.5,
+    "p10": 31.6,
+    "median": 52,
+    "p90": 83.1,
+    "longest": 105.2
+   },
+   "endedInFirstMinute": 29,
+   "simulatedMinutes": 35,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 3)",
+     "wins": 40,
+     "totals": {
+      "attack": 3542,
+      "clears: double": 114,
+      "clears: quad": 70,
+      "clears: single": 276,
+      "clears: triple": 70,
+      "garbage cancelled": 174,
+      "garbage landed": 648,
+      "garbage sent": 3368,
+      "holds": 891,
+      "lines": 994,
+      "longest back-to-back": 3,
+      "longest combo": 5,
+      "pieces": 2506
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 2)",
+     "wins": 0,
+     "totals": {
+      "attack": 1068,
+      "clears: double": 69,
+      "clears: quad": 9,
+      "clears: single": 231,
+      "clears: triple": 26,
+      "garbage cancelled": 264,
+      "garbage landed": 3066,
+      "garbage sent": 822,
+      "lines": 483,
+      "longest back-to-back": 1,
+      "longest combo": 5,
+      "pieces": 1795
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 29,
+    "p10": 39.5,
+    "median": 50.7,
+    "p90": 86.8,
+    "longest": 95
+   },
+   "endedInFirstMinute": 27,
+   "simulatedMinutes": 37,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 2)",
+     "wins": 0,
+     "totals": {
+      "attack": 978,
+      "clears: double": 63,
+      "clears: quad": 8,
+      "clears: single": 296,
+      "clears: triple": 21,
+      "garbage cancelled": 264,
+      "garbage landed": 3000,
+      "garbage sent": 714,
+      "lines": 517,
+      "longest back-to-back": 2,
+      "longest combo": 4,
+      "pieces": 1889
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 3)",
+     "wins": 40,
+     "totals": {
+      "attack": 3409,
+      "clears: double": 138,
+      "clears: perfect": 2,
+      "clears: quad": 52,
+      "clears: single": 294,
+      "clears: triple": 87,
+      "garbage cancelled": 138,
+      "garbage landed": 576,
+      "garbage sent": 3271,
+      "holds": 942,
+      "lines": 1039,
+      "longest back-to-back": 3,
+      "longest combo": 4,
+      "pieces": 2626
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 41,
+    "p10": 71.1,
+    "median": 164.6,
+    "p90": 263.3,
+    "longest": 277.6
+   },
+   "endedInFirstMinute": 2,
+   "simulatedMinutes": 106,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 4)",
+     "wins": 40,
+     "totals": {
+      "attack": 18720,
+      "clears: double": 838,
+      "clears: perfect": 4,
+      "clears: quad": 288,
+      "clears: single": 1704,
+      "clears: triple": 351,
+      "garbage cancelled": 2221,
+      "garbage landed": 7008,
+      "garbage sent": 17116,
+      "holds": 4108,
+      "lines": 5585,
+      "longest back-to-back": 5,
+      "longest combo": 7,
+      "pieces": 11557
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 3)",
+     "wins": 0,
+     "totals": {
+      "attack": 12684,
+      "clears: double": 726,
+      "clears: quad": 130,
+      "clears: single": 1704,
+      "clears: triple": 188,
+      "garbage cancelled": 3699,
+      "garbage landed": 13368,
+      "garbage sent": 9229,
+      "holds": 2758,
+      "lines": 4240,
+      "longest back-to-back": 2,
+      "longest combo": 8,
+      "pieces": 7402
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 30.1,
+    "p10": 58.9,
+    "median": 143.9,
+    "p90": 267.5,
+    "longest": 310.3
+   },
+   "endedInFirstMinute": 6,
+   "simulatedMinutes": 97,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 3)",
+     "wins": 0,
+     "totals": {
+      "attack": 12116,
+      "clears: double": 615,
+      "clears: quad": 138,
+      "clears: single": 1543,
+      "clears: triple": 193,
+      "garbage cancelled": 3555,
+      "garbage landed": 12690,
+      "garbage sent": 8949,
+      "holds": 2609,
+      "lines": 3904,
+      "longest back-to-back": 3,
+      "longest combo": 7,
+      "pieces": 6829
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 4)",
+     "wins": 40,
+     "totals": {
+      "attack": 17735,
+      "clears: double": 725,
+      "clears: perfect": 5,
+      "clears: quad": 291,
+      "clears: single": 1534,
+      "clears: triple": 353,
+      "garbage cancelled": 2049,
+      "garbage landed": 6900,
+      "garbage sent": 16329,
+      "holds": 3584,
+      "lines": 5207,
+      "longest back-to-back": 3,
+      "longest combo": 7,
+      "pieces": 10666
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 22.1,
+    "p10": 29.2,
+    "median": 104.2,
+    "p90": 267.7,
+    "longest": 313
+   },
+   "endedInFirstMinute": 14,
+   "simulatedMinutes": 80,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 5)",
+     "wins": 39,
+     "totals": {
+      "attack": 25947,
+      "clears: double": 1024,
+      "clears: perfect": 19,
+      "clears: quad": 399,
+      "clears: single": 2180,
+      "clears: triple": 628,
+      "garbage cancelled": 3758,
+      "garbage landed": 7152,
+      "garbage sent": 23418,
+      "holds": 6636,
+      "lines": 7708,
+      "longest back-to-back": 5,
+      "longest combo": 6,
+      "pieces": 16793
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 4)",
+     "wins": 1,
+     "totals": {
+      "attack": 16656,
+      "clears: double": 879,
+      "clears: other spin single": 1,
+      "clears: quad": 170,
+      "clears: single": 1994,
+      "clears: triple": 277,
+      "garbage cancelled": 6339,
+      "garbage landed": 17016,
+      "garbage sent": 10912,
+      "holds": 3037,
+      "lines": 5264,
+      "longest back-to-back": 2,
+      "longest combo": 10,
+      "pieces": 8661
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "tetra modern, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 18.5,
+    "p10": 36.4,
+    "median": 99.8,
+    "p90": 272.9,
+    "longest": 280.3
+   },
+   "endedInFirstMinute": 14,
+   "simulatedMinutes": 82,
+   "seats": [
+    {
+     "label": "tetra modern (CPU level 4)",
+     "wins": 0,
+     "totals": {
+      "attack": 17400,
+      "clears: double": 873,
+      "clears: quad": 195,
+      "clears: single": 1993,
+      "clears: triple": 294,
+      "garbage cancelled": 6394,
+      "garbage landed": 17298,
+      "garbage sent": 11390,
+      "holds": 3184,
+      "lines": 5401,
+      "longest back-to-back": 2,
+      "longest combo": 8,
+      "pieces": 8840
+     }
+    },
+    {
+     "label": "tetra modern (CPU level 5)",
+     "wins": 40,
+     "totals": {
+      "attack": 26387,
+      "clears: double": 1124,
+      "clears: perfect": 14,
+      "clears: quad": 387,
+      "clears: single": 2254,
+      "clears: triple": 643,
+      "garbage cancelled": 3530,
+      "garbage landed": 7860,
+      "garbage sent": 23784,
+      "holds": 6860,
+      "lines": 7979,
+      "longest back-to-back": 3,
+      "longest combo": 6,
+      "pieces": 17179
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 75.6,
+    "p10": 112.4,
+    "median": 188.1,
+    "p90": 298.6,
+    "longest": 420.7
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 327,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 2)",
+     "wins": 65,
+     "totals": {
+      "attack": 6893,
+      "blobs popped": 15189,
+      "garbage cancelled": 125,
+      "garbage landed": 383,
+      "garbage popped": 312,
+      "garbage sent": 703,
+      "links: 1": 2830,
+      "links: 2": 560,
+      "links: 3": 75,
+      "links: 4": 10,
+      "links: 5": 2,
+      "longest chain": 5,
+      "pieces": 9774,
+      "points": 485580
+     }
+    },
+    {
+     "label": "blob classic (CPU level 1)",
+     "wins": 35,
+     "totals": {
+      "attack": 5317,
+      "blobs popped": 11890,
+      "garbage cancelled": 157,
+      "garbage landed": 544,
+      "garbage popped": 376,
+      "garbage sent": 510,
+      "links: 1": 2232,
+      "links: 2": 431,
+      "links: 3": 64,
+      "links: 4": 13,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 8528,
+      "points": 375150
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 79.5,
+    "p10": 113.7,
+    "median": 189,
+    "p90": 281.8,
+    "longest": 374.9
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 320,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 1)",
+     "wins": 37,
+     "totals": {
+      "attack": 5028,
+      "blobs popped": 11468,
+      "garbage cancelled": 162,
+      "garbage landed": 499,
+      "garbage popped": 344,
+      "garbage sent": 471,
+      "links: 1": 2186,
+      "links: 2": 392,
+      "links: 3": 55,
+      "links: 4": 11,
+      "links: 5": 3,
+      "longest chain": 5,
+      "pieces": 8353,
+      "points": 354610
+     }
+    },
+    {
+     "label": "blob classic (CPU level 2)",
+     "wins": 63,
+     "totals": {
+      "attack": 6754,
+      "blobs popped": 14763,
+      "garbage cancelled": 118,
+      "garbage landed": 353,
+      "garbage popped": 258,
+      "garbage sent": 662,
+      "links: 1": 2724,
+      "links: 2": 574,
+      "links: 3": 83,
+      "links: 4": 11,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 9582,
+      "points": 475430
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 48.6,
+    "p10": 64.6,
+    "median": 97.6,
+    "p90": 152.5,
+    "longest": 337.7
+   },
+   "endedInFirstMinute": 5,
+   "simulatedMinutes": 177,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 3)",
+     "wins": 91,
+     "totals": {
+      "attack": 27586,
+      "blobs popped": 9641,
+      "garbage cancelled": 38,
+      "garbage landed": 125,
+      "garbage popped": 106,
+      "garbage sent": 2753,
+      "links: 1": 560,
+      "links: 2": 457,
+      "links: 3": 392,
+      "links: 4": 221,
+      "links: 5": 112,
+      "links: 6": 44,
+      "links: 7": 7,
+      "links: 8": 2,
+      "longest chain": 8,
+      "pieces": 6060,
+      "points": 1933970
+     }
+    },
+    {
+     "label": "blob classic (CPU level 2)",
+     "wins": 9,
+     "totals": {
+      "attack": 2317,
+      "blobs popped": 5926,
+      "garbage cancelled": 312,
+      "garbage landed": 2422,
+      "garbage popped": 916,
+      "garbage sent": 163,
+      "links: 1": 1151,
+      "links: 2": 197,
+      "links: 3": 23,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 5422,
+      "points": 165330
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 43.6,
+    "p10": 63.9,
+    "median": 94,
+    "p90": 164.5,
+    "longest": 284.7
+   },
+   "endedInFirstMinute": 8,
+   "simulatedMinutes": 172,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 2)",
+     "wins": 16,
+     "totals": {
+      "attack": 2184,
+      "blobs popped": 5805,
+      "garbage cancelled": 289,
+      "garbage landed": 2273,
+      "garbage popped": 761,
+      "garbage sent": 151,
+      "links: 1": 1147,
+      "links: 2": 177,
+      "links: 3": 21,
+      "links: 4": 2,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 5245,
+      "points": 156180
+     }
+    },
+    {
+     "label": "blob classic (CPU level 3)",
+     "wins": 84,
+     "totals": {
+      "attack": 26200,
+      "blobs popped": 9221,
+      "garbage cancelled": 31,
+      "garbage landed": 120,
+      "garbage popped": 104,
+      "garbage sent": 2580,
+      "links: 1": 554,
+      "links: 10": 1,
+      "links: 2": 429,
+      "links: 3": 369,
+      "links: 4": 214,
+      "links: 5": 99,
+      "links: 6": 43,
+      "links: 7": 9,
+      "links: 8": 2,
+      "links: 9": 1,
+      "longest chain": 10,
+      "pieces": 5927,
+      "points": 1837380
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 34.7,
+    "p10": 45.6,
+    "median": 98.9,
+    "p90": 257.7,
+    "longest": 362.5
+   },
+   "endedInFirstMinute": 22,
+   "simulatedMinutes": 213,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 4)",
+     "wins": 74,
+     "totals": {
+      "attack": 40017,
+      "blobs popped": 13971,
+      "garbage cancelled": 436,
+      "garbage landed": 1785,
+      "garbage popped": 1369,
+      "garbage sent": 4229,
+      "links: 1": 929,
+      "links: 2": 652,
+      "links: 3": 522,
+      "links: 4": 321,
+      "links: 5": 179,
+      "links: 6": 79,
+      "links: 7": 12,
+      "links: 8": 5,
+      "links: 9": 1,
+      "longest chain": 9,
+      "pieces": 8264,
+      "points": 2803930
+     }
+    },
+    {
+     "label": "blob classic (CPU level 3)",
+     "wins": 26,
+     "totals": {
+      "attack": 22582,
+      "blobs popped": 11037,
+      "garbage cancelled": 706,
+      "garbage landed": 3469,
+      "garbage popped": 1945,
+      "garbage sent": 2234,
+      "links: 1": 984,
+      "links: 2": 548,
+      "links: 3": 379,
+      "links: 4": 181,
+      "links: 5": 76,
+      "links: 6": 27,
+      "links: 7": 7,
+      "longest chain": 7,
+      "pieces": 7398,
+      "points": 1583430
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 32.2,
+    "p10": 49.1,
+    "median": 90.9,
+    "p90": 268.7,
+    "longest": 469.1
+   },
+   "endedInFirstMinute": 25,
+   "simulatedMinutes": 215,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 3)",
+     "wins": 29,
+     "totals": {
+      "attack": 22095,
+      "blobs popped": 11167,
+      "garbage cancelled": 838,
+      "garbage landed": 3335,
+      "garbage popped": 1909,
+      "garbage sent": 2225,
+      "links: 1": 991,
+      "links: 2": 560,
+      "links: 3": 403,
+      "links: 4": 201,
+      "links: 5": 71,
+      "links: 6": 28,
+      "links: 7": 2,
+      "links: 8": 1,
+      "longest chain": 8,
+      "pieces": 7493,
+      "points": 1549560
+     }
+    },
+    {
+     "label": "blob classic (CPU level 4)",
+     "wins": 71,
+     "totals": {
+      "attack": 39872,
+      "blobs popped": 13989,
+      "garbage cancelled": 495,
+      "garbage landed": 1717,
+      "garbage popped": 1386,
+      "garbage sent": 4231,
+      "links: 1": 889,
+      "links: 2": 647,
+      "links: 3": 517,
+      "links: 4": 345,
+      "links: 5": 169,
+      "links: 6": 67,
+      "links: 7": 17,
+      "longest chain": 7,
+      "pieces": 8371,
+      "points": 2793950
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 31.5,
+    "p10": 42.2,
+    "median": 103,
+    "p90": 260.7,
+    "longest": 339.2
+   },
+   "endedInFirstMinute": 32,
+   "simulatedMinutes": 209,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 5)",
+     "wins": 69,
+     "totals": {
+      "attack": 49243,
+      "blobs popped": 15746,
+      "garbage cancelled": 663,
+      "garbage landed": 2172,
+      "garbage popped": 1630,
+      "garbage sent": 5084,
+      "links: 1": 940,
+      "links: 2": 697,
+      "links: 3": 601,
+      "links: 4": 394,
+      "links: 5": 227,
+      "links: 6": 89,
+      "links: 7": 22,
+      "links: 8": 4,
+      "links: 9": 2,
+      "longest chain": 9,
+      "pieces": 9128,
+      "points": 3449800
+     }
+    },
+    {
+     "label": "blob classic (CPU level 4)",
+     "wins": 31,
+     "totals": {
+      "attack": 28418,
+      "blobs popped": 12918,
+      "garbage cancelled": 964,
+      "garbage landed": 4095,
+      "garbage popped": 2578,
+      "garbage sent": 2848,
+      "links: 1": 1079,
+      "links: 2": 644,
+      "links: 3": 460,
+      "links: 4": 242,
+      "links: 5": 107,
+      "links: 6": 39,
+      "links: 7": 10,
+      "longest chain": 7,
+      "pieces": 8204,
+      "points": 1992100
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob classic, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 26.6,
+    "p10": 39.4,
+    "median": 97.9,
+    "p90": 234.6,
+    "longest": 291.5
+   },
+   "endedInFirstMinute": 28,
+   "simulatedMinutes": 194,
+   "seats": [
+    {
+     "label": "blob classic (CPU level 4)",
+     "wins": 29,
+     "totals": {
+      "attack": 27646,
+      "blobs popped": 11577,
+      "garbage cancelled": 681,
+      "garbage landed": 3606,
+      "garbage popped": 2149,
+      "garbage sent": 2729,
+      "links: 1": 938,
+      "links: 2": 555,
+      "links: 3": 401,
+      "links: 4": 237,
+      "links: 5": 115,
+      "links: 6": 39,
+      "links: 7": 12,
+      "links: 8": 4,
+      "longest chain": 8,
+      "pieces": 7595,
+      "points": 1938170
+     }
+    },
+    {
+     "label": "blob classic (CPU level 5)",
+     "wins": 71,
+     "totals": {
+      "attack": 43092,
+      "blobs popped": 14331,
+      "garbage cancelled": 680,
+      "garbage landed": 2049,
+      "garbage popped": 1557,
+      "garbage sent": 4328,
+      "links: 1": 930,
+      "links: 2": 651,
+      "links: 3": 531,
+      "links: 4": 347,
+      "links: 5": 194,
+      "links: 6": 79,
+      "links: 7": 22,
+      "links: 8": 4,
+      "longest chain": 8,
+      "pieces": 8482,
+      "points": 3019360
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 83,
+    "p10": 329.6,
+    "median": 484.7,
+    "p90": 663.5,
+    "longest": 758.3
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 809,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 2)",
+     "wins": 83,
+     "totals": {
+      "all clears": 8,
+      "attack": 33814,
+      "blobs popped": 68726,
+      "garbage cancelled": 1377,
+      "garbage landed": 3454,
+      "garbage popped": 3137,
+      "garbage sent": 6256,
+      "links: 1": 12266,
+      "links: 2": 2795,
+      "links: 3": 371,
+      "links: 4": 43,
+      "links: 5": 9,
+      "links: 6": 1,
+      "longest chain": 6,
+      "pieces": 35313,
+      "points": 2353140
+     }
+    },
+    {
+     "label": "blob modern (CPU level 1)",
+     "wins": 17,
+     "totals": {
+      "all clears": 5,
+      "attack": 27095,
+      "blobs popped": 52325,
+      "garbage cancelled": 1595,
+      "garbage landed": 4649,
+      "garbage popped": 3663,
+      "garbage sent": 4851,
+      "links: 1": 9263,
+      "links: 2": 2128,
+      "links: 3": 325,
+      "links: 4": 47,
+      "links: 5": 5,
+      "links: 6": 2,
+      "links: 7": 1,
+      "links: 8": 1,
+      "longest chain": 8,
+      "pieces": 28267,
+      "points": 1889500
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 112,
+    "p10": 339.7,
+    "median": 505.8,
+    "p90": 693.5,
+    "longest": 772.6
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 838,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 1)",
+     "wins": 22,
+     "totals": {
+      "all clears": 6,
+      "attack": 28231,
+      "blobs popped": 54635,
+      "garbage cancelled": 1783,
+      "garbage landed": 4799,
+      "garbage popped": 3820,
+      "garbage sent": 5116,
+      "links: 1": 9608,
+      "links: 2": 2265,
+      "links: 3": 337,
+      "links: 4": 54,
+      "links: 5": 5,
+      "links: 6": 1,
+      "longest chain": 6,
+      "pieces": 29292,
+      "points": 1966400
+     }
+    },
+    {
+     "label": "blob modern (CPU level 2)",
+     "wins": 78,
+     "totals": {
+      "all clears": 13,
+      "attack": 34604,
+      "blobs popped": 70895,
+      "garbage cancelled": 1463,
+      "garbage landed": 3653,
+      "garbage popped": 3407,
+      "garbage sent": 6586,
+      "links: 1": 12700,
+      "links: 2": 2879,
+      "links: 3": 345,
+      "links: 4": 42,
+      "links: 5": 7,
+      "longest chain": 5,
+      "pieces": 36566,
+      "points": 2397710
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 28.2,
+    "p10": 46.3,
+    "median": 70,
+    "p90": 153.3,
+    "longest": 284.4
+   },
+   "endedInFirstMinute": 36,
+   "simulatedMinutes": 148,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 3)",
+     "wins": 89,
+     "totals": {
+      "all clears": 10,
+      "attack": 49133,
+      "blobs popped": 14793,
+      "garbage cancelled": 73,
+      "garbage landed": 254,
+      "garbage popped": 238,
+      "garbage sent": 4942,
+      "links: 1": 745,
+      "links: 2": 653,
+      "links: 3": 603,
+      "links: 4": 371,
+      "links: 5": 215,
+      "links: 6": 94,
+      "links: 7": 21,
+      "links: 8": 4,
+      "links: 9": 1,
+      "longest chain": 9,
+      "pieces": 8351,
+      "points": 3423270
+     }
+    },
+    {
+     "label": "blob modern (CPU level 2)",
+     "wins": 11,
+     "totals": {
+      "all clears": 2,
+      "attack": 4353,
+      "blobs popped": 9232,
+      "garbage cancelled": 691,
+      "garbage landed": 4247,
+      "garbage popped": 1935,
+      "garbage sent": 327,
+      "links: 1": 1726,
+      "links: 2": 319,
+      "links: 3": 41,
+      "links: 4": 11,
+      "links: 5": 4,
+      "longest chain": 5,
+      "pieces": 6613,
+      "points": 303420
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 31.1,
+    "p10": 50.8,
+    "median": 95.6,
+    "p90": 175.9,
+    "longest": 304.4
+   },
+   "endedInFirstMinute": 23,
+   "simulatedMinutes": 170,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 2)",
+     "wins": 9,
+     "totals": {
+      "all clears": 2,
+      "attack": 5009,
+      "blobs popped": 11029,
+      "garbage cancelled": 832,
+      "garbage landed": 4832,
+      "garbage popped": 2494,
+      "garbage sent": 376,
+      "links: 1": 2026,
+      "links: 2": 411,
+      "links: 3": 52,
+      "links: 4": 6,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 7568,
+      "points": 349320
+     }
+    },
+    {
+     "label": "blob modern (CPU level 3)",
+     "wins": 91,
+     "totals": {
+      "all clears": 11,
+      "attack": 56642,
+      "blobs popped": 17236,
+      "garbage cancelled": 96,
+      "garbage landed": 280,
+      "garbage popped": 261,
+      "garbage sent": 5701,
+      "links: 1": 863,
+      "links: 2": 758,
+      "links: 3": 702,
+      "links: 4": 459,
+      "links: 5": 240,
+      "links: 6": 99,
+      "links: 7": 28,
+      "links: 8": 4,
+      "links: 9": 2,
+      "longest chain": 9,
+      "pieces": 9516,
+      "points": 3946810
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 17.1,
+    "p10": 27.1,
+    "median": 77.7,
+    "p90": 215.7,
+    "longest": 304.7
+   },
+   "endedInFirstMinute": 43,
+   "simulatedMinutes": 155,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 4)",
+     "wins": 77,
+     "totals": {
+      "all clears": 7,
+      "attack": 67424,
+      "blobs popped": 19590,
+      "garbage cancelled": 807,
+      "garbage landed": 2400,
+      "garbage popped": 2079,
+      "garbage sent": 6759,
+      "links: 1": 1039,
+      "links: 2": 831,
+      "links: 3": 746,
+      "links: 4": 517,
+      "links: 5": 308,
+      "links: 6": 127,
+      "links: 7": 40,
+      "links: 8": 12,
+      "links: 9": 1,
+      "longest chain": 9,
+      "pieces": 10852,
+      "points": 4711920
+     }
+    },
+    {
+     "label": "blob modern (CPU level 3)",
+     "wins": 23,
+     "totals": {
+      "all clears": 4,
+      "attack": 33610,
+      "blobs popped": 13968,
+      "garbage cancelled": 1539,
+      "garbage landed": 5165,
+      "garbage popped": 3261,
+      "garbage sent": 3221,
+      "links: 1": 1018,
+      "links: 2": 706,
+      "links: 3": 541,
+      "links: 4": 290,
+      "links: 5": 127,
+      "links: 6": 43,
+      "links: 7": 8,
+      "links: 8": 2,
+      "longest chain": 8,
+      "pieces": 8582,
+      "points": 2349620
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 14.9,
+    "p10": 26.9,
+    "median": 76.8,
+    "p90": 251.4,
+    "longest": 343.9
+   },
+   "endedInFirstMinute": 38,
+   "simulatedMinutes": 185,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 3)",
+     "wins": 16,
+     "totals": {
+      "all clears": 2,
+      "attack": 38933,
+      "blobs popped": 17103,
+      "garbage cancelled": 2041,
+      "garbage landed": 6601,
+      "garbage popped": 4386,
+      "garbage sent": 3888,
+      "links: 1": 1322,
+      "links: 2": 845,
+      "links: 3": 643,
+      "links: 4": 345,
+      "links: 5": 155,
+      "links: 6": 50,
+      "links: 7": 10,
+      "links: 8": 1,
+      "longest chain": 8,
+      "pieces": 10198,
+      "points": 2723860
+     }
+    },
+    {
+     "label": "blob modern (CPU level 4)",
+     "wins": 84,
+     "totals": {
+      "all clears": 10,
+      "attack": 83864,
+      "blobs popped": 23903,
+      "garbage cancelled": 1036,
+      "garbage landed": 2850,
+      "garbage popped": 2557,
+      "garbage sent": 8727,
+      "links: 1": 1265,
+      "links: 2": 1022,
+      "links: 3": 921,
+      "links: 4": 639,
+      "links: 5": 381,
+      "links: 6": 159,
+      "links: 7": 54,
+      "links: 8": 12,
+      "links: 9": 2,
+      "longest chain": 9,
+      "pieces": 12861,
+      "points": 5854790
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 12.1,
+    "p10": 20.6,
+    "median": 62.3,
+    "p90": 203.9,
+    "longest": 269.6
+   },
+   "endedInFirstMinute": 47,
+   "simulatedMinutes": 144,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 5)",
+     "wins": 76,
+     "totals": {
+      "all clears": 16,
+      "attack": 83416,
+      "blobs popped": 23126,
+      "garbage cancelled": 1242,
+      "garbage landed": 3050,
+      "garbage popped": 2653,
+      "garbage sent": 8296,
+      "links: 1": 1181,
+      "links: 2": 980,
+      "links: 3": 888,
+      "links: 4": 646,
+      "links: 5": 381,
+      "links: 6": 168,
+      "links: 7": 41,
+      "links: 8": 11,
+      "links: 9": 4,
+      "longest chain": 9,
+      "pieces": 12596,
+      "points": 5810410
+     }
+    },
+    {
+     "label": "blob modern (CPU level 4)",
+     "wins": 24,
+     "totals": {
+      "all clears": 6,
+      "attack": 45174,
+      "blobs popped": 16534,
+      "garbage cancelled": 1958,
+      "garbage landed": 6252,
+      "garbage popped": 4261,
+      "garbage sent": 4319,
+      "links: 1": 1196,
+      "links: 2": 767,
+      "links: 3": 591,
+      "links: 4": 392,
+      "links: 5": 220,
+      "links: 6": 78,
+      "links: 7": 13,
+      "links: 8": 2,
+      "longest chain": 8,
+      "pieces": 9869,
+      "points": 3154580
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "blob modern, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 14.2,
+    "p10": 22.1,
+    "median": 64.3,
+    "p90": 195.8,
+    "longest": 284.7
+   },
+   "endedInFirstMinute": 49,
+   "simulatedMinutes": 142,
+   "seats": [
+    {
+     "label": "blob modern (CPU level 4)",
+     "wins": 24,
+     "totals": {
+      "all clears": 8,
+      "attack": 46791,
+      "blobs popped": 16323,
+      "garbage cancelled": 1844,
+      "garbage landed": 5818,
+      "garbage popped": 3900,
+      "garbage sent": 4503,
+      "links: 1": 1111,
+      "links: 2": 762,
+      "links: 3": 596,
+      "links: 4": 368,
+      "links: 5": 190,
+      "links: 6": 86,
+      "links: 7": 27,
+      "links: 8": 7,
+      "longest chain": 8,
+      "pieces": 9737,
+      "points": 3263450
+     }
+    },
+    {
+     "label": "blob modern (CPU level 5)",
+     "wins": 76,
+     "totals": {
+      "all clears": 17,
+      "attack": 78106,
+      "blobs popped": 22798,
+      "garbage cancelled": 1170,
+      "garbage landed": 3330,
+      "garbage popped": 2865,
+      "garbage sent": 7729,
+      "links: 1": 1266,
+      "links: 2": 986,
+      "links: 3": 873,
+      "links: 4": 604,
+      "links: 5": 356,
+      "links: 6": 152,
+      "links: 7": 46,
+      "links: 8": 7,
+      "longest chain": 8,
+      "pieces": 12371,
+      "points": 5434670
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 30.8,
+    "p10": 52.6,
+    "median": 90.3,
+    "p90": 169.5,
+    "longest": 255.5
+   },
+   "endedInFirstMinute": 18,
+   "simulatedMinutes": 166,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 2)",
+     "wins": 76,
+     "totals": {
+      "attack": 2695,
+      "clears: 3 panels": 2629,
+      "clears: 4 panels": 92,
+      "clears: 5 panels": 22,
+      "clears: 6 panels": 126,
+      "clears: 7 panels": 16,
+      "clears: 8 panels": 3,
+      "garbage blocks turned": 121,
+      "garbage cancelled": 223,
+      "garbage landed": 963,
+      "garbage sent": 1214,
+      "links: 1": 2622,
+      "links: 2": 243,
+      "links: 3": 20,
+      "links: 4": 2,
+      "links: 5": 1,
+      "longest chain": 5,
+      "panels cleared": 9257,
+      "swaps": 5523
+     }
+    },
+    {
+     "label": "panel classic (CPU level 1)",
+     "wins": 24,
+     "totals": {
+      "attack": 2690,
+      "clears: 3 panels": 2283,
+      "clears: 4 panels": 104,
+      "clears: 5 panels": 22,
+      "clears: 6 panels": 92,
+      "clears: 7 panels": 9,
+      "garbage blocks turned": 81,
+      "garbage cancelled": 235,
+      "garbage landed": 952,
+      "garbage sent": 1203,
+      "links: 1": 2212,
+      "links: 2": 245,
+      "links: 3": 47,
+      "links: 4": 5,
+      "links: 5": 1,
+      "longest chain": 5,
+      "panels cleared": 7990,
+      "swaps": 3792
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 33.1,
+    "p10": 52.3,
+    "median": 98,
+    "p90": 172.1,
+    "longest": 347.8
+   },
+   "endedInFirstMinute": 20,
+   "simulatedMinutes": 178,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 1)",
+     "wins": 30,
+     "totals": {
+      "attack": 3095,
+      "clears: 3 panels": 2480,
+      "clears: 4 panels": 133,
+      "clears: 5 panels": 24,
+      "clears: 6 panels": 87,
+      "clears: 7 panels": 11,
+      "clears: 8 panels": 2,
+      "clears: 9 panels": 1,
+      "garbage blocks turned": 87,
+      "garbage cancelled": 216,
+      "garbage landed": 975,
+      "garbage sent": 1435,
+      "links: 1": 2390,
+      "links: 2": 294,
+      "links: 3": 44,
+      "links: 4": 8,
+      "links: 5": 2,
+      "longest chain": 5,
+      "panels cleared": 8716,
+      "swaps": 4029
+     }
+    },
+    {
+     "label": "panel classic (CPU level 2)",
+     "wins": 70,
+     "totals": {
+      "attack": 2643,
+      "clears: 3 panels": 2863,
+      "clears: 4 panels": 93,
+      "clears: 5 panels": 17,
+      "clears: 6 panels": 101,
+      "clears: 7 panels": 16,
+      "clears: 8 panels": 3,
+      "garbage blocks turned": 141,
+      "garbage cancelled": 201,
+      "garbage landed": 1194,
+      "garbage sent": 1210,
+      "links: 1": 2812,
+      "links: 2": 248,
+      "links: 3": 31,
+      "links: 4": 2,
+      "longest chain": 4,
+      "panels cleared": 9788,
+      "swaps": 5740
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 32.9,
+    "p10": 55.3,
+    "median": 101.6,
+    "p90": 241.6,
+    "longest": 346.1
+   },
+   "endedInFirstMinute": 16,
+   "simulatedMinutes": 202,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 3)",
+     "wins": 78,
+     "totals": {
+      "attack": 5277,
+      "clears: 3 panels": 4272,
+      "clears: 4 panels": 241,
+      "clears: 5 panels": 64,
+      "clears: 6 panels": 214,
+      "clears: 7 panels": 31,
+      "clears: 8 panels": 6,
+      "clears: 9 panels": 2,
+      "garbage blocks turned": 166,
+      "garbage cancelled": 275,
+      "garbage landed": 1040,
+      "garbage sent": 2576,
+      "links: 1": 4332,
+      "links: 2": 430,
+      "links: 3": 59,
+      "links: 4": 9,
+      "longest chain": 4,
+      "panels cleared": 15667,
+      "swaps": 10619
+     }
+    },
+    {
+     "label": "panel classic (CPU level 2)",
+     "wins": 22,
+     "totals": {
+      "attack": 2895,
+      "clears: 3 panels": 3207,
+      "clears: 4 panels": 90,
+      "clears: 5 panels": 19,
+      "clears: 6 panels": 105,
+      "clears: 7 panels": 19,
+      "clears: 8 panels": 5,
+      "clears: 9 panels": 1,
+      "garbage blocks turned": 257,
+      "garbage cancelled": 313,
+      "garbage landed": 2234,
+      "garbage sent": 1334,
+      "links: 1": 3135,
+      "links: 2": 274,
+      "links: 3": 33,
+      "links: 4": 4,
+      "longest chain": 4,
+      "panels cleared": 10888,
+      "swaps": 5991
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 27.9,
+    "p10": 48.3,
+    "median": 103.1,
+    "p90": 226.5,
+    "longest": 335.9
+   },
+   "endedInFirstMinute": 21,
+   "simulatedMinutes": 197,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 2)",
+     "wins": 15,
+     "totals": {
+      "attack": 2823,
+      "clears: 3 panels": 3071,
+      "clears: 4 panels": 99,
+      "clears: 5 panels": 24,
+      "clears: 6 panels": 116,
+      "clears: 7 panels": 15,
+      "clears: 8 panels": 2,
+      "garbage blocks turned": 161,
+      "garbage cancelled": 307,
+      "garbage landed": 2047,
+      "garbage sent": 1272,
+      "links: 1": 3035,
+      "links: 2": 255,
+      "links: 3": 31,
+      "links: 4": 4,
+      "links: 5": 2,
+      "longest chain": 5,
+      "panels cleared": 10546,
+      "swaps": 5880
+     }
+    },
+    {
+     "label": "panel classic (CPU level 3)",
+     "wins": 85,
+     "totals": {
+      "attack": 5028,
+      "clears: 3 panels": 4175,
+      "clears: 4 panels": 229,
+      "clears: 5 panels": 51,
+      "clears: 6 panels": 210,
+      "clears: 7 panels": 28,
+      "clears: 8 panels": 9,
+      "clears: 9 panels": 4,
+      "garbage blocks turned": 170,
+      "garbage cancelled": 307,
+      "garbage landed": 946,
+      "garbage sent": 2383,
+      "links: 1": 4230,
+      "links: 2": 404,
+      "links: 3": 60,
+      "links: 4": 10,
+      "links: 5": 2,
+      "longest chain": 5,
+      "panels cleared": 15260,
+      "swaps": 10255
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 24.6,
+    "p10": 34.1,
+    "median": 61.6,
+    "p90": 203.9,
+    "longest": 315.4
+   },
+   "endedInFirstMinute": 49,
+   "simulatedMinutes": 147,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 4)",
+     "wins": 84,
+     "totals": {
+      "attack": 9194,
+      "clears: 10 panels": 1,
+      "clears: 11 or more panels": 1,
+      "clears: 3 panels": 3833,
+      "clears: 4 panels": 296,
+      "clears: 5 panels": 68,
+      "clears: 6 panels": 238,
+      "clears: 7 panels": 37,
+      "clears: 8 panels": 6,
+      "clears: 9 panels": 4,
+      "garbage blocks turned": 214,
+      "garbage cancelled": 413,
+      "garbage landed": 1251,
+      "garbage sent": 4442,
+      "links: 1": 3378,
+      "links: 2": 686,
+      "links: 3": 298,
+      "links: 4": 93,
+      "links: 5": 21,
+      "links: 6": 7,
+      "links: 7": 1,
+      "longest chain": 7,
+      "panels cleared": 14816,
+      "swaps": 9701
+     }
+    },
+    {
+     "label": "panel classic (CPU level 3)",
+     "wins": 16,
+     "totals": {
+      "attack": 3811,
+      "clears: 3 panels": 2858,
+      "clears: 4 panels": 142,
+      "clears: 5 panels": 34,
+      "clears: 6 panels": 138,
+      "clears: 7 panels": 16,
+      "clears: 8 panels": 6,
+      "clears: 9 panels": 3,
+      "garbage blocks turned": 368,
+      "garbage cancelled": 520,
+      "garbage landed": 3877,
+      "garbage sent": 1669,
+      "links: 1": 2797,
+      "links: 2": 328,
+      "links: 3": 56,
+      "links: 4": 13,
+      "links: 5": 3,
+      "longest chain": 5,
+      "panels cleared": 10327,
+      "swaps": 6243
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 26.6,
+    "p10": 41,
+    "median": 75.2,
+    "p90": 188.9,
+    "longest": 278.8
+   },
+   "endedInFirstMinute": 32,
+   "simulatedMinutes": 160,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 3)",
+     "wins": 19,
+     "totals": {
+      "attack": 3726,
+      "clears: 3 panels": 3073,
+      "clears: 4 panels": 159,
+      "clears: 5 panels": 34,
+      "clears: 6 panels": 146,
+      "clears: 7 panels": 17,
+      "clears: 8 panels": 7,
+      "clears: 9 panels": 2,
+      "garbage blocks turned": 390,
+      "garbage cancelled": 565,
+      "garbage landed": 3836,
+      "garbage sent": 1587,
+      "links: 1": 3068,
+      "links: 2": 305,
+      "links: 3": 50,
+      "links: 4": 9,
+      "links: 5": 4,
+      "links: 6": 1,
+      "links: 7": 1,
+      "longest chain": 7,
+      "panels cleared": 11094,
+      "swaps": 6819
+     }
+    },
+    {
+     "label": "panel classic (CPU level 4)",
+     "wins": 81,
+     "totals": {
+      "attack": 9294,
+      "clears: 10 panels": 1,
+      "clears: 3 panels": 4016,
+      "clears: 4 panels": 332,
+      "clears: 5 panels": 55,
+      "clears: 6 panels": 264,
+      "clears: 7 panels": 41,
+      "clears: 8 panels": 16,
+      "clears: 9 panels": 8,
+      "garbage blocks turned": 179,
+      "garbage cancelled": 430,
+      "garbage landed": 1140,
+      "garbage sent": 4445,
+      "links: 1": 3653,
+      "links: 2": 684,
+      "links: 3": 286,
+      "links: 4": 89,
+      "links: 5": 19,
+      "links: 6": 2,
+      "longest chain": 6,
+      "panels cleared": 15732,
+      "swaps": 10372
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 21.5,
+    "p10": 28.3,
+    "median": 47.8,
+    "p90": 107.7,
+    "longest": 176.1
+   },
+   "endedInFirstMinute": 67,
+   "simulatedMinutes": 99,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 5)",
+     "wins": 78,
+     "totals": {
+      "attack": 9734,
+      "clears: 10 panels": 6,
+      "clears: 11 or more panels": 2,
+      "clears: 3 panels": 3231,
+      "clears: 4 panels": 300,
+      "clears: 5 panels": 57,
+      "clears: 6 panels": 231,
+      "clears: 7 panels": 53,
+      "clears: 8 panels": 17,
+      "clears: 9 panels": 20,
+      "garbage blocks turned": 152,
+      "garbage cancelled": 657,
+      "garbage landed": 1365,
+      "garbage sent": 4520,
+      "links: 1": 2768,
+      "links: 2": 531,
+      "links: 3": 322,
+      "links: 4": 173,
+      "links: 5": 79,
+      "links: 6": 30,
+      "links: 7": 10,
+      "links: 8": 4,
+      "longest chain": 8,
+      "panels cleared": 13337,
+      "swaps": 8982
+     }
+    },
+    {
+     "label": "panel classic (CPU level 4)",
+     "wins": 22,
+     "totals": {
+      "attack": 4641,
+      "clears: 10 panels": 2,
+      "clears: 3 panels": 2097,
+      "clears: 4 panels": 122,
+      "clears: 5 panels": 30,
+      "clears: 6 panels": 125,
+      "clears: 7 panels": 17,
+      "clears: 8 panels": 3,
+      "clears: 9 panels": 5,
+      "garbage blocks turned": 307,
+      "garbage cancelled": 524,
+      "garbage landed": 3934,
+      "garbage sent": 2039,
+      "links: 1": 1841,
+      "links: 10": 1,
+      "links: 11": 1,
+      "links: 2": 357,
+      "links: 3": 134,
+      "links: 4": 43,
+      "links: 5": 11,
+      "links: 6": 8,
+      "links: 7": 3,
+      "links: 8": 1,
+      "links: 9": 1,
+      "longest chain": 11,
+      "panels cleared": 7887,
+      "swaps": 4644
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel classic, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 15.8,
+    "p10": 28.2,
+    "median": 50.8,
+    "p90": 119.8,
+    "longest": 186
+   },
+   "endedInFirstMinute": 58,
+   "simulatedMinutes": 103,
+   "seats": [
+    {
+     "label": "panel classic (CPU level 4)",
+     "wins": 26,
+     "totals": {
+      "attack": 5459,
+      "clears: 10 panels": 1,
+      "clears: 11 or more panels": 1,
+      "clears: 3 panels": 2192,
+      "clears: 4 panels": 158,
+      "clears: 5 panels": 37,
+      "clears: 6 panels": 142,
+      "clears: 7 panels": 24,
+      "clears: 8 panels": 7,
+      "clears: 9 panels": 4,
+      "garbage blocks turned": 350,
+      "garbage cancelled": 651,
+      "garbage landed": 3999,
+      "garbage sent": 2394,
+      "links: 1": 1914,
+      "links: 2": 392,
+      "links: 3": 162,
+      "links: 4": 62,
+      "links: 5": 20,
+      "links: 6": 9,
+      "links: 7": 4,
+      "links: 8": 2,
+      "links: 9": 1,
+      "longest chain": 9,
+      "panels cleared": 8527,
+      "swaps": 5042
+     }
+    },
+    {
+     "label": "panel classic (CPU level 5)",
+     "wins": 74,
+     "totals": {
+      "attack": 10180,
+      "clears: 10 panels": 2,
+      "clears: 11 or more panels": 2,
+      "clears: 3 panels": 3306,
+      "clears: 4 panels": 313,
+      "clears: 5 panels": 61,
+      "clears: 6 panels": 244,
+      "clears: 7 panels": 62,
+      "clears: 8 panels": 17,
+      "clears: 9 panels": 20,
+      "garbage blocks turned": 193,
+      "garbage cancelled": 733,
+      "garbage landed": 1644,
+      "garbage sent": 4702,
+      "links: 1": 2826,
+      "links: 2": 570,
+      "links: 3": 346,
+      "links: 4": 179,
+      "links: 5": 72,
+      "links: 6": 21,
+      "links: 7": 8,
+      "links: 8": 4,
+      "links: 9": 1,
+      "longest chain": 9,
+      "panels cleared": 13737,
+      "swaps": 9108
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 37,
+    "p10": 68.2,
+    "median": 173.5,
+    "p90": 315.1,
+    "longest": 407.4
+   },
+   "endedInFirstMinute": 5,
+   "simulatedMinutes": 301,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 2)",
+     "wins": 72,
+     "totals": {
+      "attack": 4934,
+      "clears: 3 panels": 4702,
+      "clears: 4 panels": 166,
+      "clears: 5 panels": 50,
+      "clears: 6 panels": 202,
+      "clears: 7 panels": 31,
+      "clears: 8 panels": 10,
+      "clears: 9 panels": 2,
+      "garbage blocks turned": 382,
+      "garbage cancelled": 263,
+      "garbage landed": 2273,
+      "garbage sent": 2506,
+      "links: 1": 4670,
+      "links: 2": 430,
+      "links: 3": 53,
+      "links: 4": 8,
+      "links: 5": 2,
+      "longest chain": 5,
+      "panels cleared": 16547,
+      "swaps": 8552
+     }
+    },
+    {
+     "label": "panel modern (CPU level 1)",
+     "wins": 28,
+     "totals": {
+      "attack": 4978,
+      "clears: 11 or more panels": 1,
+      "clears: 3 panels": 4042,
+      "clears: 4 panels": 175,
+      "clears: 5 panels": 45,
+      "clears: 6 panels": 163,
+      "clears: 7 panels": 16,
+      "clears: 8 panels": 8,
+      "clears: 9 panels": 2,
+      "garbage blocks turned": 261,
+      "garbage cancelled": 396,
+      "garbage landed": 2086,
+      "garbage sent": 2556,
+      "links: 1": 3906,
+      "links: 2": 459,
+      "links: 3": 80,
+      "links: 4": 6,
+      "links: 5": 1,
+      "longest chain": 5,
+      "panels cleared": 14235,
+      "swaps": 5909
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 31.5,
+    "p10": 75.4,
+    "median": 193.5,
+    "p90": 313.5,
+    "longest": 483.5
+   },
+   "endedInFirstMinute": 6,
+   "simulatedMinutes": 324,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 1)",
+     "wins": 27,
+     "totals": {
+      "attack": 5242,
+      "clears: 3 panels": 4349,
+      "clears: 4 panels": 187,
+      "clears: 5 panels": 36,
+      "clears: 6 panels": 171,
+      "clears: 7 panels": 14,
+      "clears: 8 panels": 13,
+      "clears: 9 panels": 1,
+      "garbage blocks turned": 284,
+      "garbage cancelled": 372,
+      "garbage landed": 2338,
+      "garbage sent": 2729,
+      "links: 1": 4187,
+      "links: 2": 482,
+      "links: 3": 89,
+      "links: 4": 12,
+      "links: 5": 1,
+      "longest chain": 5,
+      "panels cleared": 15212,
+      "swaps": 6422
+     }
+    },
+    {
+     "label": "panel modern (CPU level 2)",
+     "wins": 73,
+     "totals": {
+      "attack": 5254,
+      "clears: 3 panels": 5053,
+      "clears: 4 panels": 174,
+      "clears: 5 panels": 65,
+      "clears: 6 panels": 224,
+      "clears: 7 panels": 22,
+      "clears: 8 panels": 16,
+      "garbage blocks turned": 412,
+      "garbage cancelled": 332,
+      "garbage landed": 2382,
+      "garbage sent": 2739,
+      "links: 1": 5031,
+      "links: 2": 448,
+      "links: 3": 56,
+      "links: 4": 15,
+      "links: 5": 4,
+      "longest chain": 5,
+      "panels cleared": 17806,
+      "swaps": 9271
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 36.4,
+    "p10": 63.4,
+    "median": 149,
+    "p90": 313,
+    "longest": 382.7
+   },
+   "endedInFirstMinute": 9,
+   "simulatedMinutes": 276,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 3)",
+     "wins": 85,
+     "totals": {
+      "attack": 10136,
+      "clears: 10 panels": 1,
+      "clears: 3 panels": 6195,
+      "clears: 4 panels": 415,
+      "clears: 5 panels": 94,
+      "clears: 6 panels": 438,
+      "clears: 7 panels": 94,
+      "clears: 8 panels": 24,
+      "clears: 9 panels": 5,
+      "garbage blocks turned": 407,
+      "garbage cancelled": 485,
+      "garbage landed": 2030,
+      "garbage sent": 5194,
+      "links: 1": 6332,
+      "links: 2": 747,
+      "links: 3": 158,
+      "links: 4": 26,
+      "links: 5": 3,
+      "longest chain": 5,
+      "panels cleared": 24248,
+      "swaps": 13238
+     }
+    },
+    {
+     "label": "panel modern (CPU level 2)",
+     "wins": 15,
+     "totals": {
+      "attack": 5173,
+      "clears: 11 or more panels": 1,
+      "clears: 3 panels": 4278,
+      "clears: 4 panels": 131,
+      "clears: 5 panels": 46,
+      "clears: 6 panels": 198,
+      "clears: 7 panels": 19,
+      "clears: 8 panels": 15,
+      "clears: 9 panels": 3,
+      "garbage blocks turned": 627,
+      "garbage cancelled": 526,
+      "garbage landed": 4632,
+      "garbage sent": 2521,
+      "links: 1": 4133,
+      "links: 2": 452,
+      "links: 3": 81,
+      "links: 4": 21,
+      "links: 5": 4,
+      "longest chain": 5,
+      "panels cleared": 15070,
+      "swaps": 6994
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 35.8,
+    "p10": 57.7,
+    "median": 134.3,
+    "p90": 318.7,
+    "longest": 443.9
+   },
+   "endedInFirstMinute": 14,
+   "simulatedMinutes": 274,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 2)",
+     "wins": 17,
+     "totals": {
+      "attack": 5033,
+      "clears: 3 panels": 4278,
+      "clears: 4 panels": 149,
+      "clears: 5 panels": 49,
+      "clears: 6 panels": 195,
+      "clears: 7 panels": 28,
+      "clears: 8 panels": 10,
+      "clears: 9 panels": 3,
+      "garbage blocks turned": 544,
+      "garbage cancelled": 493,
+      "garbage landed": 4075,
+      "garbage sent": 2493,
+      "links: 1": 4187,
+      "links: 2": 442,
+      "links: 3": 70,
+      "links: 4": 11,
+      "links: 5": 2,
+      "longest chain": 5,
+      "panels cleared": 15148,
+      "swaps": 7309
+     }
+    },
+    {
+     "label": "panel modern (CPU level 3)",
+     "wins": 83,
+     "totals": {
+      "attack": 9035,
+      "clears: 10 panels": 3,
+      "clears: 3 panels": 5912,
+      "clears: 4 panels": 404,
+      "clears: 5 panels": 103,
+      "clears: 6 panels": 363,
+      "clears: 7 panels": 74,
+      "clears: 8 panels": 25,
+      "clears: 9 panels": 9,
+      "garbage blocks turned": 384,
+      "garbage cancelled": 485,
+      "garbage landed": 1985,
+      "garbage sent": 4606,
+      "links: 1": 6075,
+      "links: 2": 679,
+      "links: 3": 126,
+      "links: 4": 13,
+      "longest chain": 4,
+      "panels cleared": 22874,
+      "swaps": 12398
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 27.4,
+    "p10": 36.8,
+    "median": 70.9,
+    "p90": 190.2,
+    "longest": 375.7
+   },
+   "endedInFirstMinute": 36,
+   "simulatedMinutes": 167,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 4)",
+     "wins": 80,
+     "totals": {
+      "attack": 13780,
+      "clears: 10 panels": 3,
+      "clears: 11 or more panels": 1,
+      "clears: 3 panels": 4528,
+      "clears: 4 panels": 392,
+      "clears: 5 panels": 102,
+      "clears: 6 panels": 368,
+      "clears: 7 panels": 101,
+      "clears: 8 panels": 33,
+      "clears: 9 panels": 15,
+      "garbage blocks turned": 362,
+      "garbage cancelled": 724,
+      "garbage landed": 2025,
+      "garbage sent": 6724,
+      "links: 1": 3942,
+      "links: 2": 878,
+      "links: 3": 459,
+      "links: 4": 190,
+      "links: 5": 56,
+      "links: 6": 15,
+      "links: 7": 3,
+      "longest chain": 7,
+      "panels cleared": 19018,
+      "swaps": 9939
+     }
+    },
+    {
+     "label": "panel modern (CPU level 3)",
+     "wins": 20,
+     "totals": {
+      "attack": 6138,
+      "clears: 10 panels": 1,
+      "clears: 3 panels": 3393,
+      "clears: 4 panels": 216,
+      "clears: 5 panels": 46,
+      "clears: 6 panels": 237,
+      "clears: 7 panels": 43,
+      "clears: 8 panels": 16,
+      "clears: 9 panels": 3,
+      "garbage blocks turned": 729,
+      "garbage cancelled": 853,
+      "garbage landed": 5820,
+      "garbage sent": 2759,
+      "links: 1": 3333,
+      "links: 2": 449,
+      "links: 3": 119,
+      "links: 4": 33,
+      "links: 5": 12,
+      "links: 6": 6,
+      "links: 7": 3,
+      "longest chain": 7,
+      "panels cleared": 13161,
+      "swaps": 6544
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 32.8,
+    "p10": 40.1,
+    "median": 80.7,
+    "p90": 215.3,
+    "longest": 334.1
+   },
+   "endedInFirstMinute": 36,
+   "simulatedMinutes": 172,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 3)",
+     "wins": 10,
+     "totals": {
+      "attack": 5689,
+      "clears: 10 panels": 1,
+      "clears: 3 panels": 3372,
+      "clears: 4 panels": 203,
+      "clears: 5 panels": 51,
+      "clears: 6 panels": 218,
+      "clears: 7 panels": 46,
+      "clears: 8 panels": 17,
+      "clears: 9 panels": 7,
+      "garbage blocks turned": 632,
+      "garbage cancelled": 819,
+      "garbage landed": 6035,
+      "garbage sent": 2461,
+      "links: 1": 3361,
+      "links: 2": 421,
+      "links: 3": 96,
+      "links: 4": 28,
+      "links: 5": 8,
+      "links: 6": 1,
+      "longest chain": 6,
+      "panels cleared": 13022,
+      "swaps": 6625
+     }
+    },
+    {
+     "label": "panel modern (CPU level 4)",
+     "wins": 90,
+     "totals": {
+      "attack": 14291,
+      "clears: 10 panels": 4,
+      "clears: 11 or more panels": 3,
+      "clears: 3 panels": 4642,
+      "clears: 4 panels": 428,
+      "clears: 5 panels": 107,
+      "clears: 6 panels": 399,
+      "clears: 7 panels": 91,
+      "clears: 8 panels": 32,
+      "clears: 9 panels": 14,
+      "garbage blocks turned": 370,
+      "garbage cancelled": 720,
+      "garbage landed": 1732,
+      "garbage sent": 6907,
+      "links: 1": 4088,
+      "links: 2": 900,
+      "links: 3": 477,
+      "links: 4": 188,
+      "links: 5": 54,
+      "links: 6": 11,
+      "links: 7": 2,
+      "longest chain": 7,
+      "panels cleared": 19660,
+      "swaps": 10384
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 19.9,
+    "p10": 27.8,
+    "median": 52,
+    "p90": 123.4,
+    "longest": 292.4
+   },
+   "endedInFirstMinute": 58,
+   "simulatedMinutes": 109,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 5)",
+     "wins": 76,
+     "totals": {
+      "attack": 12708,
+      "clears: 10 panels": 5,
+      "clears: 11 or more panels": 6,
+      "clears: 3 panels": 3489,
+      "clears: 4 panels": 327,
+      "clears: 5 panels": 91,
+      "clears: 6 panels": 356,
+      "clears: 7 panels": 94,
+      "clears: 8 panels": 32,
+      "clears: 9 panels": 25,
+      "garbage blocks turned": 341,
+      "garbage cancelled": 906,
+      "garbage landed": 2372,
+      "garbage sent": 5921,
+      "links: 1": 2952,
+      "links: 2": 598,
+      "links: 3": 416,
+      "links: 4": 258,
+      "links: 5": 124,
+      "links: 6": 50,
+      "links: 7": 20,
+      "links: 8": 5,
+      "links: 9": 2,
+      "longest chain": 9,
+      "panels cleared": 15625,
+      "swaps": 8201
+     }
+    },
+    {
+     "label": "panel modern (CPU level 4)",
+     "wins": 24,
+     "totals": {
+      "attack": 7434,
+      "clears: 10 panels": 4,
+      "clears: 11 or more panels": 3,
+      "clears: 3 panels": 2416,
+      "clears: 4 panels": 189,
+      "clears: 5 panels": 50,
+      "clears: 6 panels": 193,
+      "clears: 7 panels": 55,
+      "clears: 8 panels": 16,
+      "clears: 9 panels": 10,
+      "garbage blocks turned": 476,
+      "garbage cancelled": 915,
+      "garbage landed": 4929,
+      "garbage sent": 3297,
+      "links: 1": 2080,
+      "links: 2": 460,
+      "links: 3": 238,
+      "links: 4": 94,
+      "links: 5": 39,
+      "links: 6": 15,
+      "links: 7": 5,
+      "links: 8": 3,
+      "links: 9": 2,
+      "longest chain": 9,
+      "panels cleared": 10089,
+      "swaps": 4952
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "panel modern, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800100
+   },
+   "rounds": 100,
+   "outcomes": {
+    "finished": 100,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 21.8,
+    "p10": 30,
+    "median": 52.8,
+    "p90": 93.2,
+    "longest": 197.5
+   },
+   "endedInFirstMinute": 57,
+   "simulatedMinutes": 97,
+   "seats": [
+    {
+     "label": "panel modern (CPU level 4)",
+     "wins": 19,
+     "totals": {
+      "attack": 6330,
+      "clears: 10 panels": 2,
+      "clears: 11 or more panels": 1,
+      "clears: 3 panels": 2050,
+      "clears: 4 panels": 143,
+      "clears: 5 panels": 48,
+      "clears: 6 panels": 169,
+      "clears: 7 panels": 50,
+      "clears: 8 panels": 17,
+      "clears: 9 panels": 5,
+      "garbage blocks turned": 384,
+      "garbage cancelled": 739,
+      "garbage landed": 4683,
+      "garbage sent": 2776,
+      "links: 1": 1750,
+      "links: 10": 1,
+      "links: 2": 389,
+      "links: 3": 207,
+      "links: 4": 81,
+      "links: 5": 33,
+      "links: 6": 13,
+      "links: 7": 7,
+      "links: 8": 3,
+      "links: 9": 1,
+      "longest chain": 10,
+      "panels cleared": 8539,
+      "swaps": 4054
+     }
+    },
+    {
+     "label": "panel modern (CPU level 5)",
+     "wins": 81,
+     "totals": {
+      "attack": 11964,
+      "clears: 10 panels": 3,
+      "clears: 11 or more panels": 2,
+      "clears: 3 panels": 3178,
+      "clears: 4 panels": 349,
+      "clears: 5 panels": 92,
+      "clears: 6 panels": 333,
+      "clears: 7 panels": 87,
+      "clears: 8 panels": 28,
+      "clears: 9 panels": 22,
+      "garbage blocks turned": 239,
+      "garbage cancelled": 929,
+      "garbage landed": 1815,
+      "garbage sent": 5490,
+      "links: 1": 2701,
+      "links: 10": 1,
+      "links: 2": 573,
+      "links: 3": 385,
+      "links: 4": 247,
+      "links: 5": 120,
+      "links: 6": 49,
+      "links: 7": 11,
+      "links: 8": 5,
+      "links: 9": 2,
+      "longest chain": 10,
+      "panels cleared": 14471,
+      "swaps": 7763
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 82.5,
+    "p10": 104.1,
+    "median": 196.8,
+    "p90": 424.9,
+    "longest": 505.5
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 152,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 2)",
+     "wins": 36,
+     "totals": {
+      "attack": 3438,
+      "bottles emptied": 17,
+      "garbage cancelled": 286,
+      "garbage landed": 1290,
+      "garbage sent": 4427,
+      "lines": 2630,
+      "links: 1": 2151,
+      "links: 2": 371,
+      "links: 3": 21,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 4967,
+      "raises": 83,
+      "viruses cleared": 660
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 1)",
+     "wins": 4,
+     "totals": {
+      "attack": 2056,
+      "bottles emptied": 5,
+      "garbage cancelled": 602,
+      "garbage landed": 3464,
+      "garbage sent": 1669,
+      "lines": 2133,
+      "links: 1": 1805,
+      "links: 2": 236,
+      "links: 3": 13,
+      "links: 4": 3,
+      "links: 5": 1,
+      "links: 6": 1,
+      "longest chain": 6,
+      "pieces": 4201,
+      "raises": 15,
+      "viruses cleared": 348
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 75.8,
+    "p10": 119.8,
+    "median": 201.1,
+    "p90": 319.1,
+    "longest": 447.1
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 143,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 1)",
+     "wins": 2,
+     "totals": {
+      "attack": 1750,
+      "bottles emptied": 2,
+      "garbage cancelled": 546,
+      "garbage landed": 3361,
+      "garbage sent": 1279,
+      "lines": 1923,
+      "links: 1": 1659,
+      "links: 2": 186,
+      "links: 3": 9,
+      "longest chain": 3,
+      "pieces": 3975,
+      "raises": 9,
+      "viruses cleared": 337
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 2)",
+     "wins": 38,
+     "totals": {
+      "attack": 3340,
+      "bottles emptied": 21,
+      "garbage cancelled": 231,
+      "garbage landed": 1032,
+      "garbage sent": 4137,
+      "lines": 2405,
+      "links: 1": 1968,
+      "links: 2": 325,
+      "links: 3": 16,
+      "longest chain": 3,
+      "pieces": 4646,
+      "raises": 86,
+      "viruses cleared": 674
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 74.4,
+    "p10": 114.2,
+    "median": 202.6,
+    "p90": 373.3,
+    "longest": 465.4
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 146,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 3)",
+     "wins": 40,
+     "totals": {
+      "attack": 5210,
+      "bottles emptied": 10,
+      "garbage cancelled": 289,
+      "garbage landed": 960,
+      "garbage sent": 7264,
+      "lines": 3059,
+      "links: 1": 2350,
+      "links: 2": 509,
+      "links: 3": 28,
+      "links: 4": 2,
+      "longest chain": 4,
+      "pieces": 5553,
+      "raises": 233,
+      "viruses cleared": 1132
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 2)",
+     "wins": 0,
+     "totals": {
+      "attack": 2388,
+      "bottles emptied": 8,
+      "garbage cancelled": 856,
+      "garbage landed": 5335,
+      "garbage sent": 1252,
+      "lines": 2681,
+      "links: 1": 2315,
+      "links: 2": 264,
+      "links: 3": 15,
+      "links: 4": 3,
+      "longest chain": 4,
+      "pieces": 4664,
+      "raises": 12,
+      "viruses cleared": 416
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 64.2,
+    "p10": 123.8,
+    "median": 209.2,
+    "p90": 329.7,
+    "longest": 391
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 142,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 2)",
+     "wins": 2,
+     "totals": {
+      "attack": 2502,
+      "bottles emptied": 8,
+      "garbage cancelled": 840,
+      "garbage landed": 5047,
+      "garbage sent": 1363,
+      "lines": 2592,
+      "links: 1": 2195,
+      "links: 2": 299,
+      "links: 3": 22,
+      "longest chain": 3,
+      "pieces": 4547,
+      "raises": 14,
+      "viruses cleared": 409
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 3)",
+     "wins": 38,
+     "totals": {
+      "attack": 5026,
+      "bottles emptied": 3,
+      "garbage cancelled": 353,
+      "garbage landed": 1005,
+      "garbage sent": 6396,
+      "lines": 2967,
+      "links: 1": 2260,
+      "links: 2": 514,
+      "links: 3": 30,
+      "links: 4": 3,
+      "longest chain": 4,
+      "pieces": 5386,
+      "raises": 219,
+      "viruses cleared": 1088
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 76.5,
+    "p10": 98.1,
+    "median": 177.7,
+    "p90": 328,
+    "longest": 861.3
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 139,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 4)",
+     "wins": 40,
+     "totals": {
+      "attack": 6750,
+      "bottles emptied": 9,
+      "garbage cancelled": 307,
+      "garbage landed": 980,
+      "garbage sent": 11309,
+      "lines": 3494,
+      "links: 1": 2607,
+      "links: 2": 623,
+      "links: 3": 30,
+      "links: 4": 4,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 6166,
+      "raises": 367,
+      "viruses cleared": 1572
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 3)",
+     "wins": 0,
+     "totals": {
+      "attack": 3414,
+      "bottles emptied": 8,
+      "garbage cancelled": 1376,
+      "garbage landed": 6747,
+      "garbage sent": 1287,
+      "lines": 3347,
+      "links: 1": 2757,
+      "links: 2": 382,
+      "links: 3": 28,
+      "links: 4": 2,
+      "longest chain": 4,
+      "pieces": 5188,
+      "raises": 36,
+      "viruses cleared": 483
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 45,
+    "p10": 99.9,
+    "median": 195.9,
+    "p90": 384.9,
+    "longest": 531.2
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 138,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 3)",
+     "wins": 1,
+     "totals": {
+      "attack": 3492,
+      "bottles emptied": 6,
+      "garbage cancelled": 1243,
+      "garbage landed": 6189,
+      "garbage sent": 1790,
+      "lines": 3244,
+      "links: 1": 2657,
+      "links: 2": 405,
+      "links: 3": 29,
+      "links: 4": 4,
+      "longest chain": 4,
+      "pieces": 5174,
+      "raises": 52,
+      "viruses cleared": 548
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 4)",
+     "wins": 39,
+     "totals": {
+      "attack": 6280,
+      "bottles emptied": 10,
+      "garbage cancelled": 382,
+      "garbage landed": 1396,
+      "garbage sent": 8468,
+      "lines": 3519,
+      "links: 1": 2670,
+      "links: 2": 602,
+      "links: 3": 35,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 6069,
+      "raises": 310,
+      "viruses cleared": 1387
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 77.2,
+    "p10": 127.7,
+    "median": 202.5,
+    "p90": 407.9,
+    "longest": 606.9
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 154,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 5)",
+     "wins": 33,
+     "totals": {
+      "attack": 8016,
+      "bottles emptied": 16,
+      "garbage cancelled": 623,
+      "garbage landed": 2734,
+      "garbage sent": 10955,
+      "lines": 4702,
+      "links: 1": 3563,
+      "links: 2": 784,
+      "links: 3": 54,
+      "links: 4": 2,
+      "longest chain": 4,
+      "pieces": 7921,
+      "raises": 372,
+      "viruses cleared": 1647
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 4)",
+     "wins": 7,
+     "totals": {
+      "attack": 5282,
+      "bottles emptied": 8,
+      "garbage cancelled": 1561,
+      "garbage landed": 7151,
+      "garbage sent": 4263,
+      "lines": 4354,
+      "links: 1": 3472,
+      "links: 2": 591,
+      "links: 3": 54,
+      "links: 4": 5,
+      "longest chain": 4,
+      "pieces": 6626,
+      "raises": 133,
+      "viruses cleared": 835
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule classic, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 67.8,
+    "p10": 96.9,
+    "median": 187.1,
+    "p90": 332.3,
+    "longest": 463.5
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 134,
+   "seats": [
+    {
+     "label": "capsule classic (CPU level 4)",
+     "wins": 7,
+     "totals": {
+      "attack": 4526,
+      "bottles emptied": 12,
+      "garbage cancelled": 1380,
+      "garbage landed": 6273,
+      "garbage sent": 3451,
+      "lines": 3742,
+      "links: 1": 2998,
+      "links: 2": 514,
+      "links: 3": 34,
+      "links: 4": 2,
+      "longest chain": 4,
+      "pieces": 5837,
+      "raises": 95,
+      "viruses cleared": 703
+     }
+    },
+    {
+     "label": "capsule classic (CPU level 5)",
+     "wins": 33,
+     "totals": {
+      "attack": 7028,
+      "bottles emptied": 17,
+      "garbage cancelled": 530,
+      "garbage landed": 2348,
+      "garbage sent": 8443,
+      "lines": 4027,
+      "links: 1": 3071,
+      "links: 2": 680,
+      "links: 3": 50,
+      "links: 4": 2,
+      "longest chain": 4,
+      "pieces": 6828,
+      "raises": 334,
+      "viruses cleared": 1505
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 2 vs 1, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 39.2,
+    "p10": 88,
+    "median": 160.4,
+    "p90": 275.7,
+    "longest": 499.6
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 123,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 2)",
+     "wins": 39,
+     "totals": {
+      "attack": 3426,
+      "bottles emptied": 23,
+      "garbage cancelled": 203,
+      "garbage landed": 812,
+      "garbage sent": 4266,
+      "lines": 2430,
+      "links: 1": 1979,
+      "links: 2": 343,
+      "links: 3": 23,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 4827,
+      "raises": 84,
+      "viruses cleared": 675
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 1)",
+     "wins": 1,
+     "totals": {
+      "attack": 1660,
+      "bottles emptied": 3,
+      "garbage cancelled": 562,
+      "garbage landed": 3424,
+      "garbage sent": 1015,
+      "lines": 1876,
+      "links: 1": 1625,
+      "links: 2": 174,
+      "links: 3": 14,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 3787,
+      "raises": 5,
+      "viruses cleared": 312
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 2 vs 1, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 66.2,
+    "p10": 109.3,
+    "median": 182,
+    "p90": 291.4,
+    "longest": 359.1
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 125,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 1)",
+     "wins": 0,
+     "totals": {
+      "attack": 1854,
+      "bottles emptied": 8,
+      "garbage cancelled": 612,
+      "garbage landed": 3834,
+      "garbage sent": 1046,
+      "lines": 1946,
+      "links: 1": 1681,
+      "links: 2": 181,
+      "links: 3": 16,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 3837,
+      "raises": 8,
+      "viruses cleared": 351
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 2)",
+     "wins": 40,
+     "totals": {
+      "attack": 3904,
+      "bottles emptied": 32,
+      "garbage cancelled": 248,
+      "garbage landed": 798,
+      "garbage sent": 4645,
+      "lines": 2549,
+      "links: 1": 2054,
+      "links: 2": 358,
+      "links: 3": 22,
+      "links: 4": 2,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 4897,
+      "raises": 115,
+      "viruses cleared": 783
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 3 vs 2, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 41,
+    "p10": 74.3,
+    "median": 130,
+    "p90": 296.9,
+    "longest": 484.7
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 105,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 3)",
+     "wins": 40,
+     "totals": {
+      "attack": 4468,
+      "bottles emptied": 5,
+      "garbage cancelled": 241,
+      "garbage landed": 840,
+      "garbage sent": 5739,
+      "lines": 2767,
+      "links: 1": 2152,
+      "links: 2": 439,
+      "links: 3": 31,
+      "links: 4": 2,
+      "longest chain": 4,
+      "pieces": 5108,
+      "raises": 195,
+      "viruses cleared": 987
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 2)",
+     "wins": 0,
+     "totals": {
+      "attack": 1882,
+      "bottles emptied": 6,
+      "garbage cancelled": 692,
+      "garbage landed": 4505,
+      "garbage sent": 1084,
+      "lines": 2146,
+      "links: 1": 1884,
+      "links: 2": 172,
+      "links: 3": 11,
+      "longest chain": 3,
+      "pieces": 3879,
+      "raises": 10,
+      "viruses cleared": 381
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 3 vs 2, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 47.3,
+    "p10": 80.4,
+    "median": 127.7,
+    "p90": 248.4,
+    "longest": 385.2
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 94,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 2)",
+     "wins": 2,
+     "totals": {
+      "attack": 1794,
+      "bottles emptied": 6,
+      "garbage cancelled": 688,
+      "garbage landed": 4206,
+      "garbage sent": 976,
+      "lines": 1908,
+      "links: 1": 1667,
+      "links: 2": 171,
+      "links: 3": 6,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 3490,
+      "raises": 14,
+      "viruses cleared": 379
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 3)",
+     "wins": 38,
+     "totals": {
+      "attack": 4418,
+      "bottles emptied": 11,
+      "garbage cancelled": 228,
+      "garbage landed": 740,
+      "garbage sent": 5382,
+      "lines": 2498,
+      "links: 1": 1941,
+      "links: 2": 397,
+      "links: 3": 20,
+      "longest chain": 3,
+      "pieces": 4581,
+      "raises": 210,
+      "viruses cleared": 1036
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 4 vs 3, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 58.1,
+    "p10": 78.8,
+    "median": 125.7,
+    "p90": 332.6,
+    "longest": 631.6
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 102,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 4)",
+     "wins": 38,
+     "totals": {
+      "attack": 6298,
+      "bottles emptied": 11,
+      "garbage cancelled": 332,
+      "garbage landed": 1444,
+      "garbage sent": 8033,
+      "lines": 3511,
+      "links: 1": 2689,
+      "links: 2": 584,
+      "links: 3": 32,
+      "links: 4": 2,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 6076,
+      "raises": 329,
+      "viruses cleared": 1448
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 3)",
+     "wins": 2,
+     "totals": {
+      "attack": 3310,
+      "bottles emptied": 6,
+      "garbage cancelled": 1200,
+      "garbage landed": 5574,
+      "garbage sent": 2429,
+      "lines": 2877,
+      "links: 1": 2352,
+      "links: 2": 365,
+      "links: 3": 29,
+      "links: 4": 1,
+      "longest chain": 4,
+      "pieces": 4574,
+      "raises": 60,
+      "viruses cleared": 569
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 4 vs 3, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 61,
+    "p10": 80.5,
+    "median": 139.1,
+    "p90": 208.8,
+    "longest": 274.6
+   },
+   "endedInFirstMinute": 0,
+   "simulatedMinutes": 93,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 3)",
+     "wins": 4,
+     "totals": {
+      "attack": 2912,
+      "bottles emptied": 5,
+      "garbage cancelled": 1104,
+      "garbage landed": 5373,
+      "garbage sent": 1385,
+      "lines": 2584,
+      "links: 1": 2134,
+      "links: 2": 297,
+      "links: 3": 26,
+      "links: 4": 2,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 4186,
+      "raises": 50,
+      "viruses cleared": 532
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 4)",
+     "wins": 36,
+     "totals": {
+      "attack": 6144,
+      "bottles emptied": 8,
+      "garbage cancelled": 304,
+      "garbage landed": 1036,
+      "garbage sent": 7426,
+      "lines": 3165,
+      "links: 1": 2395,
+      "links: 2": 544,
+      "links: 3": 28,
+      "links: 4": 1,
+      "links: 5": 1,
+      "longest chain": 5,
+      "pieces": 5613,
+      "raises": 341,
+      "viruses cleared": 1493
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 5 vs 4, higher in seat 1",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 54.8,
+    "p10": 81.9,
+    "median": 119.2,
+    "p90": 206.1,
+    "longest": 239.7
+   },
+   "endedInFirstMinute": 1,
+   "simulatedMinutes": 86,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 5)",
+     "wins": 37,
+     "totals": {
+      "attack": 8096,
+      "bottles emptied": 18,
+      "garbage cancelled": 250,
+      "garbage landed": 757,
+      "garbage sent": 9996,
+      "lines": 3720,
+      "links: 1": 2668,
+      "links: 2": 690,
+      "links: 3": 42,
+      "longest chain": 3,
+      "pieces": 6657,
+      "raises": 435,
+      "viruses cleared": 1851
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 4)",
+     "wins": 3,
+     "totals": {
+      "attack": 3476,
+      "bottles emptied": 10,
+      "garbage cancelled": 1516,
+      "garbage landed": 6915,
+      "garbage sent": 1015,
+      "lines": 3122,
+      "links: 1": 2545,
+      "links: 2": 376,
+      "links: 3": 26,
+      "links: 4": 4,
+      "longest chain": 4,
+      "pieces": 4601,
+      "raises": 48,
+      "viruses cleared": 531
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "name": "capsule modern, level 5 vs 4, higher in seat 2",
+   "seeds": {
+    "first": 800001,
+    "last": 800040
+   },
+   "rounds": 40,
+   "outcomes": {
+    "finished": 40,
+    "overLimit": 0,
+    "failed": 0,
+    "replayDiffered": 0
+   },
+   "draws": 0,
+   "seconds": {
+    "shortest": 46.2,
+    "p10": 73.6,
+    "median": 100.7,
+    "p90": 160.7,
+    "longest": 238.3
+   },
+   "endedInFirstMinute": 2,
+   "simulatedMinutes": 75,
+   "seats": [
+    {
+     "label": "capsule modern (CPU level 4)",
+     "wins": 0,
+     "totals": {
+      "attack": 2918,
+      "bottles emptied": 3,
+      "garbage cancelled": 1389,
+      "garbage landed": 6506,
+      "garbage sent": 585,
+      "lines": 2669,
+      "links: 1": 2149,
+      "links: 2": 341,
+      "links: 3": 35,
+      "links: 4": 7,
+      "longest chain": 4,
+      "pieces": 4030,
+      "raises": 19,
+      "viruses cleared": 407
+     }
+    },
+    {
+     "label": "capsule modern (CPU level 5)",
+     "wins": 40,
+     "totals": {
+      "attack": 7500,
+      "bottles emptied": 18,
+      "garbage cancelled": 225,
+      "garbage landed": 360,
+      "garbage sent": 9381,
+      "lines": 3256,
+      "links: 1": 2322,
+      "links: 2": 649,
+      "links: 3": 35,
+      "longest chain": 3,
+      "pieces": 5829,
+      "raises": 421,
+      "viruses cleared": 1790
+     }
+    }
+   ],
+   "problems": []
+  }
+ ]
+}
