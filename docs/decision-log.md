@@ -445,7 +445,7 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 
 **These aren't the few, small changes that #25 asks for.** Each percentage counts in one matchup only, and 17 of 20 matchups missed a target. The report lists which smaller changes were tried, and which would probably do too. It also covers travel time and opener protection, which were tried and helped too little, and what wasn't tried.
 
-**Some matchups were tuned although CPUs are part of the cause,** which #25 advises against. No single bad habit explained them when the numbers were chosen. Measure them again when the CPUs change (#53, #54).
+**Some matchups were tuned although CPUs are part of the cause,** which #25 advises against. No single bad habit explained them when the numbers were chosen, but nine of the 17 matchups that missed a target were only inspected afterwards. That showed Panel idling, Blob holding back chains, and Capsule losing to one full column. None was shown to cause a miss, and the numbers stayed. Measure them again when the CPUs change (#53, #54, #55).
 
 ### Rules and saved setups
 

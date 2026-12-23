@@ -124,11 +124,12 @@ Travel time and opener protection had 48 rounds per matchup and preset. They wer
 
 ### Tuned despite the CPUs
 
-#25 says not to tune a matchup around bad CPU play. This report and #53 name the CPUs as a cause in Tetra vs Capsule, Tetra vs Panel and Classic Blob vs Panel, and the Panel CPU's idling also affects Capsule vs Panel. **All of these were tuned.**
+#25 says not to tune a matchup around bad CPU play, and to look for it first. **Nine of the 17 matchups that missed a target were only inspected after the tuning.** This report and #53 name the CPUs as a cause in Tetra vs Capsule, Tetra vs Panel and Classic Blob vs Panel. The Panel CPU's idling affects every matchup with Panel, Blob CPUs hold back chains in all four Blob matchups inspected afterwards, and Capsule CPUs lose to a single full column ([#55](https://github.com/ozokuz/puzzle-mashup/issues/55)). **All of these were tuned.** See [CPU play](#cpu-play).
 
 - **The reason at the time:** no single bad habit that was found explained a result. Correcting the Panel CPU's idling in a copy left nearly every matchup as lopsided as before, so the numbers were tuned.
 - **What that leaves open:** that CPUs of one level differ in strength between games became clear from the tuning itself. The new values partly make up for it. If the CPUs change, these matchups need measuring again, and some of the changes may turn out to be unneeded.
 - **Blob:** that Blob CPUs sometimes top out by themselves ([#54](https://github.com/ozokuz/puzzle-mashup/issues/54)) wasn't known while Blob was tuned. It was found after the final run. How much it affects the numbers wasn't measured.
+- **Capsule:** the full columns of #55 weren't known either. They end rounds that could have gone on, so once they are fixed, Capsule against itself at 275% may last longer. That wasn't measured.
 
 ## The six findings of #24
 
@@ -224,9 +225,13 @@ Results per defender for both looks are in the [chain rule results](chain-rule.m
 
 ## CPU play
 
-`pnpm inspect` was used with the old values on 8 of the 17 matchups that missed a target, on seeds from 330001. **The other 9 weren't inspected.** The first small runs with other numbers came before this check, and the values were chosen after it.
+`pnpm inspect` was used with the old values on all 17 matchups that missed a target, but **on only 8 of them before the values were chosen**. The other 9 were inspected after the final run, so they had no part in the tuning. The first small runs with other numbers came before any of this.
 
-"Totals" are what each CPU did per round: decisions, garbage sent and cancelled. Boards were looked at in only two rounds.
+**Bad CPU play was found in all nine, but it wasn't shown to cause any of the misses.** Panel's idling was known. That Blob holds back chains was only suspected, in #54. Capsule's full columns are new.
+
+### Before the values were chosen
+
+Seeds from 330001. "Totals" are what each CPU did per round: decisions, garbage sent and cancelled. Boards were looked at in only two rounds.
 
 | Matchup | Inspected | What it showed |
 | --- | --- | --- |
@@ -238,19 +243,52 @@ Results per defender for both looks are in the [chain rule results](chain-rule.m
 | Blob vs Capsule, Classic | Level 5, 10 rounds. Totals only. | No bad habit found. Both sent about as much, 67 and 60 units. |
 | Blob vs Blob, Modern | Level 4, 10 rounds. Totals only. | Rounds end after about 24 decisions each. No bad habit found. |
 | Capsule vs Capsule, Classic | Level 3, 6 rounds. Totals only. | About 300 decisions each. No bad habit found. |
-| Tetra vs Blob, Tetra vs Panel, Blob vs Blob, Capsule vs Panel and Panel vs Panel, Classic | **Not inspected** | – |
-| Tetra vs Blob, Blob vs Panel, Capsule vs Capsule and Panel vs Panel, Modern | **Not inspected** | – |
 
 "No bad habit found" from totals is weak evidence. It doesn't show that the CPUs play these well.
 
-**Changes to CPUs were also tried,** each in a throwaway copy. The [numbers](tuning.md#changed-cpus) are with the tuning results.
+### After the tuning
+
+Old values, levels 3–5, seeds 500001–500010 for each level and seat order. That is 60 rounds per matchup, or 30 where a game plays itself. Every round has totals, and the boards were looked at near the end of the rounds named here.
+
+| Matchup | Boards | What it showed |
+| --- | --- | --- |
+| Tetra vs Blob, Classic | Level 3 seed 500001, level 5 seed 500010 | **Blob holds back chains.** At level 5 it had 56 blobs and a chain of 6 ready. It waited for a slightly better one, and the next garbage ended the round. That was the only one of its 28 losses with a chain of 2 or more left unused in the last 4 decisions. Tetra lost to big attacks: 120 units were waiting at once at level 3. |
+| Tetra vs Panel, Classic | Levels 3–5, seed 500002 | **Panel idles** for 44–59% of its frames, and 86% of the last 10 seconds before it loses. It lost 53 of 60. |
+| Blob vs Blob, Classic | Level 3 seed 500010, level 4 seed 500002 | **Blob holds back chains.** In 7 of 30 losses it left a chain of 2 or more unused in the last 4 decisions, and in 6 it never popped anything. In both rounds the other side set off its chain first. |
+| Capsule vs Panel, Classic | Level 4 seed 500001, level 5 seed 500003 | **Panel idles** for 54–59% of its frames, and 86% before losing. It lost 58 of 60. In both of Capsule's losses one column was full. |
+| Panel vs Panel, Classic | Level 3 seed 500001, level 5 seed 500002 | **Both idle** for 43–54% of their frames, and the loser for 84% before losing |
+| Tetra vs Blob, Modern | Level 3 seed 500002, level 5 seed 500008 | **Blob holds back chains,** in 4 of 36 losses. In 5 it never popped anything, as in the level 5 round. Tetra lost to big attacks here too. |
+| Blob vs Panel, Modern | Level 3 seed 500001, level 5 seed 500006 | **Panel idles** for 39–52% of its frames, and 83% before losing. **Blob holds back chains** in 5 of 18 losses. At level 5 it had a chain of 3 ready with 13 units about to land, and didn't use it. |
+| Capsule vs Capsule, Modern | Levels 3–5 seed 500001, level 3 seeds 500002 and 500007, level 4 seed 500006, level 5 seed 500003 | **One full column loses the round** in 10 of 30, once more than 3 minutes after the column stood out. Otherwise both clear steadily, and nothing else bad stood out. |
+| Panel vs Panel, Modern | Level 4 seed 500001, level 5 seed 500003 | **Both idle** for 45–60% of their frames, and the loser for 89% before losing |
+
+Three of these still miss a target. They were also inspected with the new values, on seeds 700001–700010, and 700101–700110 with the seats swapped:
+
+| Matchup | Boards | What it showed |
+| --- | --- | --- |
+| Capsule vs Panel, Classic | Level 3 seed 700002, level 5 seed 700010 | Panel still idles, for 27–42% of its frames. At level 5, where Capsule wins only 19%, 4 of its 19 losses came from a full column. |
+| Tetra vs Blob, Modern | Level 4 seed 700010, level 5 seeds 700001 and 700002 | Blob left a chain of 2 or more unused in 5 of 47 losses. In 7 it lost with at most 20 units landed, so mostly to its own blobs. |
+| Blob vs Panel, Modern | Level 3 seed 700001, level 5 seed 700002 | Panel still idles, for 45–56% of its frames, and 89% before losing |
+
+**What this doesn't show:**
+
+- **That fixing the CPUs would meet the targets.** The trials below changed Panel's raising and Blob's caution, and with the old values none of these nine then met all its targets. With Panel raising more, Panel vs Panel even got shorter.
+- **That holding back a chain was wrong each time.** Whether using it would have saved the round wasn't played out.
+- **What full columns do to the results.** No changed Capsule CPU was tried against them.
+- **That the Tetra CPU plays well.** Nothing bad stood out, but only a few of its boards were looked at.
+
+No loser topped out without garbage in these rounds. The least that landed on one was 12 units with the old values and 10 with the new.
+
+### Trials with changed CPUs
+
+These were made during the tuning, each in a throwaway copy. The [numbers](tuning.md#changed-cpus) are with the tuning results.
 
 - **Panel raises although garbage lies on it:** wins moved by up to 10 points with the old values and 12 with the new. A few results close to a limit crossed it, in both directions. Modern Tetra still won 98–100%.
 - **Blob sees danger sooner, or accepts shorter chains:** Classic Tetra vs Blob passed a minute with one of three changes (1:12), and its wins got less even. No other miss was fixed.
 - **Capsule values attacks more, or fears height sooner:** no miss got fixed, apart from Modern Blob vs Capsule moving from 68.3% to 65% in 60 rounds.
 - The Tetra CPU wasn't varied.
 
-Two issues came out of this: [#53](https://github.com/ozokuz/puzzle-mashup/issues/53) on strength between games, with Panel's idling, and [#54](https://github.com/ozokuz/puzzle-mashup/issues/54) on Blob CPUs that top out without being attacked. The second was found after the final run, through an app test that failed now and then: from level 3, it happens in 2–6% of rounds against a player who does nothing.
+Three issues came out of this: [#53](https://github.com/ozokuz/puzzle-mashup/issues/53) on strength between games, with Panel's idling, [#54](https://github.com/ozokuz/puzzle-mashup/issues/54) on Blob CPUs that top out without being attacked, and [#55](https://github.com/ozokuz/puzzle-mashup/issues/55) on Capsule CPUs that lose to one full column. The third came from the inspections after the tuning. The second was found after the final run, through an app test that failed now and then: from level 3, it happens in 2–6% of rounds against a player who does nothing.
 
 CPU play itself wasn't changed.
 
@@ -287,8 +325,8 @@ Neither range was played before this was committed. There is one attempt with th
 | 380001–380040 | Second look at the chain rule |
 | 410001–410100 | Level checks before the final run |
 | 420001–420400 | Blob CPUs against a waiting player |
-| 500001–500200 | "Before" results |
-| 700001–700200 | **Final run** |
+| 500001–500200 | "Before" results. 500001–500010 also for checking CPU play after the tuning |
+| 700001–700200 | **Final run**. 700001–700010 and 700101–700110 also for checking CPU play afterwards |
 | 800001–800100 | **Final level checks** |
 | 1–40 | Choosing fixed rounds for the app tests |
 
