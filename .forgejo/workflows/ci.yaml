@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches-ignore:
+      - "dependabot/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-resolute
+    container: node:24-bookworm
+    timeout-minutes: 45 # shorter than the GitHub ci job
+    env:
+      STATUS_URL: https://api.github.com/repos/ozokuz/puzzle-mashup/statuses/${{ github.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+    steps:
+      # GH_STATUS_TOKEN is set per step so build scripts don't receive it
+      - name: Mark pending on GitHub
+        env:
+          GH_STATUS_TOKEN: ${{ secrets.GH_STATUS_TOKEN }}
+        run: |
+          curl -fsS --retry 3 -X POST "$STATUS_URL" \
+            -H "Authorization: Bearer $GH_STATUS_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -d "{\"state\":\"pending\",\"context\":\"forgejo/test\",\"target_url\":\"$RUN_URL\"}"
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+
+      - name: Report result to GitHub
+        if: always()
+        env:
+          GH_STATUS_TOKEN: ${{ secrets.GH_STATUS_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          case "$JOB_STATUS" in
+            success) STATE=success ;;
+            failure) STATE=failure ;;
+            *)       STATE=error ;;
+          esac
+          curl -fsS --retry 3 -X POST "$STATUS_URL" \
+            -H "Authorization: Bearer $GH_STATUS_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -d "{\"state\":\"$STATE\",\"context\":\"forgejo/test\",\"target_url\":\"$RUN_URL\"}"

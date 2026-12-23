@@ -1,0 +1,43 @@
+name: sync-to-forgejo
+
+on:
+  push:
+  delete:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *" # daily catch-up
+
+permissions: {}
+
+concurrency:
+  group: sync-to-forgejo
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Don't run on Forgejo, or for Dependabot (which can't read the secret)
+    if: github.server_url == 'https://github.com' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Mirror branches and tags
+        env:
+          FORGEJO_USER: ci
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+          FORGEJO_URL: https://git.nrth.xyz/ozoku/puzzle-mashup.git
+        run: |
+          set -eu
+          git init -q --bare repo.git
+          cd repo.git
+
+          # Fork PRs live under refs/pull/*, so they are never fetched
+          git fetch -q --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" \
+            '+refs/heads/*:refs/heads/*' \
+            '+refs/tags/*:refs/tags/*' \
+            '^refs/heads/dependabot/*'
+
+          git -c credential.helper= \
+              -c credential.helper='!f() { echo "username=$FORGEJO_USER"; echo "password=$FORGEJO_TOKEN"; }; f' \
+              push --no-verify --prune "$FORGEJO_URL" \
+              '+refs/heads/*:refs/heads/*' \
+              '+refs/tags/*:refs/tags/*'
