@@ -13,6 +13,8 @@ const PRESETS = [
 
 /** Eleven rows that never match, and one more on top. */
 const HIGH = ["RGBYRG", "GBYRGB", "RGBYRG", "GBYRGB", "RGBYRG", "GBYRGB", "RGBYRG", "GBYRGB", "RGBYRG", "GBYRGB", "RGBYRG"];
+/** One column of eleven panels that never match. A row below it brings it to the top. */
+const TOWER = Array.from({ length: 11 }, (_, i) => (i % 2 ? "B....." : "G....."));
 const attacks = (d: PanelDriver) => d.of("attack").map(({ units, sameGame }) => sameGame ?? [units]);
 
 describe.each(PRESETS)("$preset", ({ preset, colors, rise, idle, delay, interval }) => {
@@ -250,6 +252,20 @@ describe("raising the stack by hand", () => {
     expect(d.frames(150).panels).toHaveLength(2);
   });
 
+  test("a raise under way when a combo clears goes on after it and ends the pause that the combo earned", () => {
+    const d = new PanelDriver(["RRGRGG", "GBYBYG"]).swapAt(2, 2).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
+    d.until(() => d.clears.length === 1);
+    expect(d.clears).toMatchObject([{ panels: 6 }]);
+    expect(d.panels).toHaveLength(2);
+    d.until(() => d.view.clearing.length === 0);
+    expect(d.panels).toHaveLength(1);
+    // It had begun before the clear, so it takes less than a whole raise. The pause alone would be 60 frames.
+    expect(d.until(() => d.panels.length === 2)).toBeLessThan(15);
+    // The pause is gone: the next row takes one normal rise.
+    expect(d.frames(239).panels).toHaveLength(2);
+    expect(d.frames(1).panels).toHaveLength(3);
+  });
+
   test("a button still held when its own row clears doesn't count as another press", () => {
     const d = new PanelDriver(["R.....", "R....."], "modern", 1, `RGBYRG${CALM}`).frames(16 + 10, Button.Raise);
     expect(d.clears).toHaveLength(1);
@@ -258,8 +274,7 @@ describe("raising the stack by hand", () => {
   });
 
   test("a press during a clear is forgotten when the stack is at the top after it", () => {
-    const tower = Array.from({ length: 11 }, (_, i) => (i % 2 ? "B....." : "G....."));
-    const d = new PanelDriver([...tower, "BRRR.Y"]).frames(1).tap(Button.Raise);
+    const d = new PanelDriver([...TOWER, "BRRR.Y"]).frames(1).tap(Button.Raise);
     d.until(() => d.view.clearing.length === 0);
     expect(d.panels).toHaveLength(12);
     // Room again: the topmost panel comes down.
@@ -278,9 +293,8 @@ describe("raising the stack by hand", () => {
 });
 
 describe("time to act at the top", () => {
-  /** One column up to the top, and three panels that clear after a swap far below it. */
-  const tower = Array.from({ length: 11 }, (_, i) => (i % 2 ? "B....." : "G....."));
-  const board = [...tower, "BRRGRY"];
+  /** Three panels that clear after a swap, far below the top. */
+  const board = [...TOWER, "BRRGRY"];
 
   test("a clear holds the idle count, however short it is", () => {
     const d = new PanelDriver(board).swapAt(3, 0);
