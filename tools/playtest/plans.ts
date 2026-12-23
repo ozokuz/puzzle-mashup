@@ -1,6 +1,7 @@
 import { builtBoards, describeBoard, fusionBoards, type BoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { LinkQuality } from "../../src/net/simulatedLink";
+import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import type { PlayerSpec } from "./players";
 
@@ -146,3 +147,14 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     ];
   },
 };
+
+/** A plan's cases with the text in their name, and with other rounds or another first seed if given. For command lines. */
+export function chooseCases(plan: PlaytestCase[], options: { case?: string | undefined; rounds?: string | undefined; seed?: string | undefined }): PlaytestCase[] {
+  return plan
+    .filter((c) => c.name.includes(options.case ?? ""))
+    .map((c) => ({
+      ...c,
+      rounds: options.rounds ? wholeNumber("rounds", options.rounds) : c.rounds,
+      firstSeed: options.seed ? wholeNumber("seed", options.seed) : c.firstSeed,
+    }));
+}

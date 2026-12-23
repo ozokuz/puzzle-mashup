@@ -1,10 +1,9 @@
-import type { MatchEvent } from "../../src/core/events";
-import type { GarbageDelivery } from "../../src/core/garbage";
-import { createMatch, FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
+import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
 import type { LinkQuality } from "../../src/net/simulatedLink";
+import { CaseRound } from "./caseRound";
 import { checkFrame, type FrameCheck } from "./invariants";
 import { playOnlineRound } from "./playOnline";
-import { createPlayer, type PlayerSpec } from "./players";
+import type { PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
 import { countEvent, type Counters } from "./stats";
 
@@ -62,7 +61,7 @@ export interface RoundOptions {
 /** Plays one round, checking every frame, then replays it from its inputs and compares. */
 export function playRound(test: PlaytestCase, seed: number, options: RoundOptions = {}): RoundResult {
   const { frameLimit = ROUND_LIMIT_FRAMES, check = checkFrame } = options;
-  const { match: setup, pressure } = test;
+  const { match: setup } = test;
   if (test.players.length !== setup.seats.length) throw new Error(`${test.name}: one player per seat, please`);
   if (test.link) return playOnlineRound(test, test.link, seed, frameLimit, check);
   const recording: Recording = { setup, seed, buttons: [], garbage: [] };
@@ -75,26 +74,18 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
 
   let frame = 0;
   try {
-    const match = createMatch(setup, seed);
-    const players = test.players.map((spec, i) => createPlayer(spec, setup.seats[i]!.board, seed, i));
-    let views = match.views();
-    let events: MatchEvent[][] = seats.map(() => []);
+    const round = new CaseRound(test, seed);
+    const { match } = round;
     while (match.phase === "playing" && match.roundFrame < frameLimit) {
       frame = match.roundFrame;
-      const buttons = players.map((player, i) => player.buttons(views[i]!, events[i]!));
-      const garbage = pressure ? pressureAt(pressure, frame, seats.length) : [];
-      recording.buttons.push(buttons);
-      recording.garbage.push(...garbage);
+      const input = round.choose();
+      recording.buttons.push(input.buttons);
+      recording.garbage.push(...input.garbage);
 
-      events = seats.map(() => []);
-      for (const event of match.step(buttons, garbage)) {
-        if (!("seat" in event)) continue;
-        events[event.seat]!.push(event);
-        countEvent(seats[event.seat]!, event);
-      }
-      const after = match.views();
-      after.forEach((view, i) => check(views[i]!, view, events[i]!));
-      views = after;
+      const before = round.views;
+      round.play(input);
+      round.events.forEach((events, seat) => events.forEach((event) => countEvent(seats[seat]!, event)));
+      round.views.forEach((view, i) => check(before[i]!, view, round.events[i]!));
       if (match.roundFrame % CHECKSUM_EVERY === 0) checksums.push(match.checksum());
     }
 
@@ -107,17 +98,6 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   } catch (error) {
     return result("failed", frame, [], 0, `Frame ${frame}: ${error instanceof Error ? error.message : String(error)}`);
   }
-}
-
-/** Every seat gets the same amount, staggered so that they don't all land at once. */
-function pressureAt({ everyFrames, units, growth }: Pressure, frame: number, seats: number): GarbageDelivery[] {
-  const garbage: GarbageDelivery[] = [];
-  for (let seat = 0; seat < seats; seat++) {
-    const played = frame - Math.floor((seat * everyFrames) / seats);
-    if (played <= 0 || played % everyFrames !== 0) continue;
-    garbage.push({ seat, units: units + growth * (played / everyFrames - 1), frame });
-  }
-  return garbage;
 }
 
 function firstDifference(recording: Recording, checksums: readonly number[], end: number): string | null {

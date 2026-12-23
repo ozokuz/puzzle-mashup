@@ -27,6 +27,8 @@ interface Node {
 }
 
 const LOST = -1e9;
+/** In the order of `colorOf`. */
+const COLOR_NAMES = ["red", "yellow", "blue"];
 /** More presses than any placement needs. The capsule must be stuck, so drop it. */
 const STUCK_PRESSES = 14;
 /** From this height on, or with garbage on top of it, clearing anything matters more than a strong attack. */
@@ -172,14 +174,17 @@ const isUpright = ([first, second]: readonly PlacedTile[]) => first!.x === secon
 export const capsulePlanner: CpuPlanner<Placement> = {
   // After a raise the board has changed too, so it thinks again.
   decides: newPieceInPlay,
-  *search(view: BoardView, skill: CpuSkill) {
+  *search(view: BoardView, skill: CpuSkill, report) {
     const capsules = [colorsOf(view.falling), ...view.next.map(({ cells }) => colorsOf(cells))];
     // Raising leaves gaps, and what is above them falls once the capsule locks.
     const cells = view.cells.slice();
     settle(cells);
     const limits = raiseLimits(skill);
     const raise = view.waitingGarbage === 0 && countViruses(cells) < limits.viruses && Math.max(...topsOf(view.cells)) <= limits.height;
-    const plans = yield* beamSearch({ cells, gained: 0 }, skill, (node: Node, depth) => expand(node, capsules[depth]));
+    const plans = yield* beamSearch(
+      { cells, gained: 0 }, skill, (node: Node, depth) => expand(node, capsules[depth]),
+      report && ((options) => report(options.map((option) => ({ ...option, plan: { ...option.plan, raise } })))),
+    );
     return plans.map((plan) => ({ ...plan, raise }));
   },
   steer(view, plan, presses) {
@@ -200,4 +205,7 @@ export const capsulePlanner: CpuPlanner<Placement> = {
     if (x !== plan.x) return tap(x < plan.x ? Button.Right : Button.Left);
     return drop;
   },
+  describe: ({ x, upright, colors, raise }) => ({
+    kind: "place", first: raise ? "raise" : null, x, upright, colors: colors.map((color) => COLOR_NAMES[color]!),
+  }),
 };

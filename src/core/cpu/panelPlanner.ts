@@ -1,11 +1,11 @@
 import type { BoardView } from "../boardView";
-import { Button } from "../buttons";
+import { Button, type ButtonName } from "../buttons";
 import { chainUnits, comboBlocks } from "../panel/panelAttack";
 import { isPanel, isPanelGarbage, matchedCells } from "../panel/panelCells";
 import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH } from "../panel/panelRules";
 import { Tile } from "../tiles";
 import type { CpuSkill } from "./levels";
-import { tap, type CpuPlanner } from "./planner";
+import { tap, type CpuPlanner, type RatedPlan } from "./planner";
 
 /** Presses, one after another. They are relative to the cursor, which rises with the stack. */
 type Plan = readonly number[];
@@ -187,7 +187,7 @@ function pressesFor(cursor: Spot, swaps: readonly Spot[]): number[] {
   return presses;
 }
 
-function* search(view: BoardView, skill: CpuSkill): Generator<void, Plan[]> {
+function* search(view: BoardView, skill: CpuSkill, report?: (options: RatedPlan<Plan>[]) => void): Generator<void, Plan[]> {
   const cells = view.cells.slice();
   const cursor = view.cursor!;
   /** Lower levels only see what clears at once, not what comes of it. */
@@ -231,12 +231,23 @@ function* search(view: BoardView, skill: CpuSkill): Generator<void, Plan[]> {
   if (looksAhead && mayRaise && highest <= LOW_STACK + skill.lookAhead - 2) plans.unshift([Button.Raise]);
   // Nothing to do: look again a little later.
   if (plans.length === 0) plans.push(mayRaise && highest < LOW_STACK ? [Button.Raise] : [0]);
+  if (report) {
+    const unscored = plans.slice(0, plans.length - options.length);
+    report([
+      ...unscored.map((plan) => ({ plan, score: null, scoreKind: null, ahead: null })),
+      ...options.map((option) => ({ ...option, scoreKind: "clearRate" as const, ahead: null })),
+    ]);
+  }
   return plans;
 }
+
+const nameOf = (mask: number) => (Object.keys(Button) as ButtonName[]).find((name) => Button[name] === mask)!;
 
 /** Panel has no falling piece, so a CPU decides again whenever it has done what it planned. */
 export const panelPlanner: CpuPlanner<Plan> = {
   decides: (before) => before === null,
   search,
   steer: (_view, plan, presses) => (presses < plan.length ? tap(plan[presses]!) : null),
+  // No button at all is waiting.
+  describe: (plan) => ({ kind: "press", buttons: plan.filter((mask) => mask !== 0).map(nameOf) }),
 };

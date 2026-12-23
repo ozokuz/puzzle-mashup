@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { runTasks, serveTasks } from "../workers";
 import { playRound, type PlaytestCase } from "./playRound";
 import type { ReportedRound } from "./report";
 
-interface Task {
+/** One round of a case, by the case's place in the list. */
+export interface RoundTask {
   test: number;
   seed: number;
 }
@@ -14,45 +15,27 @@ interface Setup {
   recordings: string;
 }
 
+/** Every round of every case, in the order in which reports list them. */
+export function roundTasks(cases: readonly PlaytestCase[]): RoundTask[] {
+  return cases.flatMap((c, test) => Array.from({ length: c.rounds }, (_, i) => ({ test, seed: c.firstSeed + i })));
+}
+
 /**
  * Plays every round of every case on worker threads. Results come back in seed order, so the
  * number of workers never changes a report. Inputs of rounds with a problem go to `recordings`.
  */
 export async function playAll(cases: PlaytestCase[], recordings: string, workers: number): Promise<ReportedRound[][]> {
-  const tasks: Task[] = cases.flatMap((c, test) =>
-    Array.from({ length: c.rounds }, (_, i) => ({ test, seed: c.firstSeed + i })),
-  );
+  const tasks = roundTasks(cases);
   const results: ReportedRound[][] = cases.map(() => []);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(workers, tasks.length) }, () => {
-      const workerData: Setup = { playtestCases: cases, recordings };
-      // The bundle runs itself again as the worker; see `serveRounds`.
-      const worker = new Worker(import.meta.filename, { workerData });
-      return new Promise<void>((resolve, reject) => {
-        const giveTask = () => {
-          const task = tasks[next++];
-          if (task) worker.postMessage(task);
-          else void worker.terminate().then(() => resolve());
-        };
-        worker.on("message", ({ task, round }: { task: Task; round: ReportedRound }) => {
-          results[task.test]!.push(round);
-          giveTask();
-        });
-        worker.on("error", reject);
-        giveTask();
-      });
-    }),
-  );
+  const setup: Setup = { playtestCases: cases, recordings };
+  await runTasks<RoundTask, ReportedRound>(tasks, setup, workers, (index, round) => results[tasks[index]!.test]!.push(round));
   for (const rounds of results) rounds.sort((a, b) => a.seed - b.seed);
   return results;
 }
 
 /** The worker's side. Returns false on the main thread, which then carries on as the program. */
 export function serveRounds(): boolean {
-  if (isMainThread) return false;
-  const { playtestCases, recordings } = workerData as Setup;
-  parentPort!.on("message", (task: Task) => {
+  return serveTasks(({ playtestCases, recordings }: Setup, task: RoundTask): ReportedRound => {
     const test = playtestCases[task.test]!;
     const { problem, ...round } = playRound(test, task.seed);
     const reported: ReportedRound = round;
@@ -62,7 +45,6 @@ export function serveRounds(): boolean {
       writeFileSync(file, JSON.stringify(problem.recording));
       reported.problem = { message: problem.message, file };
     }
-    parentPort!.postMessage({ task, round: reported });
+    return reported;
   });
-  return true;
 }

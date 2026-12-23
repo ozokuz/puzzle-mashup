@@ -2,7 +2,7 @@ import type { BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { ALL_BUTTONS, Button } from "../../src/core/buttons";
 import type { MatchEvent } from "../../src/core/events";
-import { createCpu } from "../../src/core/cpu/cpuPlayer";
+import { createCpu, type CpuObserver } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
 import type { BoardGame, GameMode } from "../../src/core/gameModes";
 import { createStream, mixSeed, nextInt } from "../../src/core/random";
@@ -42,8 +42,9 @@ export function hasScriptedPlayer(gameMode: GameMode): boolean {
   return SCRIPTED[gameMode] !== undefined;
 }
 
-export function createPlayer(spec: PlayerSpec, board: BoardSetup, roundSeed: number, seat: number): Player {
-  if (spec.kind === "cpu") return createCpu(board, spec.level, roundSeed, seat);
+/** Only CPUs have decisions to observe. */
+export function createPlayer(spec: PlayerSpec, board: BoardSetup, roundSeed: number, seat: number, observer?: CpuObserver): Player {
+  if (spec.kind === "cpu") return createCpu(board, spec.level, roundSeed, seat, observer);
   const seed = mixSeed(roundSeed, 0x9147, seat);
   if (spec.kind === "random") return randomPlayer(seed);
   const create = SCRIPTED[board.gameMode];

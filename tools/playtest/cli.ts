@@ -4,8 +4,9 @@ import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createMatch } from "../../src/core/match";
+import { wholeNumber } from "../wholeNumber";
 import { checkFrame } from "./invariants";
-import { PLANS } from "./plans";
+import { chooseCases, PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
 import { replayOnline, type OnlineRecording } from "./playOnline";
 import { replay, type Recording } from "./recording";
@@ -39,13 +40,7 @@ async function main(): Promise<number> {
     console.error(USAGE);
     return 2;
   }
-  const cases = plan()
-    .filter((c) => c.name.includes(values.case ?? ""))
-    .map((c) => ({
-      ...c,
-      rounds: values.rounds ? wholeNumber("rounds", values.rounds) : c.rounds,
-      firstSeed: values.seed ? wholeNumber("seed", values.seed) : c.firstSeed,
-    }));
+  const cases = chooseCases(plan(), values);
   const workers = values.workers ? wholeNumber("workers", values.workers) : Math.min(8, availableParallelism());
   const out = resolve(values.out ?? `test-results/playtest/${name}`);
   const started = performance.now();
@@ -58,12 +53,6 @@ async function main(): Promise<number> {
   console.log(toMarkdown(report));
   console.log(`Took ${((performance.now() - started) / 1000).toFixed(1)} s on ${workers} threads. Saved to ${out}`);
   return report.passed ? 0 : 1;
-}
-
-function wholeNumber(name: string, text: string): number {
-  const value = Number(text);
-  if (!Number.isSafeInteger(value) || value < 1) throw new Error(`--${name} needs a whole number above 0`);
-  return value;
 }
 
 /** Runs the same checks, so a broken rule breaks again at the same frame, under a debugger if you like. */

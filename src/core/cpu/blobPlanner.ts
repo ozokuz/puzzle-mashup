@@ -170,12 +170,14 @@ function rotationOf([pivot, satellite]: readonly PlacedTile[]): number {
 /** Builds chains if it looks ahead at all, and pops what it can if it doesn't. */
 export const blobPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
-  search(view: BoardView, skill: CpuSkill) {
+  search(view: BoardView, skill: CpuSkill, report) {
     const pairs = [pairOf(view.falling), ...view.next.map(({ cells }) => pairOf(cells))];
     const root: Node = { cells: view.cells.slice(), gained: 0 };
     // Garbage lands after the first pair that pops nothing, so it only counts at first.
-    return beamSearch(root, skill, (node, depth) =>
-      expand(node, pairs[depth], { seesChains: skill.lookAhead > 1, waiting: depth === 0 ? view.waitingGarbage : 0 }),
+    return beamSearch(
+      root, skill,
+      (node, depth) => expand(node, pairs[depth], { seesChains: skill.lookAhead > 1, waiting: depth === 0 ? view.waitingGarbage : 0 }),
+      report,
     );
   },
   steer(view, plan, presses) {
@@ -188,4 +190,5 @@ export const blobPlanner: CpuPlanner<Placement> = {
     if (x !== plan.x) return tap(x < plan.x ? Button.Right : Button.Left);
     return drop;
   },
+  describe: ({ x, rotation }) => ({ kind: "place", first: null, x, rotation }),
 };
