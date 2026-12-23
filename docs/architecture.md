@@ -85,7 +85,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Rows for a new clear rule, piece or attack** go in `CLEAR_RULES`, `KINDS` and `ATTACKS`. Letters go in `tileOf` and `parsePieces` in `fusionBoard.ts`.
 - **A button without an effect so far:** `ChangeShifter` is bound as in GDD 6.
 - **CPUs:** `cpu/fusionPlanner.ts` makes one planner per combination, because the chosen games decide what clears. It tries placements on copies of the board with the functions of `fusionCells.ts`.
-- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs, `uvwx` single capsule halves, `RGBY` viruses, `1234` panels and `#` garbage, with colors always red, green, blue, yellow. `pieces` are separated by spaces, such as `"T rg uv 123"`. A prepared board gets no starting viruses. `tests/core/fusionCombinations/` plays random rounds of every combination.
+- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs, `uvwx` single capsule halves, `RGBY` viruses, `1234` panels and `#` garbage, with colors always red, green, blue, yellow. `pieces` are separated by spaces, such as `"T rg uv 123"`. A prepared board gets no starting viruses. `tests/core/fusionCombinations/` plays random rounds of every combination, and `tests/core/cpu/fusion/` tests the CPU on each.
 
 ## CPU players
 
