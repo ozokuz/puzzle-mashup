@@ -371,7 +371,7 @@ Eliminated players keep watching. Others can join a room as spectators without t
 
 - CPUs can play every game and every match type. They may be weaker at Fusion at first.
 - There are **5 difficulty levels**, set per seat, with the middle one as the default. Levels change speed, how far ahead the CPU looks and how often it makes mistakes.
-- **Levels 4 and 5 use the strongest tactics.** In Tetra, they keep a well and save up for quads, unless they have to clear to survive. On Modern, they also build slots for T-spins, and slide or turn pieces under overhangs. **[Start]**
+- **Levels 4 and 5 use the strongest tactics.** In Tetra, they keep a well and save up for quads, unless they have to clear to survive. On Modern, they also build slots for T-spins, and slide or turn pieces under overhangs. They take a perfect clear or a long combo there when the visible pieces send more that way. Once garbage has reached them, and while no long back-to-back would break, they can also build a 4-wide well for a combo. They give up both when the stack and the waiting garbage get too high. **[Start]**
 - CPUs use the same inputs as people and see only the visible next pieces.
 - **Blob:** levels 4 and 5 save up for a chain of 6 or more while they have room and time. When either runs short, they set off a large 3-chain, or whatever longer one they have. Smaller clears are for holding back garbage and surviving.
 
