@@ -271,6 +271,20 @@ describe("garbage (GDD 3.3)", () => {
     expect(d.view(0).waitingGarbage).toBe(0);
   });
 
+  test("an attack cancels at full strength for 3 minutes, and then grows like what it sends", () => {
+    const cancelled = (frame: number) => {
+      const d = new FusionDriver(["III..III", "III..III"]);
+      d.skipTo(frame);
+      // On its way, so that it can be cancelled but doesn't land.
+      d.match.step([], [{ seat: 0, units: 100, frame, readyFrame: frame + 1000 }]);
+      d.drop();
+      return [d.units, d.of("garbageCancelled", 0).map((e) => e.units), d.of("garbageSent", 0)];
+    };
+    // Opener protection doubles both.
+    expect(cancelled(0)).toEqual([[6], [12], []]);
+    expect(cancelled(4 * 3600)).toEqual([[6], [16], []]); // 6 × 1.48 = 8.88
+  });
+
   test("waits after a clear, and while the chain is active", () => {
     const d = new FusionDriver(["III..III", "III..III"]).give(0, 30);
     d.drop();

@@ -537,15 +537,15 @@ describe("against other games", () => {
     d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.view(0).waitingGarbage).toBe(0);
-    expect(d.waiting[1]).toBe(2); // 275% of the one piece left
+    expect(d.waiting[1]).toBe(8); // 275% of 4 pieces is 11
   });
 
   test("a clear cancels waiting garbage before any of it lands", () => {
-    for (const [given, left] of [[12, 0], [14, 2]] as const) {
+    for (const [given, left] of [[24, 0], [26, 2]] as const) {
       const d = new VersusDriver(start(FOUR_LINES), EMPTY_TETRA, { openerPlacements: 0 }).give(0, given);
       d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
       d.until(() => d.view(0).falling.length > 0);
-      expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 12 }]);
+      expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 24 }]); // 200% of 12
       expect(d.of("garbageLanded", 0).map((e) => e.units)).toEqual(left ? [left] : []);
     }
   });

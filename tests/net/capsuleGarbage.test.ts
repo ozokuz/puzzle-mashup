@@ -12,9 +12,11 @@ const LINKS: [string, LinkQuality][] = [
   ["poor", { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } }],
 ];
 const PLACES = [["the host", 0], ["the guest", 1]] as const;
-/** Rows of garbage in Capsule. Pieces come 4 at a time at most. */
+/** Rows of garbage on every Capsule board. Pieces come 4 at a time at most. */
 const rowsLanded = (online: OnlinePair, side: 0 | 1) =>
-  online.events[side].filter((event) => event.type === "garbageLanded" && event.seat === 1 && event.units === 8).length;
+  online.events[side].filter(
+    (event) => event.type === "garbageLanded" && online.setup.seats[event.seat]!.board.gameMode === "capsule" && event.units === 8,
+  ).length;
 /** The guest's Capsule board shows a row as what lands next. */
 const isRowDue = (online: OnlinePair) => online.rounds[1].view(1).incoming[0]?.units === 8;
 

@@ -408,7 +408,7 @@ describe("garbage between Panel and other games (GDD 3)", () => {
   const EIGHT = panelSetup(["R.....", "R.....", "RRRRRR"]);
 
   test("a quad arrives as one solid block of two rows, a double as a narrow one", () => {
-    const half = { matchups: { tetra: { panel: 50 } } };
+    const half = { matchups: { tetra: { panel: 50 }, panel: { tetra: 100 } } };
     const quad = new VersusDriver(QUAD, EMPTY_PANEL, half).drop(0);
     expect(quad.waiting).toEqual([0, 12]);
     quad.frames(60);
@@ -470,8 +470,8 @@ describe("garbage between Panel and other games (GDD 3)", () => {
   test("its attack cancels waiting garbage first", () => {
     const d = new VersusDriver(SIX, EMPTY_PANEL, { openerPlacements: 0 });
     d.give(0, 12);
-    expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 5 }]);
-    expect(d.waiting).toEqual([7, 0]);
+    expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 2 }]); // 50% of 5
+    expect(d.waiting).toEqual([10, 0]);
   });
 });
 
