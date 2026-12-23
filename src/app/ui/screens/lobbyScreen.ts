@@ -3,17 +3,26 @@ import {
   boardOf, canStart, changeSetup, chooseBoard, HOST_SEAT, MAX_WINS, setReady, type LobbySetup,
 } from "../../../core/room/lobby";
 import type { App } from "../../app";
-import { isConnected, SECOND_KEYBOARD_HELP } from "../../input/seatControls";
+import { isConnected, sharedInputs } from "../../input/seatControls";
 import type { LocalRoom } from "../../room/localRoom";
-import { INPUT_CHOICES } from "../../shared/inputChoices";
+import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
-import { Menu, type MenuItem } from "../menu";
-import { boardName, INPUT_NAMES } from "../names";
+import { choice, cycle, Menu, type MenuItem } from "../menu";
+import { boardName, DEVICE_NAMES, inputName } from "../names";
 import type { Screen } from "../screen";
+import { bindingsScreen } from "./bindingsScreen";
 
-/** The value after or before this one, going around. */
-function cycle<T>(values: readonly T[], at: number, direction: number): T {
-  return values[(at + direction + values.length) % values.length]!;
+/** How many shared inputs the warning names. */
+const SHARED_SHOWN = 6;
+
+/** Says when one press would act for two players. Empty if none does. It never stops anyone. */
+function overlapWarning(room: LocalRoom): string {
+  const [first, second] = room.controls();
+  const shared = sharedInputs(first!, second!).map(inputName);
+  if (shared.length === 0) return "";
+  const names = room.lobby.seats.map((seat) => seat.player.name).join(" and ");
+  const more = shared.length > SHARED_SHOWN ? ` and ${shared.length - SHARED_SHOWN} more` : "";
+  return `⚠ ${names} share ${shared.slice(0, SHARED_SHOWN).join("  ")}${more}. Pick another profile or device.`;
 }
 
 /** Match setup for the players on this computer. Any device can move through all of it. */
@@ -21,10 +30,11 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
   const change = (changes: Partial<LobbySetup>) => room.update(changeSetup(room.lobby, changes));
   const isShared = () => room.lobby.setup.selection === "shared";
 
-  /** A value that left and right change. Selecting it moves on to the next. */
-  const choice = (label: string, detail: () => string, adjust: (direction: -1 | 1) => void): MenuItem => ({
-    label, detail, adjust, run: () => adjust(1),
-  });
+  const player = (seat: number) => app.settings.localPlayers[seat]!;
+  const warning = el("p", { class: "warning", role: "status" });
+  const refreshWarning = () => {
+    warning.textContent = overlapWarning(room);
+  };
   const game = (seat: number) =>
     choice("Game", () => boardName(boardOf(room.lobby, seat)), (direction) => {
       const built = builtBoards();
@@ -35,12 +45,26 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
   const input = (seat: number) =>
     choice(
       "Controls",
-      () => INPUT_NAMES[room.inputs[seat]!] + (isConnected(room.inputs[seat]!) ? "" : " (not connected)"),
+      () => DEVICE_NAMES[player(seat).device] + (isConnected(player(seat).device) ? "" : " (not connected)"),
       (direction) => {
-        const available = INPUT_CHOICES.filter((c) => c === room.inputs[seat] || isConnected(c));
-        room.setInput(seat, cycle(available, available.indexOf(room.inputs[seat]!), direction));
+        const { device } = player(seat);
+        const available = DEVICE_CHOICES.filter((c) => c === device || isConnected(c));
+        app.setLocalPlayer(seat, { device: cycle(available, available.indexOf(device), direction) });
       },
     );
+  /** Left and right pick a profile. Selecting it opens its bindings. */
+  const profile = (seat: number): MenuItem => ({
+    label: "Profile",
+    detail: () => app.profile(player(seat).profileId).name,
+    adjust: (direction) => {
+      const ids = app.settings.profiles.map(({ id }) => id);
+      app.setLocalPlayer(seat, { profileId: cycle(ids, ids.indexOf(player(seat).profileId), direction) });
+    },
+    run: () => {
+      const kind = player(seat).device === "keyboard" ? "keyboard" : "controller";
+      app.screens.push(bindingsScreen(app, player(seat).profileId, boardOf(room.lobby, seat).gameMode, kind));
+    },
+  });
   const ready = (seat: number) =>
     choice("Ready", () => (room.lobby.seats[seat]!.ready ? "✔ Ready" : "Not ready"), () =>
       room.update(setReady(room.lobby, seat, !room.lobby.seats[seat]!.ready)),
@@ -62,6 +86,7 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
       ),
       ...room.lobby.seats.flatMap(({ player }, seat): MenuItem[] => [
         { ...input(seat), heading: seat === HOST_SEAT ? `${player.name} (host)` : player.name },
+        profile(seat),
         { ...game(seat), hidden: isShared },
         ready(seat),
       ]),
@@ -77,18 +102,22 @@ export function lobbyScreen(app: App, room: LocalRoom): Screen {
     ],
     () => app.showTitle(),
   );
+  menu.onRefresh = refreshWarning;
+  refreshWarning();
   return {
     element: el(
       "section",
-      { class: "screen lobby", "data-screen": "lobby" },
+      { class: "screen lobby compact", "data-screen": "lobby" },
       el(
         "div",
         { class: "card" },
         el("h2", {}, "Versus"),
+        warning,
         menu.element,
-        el("p", { class: "hint" }, `← → change · Keyboard, second set: ${SECOND_KEYBOARD_HELP}`),
+        el("p", { class: "hint" }, "← → change · Select a profile to see and change its controls"),
       ),
     ),
     onNav: (command) => menu.onNav(command),
+    onReturn: () => menu.refresh(),
   };
 }

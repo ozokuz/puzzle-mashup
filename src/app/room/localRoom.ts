@@ -1,8 +1,7 @@
 import { boardOf, createLobby, matchSetupOf, mayPause, type Lobby } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
 import type { App } from "../app";
-import { controlsFor } from "../input/seatControls";
-import { chooseInput, type InputChoice } from "../shared/inputChoices";
+import type { SeatControls } from "../input/seatControls";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
@@ -22,8 +21,9 @@ export class LocalRoom {
     return this.current;
   }
 
-  get inputs(): readonly InputChoice[] {
-    return this.app.settings.localInputs;
+  /** What each seat is played with, for the game it has chosen. */
+  controls(): SeatControls[] {
+    return this.current.seats.map((_, seat) => this.app.localControls(seat, boardOf(this.current, seat).gameMode));
   }
 
   /** Nobody is ready when the lobby opens, whether for the first time or after a match. */
@@ -39,10 +39,6 @@ export class LocalRoom {
     if (changed) this.app.saveSettings({ lobbySetup: lobby.setup });
   }
 
-  setInput(seat: number, choice: InputChoice): void {
-    this.app.saveSettings({ localInputs: chooseInput(this.inputs, seat, choice) });
-  }
-
   /** Also a rematch: the same setup from the first round. */
   startMatch(): void {
     this.playRound(createSeries(this.current.seats.length, this.current.setup.scoring, randomSeed()));
@@ -54,7 +50,7 @@ export class LocalRoom {
       playScreen(app, {
         setup: matchSetupOf(lobby),
         seed: currentRound(series).seed,
-        controls: this.inputs.map((choice, seat) => controlsFor(choice, boardOf(lobby, seat).gameMode, app.devices)),
+        controls: () => this.controls(),
         captions: scoreCaptions(lobby, series),
         mayPause: (seat) => mayPause(lobby, seat),
         onOver: (winners) => {

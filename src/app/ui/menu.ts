@@ -17,17 +17,39 @@ export interface MenuItem {
   adjust?(direction: -1 | 1): void;
 }
 
+/** The value after or before this one, going around. */
+export function cycle<T>(values: readonly T[], at: number, direction: number): T {
+  return values[(at + direction + values.length) % values.length]!;
+}
+
+/** A value that left and right change. Selecting it moves on to the next. */
+export function choice(label: string, detail: () => string, adjust: (direction: -1 | 1) => void): MenuItem {
+  return { label, detail, adjust, run: () => adjust(1) };
+}
+
 /** A vertical list with exactly one focused item. Focus is ours, not the browser's, so any device can move it. */
 export class Menu {
   readonly element = el("ul", { class: "menu", role: "menu" });
+  /** For what a screen shows beside the list. Runs whenever the details are read again. */
+  onRefresh?: () => void;
   private focused = 0;
-  private readonly rows: { row: HTMLElement; detail: HTMLElement }[];
+  private items: readonly MenuItem[] = [];
+  private rows: { row: HTMLElement; detail: HTMLElement }[] = [];
 
   constructor(
     private readonly sounds: SoundPlayer,
-    private readonly items: readonly MenuItem[],
+    items: readonly MenuItem[],
     private readonly onBack?: () => void,
   ) {
+    this.setItems(items);
+    // The list gets shorter when the window does, or when something appears beside it.
+    new ResizeObserver(() => this.showFocused()).observe(this.element);
+  }
+
+  /** Replaces the whole list. Focus stays at the same place in it. */
+  setItems(items: readonly MenuItem[]): void {
+    this.items = items;
+    this.element.replaceChildren();
     this.rows = items.map((item, i) => {
       const detail = el("small");
       const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, detail);
@@ -43,7 +65,9 @@ export class Menu {
       this.element.append(row);
     });
     this.refresh();
-    this.focus(0);
+    this.focused = Math.min(this.focused, items.length - 1);
+    if (this.rows[this.focused]!.row.hidden) this.focused = this.nextShown(1);
+    this.focus(this.focused);
   }
 
   onNav(command: NavCommand): void {
@@ -66,6 +90,7 @@ export class Menu {
       row.hidden = hidden?.() ?? false;
       row.classList.toggle("dimmed", dimmed?.() ?? false);
     });
+    this.onRefresh?.();
   }
 
   private nextShown(direction: -1 | 1): number {
@@ -92,7 +117,11 @@ export class Menu {
     if (index !== this.focused) this.sounds.play("menuMove");
     this.focused = index;
     this.rows.forEach(({ row }, i) => row.classList.toggle("focused", i === index));
-    this.rows[index]!.row.scrollIntoView({ block: "nearest" });
+    this.showFocused();
+  }
+
+  private showFocused(): void {
+    this.rows[this.focused]!.row.scrollIntoView({ block: "nearest" });
   }
 }
 

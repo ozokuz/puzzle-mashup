@@ -41,7 +41,8 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
   await app.pressPad("DpadDown", "DpadLeft");
   expect(await detail()).toBe("6 / 10");
   await app.screenshot("options");
-  await app.pressPad("DpadDown", "A");
+  while ((await app.focusedItem()) !== "Back") await app.pressPad("DpadDown");
+  await app.pressPad("A");
   await gone("options");
   while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadUp");
   await app.pressPad("A");

@@ -58,11 +58,13 @@ Rules to keep:
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
 - **Sounds:** `sound/matchSounds.ts` maps match events to sound names; `SoundPlayer` plays them.
 - **Clear notices:** `ui/notices.ts` turns `linesCleared` and `blobsPopped` events into words. The renderer draws them, and hold and streaks from the `BoardView`.
-- **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. `SeatControls` in `input/seatControls.ts` is one seat's bindings and devices: `controlsFor` one player's input choice, or `soloControls` for everything at once. Each controller is its own device. The input choices in `shared/inputChoices.ts` stand in for profiles.
+- **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. `SeatControls` in `input/seatControls.ts` is one seat's bindings and devices. `app.localControls(seat, gameMode)` and `app.soloControls(gameMode)` make them from the current profiles, and `sharedInputs` finds overlaps. Each controller is its own device.
+- **Profiles:** `shared/profiles.ts` holds `Profile` and the functions that change one. A profile stores only rebound actions, so `bindingsOf(profile, set)` follows the defaults for the rest, and a new game needs nothing there. A binding set is a game mode or `fusion`; the screens list every set that has defaults. `shared/localPlayers.ts` says which device and profile each local player uses. Change them through `app.saveProfiles`, `updateProfile` and `setLocalPlayer`.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
 - **Rooms:** `room/localRoom.ts` holds the `Lobby`, saves its setup, and takes players from the lobby through rounds to results. The lobby and results screens only draw the room and call it.
 - **Rounds:** `playScreen` plays any `RoundPlan`: setup, seed, controls per seat, who may pause, captions, and what happens after. Playing alone is in `soloResultsScreen.ts`.
-- **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
+- **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
+- **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen.
 - **Settings:** add a field, default and check in `shared/settings.ts`. The main process saves them to `settings.json` in the user data folder.
 
 ## Playtests
@@ -90,7 +92,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 
 1. Write `src/core/<game>/` with a `BoardModule`, and its rules as data.
 2. Register it in `BOARDS` (`board.ts`) and `LANDING_LIMIT` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
-3. Add its tile looks to `drawnAssets.ts` and its keys to `input/bindings.ts`.
+3. Add its tile looks to `drawnAssets.ts` and its default keys to `input/bindings.ts`. The ready-made second profile must rebind all its actions (`SECOND_KEYBOARD` in `shared/profiles.ts`); a test checks this.
 
 4. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
 
@@ -103,5 +105,5 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
-- `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks that two players' inputs stay apart.
+- `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.
 - `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.

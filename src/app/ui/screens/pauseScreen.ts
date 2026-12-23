@@ -22,8 +22,9 @@ export function pauseScreen(app: App, isPause: (press: Press) => boolean, resume
       el("div", { class: "card" }, el("h2", {}, "Paused"), menu.element),
     ),
     onNav: (command) => menu.onNav(command),
-    onPress: (press) => {
-      if (isPause(press)) resume();
+    // An input the menu needs only moves the menu, even if a player pauses with it.
+    onPress: (press, nav) => {
+      if (!nav && isPause(press)) resume();
     },
   };
 }

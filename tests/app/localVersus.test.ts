@@ -123,7 +123,8 @@ test("the last match setup survives a restart, and only the host pauses when the
   await readyUp();
   await app.choose("Start");
   await app.screen("play");
-  await app.press("Backspace");
+  // Escape could come from the guest at the same keyboard, so it doesn't pause either.
+  await app.press("Backspace", "Escape");
   expect(await app.topScreen()).toBe("play");
   await app.press("KeyP");
   await app.screen("pause");

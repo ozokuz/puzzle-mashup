@@ -27,7 +27,10 @@ export class Keyboard implements InputDevice {
       if (first) this.held.forget(input);
       if (this.held.press(input)) handlers.onChange();
       // A held key may scroll through a menu, but must not confirm twice.
-      if (first) handlers.onInput({ device: "keyboard", input }, nav);
+      if (first) {
+        const text = [...event.key].length === 1 ? event.key : undefined;
+        handlers.onInput({ device: "keyboard", input, ...(text ? { text } : {}) }, nav);
+      }
       else if (nav && this.held.has(input) && nav !== "confirm" && nav !== "back") handlers.onInput(null, nav);
     });
     target.addEventListener("keyup", (event) => {

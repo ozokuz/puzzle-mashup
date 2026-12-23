@@ -1,19 +1,23 @@
 import { Button, type ButtonName } from "../../core/buttons";
-import type { GameMode } from "../../core/gameModes";
+import { GAME_MODES, type GameMode } from "../../core/gameModes";
 import type { ControllerInput } from "./controllers";
 import type { DeviceKind, InputDevice, Press } from "./device";
 
 /** What a player can bind: every button of a board, plus pausing. */
 export type Action = ButtonName | "Pause";
 
-/** One game mode's bindings, as plain data. Keys are KeyboardEvent.code values, so they name places on the keyboard whatever its layout. */
+/** What has bindings of its own: each game mode, and Fusion. */
+export const BINDING_SETS = [...GAME_MODES, "fusion"] as const;
+export type BindingSet = GameMode | "fusion";
+
+/** One binding set, as plain data. Keys are KeyboardEvent.code values, so they name places on the keyboard whatever its layout. */
 export interface Bindings {
   keyboard: Partial<Record<Action, readonly string[]>>;
   controller: Partial<Record<Action, readonly ControllerInput[]>>;
 }
 
-/** GDD 6.1 and 6.2. Each built game mode has a row. */
-export const DEFAULT_BINDINGS: Partial<Record<GameMode, Bindings>> = {
+/** GDD 6.1 and 6.2. Each built game mode has a row. Players change copies of these, in shared/profiles.ts. */
+export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
   tetra: {
     keyboard: {
       Left: ["KeyA", "ArrowLeft"],
