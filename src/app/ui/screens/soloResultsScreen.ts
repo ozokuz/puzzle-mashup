@@ -53,7 +53,13 @@ function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): 
                 row("Longest chain", String(summary.longestChain)),
                 row("Pairs", String(summary.pieces)),
               ]
-            : [row("Lines", String(summary.lines)), row("Pieces", String(summary.pieces))]),
+            : board.gameMode === "capsule"
+              ? [
+                  row("Viruses", String(summary.viruses)),
+                  row("Lines", String(summary.lines)),
+                  row("Capsules", String(summary.pieces)),
+                ]
+              : [row("Lines", String(summary.lines)), row("Pieces", String(summary.pieces))]),
         ),
         menu.element,
       ),

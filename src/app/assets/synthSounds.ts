@@ -55,6 +55,7 @@ export const SYNTH_SOUNDS: Record<SoundName, SoundSource> = {
   bigClear: run([523, 659, 784, 1047, 1319], 0.05, 0.26, 0.28, "sawtooth"),
   perfectClear: run([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 0.4, 0.28),
   garbage: tones({ wave: "sawtooth", from: 120, to: 55, length: 0.22, volume: 0.25 }),
+  raise: tones({ from: 130, to: 260, length: 0.12, volume: 0.25 }),
   topOut: run([392, 330, 262, 196], 0.13, 0.3, 0.3),
   menuMove: tones({ from: 600, length: 0.035, volume: 0.12 }),
   menuConfirm: run([600, 900], 0.05, 0.09, 0.18),

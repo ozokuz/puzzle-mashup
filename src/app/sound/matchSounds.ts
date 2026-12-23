@@ -19,6 +19,11 @@ export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent
   if (popped) {
     player.play(popped.allClear ? "perfectClear" : popped.chain >= BIG_CHAIN ? "bigClear" : "clear", popped.chain - 1);
   }
+  const cleared = events.findLast((event) => event.type === "capsulesCleared");
+  if (cleared) {
+    player.play(cleared.emptied ? "perfectClear" : cleared.totalLines >= 2 ? "bigClear" : "clear", cleared.chain - 1);
+  }
+  if (has("virusesRaised")) player.play("raise");
   if (has("hardDropped")) player.play("hardDrop");
   else if (has("pieceLocked")) player.play("lock");
   if (has("pieceHeld")) player.play("hold");

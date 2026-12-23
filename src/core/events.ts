@@ -22,6 +22,20 @@ export interface PopDetails {
   allClear: boolean;
 }
 
+/** One link of a Capsule move. */
+export interface CapsuleClearDetails {
+  /** The link's place in the cascade, from 1. */
+  chain: number;
+  lines: number;
+  /** Lines of the whole move so far, this link included. */
+  totalLines: number;
+  viruses: number;
+  /** Halves and viruses that this link removed. */
+  tiles: number;
+  /** The last virus is gone. */
+  emptied: boolean;
+}
+
 /** What a board can report. It knows nothing about opponents: attacks are at full strength and unrouted. */
 export type BoardEvent =
   | { type: "pieceMoved" }
@@ -31,6 +45,9 @@ export type BoardEvent =
   | { type: "pieceLocked" }
   | ({ type: "linesCleared" } & ClearDetails)
   | ({ type: "blobsPopped" } & PopDetails)
+  | ({ type: "capsulesCleared" } & CapsuleClearDetails)
+  /** A row with this many viruses came in at the bottom of a Capsule board. */
+  | { type: "virusesRaised"; viruses: number }
   /**
    * `sameGame` is what an opponent playing the same game gets instead, where that differs. Its parts
    * arrive as separate pieces of garbage.

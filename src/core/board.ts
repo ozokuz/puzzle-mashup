@@ -4,6 +4,7 @@ import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
 import { blobBoard } from "./blob/blobBoard";
+import { capsuleBoard } from "./capsule/capsuleBoard";
 import { tetraBoard } from "./tetra/tetraBoard";
 
 /**
@@ -28,6 +29,8 @@ export interface BoardContext {
   emit(event: BoardEvent): void;
   /** Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES. */
   takeGarbage(): WaitingGarbage[];
+  /** Whether any garbage waits, on the way or about to land. */
+  garbageWaiting(): boolean;
 }
 
 /**
@@ -47,6 +50,7 @@ export interface BoardModule<State = unknown> {
 const BOARDS: Partial<Record<GameMode, BoardModule>> = {
   tetra: tetraBoard,
   blob: blobBoard,
+  capsule: capsuleBoard,
 };
 
 export function boardModule(setup: BoardSetup): BoardModule {
