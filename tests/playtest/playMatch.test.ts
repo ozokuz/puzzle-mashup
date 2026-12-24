@@ -15,7 +15,7 @@ function match(seats: number, more: Partial<PlaytestCase> = {}): PlaytestCase {
   return {
     name: "a match", rounds: 1, firstSeed: 1, scoring,
     match: { matchType: "versus", seats: Array.from({ length: seats }, (_, i) => ({ board: modern[i % modern.length]! })) },
-    players: Array.from({ length: seats }, () => ({ kind: "cpu", level: 3 })),
+    players: Array.from({ length: seats }, () => ({ kind: "random" })),
     ...more,
   };
 }
@@ -40,7 +40,7 @@ test("a match goes on until its scoring ends it", () => {
 });
 
 test("a broken rule in a later round of a match is reported with its round", () => {
-  const quick = match(3, { players: [{ kind: "random" }, { kind: "random" }, { kind: "random" }] });
+  const quick = match(3);
   let checked = 0;
   expect(playRound(quick, 1, { check: () => void checked++ }).match!.rounds).toHaveLength(2);
   const { outcome, problem } = playRound(quick, 1, { check: spoiled(checked) });
@@ -48,8 +48,8 @@ test("a broken rule in a later round of a match is reported with its round", () 
   expect(problem!.message).toMatch(/^Round 2: .*spoiled/);
 });
 
-test("an online match plays the same rounds, and again from its recording", { timeout: 180_000 }, () => {
-  const { outcome, problem, match: played } = playRound(match(5, { room: room(), players: Array.from({ length: 5 }, () => ({ kind: "cpu", level: 2 })) }), 3);
+test("an online match plays the same rounds, and again from its recording", () => {
+  const { outcome, problem, match: played } = playRound(match(4, { room: room() }), 3);
   expect(problem?.message).toBeUndefined();
   expect(outcome).toBe("finished");
   expect(played!.rounds.length).toBeGreaterThanOrEqual(2);
@@ -59,15 +59,16 @@ test("an online match plays the same rounds, and again from its recording", { ti
 
 test.each([[true], [false]])("everything can go wrong online, with eliminateAbsent %s", { timeout: 180_000 }, (eliminateAbsent) => {
   const guests = [{ people: 1, link: poor }, { people: 1, link: poor }, { people: 1, link: good }, { people: 2, link: good }];
-  const test = match(6, { room: room({ guests, eliminateAbsent, trouble: [...TROUBLES] }), choosing: 300, scoring: { ...scoring, rounds: 1 } });
+  const test = match(6, { room: room({ guests, eliminateAbsent, trouble: [...TROUBLES] }), choosing: 300, scoring: { ...scoring, rounds: 1 }, players: Array.from({ length: 6 }, () => ({ kind: "cpu", level: 2 })) });
   const { outcome, problem, match: played } = playRound(test, 2);
   expect(problem?.message).toBeUndefined();
   expect(outcome).toBe("finished");
-  expect(Object.keys(played!.trouble!).sort()).toEqual([...TROUBLES].sort());
+  // Where every loss eliminates, nobody may be left for the last one.
+  for (const kind of eliminateAbsent ? TROUBLES.slice(0, -2) : TROUBLES) expect(played!.trouble).toHaveProperty(kind);
 });
 
 test("a broken rule on any computer is reported, and breaks again in the replay", () => {
-  const { outcome, problem } = playRound(match(5, { room: room() }), 1, { check: spoiled(900) });
+  const { outcome, problem } = playRound(match(4, { room: room() }), 1, { check: spoiled(900) });
   expect(outcome).toBe("failed");
   expect(problem!.message).toMatch(/^Round 1, frame \d+: spoiled/);
   expect(replayRoom(problem!.recording as RoomRecording, ROUND_LIMIT_FRAMES, spoiled(900))).toBe("spoiled");

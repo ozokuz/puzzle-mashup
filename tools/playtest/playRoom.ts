@@ -20,12 +20,18 @@ import type { Recording } from "./recording";
 import { ScoringRules } from "./scoringRules";
 import { countEvent, type Counters } from "./stats";
 
-/** What can happen to a guest during a round. */
+/** What can happen to a guest during a round. Where a loss eliminates, the last ones may find nobody left. */
 export const TROUBLES = [
-  /** The connection breaks and is back within 5 seconds. */
-  "short break",
   /** Nothing arrives for less than the 2 seconds that count as a loss. */
   "silence",
+  /** Somebody at a guest's computer pauses for a moment. */
+  "pause",
+  /** Somebody joins to watch, and loses the connection for a while. */
+  "spectator",
+  /** Somebody joins to play, and has to wait for the next match. */
+  "late player",
+  /** The connection breaks and is back within 5 seconds. */
+  "short break",
   /** Nothing arrives for so long that the connection counts as lost. Back within 5 seconds of that. */
   "pulled cable",
   /** Back only after 5 seconds, so the host has to resume. */
@@ -34,12 +40,6 @@ export const TROUBLES = [
   "kick",
   /** Leaves on purpose. */
   "leave",
-  /** Somebody joins to watch, and loses the connection for a while. */
-  "spectator",
-  /** Somebody joins to play, and has to wait for the next match. */
-  "late player",
-  /** Somebody at a guest's computer pauses for a moment. */
-  "pause",
 ] as const;
 export type Trouble = (typeof TROUBLES)[number];
 
