@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { layCable, type Cable } from "../support/cable";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
+import { joinRoom, openRoom } from "../support/twoApps";
 
 let folders: ReturnType<typeof temporaryUserData>[];
 let app: DesktopApp;
@@ -29,6 +31,17 @@ const message = () => app.page.locator('[data-screen="message"] .message').textC
 const profiles = () =>
   app.page.locator('.screen:last-child .menu-item[data-group="Profiles"]').evaluateAll((all) => all.slice(0, -3).map((row) => row.firstChild!.textContent));
 const saved = (folder: string) => readFileSync(join(folder, "settings.json"), "utf8");
+
+/** Leaves the next windows for opening a file open until `answerDialog`. */
+const holdFileDialog = () =>
+  app.electron.evaluate(({ dialog }) => {
+    const answer = dialog.showOpenDialog;
+    dialog.showOpenDialog = (async (...asked: Parameters<typeof answer>) => {
+      await new Promise<void>((done) => Object.assign(globalThis, { answerDialog: done }));
+      return answer(...asked);
+    }) as typeof answer;
+  });
+const answerDialog = () => app.electron.evaluate(() => (globalThis as unknown as { answerDialog(): void }).answerDialog());
 
 test("with the keyboard alone, a profile goes from one computer to another, and bad files change nothing", async () => {
   const file = join(folders[0]!.folder, "ada.json");
@@ -143,23 +156,62 @@ test("with a controller, a profile is exported and imported, and nothing reacts 
   await onTop("profile");
   await app.pressPad("B");
   await onTop("profiles");
-  await app.electron.evaluate(({ dialog }) => {
-    const answer = dialog.showOpenDialog;
-    dialog.showOpenDialog = (async (...asked: Parameters<typeof answer>) => {
-      await new Promise<void>((done) => Object.assign(globalThis, { answerDialog: done }));
-      return answer(...asked);
-    }) as typeof answer;
-  });
+  await holdFileDialog();
   await pick("Import a profile");
   await onTop("file-dialog");
   await app.pressPad("A", "B", "DpadDown", "A");
   expect(await app.topScreen()).toBe("file-dialog");
   await app.screenshotSizes("file-dialog");
-  await app.electron.evaluate(() => (globalThis as unknown as { answerDialog(): void }).answerDialog());
+  await answerDialog();
   await onTop("message");
   await app.pressPad("A");
   await onTop("profiles");
   expect(await profiles()).toEqual(["Standard", "Shared keyboard", "Standard 2"]);
   expect(await app.focusedItem()).toBe("Standard 2");
   expect(app.errors).toEqual([]);
+});
+
+test("what became of a file still shows when a lost connection covered it meanwhile", async () => {
+  const file = join(folders[0]!.folder, "standard.json");
+  await launchFresh();
+  await app.answerFileDialogs(file);
+  await app.choose("Options");
+  await app.choose("Player profiles");
+  await app.choose("Standard", "Profiles");
+  await app.choose("Export");
+  await onTop("message");
+  await app.press("Enter", "Escape", "Escape", "Escape");
+  await onTop("title");
+
+  const guest = app;
+  const hostData = temporaryUserData();
+  folders.push(hostData);
+  const host = await DesktopApp.launch(hostData.folder);
+  let cable: Cable | undefined;
+  try {
+    const { address, code } = await openRoom(host);
+    cable = await layCable(Number(address.split(":")[1] ?? 47600));
+    await joinRoom(guest, { address: `127.0.0.1:${cable.port}`, code });
+    // The styles for these messages once made this empty box visible.
+    expect(await guest.page.locator(".invitation").evaluateAll((all) => all.map((one) => getComputedStyle(one).display))).toEqual(["none"]);
+    await guest.choose("Options");
+    await guest.choose("Player profiles");
+    await holdFileDialog();
+    await guest.choose("Import a profile");
+    await onTop("file-dialog");
+    cable.cut();
+    await onTop("reconnect");
+    await answerDialog();
+    await guest.page.waitForTimeout(500);
+    expect(await guest.topScreen()).toBe("reconnect");
+    cable.mend();
+    await onTop("message");
+    expect(await message()).toBe("The name Standard is taken, so it is now called Standard 2.");
+    await guest.press("Enter");
+    await onTop("profiles");
+    expect([...host.errors, ...guest.errors]).toEqual([]);
+  } finally {
+    await host.close();
+    await cable?.close();
+  }
 });
