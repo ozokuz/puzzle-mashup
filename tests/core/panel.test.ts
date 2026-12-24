@@ -244,27 +244,31 @@ describe("raising the stack by hand", () => {
     expect(d.frames(230).panels).toHaveLength(2);
   });
 
-  test("a raise that a clear interrupts goes on after it", () => {
+  test("a raise under way when a clear starts is dropped", () => {
     const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
     d.until(() => d.clears.length === 1);
     expect(d.panels).toHaveLength(1);
     d.until(() => d.view.clearing.length === 0);
-    expect(d.frames(15).panels).toHaveLength(2);
-    expect(d.frames(150).panels).toHaveLength(2);
+    // A raise takes 16 frames at most. This is the rest of a normal rise.
+    expect(d.until(() => d.panels.length === 2)).toBeGreaterThan(150);
   });
 
-  test("a raise under way when a combo clears goes on after it and ends the pause that the combo earned", () => {
+  test("a raise under way when a combo clears is dropped, and the combo's pause stays", () => {
     const d = new PanelDriver(["RRGRGG", "GBYBYG"]).swapAt(2, 2).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
     d.until(() => d.clears.length === 1);
     expect(d.clears).toMatchObject([{ panels: 6 }]);
-    expect(d.panels).toHaveLength(2);
     d.until(() => d.view.clearing.length === 0);
-    expect(d.panels).toHaveLength(1);
-    // It had begun before the clear, so it takes less than a whole raise. The pause alone would be 60 frames.
-    expect(d.until(() => d.panels.length === 2)).toBeLessThan(15);
-    // The pause is gone: the next row takes one normal rise.
-    expect(d.frames(239).panels).toHaveLength(2);
-    expect(d.frames(1).panels).toHaveLength(3);
+    const { rising } = d.view;
+    expect(d.frames(59).view.rising).toEqual(rising);
+    expect(d.until(() => d.panels.length === 2)).toBeGreaterThan(100);
+  });
+
+  test("a press during a clear still counts after an earlier raise was dropped", () => {
+    const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
+    d.until(() => d.clears.length === 1);
+    d.tap(Button.Raise);
+    d.until(() => d.view.clearing.length === 0);
+    expect(d.frames(16).panels).toHaveLength(2);
   });
 
   test("a button still held when its own row clears doesn't count as another press", () => {

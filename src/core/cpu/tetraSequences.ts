@@ -3,8 +3,8 @@
 import { UNITS_PER_ROW } from "../garbage";
 import { scoreClear, type TetraStreaks } from "../tetra/tetraAttack";
 import { TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
-import { everyPlacement, type Hand, type Placement, type Stack } from "./tetraPlacements";
-import { FULL_ROW, heights, measureHeights, place, scratch } from "./tetraRating";
+import { everyPlacement, type Hand, type Option, type Placement, type Stack } from "./tetraPlacements";
+import { BIT_COUNT, FULL_ROW, heights, measureHeights, place, scratch } from "./tetraBits";
 import { SHAPES } from "./tetraReach";
 
 export interface Position extends Hand, Stack, TetraStreaks {
@@ -31,11 +31,12 @@ export interface Sequences {
 /** A perfect clear empties at most this many rows. */
 const HIGHEST_PERFECT_CLEAR = 4;
 /** How many boards a frame has time for. */
-const BOARDS_PER_FRAME = 60;
+const BOARDS_PER_FRAME = 90;
 /** A combo isn't expected to go on for longer than this after the last piece that shows. */
-const LONGEST_REST = 4;
+const LONGEST_CONTINUATION = 4;
 
-type Rest = Omit<Sequence, "first">;
+/** What follows the first piece of a combo. */
+type Continuation = Omit<Sequence, "first">;
 
 interface Step {
   plan: Placement;
@@ -50,13 +51,22 @@ export function* findSequences(start: Position, rules: TetraRules, worth: (seque
 }
 
 class SequenceSearch {
+  /** Looked at on this frame. */
   private boards = 0;
   /** What a combo sends from a board on. */
-  private readonly rest = new Map<string, Rest>();
+  private readonly continuations = new Map<string, Continuation>();
   /** Boards that can't be emptied. */
   private readonly hopeless = new Set<string>();
 
   constructor(private readonly rules: TetraRules, private readonly worth: (sequence: Sequence) => number) {}
+
+  /** Counts boards before they are looked at, and ends the frame when it has no time for them. */
+  private *spend(boards: number): Generator<void, void> {
+    this.boards += boards;
+    if (this.boards <= BOARDS_PER_FRAME) return;
+    this.boards = boards;
+    yield;
+  }
 
   /** Finds the pieces that clear without a break and send the most. */
   *findCombo(start: Position, found: Sequences): Generator<void, void> {
@@ -68,20 +78,20 @@ class SequenceSearch {
     }
   }
 
-  private *comboFrom(from: Position): Generator<void, Rest> {
-    if (from.queue.length === 0) return { units: this.expected(from), pieces: 0, backToBack: from.backToBack };
+  private *comboFrom(from: Position): Generator<void, Continuation> {
     const key = keyOf(from, from.rows.length);
-    const known = this.rest.get(key);
+    const known = this.continuations.get(key);
     if (known) return known;
-    if (++this.boards % BOARDS_PER_FRAME === 0) yield;
-    let best: Rest = { units: 0, pieces: 0, backToBack: from.backToBack };
+    const isEnd = from.queue.length === 0;
+    yield* this.spend(isEnd ? SHAPES.length : 1);
+    let best: Continuation = { units: isEnd ? this.expected(from) : 0, pieces: 0, backToBack: from.backToBack };
     for (const { plan, lines, next } of this.clears(from)) {
       const units = this.score(next, plan, lines);
       const later = yield* this.comboFrom(next);
       const isLonger = units + later.units === best.units && later.pieces >= best.pieces;
       if (units + later.units > best.units || isLonger) best = { ...later, units: units + later.units, pieces: 1 + later.pieces };
     }
-    this.rest.set(key, best);
+    this.continuations.set(key, best);
     return best;
   }
 
@@ -89,23 +99,21 @@ class SequenceSearch {
   private expected(from: Position): number {
     let fitting = 0;
     for (let piece = 0; piece < SHAPES.length; piece++) {
-      if (this.clears({ ...from, queue: [piece], mayHold: false }).length > 0) fitting++;
+      if (!placementsThatClear({ ...from, queue: [piece], mayHold: false }).next().done) fitting++;
     }
     const chance = fitting / SHAPES.length;
     let units = 0;
     let likely = chance;
     const streaks = { combo: from.combo, backToBack: 0 };
-    for (let i = 0; i < LONGEST_REST; i++, likely *= chance) units += likely * scoreClear(this.rules, streaks, 1, "none", false).units;
+    for (let i = 0; i < LONGEST_CONTINUATION; i++, likely *= chance) units += likely * scoreClear(this.rules, streaks, 1, "none", false).units;
     return units;
   }
 
   /** Every placement that clears a line. */
   private clears(from: Position): Step[] {
     const steps: Step[] = [];
-    for (const { plan, after } of everyPlacement(from)) {
-      const { shape, column, row } = plan;
-      if (!shape.rows.some((part, y) => (from.rows[row + y]! | (part << column)) === FULL_ROW)) continue;
-      const lines = place(from.rows, shape, column, row);
+    for (const { plan, after } of placementsThatClear(from)) {
+      const lines = place(from.rows, plan.shape, plan.column, plan.row);
       steps.push({ plan, lines, next: this.positionAfter(from, after) });
     }
     return steps;
@@ -129,7 +137,7 @@ class SequenceSearch {
   private *empty(from: Position, height: number, before: Sequence | null, found: Sequences): Generator<void, boolean> {
     const key = keyOf(from, height);
     if (this.hopeless.has(key)) return false;
-    if (++this.boards % BOARDS_PER_FRAME === 0) yield;
+    yield* this.spend(1);
     const steps: Step[] = [];
     for (const { plan, after } of everyPlacement(from)) {
       const { shape, column, row } = plan;
@@ -169,6 +177,15 @@ class SequenceSearch {
     const { units } = scoreClear(this.rules, next, lines, spin, isEmpty);
     next.waitingUnits = Math.max(0, next.waitingUnits - units);
     return units;
+  }
+}
+
+function* placementsThatClear(from: Position): Generator<Option> {
+  // No piece fills a row that lacks more than four blocks.
+  if (!from.rows.some((row) => BIT_COUNT[row]! >= TETRA_WIDTH - 4)) return;
+  for (const option of everyPlacement(from)) {
+    const { shape, column, row } = option.plan;
+    if (shape.rows.some((part, y) => (from.rows[row + y]! | (part << column)) === FULL_ROW)) yield option;
   }
 }
 

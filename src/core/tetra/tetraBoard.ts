@@ -9,10 +9,10 @@ import { createStream, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
 import { scoreClear, type TetraStreaks } from "./tetraAttack";
-import { kicksFor, LAST_QUARTER_KICK } from "./tetraKicks";
+import { isLastKick, kicksFor } from "./tetraKicks";
 import { TETRA_LETTERS, TETRA_PIECES } from "./tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "./tetraRules";
-import { judgeTSpin } from "./tetraSpins";
+import { judgeSpin } from "./tetraSpins";
 
 interface FallingPiece {
   piece: number;
@@ -159,7 +159,7 @@ function tryTurn(state: TetraState, quarters: number): boolean {
   f.rotation = rotation;
   f.x += tries[kick]![0];
   f.y += tries[kick]![1];
-  state.lastTurn = quarters !== 2 && kick === LAST_QUARTER_KICK ? "lastKick" : "turn";
+  state.lastTurn = isLastKick(quarters, kick) ? "lastKick" : "turn";
   return true;
 }
 
@@ -246,11 +246,9 @@ function gravityStep(state: TetraState, buttons: number, speed: number): boolean
 function spinOf(state: TetraState): ClearDetails["spin"] {
   if (state.lastTurn === "none" || !rulesOf(state).bonuses) return "none";
   const f = state.falling;
-  if (TETRA_LETTERS[f.piece] !== "T") {
-    const stuck = !canMove(state, -1, 0) && !canMove(state, 1, 0) && !canMove(state, 0, 1) && !canMove(state, 0, -1);
-    return stuck ? "other" : "none";
-  }
-  return judgeTSpin((x, y) => isSolid(state, x, y), f, state.lastTurn === "lastKick");
+  return judgeSpin(
+    TETRA_LETTERS[f.piece]!, f, state.lastTurn === "lastKick", (dx, dy) => canMove(state, dx, dy), (x, y) => isSolid(state, x, y),
+  );
 }
 
 /** Walls and the floor are solid. The space above the board isn't. */
