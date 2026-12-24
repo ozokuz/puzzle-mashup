@@ -1,6 +1,6 @@
 import { nextInt, type RandomStream } from "../random";
 import { Tile } from "../tiles";
-import { CAPSULE_COLORS, capsuleTile, colorOf, Form } from "./capsuleCells";
+import { CAPSULE_COLORS, capsuleTile, colorOf, Form, type CapsuleCells } from "./capsuleCells";
 import { CAPSULE_HEIGHT, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, RAISED_VIRUSES, STARTING_VIRUSES, VIRUS_ROWS } from "./capsuleRules";
 
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -58,8 +58,14 @@ export function placeRaisedViruses(cells: number[], stream: RandomStream): numbe
   return placed;
 }
 
-/** Moves every row up and leaves the bottom one empty. The top row must be empty. */
-export function shiftUp(cells: number[]): void {
+/** Whether moving the stack up pushes nothing past the top. */
+export function canShiftUp(cells: CapsuleCells): boolean {
+  for (let at = CAPSULE_WIDTH * (CAPSULE_HEIGHT - 1); at < CAPSULE_WIDTH * CAPSULE_HEIGHT; at++) if (cells[at] !== Tile.Empty) return false;
+  return true;
+}
+
+/** Moves every row up and leaves the bottom one empty. Only if `canShiftUp`. */
+export function shiftUp(cells: CapsuleCells): void {
   cells.copyWithin(CAPSULE_WIDTH, 0, CAPSULE_WIDTH * (CAPSULE_HEIGHT - 1));
   cells.fill(Tile.Empty, 0, CAPSULE_WIDTH);
 }
