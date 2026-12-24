@@ -308,12 +308,15 @@ function bestGrid(seats: readonly SeatBoards[], width: number, height: number, c
 
 /** The same place with a board of this size in the middle of its room. */
 function inRoom(place: Omit<BoardPlace, "x" | "y" | "cell">, board: BoardSize, cell: number): BoardPlace {
-  const { room } = place;
+  const { room, stats } = place;
+  const y = Math.round(room.y + (room.height - board.height * cell) / 2);
   return {
     ...place,
     x: Math.round(room.x + (room.width - board.width * cell) / 2),
-    y: Math.round(room.y + (room.height - board.height * cell) / 2),
+    y,
     cell,
+    // Right under the board, or the numbers would seem to belong to the name in the row below.
+    stats: stats && { ...stats, y: Math.min(stats.y, y + board.height * cell + STATS_GAP * 2) },
   };
 }
 

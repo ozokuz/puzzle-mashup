@@ -103,6 +103,17 @@ _Avoid_: rank
 
 **Shared victory**: the alternative to tiebreak rounds, in which all tied leaders win.
 
+**PPS**: pieces per second, the pace in every game but Panel.
+
+**SPS**: swaps per second, the pace in Panel.
+
+**Score**: a player's points in a round played alone. They decide nothing.
+_Avoid_: for Blob's attack points or match points
+
+**APM**: attack per minute, the garbage sent to others, in Tetra rows.
+
+**VS Score**: the garbage sent and removed per 100 pieces, in Tetra rows. Panel counts swaps for pieces.
+
 ## Targeting
 
 **Targeting strategy**: an automatic way to choose who receives attacks: Even, Eliminations, Random or Payback.

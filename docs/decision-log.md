@@ -1292,3 +1292,20 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
+
+## Issue 89: Numbers under the boards
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where are they counted? | In the seat's state. Events on the screen would count twice after an online repair, and be lost on reconnecting. | `SeatState.tally` |
+| Are they in the checksum? | No. Nothing depends on them, and the recorded two-player rounds keep their checksums. | `comparableSeat` |
+| What is an attack sent, for APM? | What goes out to others: after cancelling one's own waiting garbage and after the matchup percentage | `tally.sent` |
+| What is garbage cleared, for VS Score? | What was cancelled while waiting and what was cleared off the board. A garbage row in Tetra is 6 units, a gray piece in Blob or Fusion 1, and Panel's block counts as it turns into panels. Capsule's landed garbage is ordinary halves and viruses, so only its cancelled garbage counts. | `countEvent` |
+| What stands for pieces in Panel's VS Score? | Swaps. With no pieces it would always be 0.0. In Swap, pieces and swaps of all boards count together. | `statsOf` |
+| Which pace has Swap? | That of the active board's kind, over the time spent on such boards. Otherwise time on Panel would lower PPS. | `countFrame` |
+| Do panel swaps in Fusion count? | No, only pieces | `countEvent` |
+| When do the numbers stop? | When the player is out. Each round starts at 0. | `stepSeat` |
+| How are points given? | By the table in GDD 7. Tetra's are the usual ones without levels, Blob's its own from GDD 2.2, and the others are built alike. | `pointsFor` |
+| Who sees them? | Only players at this computer, under their own boards. The strip needs a readable height, so boards can be slightly smaller. Between two players, both boards keep room for it and stay equal. | `placeBoards` |
+| What do the results after playing alone show? | The same score, for every game. Before, only Blob had one. | `soloResultsScreen.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because repaired boards carry the tally | `net/protocol.ts` |

@@ -454,8 +454,32 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
 - **Lobby:** match type at the top, then players, game and preset choices, match tuning, and ready/start. At large sizes, the player list scrolls, readiness is summarized and CPUs can be added in bulk.
 - **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
 - **Beside each local board:** next pieces, hold and active streaks. Waiting garbage appears in the shape it will arrive in and in landing order, with different colors for "on the way" and "about to land". This display will be judged once it can be seen in play.
+- **Under each local board:** the round's numbers so far. Opponents have none.
+
+  | Number | Shown | Meaning |
+  | --- | --- | --- |
+  | PPS | Always | Pieces placed per second. Panel has SPS, swaps per second. In Swap, it is that of the active board's kind. |
+  | Score | Alone | See below |
+  | APM | Against others | Tetra rows of garbage sent per minute, after cancelling and the matchup percentage |
+  | VS Score | Against others | Rows of garbage sent and removed per 100 pieces, or per 100 swaps in Panel. Cancelled garbage counts as removed. |
 - **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
 - F11 toggles fullscreen, and the choice is remembered.
+
+### Score
+
+A round played alone has a score. It decides nothing.
+
+| Game | Points |
+| --- | --- |
+| Tetra | 100, 300, 500 and 800 for 1–4 lines; 800, 1200 and 1600 for T-spins with 1–3 lines. Other spins and minis double the lines' points. Back-to-back is worth half as much again. Each further clear of a combo adds 50. |
+| Blob | The points of section 2.2 |
+| Capsule | The lines' points as in Tetra, plus 100 per virus, times the chain link |
+| Panel | 10 per panel, plus 20 for each after the third, times the chain link |
+| Fusion | 10 per tile, plus the lines' points and 100 per virus, times the chain link |
+
+- An empty Tetra or Blob board and an emptied bottle add 2000.
+- Soft drop gives 1 point per row and hard drop 2.
+- In Swap, all boards count together.
 
 ---
 
