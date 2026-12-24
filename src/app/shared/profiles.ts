@@ -1,6 +1,6 @@
 import { Button, type ButtonName } from "../../core/buttons";
 import { fields } from "../../core/plainData";
-import { BINDING_SETS, DEFAULT_BINDINGS, TARGETING_ACTIONS, type Action, type Bindings, type BindingSet } from "../input/bindings";
+import { BINDING_SETS, DEFAULT_BINDINGS, MOUSE_INPUTS, TARGETING_ACTIONS, type Action, type Bindings, type BindingSet } from "../input/bindings";
 import { CONTROLLER_INPUTS } from "../input/controllers";
 import type { DeviceKind } from "../input/device";
 
@@ -162,7 +162,7 @@ export function readProfiles(raw: unknown): Profile[] {
 export function readChanges(raw: unknown): Profile["changes"] {
   return pick(BINDING_SETS, raw, (devices, set) =>
     pick(DEVICE_KINDS, devices, (actions, device) => {
-      const own = pick(knownActions(set, device), actions, (inputs) => readInputs(device, inputs));
+      const own = pick(knownActions(set, device), actions, (inputs) => readInputs(set, device, inputs));
       // Pausing always keeps an input, so without a usable one it follows the defaults.
       if (own.Pause?.length === 0) delete own.Pause;
       return own;
@@ -175,9 +175,11 @@ function knownActions(set: BindingSet, device: DeviceKind): Action[] {
   return [...new Set([...ACTIONS, ...(DEFAULT_BINDINGS[set] ? actionsOf(set, device) : [])])];
 }
 
-function readInputs(device: DeviceKind, raw: unknown): string[] {
+function readInputs(set: BindingSet, device: DeviceKind, raw: unknown): string[] {
+  // Mouse buttons do nothing outside targeting, where they could leave an action without an input that works.
+  const isUseful = (input: string) => isBindable(device, input) && (set === "targeting" || !(MOUSE_INPUTS as readonly string[]).includes(input));
   const inputs: unknown[] = Array.isArray(raw) ? raw : [];
-  return [...new Set(inputs)].filter((input) => typeof input === "string" && isBindable(device, input)).slice(0, MAX_INPUTS) as string[];
+  return [...new Set(inputs)].filter((input) => typeof input === "string" && isUseful(input)).slice(0, MAX_INPUTS) as string[];
 }
 
 /** The known fields of an untrusted object, each read by `read`. */
