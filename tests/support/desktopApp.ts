@@ -10,7 +10,7 @@ const SCREENSHOTS = join(ROOT, "test-results/screenshots");
 
 /** Standard gamepad layout. */
 const PAD = {
-  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, RT: 7, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
 } as const;
 
 export function temporaryUserData(): { folder: string; remove(): void } {
@@ -107,13 +107,14 @@ export class DesktopApp {
     );
   }
 
-  async setStick(x: number, y: number): Promise<void> {
+  /** The left stick, and the right one. */
+  async setStick(x: number, y: number, rightX = 0, rightY = 0): Promise<void> {
     await this.page.evaluate(
       (axes) => {
-        (window as unknown as { testPad: { axes: number[] } }).testPad.axes = [...axes, 0, 0];
+        (window as unknown as { testPad: { axes: number[] } }).testPad.axes = axes;
         return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
       },
-      [x, y],
+      [x, y, rightX, rightY],
     );
   }
 
