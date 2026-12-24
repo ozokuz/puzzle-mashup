@@ -1,4 +1,4 @@
-// How much each guest's connection has to carry. `BANDWIDTH_SECONDS=60` measures for longer, and prints more reliable numbers.
+// How much each guest's connection has to carry. `BANDWIDTH_SECONDS=60` measures for longer, and `--silent=false` prints the numbers.
 import { expect, test } from "vitest";
 import { OnlineTable } from "../../support/online";
 import { GOOD, modern, setupOf } from "../../support/severalGuests";

@@ -40,7 +40,7 @@ test("two players at one computer join a host, and the three play a match to its
     await guest.press("ArrowRight");
     await expect.poll(() => guest.focusedDetail()).not.toBe(before);
   }
-  await host.focus("Rounds");
+  await host.focus("Round limit");
   for (let i = 0; i < 4; i++) await host.press("ArrowLeft");
   await guest.choose("Ready", FIRST);
   await guest.choose("Ready", SECOND);
