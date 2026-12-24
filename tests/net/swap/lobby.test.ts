@@ -1,6 +1,7 @@
 // GDD 4.2, 5.1 and 9.2: Swap chosen in a real online lobby, and which board a computer's buttons are for.
 import { expect, test } from "vitest";
 import type { GameMode, RulePreset } from "../../../src/core/gameModes";
+import { DEFAULT_HANDLING } from "../../../src/core/handling";
 import { DEFAULT_LOBBY_SETUP, matchSetupOf, type LobbySetup } from "../../../src/core/room/lobby";
 import { DEFAULT_SCORING } from "../../../src/core/room/series";
 import { activeBoard, boardsOf } from "../../../src/core/swap";
@@ -36,7 +37,7 @@ test("everyone's own games and the interval chosen in the lobby are what all com
   play(100);
   for (const room of [table.host, ...table.guests]) {
     const { setup } = roundOf(table, room === table.host ? undefined : table.guests.indexOf(room as never))["options"];
-    expect(setup).toEqual(matchSetupOf(table.host.state.lobby));
+    expect(setup).toEqual(matchSetupOf(table.host.state.lobby, undefined, Array(4).fill(DEFAULT_HANDLING)));
     expect(setup).toMatchObject({ matchType: "swap", swapFrames: 600 });
     expect(setup.seats.map((seat) => boardsOf(seat).map(({ gameMode }) => gameMode))).toEqual([
       DEFAULT_LOBBY_SETUP.seats[0]!.choices.swap.boards.map(({ gameMode }) => gameMode),
