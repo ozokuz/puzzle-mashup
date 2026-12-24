@@ -35,7 +35,7 @@ export interface SeatRules {
   board: BoardSetup;
   /** The opponent plays the same game mode, so that game's own garbage goes both ways. */
   sameGame: boolean;
-  /** The overall multiplier times the matchup percentage against its opponent. Without an opponent, that is 100%. */
+  /** The overall multiplier times the matchup percentage against its opponent's game and rule preset. Without an opponent, that is 100%. */
   attackStrength: number;
   /** The most units that land at once. */
   landingLimit: number;
@@ -60,8 +60,8 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
   const { landingLimits } = tuning;
   const { board } = setup.seats[seat]!;
   const opponent = opponentOf(setup, seat);
-  const receiver = opponent === null ? null : setup.seats[opponent]!.board.gameMode;
-  const sameGame = receiver === board.gameMode;
+  const receiver = opponent === null ? null : setup.seats[opponent]!.board;
+  const sameGame = receiver?.gameMode === board.gameMode;
   const attackStrength = tuning.multiplierPercent * (receiver === null ? 100 : matchupPercent(tuning, board.gameMode, receiver));
   // GDD 3.3: no limit in Panel vs Panel.
   const landingLimit = sameGame && board.gameMode === "panel" ? Infinity : landingLimits[board.gameMode];

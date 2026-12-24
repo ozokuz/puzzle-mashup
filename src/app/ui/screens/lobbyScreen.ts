@@ -60,8 +60,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const tuning = el("p", { class: "hint tuning" });
   const invitation = el("p", { class: "invitation" });
   const refreshAround = () => {
-    const games = room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat).gameMode);
-    tuning.textContent = tuningSummary(room.lobby.setup.tuning, games);
+    tuning.textContent = tuningSummary(room.lobby.setup.tuning, room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat)));
     warning.textContent = room.online?.warning || overlapWarning(room);
     // A guest has no use for it, and nor has the host while the seat is taken.
     invitation.textContent = room.lobby.seats.some((seat) => seat.player.kind === "open") ? (room.online?.invitation ?? "") : "";

@@ -1,355 +1,397 @@
 # Versus balance report
 
-2026-12-23. Covers #24 and the balance part of #25. **Every matchup now has a median round of 1–5 minutes, but eight of the twenty still miss the target for wins.** Before, 3 of 20 matchups met all their targets. Now 12 do.
+2026-12-24, for #68. **12 of the 20 matchups between two games now meet every target. With the old percentages it was 6.**
 
-- **The changes are neither few nor small,** though #25 asks for that. 13 of the 16 matchup percentages changed, some of them hugely. No rule, landing limit or attack table did.
-- The chain rule is **not adopted**. It missed the bar set beforehand, though not by much.
-- **Wins got clearly less even in three Modern matchups:** Tetra vs Blob (62.2% to 76.2%), Blob vs Panel (70.2% to 76.5%) and Blob vs Capsule (58.8% to 80.8%). The last one met all its targets before.
-- **CPUs of the same level aren't equally strong in different games** ([#53](https://github.com/ozokuz/puzzle-mashup/issues/53)). That probably explains a good part of what is left. Some of those matchups were tuned all the same, which #25 advises against. See [Tuned despite the CPUs](#tuned-despite-the-cpus).
+A matchup percentage says how much of an attack arrives, for each pair of games. Two CPUs of equal level should win about equally often, in rounds of 1–5 minutes.
 
-These are CPU results. CPUs don't play like people, so every value is still a starting point to judge by playing.
+- **What changed:** 26 of the 32 percentages. Classic and Modern have their own now. No rule changed here, and the CPUs of #58 were already in place.
+- **What got better:** the hopeless matchups. Classic Tetra and Blob won no round against Panel, and Capsule almost none on either preset. Each of these now wins about half of its rounds, 47–56% over levels 3–5.
+- **Your wishes:** Capsule vs Capsule sends less, but only by 8% on Classic and 18% on Modern. Blob's percentage rose in 6 of 8 cases. In Modern Blob vs Blob and Blob vs Capsule, that wish went before the target: rounds last about 50 seconds. Blob vs Blob is the only matchup that met every target before and doesn't now.
+- **What still misses:** those two by length, and six by wins, five of them with Tetra. Tetra's CPU gains more from level 3 to 5 than the others, and one percentage has to serve every level. Most miss only at level 3 or 5. Modern Tetra vs Capsule is the only one that also misses over all three levels, where Tetra wins 67%.
+
+**To decide after playing.** The game has a provisional value for each of these for now, and more options are [below](#what-you-can-choose). Apart from the 10%, the numbers under "Otherwise" are from smaller runs.
+
+| Question | In the game now | Otherwise |
+| --- | --- | --- |
+| Modern Blob vs Blob: more garbage, or longer rounds? | 12%: rounds of 0:50 | 10%, as before: 1:00, exactly at the limit |
+| Modern Blob vs Capsule: strong Blob attacks, or longer rounds? | Blob sends 33%: rounds of 0:51 | 20%, with 75% back: 1:21 and every target met, but Blob sends about a third less |
+| Classic Capsule vs Capsule: is 8% less enough? | 240%: 4:48 | 200%: 12% less, but 5:38 |
+| Modern Tetra vs Capsule: which miss is better? | Tetra sends 25%: it wins 67%, in 4:59 | 20%: 57%, but 5:10 and only 10% at level 3 |
+
+**To play first:** Capsule vs Capsule, Modern Blob vs Blob and Modern Tetra vs Capsule. The whole list is [here](#to-judge-by-playing). CPUs don't play like people, so every value is a starting point.
 
 ## Results
 
-CPUs of equal level on the same preset, levels 3–5 together, 600 rounds per row. Wins are the first game's share of rounds with one winner, with a 95% interval. The targets are 35–65% together and 20–80% at each level, and a median of 1–5 minutes. The intervals treat all rounds as independent, but levels 3–5 play the same seeds. If results on a seed are alike across levels, the real intervals are wider. The measured share decides, not the interval.
+CPUs of equal level on the same preset, levels 3–5 together, 600 rounds per row. Wins are the first game's share, with a 95% interval. The targets are 35–65% together, 20–80% at each level, and a median of 1–5 minutes.
+
+"Before" is the percentages of #56, with the same rules, CPUs and seeds as "after". So the difference comes from the percentages alone. The full reports have each level: [before](before.md) and [after](after.md). The four Modern matchups with Tetra have other seeds than the other 16. See [Seeds](#seeds).
+
+**The receiver's preset alone decides which percentages count.** The Modern values also apply when only the receiver plays Modern: Classic Tetra sends 25% to Modern Capsule. The Classic values apply whenever the receiver plays Classic. The balance plan plays only rounds in which both use the same preset, so **mixed presets are neither tuned nor judged.**
 
 ### Classic
 
-| Matchup | Wins before | Target | Wins after | Target | Median before | Target | Median after | Target |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tetra vs Tetra | – | – | – | – | 4:05 | met | 4:01 | met |
-| Tetra vs Blob | 36.7% (32.9–40.6%) | met | 41.8% (38–45.8%) | met | 0:54 | **missed** | 1:34 | met |
-| Tetra vs Capsule | 38.8% (35–42.8%) | **missed** | 40.1% (36.2–44%) | **missed** | 5:53 | **missed** | 3:40 | met |
-| Tetra vs Panel | 85.8% (82.8–88.4%) | **missed** | 59.2% (55.2–63%) | met | 1:35 | met | 2:41 | met |
-| Blob vs Blob | – | – | – | – | 0:43 | **missed** | 2:00 | met |
-| Blob vs Capsule | 7.2% (5.4–9.5%) | **missed** | 46.2% (42.2–50.2%) | met | 0:47 | **missed** | 3:05 | met |
-| Blob vs Panel | 30.7% (27.1–34.5%) | **missed** | 39.3% (35.5–43.3%) | **missed** | 0:37 | **missed** | 1:39 | met |
-| Capsule vs Capsule | – | – | – | – | 8:11 | **missed** | 4:11 | met |
-| Capsule vs Panel | 99.3% (98.3–99.7%) | **missed** | 57.7% (53.7–61.6%) | **missed** | 1:06 | met | 3:27 | met |
-| Panel vs Panel | – | – | – | – | 0:52 | **missed** | 1:16 | met |
+| Matchup | Wins before | Wins after | Levels 3 / 4 / 5 after | Median before | Median after | Misses before | Misses after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tetra vs Tetra | – | – | – | 3:02 | 3:02 | none | none |
+| Tetra vs Blob | 48% | 47.7% (43.7–51.7%) | 18 / 50 / 76 | 1:06 | 1:04 | **level 3** | **level 3** |
+| Tetra vs Capsule | 28.7% | 36.8% (33.1–40.8%) | 1 / 31 / 80 | 2:25 | 3:05 | **together, level 3, level 4** | **level 3** |
+| Tetra vs Panel | 0% | 47.3% (43.4–51.3%) | 35 / 51 / 57 | 1:55 | 2:16 | **together, level 3, level 4, level 5** | none |
+| Blob vs Blob | – | – | – | 1:19 | 1:04 | none | none |
+| Blob vs Capsule | 17.2% | 55.7% (51.7–59.6%) | 49 / 58 / 61 | 1:11 | 1:33 | **together, level 3, level 4, level 5** | none |
+| Blob vs Panel | 0% | 56% (52–59.9%) | 73 / 63 / 33 | 0:47 | 4:04 | **together, level 3, level 4, level 5, length** | none |
+| Capsule vs Capsule | – | – | – | 4:22 | 4:48 | none | none |
+| Capsule vs Panel | 1% | 51.2% (47.2–55.1%) | 86 / 60 / 8 | 3:12 | 3:51 | **together, level 3, level 4, level 5** | **level 3, level 5** |
+| Panel vs Panel | – | – | – | 5:16 | 3:58 | **length** | none |
 
 ### Modern
 
-| Matchup | Wins before | Target | Wins after | Target | Median before | Target | Median after | Target |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tetra vs Tetra | – | – | – | – | 4:37 | met | 4:39 | met |
-| Tetra vs Blob | 62.2% (58.2–66%) | **missed** | 76.2% (72.6–79.4%) | **missed** | 0:30 | **missed** | 1:14 | met |
-| Tetra vs Capsule | 99.8% (99.1–100%) | **missed** | 100% (99.4–100%) | **missed** | 5:38 | **missed** | 2:40 | met |
-| Tetra vs Panel | 100% (99.4–100%) | **missed** | 99.2% (98.1–99.6%) | **missed** | 0:49 | **missed** | 1:54 | met |
-| Blob vs Blob | – | – | – | – | 0:23 | **missed** | 1:25 | met |
-| Blob vs Capsule | 58.8% (54.9–62.7%) | met | 80.8% (77.5–83.8%) | **missed** | 1:49 | met | 2:15 | met |
-| Blob vs Panel | 70.2% (66.4–73.7%) | **missed** | 76.5% (72.9–79.7%) | **missed** | 0:34 | **missed** | 1:25 | met |
-| Capsule vs Capsule | – | – | – | – | 7:02 | **missed** | 2:34 | met |
-| Capsule vs Panel | 99.3% (98.3–99.7%) | **missed** | 45.3% (41.4–49.3%) | met | 1:09 | met | 3:55 | met |
-| Panel vs Panel | – | – | – | – | 0:54 | **missed** | 1:22 | met |
+| Matchup | Wins before | Wins after | Levels 3 / 4 / 5 after | Median before | Median after | Misses before | Misses after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tetra vs Tetra | – | – | – | 4:06 | 4:06 | none | none |
+| Tetra vs Blob | 76.8% | 54.2% (50.2–58.1%) | 14 / 51 / 98 | 0:27 | 1:33 | **together, level 4, level 5, length** | **level 3, level 5** |
+| Tetra vs Capsule | 98.5% | 67.2% (63.3–70.8%) | 20 / 83 / 99 | 0:54 | 4:59 | **together, level 3, level 4, level 5, length** | **together, level 4, level 5** |
+| Tetra vs Panel | 34.8% | 60% (56–63.8%) | 22 / 75 / 84 | 6:07 | 4:51 | **together, level 3, length** | **level 5** |
+| Blob vs Blob | – | – | – | 1:00 | 0:50 | none | **length** |
+| Blob vs Capsule | 85.8% | 54% (50–57.9%) | 50 / 55 / 58 | 0:54 | 0:51 | **together, level 3, level 4, level 5, length** | **length** |
+| Blob vs Panel | 1.3% | 45.2% (41.2–49.2%) | 56 / 46 / 35 | 1:33 | 1:20 | **together, level 3, level 4, level 5** | none |
+| Capsule vs Capsule | – | – | – | 3:10 | 4:38 | none | none |
+| Capsule vs Panel | 0% | 50.5% (46.5–54.5%) | 66 / 46 / 40 | 2:15 | 3:41 | **together, level 3, level 4, level 5** | none |
+| Panel vs Panel | – | – | – | 5:17 | 4:02 | **length** | none |
 
-"Before" is the old values on seeds 500001–500200. "After" is the final run. The full results have each level: [before](before.md), [after](playtest.md).
+### Garbage per minute
 
-One of the 20,000 final rounds went over 30 simulated minutes: Classic Tetra vs Capsule at level 5, seed 700057. The playtest reports that and doesn't fail on it. No round crashed, broke a rule check or replayed differently.
+Units per minute of play, before → after, levels 3–5. "Landed" is what landed on that player's own board. In Capsule vs Capsule, the units are pieces.
 
-### Why eight still miss
+**Classic**
+
+| Matchup | Player | Sent | Cancelled | Landed |
+| --- | --- | --- | --- | --- |
+| Tetra vs Tetra | Each | 77 → 77 | 21 → 21 | 56 → 56 |
+| Tetra vs Blob | Tetra | 19 → 20 | 6 → 7 | 50 → 55 |
+|  | Blob | 61 → 67 | 3 → 3 | 17 → 17 |
+| Tetra vs Capsule | Tetra | 55 → 55 | 23 → 22 | 68 → 56 |
+|  | Capsule | 92 → 79 | 21 → 19 | 33 → 34 |
+| Tetra vs Panel | Tetra | 5 → 68 | 13 → 29 | 92 → 63 |
+|  | Panel | 106 → 93 | 2 → 11 | 3 → 57 |
+| Blob vs Blob | Each | 16 → 23 | 4 → 6 | 12 → 16 |
+| Blob vs Capsule | Blob | 32 → 63 | 3 → 2 | 25 → 14 |
+|  | Capsule | 28 → 17 | 5 → 6 | 25 → 47 |
+| Blob vs Panel | Blob | 5 → 48 | 2 → 2 | 32 → 9 |
+|  | Panel | 34 → 11 | 1 → 3 | 4 → 45 |
+| Capsule vs Capsule | Each | 53 → 49 | 19 → 18 | 32 → 30 |
+| Capsule vs Panel | Capsule | 9 → 54 | 8 → 18 | 49 → 38 |
+|  | Panel | 57 → 56 | 3 → 7 | 6 → 48 |
+| Panel vs Panel | Each | 60 → 73 | 11 → 13 | 48 → 59 |
+
+**Modern**
+
+| Matchup | Player | Sent | Cancelled | Landed |
+| --- | --- | --- | --- | --- |
+| Tetra vs Tetra | Each | 253 → 253 | 113 → 113 | 138 → 138 |
+| Tetra vs Blob | Tetra | 54 → 25 | 18 → 18 | 95 → 119 |
+|  | Blob | 117 → 139 | 8 → 5 | 45 → 20 |
+| Tetra vs Capsule | Tetra | 112 → 56 | 27 → 41 | 53 → 101 |
+|  | Capsule | 80 → 142 | 34 → 24 | 62 → 31 |
+| Tetra vs Panel | Tetra | 63 → 83 | 57 → 56 | 121 → 112 |
+|  | Panel | 178 → 169 | 18 → 20 | 45 → 63 |
+| Blob vs Blob | Each | 36 → 42 | 10 → 13 | 25 → 28 |
+| Blob vs Capsule | Blob | 145 → 107 | 5 → 9 | 18 → 33 |
+|  | Capsule | 23 → 42 | 14 → 17 | 100 → 72 |
+| Blob vs Panel | Blob | 25 → 87 | 7 → 8 | 39 → 31 |
+|  | Panel | 46 → 39 | 4 → 9 | 20 → 78 |
+| Capsule vs Capsule | Each | 66 → 54 | 27 → 21 | 38 → 33 |
+| Capsule vs Panel | Capsule | 10 → 85 | 10 → 26 | 60 → 43 |
+|  | Panel | 72 → 69 | 4 → 13 | 6 → 73 |
+| Panel vs Panel | Each | 74 → 89 | 15 → 17 | 59 → 72 |
+
+### Levels 1 and 2
+
+These have no targets. The first game's wins and the median. Some rounds are very short or long here: Classic Capsule beats Panel in 0:35 at level 1, and Modern Blob vs Blob takes 6 to 7 minutes.
+
+**Classic**
+
+| Matchup | Level 1 before | after | Level 2 before | after |
+| --- | --- | --- | --- | --- |
+| Tetra vs Tetra | 1:33 | 1:33 | 1:34 | 1:34 |
+| Tetra vs Blob | 19%, 1:49 | 15%, 1:53 | 46%, 2:06 | 46%, 2:06 |
+| Tetra vs Capsule | 0%, 1:04 | 0%, 1:10 | 1%, 1:05 | 0%, 1:10 |
+| Tetra vs Panel | 42%, 1:06 | 58%, 1:01 | 0%, 1:57 | 27%, 1:36 |
+| Blob vs Blob | 2:41 | 2:32 | 2:40 | 2:40 |
+| Blob vs Capsule | 0%, 1:24 | 2%, 1:42 | 0%, 1:09 | 1%, 1:28 |
+| Blob vs Panel | 55%, 1:16 | 88%, 1:26 | 1%, 2:03 | 10%, 3:48 |
+| Capsule vs Capsule | 3:09 | 4:00 | 4:03 | 4:11 |
+| Capsule vs Panel | 96%, 1:13 | 100%, 0:35 | 40%, 5:32 | 96%, 1:23 |
+| Panel vs Panel | 0:48 | 0:42 | 4:20 | 2:57 |
+
+**Modern**
+
+| Matchup | Level 1 before | after | Level 2 before | after |
+| --- | --- | --- | --- | --- |
+| Tetra vs Tetra | 1:28 | 1:28 | 1:37 | 1:37 |
+| Tetra vs Blob | 1%, 1:54 | 0%, 2:01 | 2%, 2:44 | 1%, 3:11 |
+| Tetra vs Capsule | 0%, 1:06 | 0%, 1:03 | 0%, 1:08 | 0%, 1:03 |
+| Tetra vs Panel | 1%, 1:37 | 1%, 1:30 | 0%, 2:31 | 0%, 2:21 |
+| Blob vs Blob | 6:07 | 6:00 | 7:55 | 7:02 |
+| Blob vs Capsule | 26%, 2:48 | 8%, 1:09 | 11%, 2:19 | 1%, 0:53 |
+| Blob vs Panel | 7%, 4:06 | 30%, 3:56 | 0%, 6:02 | 5%, 5:54 |
+| Capsule vs Capsule | 2:44 | 3:32 | 3:15 | 4:08 |
+| Capsule vs Panel | 18%, 4:39 | 84%, 1:09 | 3%, 6:51 | 73%, 3:57 |
+| Panel vs Panel | 2:59 | 1:44 | 6:20 | 5:22 |
+
+## Your two wishes
+
+| Wish | Outcome | Went before a target? |
+| --- | --- | --- |
+| **Capsule vs Capsule sends less than at 275%** | 240% on Classic and 200% on Modern. Each player sends only 8% and 18% less per minute, because lowering the percentage changes what is sent far less than expected. Why wasn't measured. | No, both meet their targets |
+| **Blob sends more** | Its percentage rose in 6 of 8 cases. Modern Blob → Capsule stays, and Modern Blob → Tetra fell from 45% to 30%. | **Yes, in Modern Blob vs Blob and Modern Blob vs Capsule** |
+
+- **Modern Blob vs Blob:** 12% gives up a target that 10% meets. Each player sends 16% more, and the median falls from 1:00 to 0:50. 10% is exactly at the limit: a smaller run on other seeds had 0:57. 8% has more room (1:20) and sends less than before.
+- **Modern Blob vs Capsule:** 33% keeps each Blob attack as strong as before, but the median is 0:51. It was 0:54 before, so that missed too. 20% against 75% would meet every target, and Blob would send about a third less.
+- **Modern Blob vs Tetra went the other way:** a target came before the percentage. At 45%, rounds lasted 0:27. Blob still sends more per minute, 139 instead of 117, because it lives longer.
+- **Blob also sends less per minute in Modern Blob vs Capsule,** 107 instead of 145. Capsule is no longer overrun there, so Blob is under more pressure.
+
+## What you can choose
+
+Each matchup can be changed by itself, by one or two numbers. After that, its final rounds have to be played again.
+
+- Percentages are first game → second / second → first. Wins are the first game's at levels 3 / 4 / 5, then together. **Bold** misses a target.
+- **How it was played:** "Final" is 200 rounds per level, "100" is 100 per level, and "scan" is 24–60. They use different seeds, so small differences between rows mean little.
+- **Old Tetra** means that the row is from before Tetra's CPU learned to dig on Modern. With the fix, level 3 wins more and rounds take longer.
+
+| Matchup | Percentages | Wins | Median | Played | |
+| --- | --- | --- | --- | --- | --- |
+| Classic Capsule vs Capsule | 240, now | – | 4:48 | Final | Sends 8% less than 275% |
+| | 200 | – | **5:38** | 100 | Sends 12% less |
+| Modern Capsule vs Capsule | 200, now | – | 4:38 | Final | Sends 18% less |
+| | 225 | – | 3:58 | 100 | Sends 12% less |
+| Modern Blob vs Blob | 12, now | – | **0:50** | Final | Each sends 42 a minute |
+| | 10 | – | 1:00 | Final | Each sends 36, as before. 0:57 in a run of 100. |
+| | 8 | – | 1:20 | Scan | Sends less than before |
+| Modern Blob vs Capsule | 33 / 90, now | 50 / 55 / 58, 54% | **0:51** | Final | Blob sends 107 a minute |
+| | 20 / 75 | 40 / 59 / 60, 53% | 1:21 | 100 | Meets every target. Blob sends 75. |
+| | 25 / 80 | 56 / 65 / 73, 65% | 1:15 | Scan | Blob sends 94 |
+| Modern Tetra vs Blob | 15 / 30, now | **14** / 51 / **98**, 54% | 1:33 | Final | Blob sends 139 a minute |
+| | 10 / 25 | **4** / 50 / **88**, 47% | 2:39 | Scan, old Tetra | Blob sends 143 |
+| | 20 / 45 | **4** / 63 / **92**, 53% | **0:44** | Scan, old Tetra | Blob's percentage as before. It sends 148. |
+| Classic Tetra vs Blob | 35 / 50, now | **18** / 50 / 76, 48% | 1:04 | Final | Blob sends 67 a minute, 61 before |
+| | 40 / 50 | 28 / 64 / **81**, 58% | 1:00 | 100 | Blob sends 58 |
+| | 35 / 40 | **16** / 54 / **81**, 50% | 1:15 | 100 | Blob sends 53 |
+| Classic Blob vs Panel | 20 / 10, now | 73 / 63 / 33, 56% | 4:04 | Final | Meets every target, but Panel's attacks count for little |
+| | 30 / 15 | **89** / 42 / 22, 51% | 2:06 | Scan | Livelier |
+| Modern Tetra vs Capsule | 25 / 200, now | 20 / **83** / **99**, **67%** | 4:59 | Final | Its scan had 20 / 70 / 100, 63% and 4:42 |
+| | 20 / 200 | **10** / 63 / **98**, 57% | **5:10** | Scan | |
+| | 20 / 175 | **7** / 75 / **93**, 58% | **5:42** | Scan | |
+| | 25 / 175 | **15** / **92** / **98**, **68%** | **5:12** | Scan | |
+| | 30 / 200 | 35 / **88** / **100**, **74%** | 4:00 | Scan | |
+| Classic Tetra vs Capsule | 75 / 175, now | **1** / 31 / 80, 37% | 3:05 | Final | |
+| | 130 / 200 | **12** / 80 / **96**, 63% | 1:53 | 100 | |
+| Classic Capsule vs Panel | 150 / 45, now | **86** / 60 / **8**, 51% | 3:51 | Final | |
+| | 180 / 55 | **93** / 50 / **10**, 51% | 2:55 | Scan | |
+| | 200 / 45 | **96** / **88** / 42, **75%** | 2:08 | Scan | Meets level 5 |
+| Modern Tetra vs Panel | 40 / 120, now | 22 / 75 / **84**, 60% | 4:51 | Final | Misses only at level 5 |
+| | 65 / 170 | 28 / 75 / **89**, 64% | 1:29 | 100, old Tetra | Level 5 rounds last 0:45 |
+
+**Four choices about CPUs** are open too:
+
+| Now | Alternative | What it takes |
+| --- | --- | --- |
+| **Blob CPUs save for long chains on a nearly full board.** About 15 variants were tried. None was clearly stronger and kept the long chains. | Blob starts surviving earlier. Modern Blob vs Blob at 10% then goes from 1:07 to 1:48, but chains of 6 and more fall from 23% to 12%. Not measured with higher percentages, for the level steps or for #54. | Tuning Blob's matchups again |
+| **CPUs have no [preferences](../spec-58/cpu-preferences.md) in Fusion.** #58 leaves those CPUs out, and a Fusion test failed with them. | On, so that equal Fusion CPUs don't mirror each other | One switch, a test with more rounds, and `step-6` again |
+| **Tetra's levels 1 to 3 dig on Modern only.** On Classic a trial seemed to make level 3 weaker against Panel: 20% instead of 32% in 100 rounds, which could be chance. | Undo the fix. At level 3, Tetra then falls from 27 to 13% against Panel, 14 to 8% against Blob and 13 to 6% against Capsule. The last one is with 20 / 175. | Playing the four Modern Tetra matchups again |
+| **Panel CPUs trade two panels on a board sealed by garbage,** only to keep moving. A test asks for a press every 2 seconds. | They wait instead | The test would have to count only gaps where something useful was possible |
+
+## What changed and why
+
+First game → second / second → first. The numbers are what the old percentages gave in the final run, levels 3–5 together, unless a row says otherwise. The [decision log](../../decision-log.md#issue-68-versus-balance-per-rule-preset) has a reason for each single number.
+
+### Classic
+
+| Matchup | Old | New | Why |
+| --- | --- | --- | --- |
+| Tetra vs Tetra | 100 | 100 | Met every target |
+| Tetra vs Blob | 35 / 45 | 35 / **50** | Blob should send more |
+| Tetra vs Capsule | 75 / 200 | 75 / **175** | Tetra won 29%, under the target. This was the smallest step that lifted it over 35%. |
+| Tetra vs Panel | 25 / 100 | **120 / 90** | Tetra won none of 600 rounds, because almost nothing it sent landed |
+| Blob vs Blob | 10 | **15** | Blob should send more. The median is close to its limit: 1:04. |
+| Blob vs Capsule | 33 / 60 | **45 / 45** | Blob won 17% and should send more |
+| Blob vs Panel | 10 / 40 | **20 / 10** | Blob won no round and should send more. That alone wasn't enough, so Panel's attacks had to shrink. |
+| Capsule vs Capsule | 275 | **240** | Capsule should send less. 230% took 5:02 in a scan. |
+| Capsule vs Panel | 40 / 60 | **150 / 45** | Capsule won 1% |
+| Panel vs Panel | 50 | **70** | The median was 5:16, now 3:58 |
+
+### Modern
+
+| Matchup | Old | New | Why |
+| --- | --- | --- | --- |
+| Tetra vs Tetra | 100 | 100 | Met every target |
+| Tetra vs Blob | 35 / 45 | **15 / 30** | Tetra won 77%, in 0:27. Both have to send less for rounds to last. |
+| Tetra vs Capsule | 75 / 200 | **25** / 200 | Tetra won 99%, in 0:54. 20 / 175 was chosen first. Once Tetra dug at level 3, those rounds took 5:32, so five pairs were scanned again. This one looked best: 63%, with only level 5 missing. **The final run was worse, at 67%.** It wasn't chosen again on those seeds, because that would fit the value to them. |
+| Tetra vs Panel | 25 / 100 | **40 / 120** | Tetra won 35%, in 6:07. More from both sides makes rounds shorter. |
+| Blob vs Blob | 10 | **12** | Blob should send more |
+| Blob vs Capsule | 33 / 60 | 33 / **90** | Blob won 86% |
+| Blob vs Panel | 10 / 40 | **25 / 35** | Blob won 1% and should send more |
+| Capsule vs Capsule | 275 | **200** | Capsule should send less. 185% took 5 minutes in a scan. |
+| Capsule vs Panel | 40 / 60 | **170 / 50** | Capsule won no round |
+| Panel vs Panel | 50 | **70** | The median was 5:17, now 4:02 |
+
+Saved match tuning that equals earlier defaults moves to the new ones, and any other stays. All old and new defaults can be picked. `PROTOCOL_VERSION` is 14.
+
+## Why some matchups miss
+
+These are the eight misses of the final run. The numbers of tried pairs are from the tuning.
 
 | Matchup | Miss | Reason |
 | --- | --- | --- |
-| Tetra vs Capsule, Modern | Tetra wins 100% | The Tetra CPU goes from 0.5% at level 2 to 100% at level 3, with the same percentages. Capsule → Tetra up to 200% didn't change that. |
-| Tetra vs Panel, Modern | Tetra wins 99.2% | The same jump, from 10% to 98.5%. At Tetra → Panel 12%, Tetra still won 91.7%, and 80.6% with Panel → Tetra raised to 150% as well. Classic Tetra then won only 27.8% and 5.6%. |
-| Tetra vs Blob, Modern | Tetra wins 76.2%, and 97.5% at level 5 | At Tetra → Blob 30%, Tetra won 63.3% on Modern, still 96.7% at level 5, but only 34.4% on Classic |
-| Tetra vs Capsule, Classic | Level 3: 6% | Together it is 40.1%. Tetra gains from 6% to 78.4% between levels 3 and 5, so no single value fits all three. |
-| Blob vs Panel, Classic | Level 5: 11% | Together it is 39.3%. Blob falls from 70.5% to 11% over the levels. |
-| Capsule vs Panel, Classic | Level 3: 91%, level 5: 19% | Together it is 57.7%. Capsule falls over the levels. |
-| Blob vs Panel, Modern | Blob wins 76.5% | One percentage serves both presets. Panel → Blob 65% met everything on Modern, but Classic Blob then won 16.1%, in 39 seconds. |
-| Blob vs Capsule, Modern | Blob wins 80.8%, and 87.5% at level 4 | The same. Traded for Classic, where Blob went from 7.2% to 46.2%. |
+| Tetra vs Blob, Classic | Level 3: 18% | 17% before. The two values tried next to it bring level 5 to 81%. |
+| Tetra vs Capsule, Classic | Level 3: 1% | Values that lift level 3 over 20% put level 5 at 100%, such as 60 / 50 |
+| Capsule vs Panel, Classic | Levels 3 and 5: 86% and 8% | Capsule gets weaker over the levels with each of the 15 pairs tried, wherever it wins at all. Panel's CPU gets much faster. |
+| Tetra vs Blob, Modern | Levels 3 and 5: 14% and 98% | None of 23 pairs met both |
+| Tetra vs Capsule, Modern | Together 67%, levels 4 and 5: 82.5% and 99% | None of the five pairs scanned with the fixed CPU met every target. Less from Tetra makes rounds longer than 5 minutes. |
+| Tetra vs Panel, Modern | Level 5: 83.5% | The interval is 78–88%, so other seeds may meet it. 65 / 170 made level 5 worse. |
+| Blob vs Blob, Modern | Length: 0:50 | Your wish came first. 10% meets it, at 1:00. |
+| Blob vs Capsule, Modern | Length: 0:51 | Your wish came first. It was 0:54 before. |
 
-Percentages per preset would help with several of these, but #25 rules them out. CPU play is outside this work too.
+**Speed probably causes much of the difference between levels.** Per minute, Modern Tetra decides 70, 102 and 191 times at levels 3, 4 and 5, and Capsule 47, 56 and 64 times. At level 5, Modern Panel decides 215 times. [#53](https://github.com/ozokuz/puzzle-mashup/issues/53) stays open for this.
 
-### Where wins got less even
+**Met, but close to a limit:**
 
-| Modern matchup | Wins | At level 5 | What was gained | Why not avoided |
-| --- | --- | --- | --- | --- |
-| Tetra vs Blob | 62.2% → 76.2% | 89.5% → 97.5% | The median went from 0:30 to 1:14. On Classic it went from 0:54 to 1:34, and the wins from 36.7% to 41.8%. | Blob has to send Tetra much less for rounds to last a minute, which helps Tetra. Weakening Tetra more evens Modern and tips Classic. |
-| Blob vs Panel | 70.2% → 76.5% | 63.5% → 78% | The median went from 0:34 to 1:25. On Classic it went from 0:37 to 1:39, and the wins from 30.7% to 39.3%. | Panel → Blob had to drop for Classic, where Blob is behind |
-| Blob vs Capsule | 58.8% → 80.8% | 63% → 79.5% | Nothing on Modern, which met its targets. On Classic the wins went from 7.2% to 46.2%, and the median from 0:47 to 3:05. | Classic Blob needs a weaker Capsule → Blob. With Blob → Capsule also lowered to 25%, Modern Blob still won 81.9%. |
+- **Length:** Classic Tetra vs Blob (1:04), Classic Blob vs Blob (1:04), Classic Capsule vs Capsule (4:48), Modern Tetra vs Panel (4:51) and Modern Tetra vs Capsule (4:59).
+- **Wins:** Modern Tetra at level 3 against Capsule (20%) and Panel (22%), and Classic Tetra at level 5 against Capsule (79.5%).
 
-Modern Tetra vs Capsule went from 99.8% to 100%, which is within the noise.
-
-### Side effects at levels 1 and 2
-
-These levels have no targets. Some Modern rounds got long: Blob against itself takes 7:49 and 9:59 in the median, and Blob vs Panel 5:49 and 6:57.
-
-## What changed
-
-All are matchup percentages. The [decision log](../../decision-log.md#issue-24-versus-balance) has the reason for each.
-
-| Sender | → Tetra | → Blob | → Capsule | → Panel |
-| --- | --- | --- | --- | --- |
-| Tetra | 100% | 50 → **35%** | 33 → **75%** | 50 → **25%** |
-| Blob | 100 → **45%** | 75 → **10%** | 33% | 50 → **10%** |
-| Capsule | 100 → **200%** | 100 → **60%** | 100 → **275%** | 100 → **40%** |
-| Panel | 100% | 75 → **40%** | 33 → **60%** | 100 → **50%** |
-
-- Match tuning saved with exactly the old defaults moves to the new ones. Anything else stays, and every old and new default can be picked.
-- `PROTOCOL_VERSION` is 8, because older versions can't read the new percentages.
-- **Old values picked again after the update stay.** Settings are saved with a version of the defaults, so only tuning saved before the update moves. A host who sets everything back to the old values keeps them.
-- Panel's opener protection wasn't measured again, because the default didn't change.
-
-### Why not fewer or smaller changes
-
-The old values missed targets in 17 of 20 matchups, 14 of them by length. Every percentage counts in only one matchup, so none of them could fix several at once. The runs behind this are in the [tuning results](tuning.md). They are small, so values near each other can't be told apart reliably.
-
-| Changed | Smaller changes that were tried |
-| --- | --- |
-| Tetra → Blob, Blob → Tetra | With Tetra → Blob left at 50%, no value of Blob → Tetra got Modern rounds to a minute. At 35% and 50% the lengths and Classic were met too, so 45% isn't clearly needed. |
-| Tetra → Capsule, Capsule → Tetra | **50% and 150% already met both lengths** in the larger run (4:45 and 4:06). 75% and 200% were taken to bring Classic Tetra below 80% at level 5: 77.5% instead of 87.5%. In the final run it was 78.4%. |
-| Tetra → Panel | 30% met Classic in 36 rounds (61.1%, 2:16) and wasn't played again |
-| Blob → Blob | 15% missed on Modern twice (0:55, 0:59). **12% met both** in 72 rounds (1:44, 1:08). 10% leaves more room. |
-| Capsule → Blob | 70% met Classic twice (41.7%, 37.8%), but 65% missed it twice (27.8%, 34.2%). 60% met it all three times (41.7–47.2%). |
-| Blob → Panel, Panel → Blob | At Blob → Panel 20%, Modern rounds stayed under a minute, and at 15% they were right at it (0:56–1:08) |
-| Capsule → Capsule | 200% and 225% missed on Classic (5:08–5:33). **250% missed once (5:14) and met once (4:20).** |
-| Capsule → Panel, Panel → Capsule | At 40% and 50%, Classic Capsule won 64.4%, just inside the target, and 93.3% at level 3. 60% gave 57.2% and 86.7%. |
-| Panel → Panel | **75% and 60% met both, but only just** (1:02 and 1:02, 1:00 and 1:15) |
-
-So a few numbers could be closer to the old ones and probably still meet the same targets. They were chosen to be clear of the limits. The owner may prefer the smaller changes.
-
-### What else could have changed
-
-| Setting | Tried? | Result |
-| --- | --- | --- |
-| Travel time | Yes, 60 and 120 frames instead of 20, with the old percentages | At 120 frames, the most a host can pick, a few medians passed a minute. Blob vs Blob stayed at 0:53 and 0:27, and lopsided matchups stayed lopsided. |
-| Opener protection | Yes, 40 placements instead of 14, alone and with 120 frames of travel | Hardly any effect alone. Together about the same as travel time alone. |
-| Capsule's landing limit | Yes, 8 and 16 instead of 4, only for Capsule against itself | No faster: 5:20 and 5:52 on Classic at 200%, where the old limit gave 5:08 |
-| Tetra's and Panel's landing limits | **No** | – |
-| Capsule's attack table | **No.** #25 prefers percentages, because Fusion shares part of the table. | – |
-
-Travel time and opener protection had 48 rounds per matchup and preset. They weren't tried again with the new percentages.
-
-### Tuned despite the CPUs
-
-#25 says not to tune a matchup around bad CPU play, and to look for it first. **Nine of the 17 matchups that missed a target were only inspected after the tuning.** This report and #53 name the CPUs as a cause in Tetra vs Capsule, Tetra vs Panel and Classic Blob vs Panel. The Panel CPU's idling affects every matchup with Panel, Blob CPUs hold back chains in all four Blob matchups inspected afterwards, and Capsule CPUs lose to a single full column ([#55](https://github.com/ozokuz/puzzle-mashup/issues/55)). **All of these were tuned.** See [CPU play](#cpu-play).
-
-- **The reason at the time:** no single bad habit that was found explained a result. Correcting the Panel CPU's idling in a copy left nearly every matchup as lopsided as before, so the numbers were tuned.
-- **What that leaves open:** that CPUs of one level differ in strength between games became clear from the tuning itself. The new values partly make up for it. If the CPUs change, these matchups need measuring again, and some of the changes may turn out to be unneeded.
-- **Blob:** that Blob CPUs sometimes top out by themselves ([#54](https://github.com/ozokuz/puzzle-mashup/issues/54)) wasn't known while Blob was tuned. It was found after the final run. How much it affects the numbers wasn't measured.
-- **Capsule:** the full columns of #55 weren't known either. They end rounds that could have gone on, so once they are fixed, Capsule against itself at 275% may last longer. That wasn't measured.
-
-## The six findings of #24
-
-| Finding | Answer |
-| --- | --- |
-| 1. Capsule nearly always beats Panel | **Changed.** From 99.3% on both presets to 57.7% on Classic and 45.3% on Modern. Classic still swings from 91% to 19% over the levels. |
-| 2. Blob's rounds end within a minute | **Changed.** Medians against Tetra and Blob are now 1:14–2:00, where they were 0:23–0:54. The chain rule was tried and not adopted. |
-| 3. Capsule beats everyone at low levels | **Not changed.** It still wins nearly every round against Tetra at levels 1 and 2, and against Classic Blob. Against Modern Blob it is now about even. The targets leave these levels out, so no values were tried for them. See #53. |
-| 4. Capsule against itself is slow | **Changed.** From 8:11 to 4:11 on Classic and from 7:02 to 2:34 on Modern. |
-| 5. Modern beats Classic in the same game | **Accepted** as it is, by the owner in #25 |
-| 6. Modern Blob played alone can go on too long | **Accepted** as it is, by the owner in #25 |
-
-## To judge by playing
-
-- [ ] **Blob vs Blob at 10%:** most chains now send very little. Does a big chain still feel worth building?
-- [ ] **Blob vs Panel at 10%:** the same question.
-- [ ] **Capsule vs Capsule at 275%:** is it exciting, or does one good clear decide the round?
-- [ ] **Capsule vs Panel:** does Panel now have a fair chance for people?
-- [ ] **Tetra vs Blob:** can each side survive a big attack and hit back?
-- [ ] **Modern Tetra against Capsule and Panel:** is it as one-sided for people as for CPUs?
-- [ ] **Modern Blob against Capsule and Panel, and Modern Tetra against Blob:** CPUs got less even here. Do people see that too?
-- [ ] **Panel vs Panel at 50%:** do the smaller garbage blocks still feel right?
-- [ ] **The chain rule:** would you rather have garbage wait until the chain ends? See below.
-
-## The chain rule
-
-**Should a chain's garbage wait until the chain ends?** By the bar below, no: defenders got 0.8 more placements before the first hit where at least one was asked for, 0.4 more per unit where half of one was, and both intervals overlap. Its code isn't on the branch.
-
-### How it was judged
-
-Written before any round with the rule was played.
-
-**Compared:** today's rule and the chain rule, with all other values as today. Every same-preset matchup with Blob or Panel in it, CPU levels 3–5, 40 rounds per level and preset, half in each seat order. Seeds 310001–310040 for both.
-
-**A chance to answer** is one placement of the defender (one swap in Panel) that is finished while garbage from the attack is waiting and hasn't landed. Only attacks count that come from a chain of two or more links.
-
-| Measure | What it says |
-| --- | --- |
-| A. Placements before the first hit | Per chain: from the frame its first garbage shows until any of it lands. Chains of which nothing lands are left out |
-| B. Placements per unit | Per unit that lands: from the frame that unit shows until it lands. The last links send the most, so this asks about the bulk of a chain |
-| C. Share cancelled | Of a chain's units that reach the defender, how many the defender cancels |
-
-**Adopt the rule if all of this holds** for chains by Blob, over all four defenders and both presets, with 95% intervals from resampling whole rounds:
-
-1. A rises by at least one placement and B by at least half of one, and neither pair of intervals overlaps.
-2. A isn't clearly lower for any single defender.
-3. C isn't clearly lower.
-
-Panel's chains are reported separately. Wins and lengths are reported, but don't decide this.
-
-### Result
-
-Chains by Blob, with the old percentages:
-
-| Defender | A off | A on | B off | B on | C off | C on |
-| --- | --- | --- | --- | --- | --- | --- |
-| **All** | 5.36 (4.31–6.50) | 6.19 (5.10–7.38) | 6.69 (5.21–8.27) | 7.07 (5.66–8.39) | 22.4% (20.8–23.9) | 23.6% (22.1–25.4) |
-| Tetra | 1.46 (1.32–1.59) | 2.23 (2.10–2.38) | 1.09 (0.99–1.20) | 1.82 (1.68–1.99) | 13.6% (12.0–15.4) | 14.6% (12.9–16.5) |
-| Blob | 2.22 (2.01–2.44) | 2.58 (2.38–2.79) | 1.32 (1.25–1.39) | 1.88 (1.78–1.99) | 42.7% (38.9–46.0) | 43.6% (40.5–46.7) |
-| Capsule | 10.54 (8.29–12.69) | 11.63 (9.58–13.86) | 18.65 (15.37–21.91) | 19.15 (16.10–21.84) | 18.7% (17.6–19.8) | 19.2% (18.1–20.3) |
-| Panel | 0.94 (0.80–1.09) | 1.59 (1.36–1.86) | 1.03 (0.79–1.25) | 1.50 (1.21–1.88) | 7.8% (6.3–9.2) | 9.8% (8.1–11.7) |
-
-Chains by Panel, all defenders: A 1.50 (1.43–1.57) → 2.15 (2.04–2.27), B 0.84 (0.79–0.89) → 1.10 (1.02–1.18), C 24.6% (23.0–26.1) → 28.8% (27.3–30.5).
-
-Wins and lengths hardly moved. These are 120 rounds per row, levels 3–5:
-
-| Matchup | Preset | Wins off | Wins on | Median off | Median on |
-| --- | --- | --- | --- | --- | --- |
-| Tetra vs Blob | Classic | 36.7% (28.6–45.6%) | 32.5% (24.8–41.3%) | 0:51 | 0:52 |
-| Tetra vs Panel | Classic | 85.0% (77.5–90.3%) | 88.3% (81.4–92.9%) | 1:30 | 1:45 |
-| Blob vs Blob | Classic | – | – | 0:42 | 0:43 |
-| Blob vs Capsule | Classic | 6.7% (3.4–12.6%) | 7.5% (4.0–13.6%) | 0:49 | 0:49 |
-| Blob vs Panel | Classic | 28.3% (21.0–37.0%) | 29.2% (21.8–37.8%) | 0:37 | 0:35 |
-| Capsule vs Panel | Classic | 97.5% (92.9–99.1%) | 96.7% (91.7–98.7%) | 1:06 | 1:07 |
-| Panel vs Panel | Classic | – | – | 0:56 | 0:56 |
-| Tetra vs Blob | Modern | 60.8% (51.9–69.1%) | 63.3% (54.4–71.4%) | 0:31 | 0:33 |
-| Tetra vs Panel | Modern | 100.0% (96.9–100.0%) | 100.0% (96.9–100.0%) | 0:45 | 0:47 |
-| Blob vs Blob | Modern | – | – | 0:23 | 0:25 |
-| Blob vs Capsule | Modern | 68.3% (59.6–76.0%) | 65.0% (56.1–72.9%) | 1:53 | 2:05 |
-| Blob vs Panel | Modern | 76.7% (68.3–83.3%) | 76.7% (68.3–83.3%) | 0:33 | 0:31 |
-| Capsule vs Panel | Modern | 99.2% (95.4–99.9%) | 97.5% (92.9–99.1%) | 1:07 | 1:08 |
-| Panel vs Panel | Modern | – | – | 0:58 | 1:01 |
-
-### What speaks for it
-
-- **Against Tetra and Panel the gain is clear,** about 0.7 placements before the first hit.
-- **For Blob defenders, B rose clearly,** from 1.32 to 1.88.
-- **For Panel's own chains, A, B and C all rose clearly.** Defenders also cancelled more of them: 28.8% instead of 24.6%. The bar looked only at Blob's chains.
-- The pooled result is noisy because Capsule waits much longer for its garbage than the others.
-- **With nearly final percentages it came close.** On seeds 380001–380040, A rose from 3.33 (2.79–3.89) to 4.71 (4.06–5.50), which passes. B rose from 6.47 (5.22–7.82) to 9.73 (7.60–12.66), where the intervals just overlap. This look wasn't part of the plan, so it doesn't decide.
-
-Results per defender for both looks are in the [chain rule results](chain-rule.md). The owner may weigh this differently. If the rule is wanted, the percentages need tuning again with it.
+Other seeds can put these on the other side.
 
 ## CPU play
 
-`pnpm inspect` was used with the old values on all 17 matchups that missed a target, but **on only 8 of them before the values were chosen**. The other 9 were inspected after the final run, so they had no part in the tuning. The first small runs with other numbers came before any of this.
+Matchups that missed a target were inspected before they were tuned, with #56's percentages. **Two bad habits were found and fixed.** After Panel's, every matchup with Panel was tuned again. Tetra's was found after the tuning. A third problem, losing moves of Tetra, came from a code review.
 
-**Bad CPU play was found in all nine, but it wasn't shown to cause any of the misses.** Panel's idling was known. That Blob holds back chains was only suspected, in #54. Capsule's full columns are new.
-
-### Before the values were chosen
-
-Seeds from 330001. "Totals" are what each CPU did per round: decisions, garbage sent and cancelled. Boards were looked at in only two rounds.
-
-| Matchup | Inspected | What it showed |
+| Matchups | Rounds and seeds | What it showed |
 | --- | --- | --- |
-| Capsule vs Panel, Modern | Levels 3 and 5, 10 rounds each. Boards of seed 330001 at level 3. | **Panel idles under garbage:** no press in 67% and 63% of its decisions, 53% of its frames |
-| Tetra vs Panel, Modern | Levels 3 and 5, 10 rounds each. Totals only. | The same: 65% and 76% of its decisions, 51% and 66% of its frames |
-| Blob vs Panel, Classic | Level 5, 10 rounds. Totals only. | Panel idles less, in 39% of its decisions. It sent 50 units per round and Blob 6. |
-| Tetra vs Capsule, Modern | Levels 3 and 5, 6 rounds each. Boards of seed 330001 at level 5. | Tetra places far more: 902 pieces per round against 290 at level 5. No bad habit found. |
-| Tetra vs Capsule, Classic | Level 3, 6 rounds. Totals only. | Capsule sent 174 units per round and Tetra 54. No bad habit found. |
-| Blob vs Capsule, Classic | Level 5, 10 rounds. Totals only. | No bad habit found. Both sent about as much, 67 and 60 units. |
-| Blob vs Blob, Modern | Level 4, 10 rounds. Totals only. | Rounds end after about 24 decisions each. No bad habit found. |
-| Capsule vs Capsule, Classic | Level 3, 6 rounds. Totals only. | About 300 decisions each. No bad habit found. |
+| Blob vs Tetra, Blob and Capsule | 40 per level, 6810400–6810439 | **Blob holds too much for a long chain,** which is behind most of its losses. A losing Blob has 33–57 of its own blobs on the board, often with little garbage landed. |
+| Blob vs Panel | 20 per level, 6815800–6815819 | The same. At 10%, 28–83% of Blob's chains sent and cancelled nothing. |
+| Tetra vs Capsule | Every decision: 6824000–6824003. Whole rounds: 96 on 6824100–6824115. | Neither stalls. A full column (#55) explains 1 of 14 losses on Classic and 5 of 46 on Modern. |
+| Capsule vs Panel | 48 on 6828000–6828007 | Capsule lost all 48, 6 of them with a full column. Panel's loops took at most 0.23% of its frames. Neither explains the misses. |
+| Tetra vs Panel | 8 per level and preset, 6830000–6830007, with the Panel CPU from before the fix | Panel hardly idles any more. No habit explained Tetra's 0% on Classic. **This look missed the bug below,** because swapping to and fro counts as activity. |
 
-"No bad habit found" from totals is weak evidence. It doesn't show that the CPUs play these well.
+Rounds worth a look with `pnpm inspect`. These were played with other percentages than the game has now:
 
-### After the tuning
+- **Modern Tetra vs Blob, level 5, seeds 6810001, 6810003 and 6810004:** Tetra's opening buries Blob in 8 to 18 seconds.
+- **Modern Blob vs Blob, level 4, seed 6810005:** the second Blob waits for its chain on a board 8–9 rows high, and loses after 10 garbage in all.
+- **Modern Tetra vs Capsule, level 5, seed 6824000:** Tetra has a low, clean board and a back-to-back of 9. Capsule has 68 units waiting.
+- **Classic Tetra vs Capsule, level 5, seed 6824000:** Tetra loses with an open shaft beside 10 rows and never gets the piece for it.
 
-Old values, levels 3–5, seeds 500001–500010 for each level and seat order. That is 60 rounds per matchup, or 30 where a game plays itself. Every round has totals, and the boards were looked at near the end of the rounds named here.
+**The Panel bug:** with garbage between its panels, the CPU could swap the same two for up to 7.6 seconds, and often lost while doing it. At level 5, 11 of 19 losses to Classic Tetra ended that way. The fix made Panel stronger and Panel vs Panel longer. See [issue 61](../spec-58/issue-61.md#later-fix-the-same-two-panels-over-and-over).
 
-| Matchup | Boards | What it showed |
-| --- | --- | --- |
-| Tetra vs Blob, Classic | Level 3 seed 500001, level 5 seed 500010 | **Blob holds back chains.** At level 5 it had 56 blobs and a chain of 6 ready. It waited for a slightly better one, and the next garbage ended the round. That was the only one of its 28 losses with a chain of 2 or more left unused in the last 4 decisions. Tetra lost to big attacks: 120 units were waiting at once at level 3. |
-| Tetra vs Panel, Classic | Levels 3–5, seed 500002 | **Panel idles** for 44–59% of its frames, and 86% of the last 10 seconds before it loses. It lost 53 of 60. |
-| Blob vs Blob, Classic | Level 3 seed 500010, level 4 seed 500002 | **Blob holds back chains.** In 7 of 30 losses it left a chain of 2 or more unused in the last 4 decisions, and in 6 it never popped anything. In both rounds the other side set off its chain first. |
-| Capsule vs Panel, Classic | Level 4 seed 500001, level 5 seed 500003 | **Panel idles** for 54–59% of its frames, and 86% before losing. It lost 58 of 60. In both of Capsule's losses one column was full. |
-| Panel vs Panel, Classic | Level 3 seed 500001, level 5 seed 500002 | **Both idle** for 43–54% of their frames, and the loser for 84% before losing |
-| Tetra vs Blob, Modern | Level 3 seed 500002, level 5 seed 500008 | **Blob holds back chains,** in 4 of 36 losses. In 5 it never popped anything, as in the level 5 round. Tetra lost to big attacks here too. |
-| Blob vs Panel, Modern | Level 3 seed 500001, level 5 seed 500006 | **Panel idles** for 39–52% of its frames, and 83% before losing. **Blob holds back chains** in 5 of 18 losses. At level 5 it had a chain of 3 ready with 13 units about to land, and didn't use it. |
-| Capsule vs Capsule, Modern | Levels 3–5 seed 500001, level 3 seeds 500002 and 500007, level 4 seed 500006, level 5 seed 500003 | **One full column loses the round** in 10 of 30, once more than 3 minutes after the column stood out. Otherwise both clear steadily, and nothing else bad stood out. |
-| Panel vs Panel, Modern | Level 4 seed 500001, level 5 seed 500003 | **Both idle** for 45–60% of their frames, and the loser for 89% before losing |
+**Tetra's habit, on Modern:** levels 1 to 3 kept saving up for a quad in the right column on top of garbage whose holes were elsewhere. At level 3 they passed up 31% of their chances to clear a line on a low stack. It showed when Tetra vs Panel and Panel vs Panel were inspected again after Panel's fix, 8 rounds per level and preset on seeds 6839700–6839707. `pnpm inspect` shows it in Modern Tetra vs Panel at level 3, seed 6839700, frame 2030, with the CPUs of `3a9d95d`.
 
-Three of these still miss a target. They were also inspected with the new values, on seeds 700001–700010, and 700101–700110 with the seats swapped:
+| Modern Tetra at level 3, 200 rounds | Before the fix | After | Median |
+| --- | --- | --- | --- |
+| Against Panel, 40 / 120 | 13% | **27%** | 5:11 → 5:53 |
+| Against Blob, 15 / 30 | 8% | **14%** | 2:12 → 3:37 |
+| Against Capsule, 20 / 175 | 6% | **13%** | 4:36 → 5:57 |
 
-| Matchup | Boards | What it showed |
-| --- | --- | --- |
-| Capsule vs Panel, Classic | Level 3 seed 700002, level 5 seed 700010 | Panel still idles, for 27–42% of its frames. At level 5, where Capsule wins only 19%, 4 of its 19 losses came from a full column. |
-| Tetra vs Blob, Modern | Level 4 seed 700010, level 5 seeds 700001 and 700002 | Blob left a chain of 2 or more unused in 5 of 47 losses. In 7 it lost with at most 20 units landed, so mostly to its own blobs. |
-| Blob vs Panel, Modern | Level 3 seed 700001, level 5 seed 700002 | Panel still idles, for 45–56% of its frames, and 89% before losing |
+Levels 4 and 5 and Classic play as before. More is in [issue 63](../spec-58/issue-63.md#levels-1-to-3-dig-on-modern).
+
+**Tetra's losing moves:** at levels 4 and 5, on both presets, it could pick a move that loses at once although a safe one existed, mostly against Tetra. The fix hardly changes the balance: Modern Tetra vs Panel at level 5 went from 80.5 to 83.5%, and Modern Tetra vs Tetra from 3:55 to 4:06. The same eight matchups miss as before it. See [issue 63](../spec-58/issue-63.md#losing-moves).
+
+**Panel after its fix:** no swap loop is left, and nothing found explains a miss. At level 3 it sometimes evens out its stack for seconds although a clear is one swap away. Without that it won no more often.
 
 **What this doesn't show:**
 
-- **That fixing the CPUs would meet the targets.** The trials below changed Panel's raising and Blob's caution, and with the old values none of these nine then met all its targets. With Panel raising more, Panel vs Panel even got shorter.
-- **That holding back a chain was wrong each time.** Whether using it would have saved the round wasn't played out.
-- **What full columns do to the results.** No changed Capsule CPU was tried against them.
-- **That the Tetra CPU plays well.** Nothing bad stood out, but only a few of its boards were looked at.
+- That CPUs play well where nothing stood out. Few boards were looked at.
+- **Order:** Panel against Tetra and itself was only inspected again after those matchups were tuned.
+- Why Classic Tetra digs out so little at level 3: 20 of 96 garbage rows. It wasn't found.
+- Capsule vs Capsule and Tetra vs Tetra met their targets, so they weren't looked at again.
 
-No loser topped out without garbage in these rounds. The least that landed on one was 12 units with the old values and 10 with the new.
+## What was tried
 
-### Trials with changed CPUs
+- **Percentages only.** Landing limits, travel time, opener protection and attack tables stay as they were. No rule changed.
+- **Scans, then a confirmation.** Pairs were scanned with 24–60 rounds per level. The chosen ones were played with 100 per level on seeds not used for tuning, apart from Modern Tetra vs Capsule. That pair was chosen again from a scan of 60 rounds per level, and the final run didn't confirm it.
+- **How sure is that?** With 100 rounds, one share is good to about ±10 points, and three levels together to about ±6.
 
-These were made during the tuning, each in a throwaway copy. The [numbers](tuning.md#changed-cpus) are with the tuning results.
+| Matchup | Classic: other values tried | Modern: other values tried |
+| --- | --- | --- |
+| Tetra vs Blob | 30–45 / 40–75 | 5–40 / 15–200 |
+| Tetra vs Capsule | 50–160 / 50–200 | 10–45 / 100–200 |
+| Tetra vs Panel | 90–140 / 60–100 | 30–70 / 80–200 |
+| Blob vs Blob | 12 met the length with more room (1:14), 20 missed it (0:57) | 5, 7, 8, 10, 15, 20, 30: from 15 up, 0:41 or less |
+| Blob vs Capsule | 33–80 / 30–60. 50 / 45 met everything too (61%, 1:44). | 15–40 / 50–180 |
+| Blob vs Panel | 15–60 / 10–20 | 15–60 / 15–40. 20 / 30 met everything too (45%, 2:10). |
+| Capsule vs Capsule | 100–250. 215–230 took 5:02 to 5:18. | 100–250. 175 and 185 took 5:00. |
+| Capsule vs Panel | 60–200 / 35–80 | 100–180 / 35–60. 150 / 45 met everything too (45%, 4:35). |
+| Panel vs Panel | 60 took 4:29 to 5:03 per level | 60 took 4:13 to 5:11 per level, 80 only 1:52 at level 5 |
 
-- **Panel raises although garbage lies on it:** wins moved by up to 10 points with the old values and 12 with the new. A few results close to a limit crossed it, in both directions. Modern Tetra still won 98–100%.
-- **Blob sees danger sooner, or accepts shorter chains:** Classic Tetra vs Blob passed a minute with one of three changes (1:12), and its wins got less even. No other miss was fixed.
-- **Capsule values attacks more, or fears height sooner:** no miss got fixed, apart from Modern Blob vs Capsule moving from 68.3% to 65% in 60 rounds.
-- The Tetra CPU wasn't varied.
+**Blob CPUs plan with the lowest of Blob's percentages for their preset,** so these change how Blob plays: 15% on Classic and 12% on Modern now, 10% before. In a trial with 0, 10 and 200, it hardly mattered.
 
-Three issues came out of this: [#53](https://github.com/ozokuz/puzzle-mashup/issues/53) on strength between games, with Panel's idling, [#54](https://github.com/ozokuz/puzzle-mashup/issues/54) on Blob CPUs that top out without being attacked, and [#55](https://github.com/ozokuz/puzzle-mashup/issues/55) on Capsule CPUs that lose to one full column. The third came from the inspections after the tuning. The second was found after the final run, through an app test that failed now and then: from level 3, it happens in 2–6% of rounds against a player who does nothing.
+## To judge by playing
 
-CPU play itself wasn't changed.
+- [ ] **Capsule vs Capsule at 240% and 200%:** is it still far too much? 200% on Classic is the next step.
+- [ ] **Blob vs Blob at 15% and 12%:** does a chain feel worth building now?
+- [ ] **Modern Blob vs Blob and Blob vs Capsule:** are rounds of 50 seconds too short for people? If so, 10%, and 20 / 75, are ready.
+- [ ] **Modern Tetra vs Blob:** does Tetra's opening bury you before you can answer?
+- [ ] **Classic Blob vs Panel:** Panel → Blob is only 10%. Do Panel's attacks still feel like anything?
+- [ ] **Modern Tetra vs Capsule:** Tetra → Capsule is only 25%. Do Tetra's attacks still feel like anything? And does Tetra still win too often?
+- [ ] **Capsule vs Panel at 150% and 170%:** does one Capsule clear hit Panel too hard?
+- [ ] **Classic Tetra vs Panel at 120%:** it was 25%. Does Tetra now hit too hard?
+- [ ] **Panel vs Panel at 70%:** do the garbage blocks have a good size?
+- [ ] **Tetra against anyone, at your own strength:** does it grow with skill as much as it does for CPUs?
 
 ## CPU levels
 
-Every level must clearly beat the one below in the single games, and does. The share is the higher level's wins, seeds 800001–800100. [Full results](levels.md).
+**Every level still clearly beats the one below it,** for all four games on both presets. This is the higher level's share of the rounds in `step-5`, with the final percentages. Tetra and Capsule played 80 rounds per step, Blob and Panel 200.
 
 | Game | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
 | --- | --- | --- | --- | --- |
-| Tetra Classic | 76.3% (65.9–84.2%) | 92.5% (84.6–96.5%) | 95% (87.8–98%) | 97.5% (91.3–99.3%) |
-| Tetra Modern | 90% (81.5–94.8%) | 100% (95.4–100%) | 100% (95.4–100%) | 98.8% (93.3–99.8%) |
-| Blob Classic | 64% (57.1–70.3%) | 87.5% (82.2–91.4%) | 72.5% (65.9–78.2%) | 70% (63.3–75.9%) |
-| Blob Modern | 80.5% (74.5–85.4%) | 90% (85.1–93.4%) | 80.5% (74.5–85.4%) | 76% (69.6–81.4%) |
-| Panel Classic | 73% (66.5–78.7%) | 81.5% (75.5–86.3%) | 82.5% (76.6–87.1%) | 76% (69.6–81.4%) |
-| Panel Modern | 72.5% (65.9–78.2%) | 84% (78.3–88.4%) | 85% (79.4–89.3%) | 78.5% (72.3–83.6%) |
-| Capsule Classic | 92.5% (84.6–96.5%) | 97.5% (91.3–99.3%) | 98.8% (93.3–99.8%) | 82.5% (72.7–89.3%) |
-| Capsule Modern | 98.8% (93.3–99.8%) | 97.5% (91.3–99.3%) | 92.5% (84.6–96.5%) | 96.3% (89.5–98.7%) |
+| Classic Tetra | 78.8% | 95% | 95% | 92.5% |
+| Modern Tetra | 83.8% | 100% | 100% | 100% |
+| Classic Blob | 67.5% | 99% | 77% | 80.5% |
+| Modern Blob | 79.5% | 99.5% | 94% | 98.5% |
+| Classic Panel | 90.5% | 93.5% | 95.5% | 99% |
+| Modern Panel | 93.5% | 82% | 89% | 94.5% |
+| Classic Capsule | 87.5% | 98.8% | 97.5% | 91.3% |
+| Modern Capsule | 91.3% | 98.8% | 100% | 100% |
 
-## Seeds and attempts
+## Seeds
 
-There was **one final attempt**, with no failed ones before it. The final values had been played once at the same size on the tuning seeds 400001–400200, with [much the same result](tuning.md#all-new-values-together).
+The final run has 200 rounds per matchup, preset and level, before and after. Tetra's CPU was fixed twice in between, and only the rounds that a fix could change were played again:
 
-- **Balance:** `pnpm playtest balance`, 200 rounds per matchup, preset and level, so 600 over levels 3–5. Different games play half in each seat order. Seeds 700001–700200.
-- **CPU levels:** `pnpm playtest step-5 --case ", level " --seed 800001`, with that plan's rounds. Seeds 800001–800100.
+| Rounds | Seeds | CPUs of |
+| --- | --- | --- |
+| The 12 matchups without Tetra, and Classic Tetra at levels 1 and 2 | 6850001–6850200 | `3a9d95d` |
+| Modern Tetra at levels 1 and 2 | 6860001–6860200 | `42a506b`, where levels 1 to 3 dig |
+| Tetra at levels 3 to 5 | 6850001–6850200 on Classic, 6860001–6860200 on Modern | `173240d`, where levels 4 and 5 avoid losing moves |
 
-Neither range was played before this was committed. There is one attempt with these values, whatever it shows.
+- **New seeds after the first fix:** Modern Tetra had been played on 6850001–6850200 before, and those results had been looked at.
+- **The same seeds after the second fix:** it changed no percentage. All level 3 results stayed exactly the same, and so did all wins on Classic.
 
 | Seeds | Used for |
 | --- | --- |
-| 300001–300040 | First look at the old values |
-| 310001–310040 | Chain rule, off and on |
-| 320001–320016, 321001–321024, 340001–340012, 350001–350024, 360001–360060, 370001–370060, 390001–390002, 400001–400200 | Tuning |
-| 330001–330040, 331001–331020, 331101–331160 | Checking CPU play |
-| 380001–380040 | Second look at the chain rule |
-| 410001–410100 | Level checks before the final run |
-| 420001–420400 | Blob CPUs against a waiting player |
-| 500001–500200 | "Before" results. 500001–500010 also for checking CPU play after the tuning |
-| 700001–700200 | **Final run**. 700001–700010 and 700101–700110 also for checking CPU play afterwards |
-| 800001–800100 | **Final level checks** |
-| 1–40 | Choosing fixed rounds for the app tests |
+| 6801000–6801039 | First look, before any tuning |
+| 6810000–6815819 | Tuning and inspecting Blob. Confirmation: 6816000–6816399 |
+| 6820000–6828007 | Tuning and inspecting Capsule. Confirmation: 6825000–6825099, 6826000–6826099 and 6829000–6829099 |
+| 6830000–6839239 | Tuning and inspecting Tetra and Panel. Confirmation: 6833000–6833099 (Tetra vs Tetra) and 6839600–6839699 |
+| 6834000–6834099, 6839700–6839999 | Inspecting Tetra and Panel again |
+| 6845000–6846199 | Tetra's fix. 6846000–6846059 also for choosing Modern Tetra vs Capsule again |
+| **6850001–6850200, 6860001–6860200** | **Final run, before and after** |
+
+Not every seed inside a range was used.
 
 ## How to run it
 
 | Command | Does |
 | --- | --- |
-| `pnpm playtest balance` | Repeats the final run |
-| `pnpm playtest step-5 --case ", level " --seed 800001` | Repeats the final level checks |
+| `pnpm playtest balance` | Repeats "after" |
 
 ## Checks
 
-All of these ran on the code of `391dea8` in #56, the last commit that changes the game. After it, only how the `balance` report judges changed: a matchup needs both seat orders at each level, and shares are compared with the targets before they are rounded. Neither changes a verdict here, so the rounds weren't played again. `pnpm typecheck` and `pnpm test` were repeated on the final code: clean, and 1,012 passed.
+The final run had no problems: no round crashed, broke a rule check, replayed differently or went over 30 minutes.
+
+On `600d9b8`, after which only this report changed:
 
 | Check | Result |
 | --- | --- |
-| `pnpm typecheck` | Clean |
-| `pnpm test` | 1,010 passed |
-| `pnpm test:app` | 37 passed. An earlier run had one failure, from #54, and that test now has a fixed seed. |
-| `pnpm playtest balance` | Passed, 20,000 rounds. Missed targets are shown and don't fail it. |
-| CPU levels of all four single games | Passed, 4,480 rounds |
-| Step 5's rounds online over a poor link | Passed, 128 rounds |
-| Step 5's rounds with random buttons | Passed, 1,600 rounds |
-| `pnpm playtest step-6` | Passed, 2,836 rounds. The report is identical to the one from before this work, so Fusion didn't change. |
-
-The balance plan and the level checks first ran on the code of `93bd867`, which was the final attempt. Playing the same seeds again on that of `391dea8` gave the same results.
+| `pnpm typecheck` | Passed |
+| `pnpm test`, in five parts | 1,326 passed. 22 skipped: they check for mirroring in Fusion, whose CPUs have no preferences. |
+| `pnpm test:app` | 38 passed |
+| `pnpm playtest step-4` | Passed, 960 rounds |
+| `pnpm playtest step-5` | Passed, 6,848 rounds |
+| `pnpm playtest step-6` | Passed, 2,836 rounds |
