@@ -1,7 +1,7 @@
 import type { BoardView } from "../core/boardView";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
-import { hostSeat, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../core/room/lobby";
+import { hostSeat, type BoardChoice, type Lobby, type LobbySetup, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
 import type { TargetingChoice } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
@@ -44,21 +44,30 @@ export interface RoomState {
   /** The seat in the lobby that paused, `NO_SEAT` for a host without one, or null. */
   pausedBy: number | null;
   notice: RoomNotice | null;
+  /** How many calls of `act` here have been settled, the refused ones too. The state shows what came of them. */
+  answered: number;
+}
+
+/** Seats may have moved up by the time an action arrives. `player` is who sat there when it was chosen. */
+interface ForSeat {
+  seat: number;
+  player?: SeatPlayer;
 }
 
 /** Seats are the lobby's. A guest can act only for the people at their own computer. */
 export type RoomAction =
-  | { type: "choose"; seat: number | "shared"; board: BoardChoice }
-  | { type: "ready"; seat: number; ready: boolean }
+  | { type: "choose"; seat: number | "shared"; player?: SeatPlayer; board: BoardChoice }
+  /** `setup` is the checksum of the setup that the person saw. Agreeing to an older one doesn't count, except for the host. */
+  | ({ type: "ready"; ready: boolean; setup?: number } & ForSeat)
   /** `seat` is `NO_SEAT` for a host without one. */
   | { type: "pause"; seat: number; paused: boolean }
   /** One more person at this computer, or for the host a CPU of this level. */
   | { type: "addSeat"; level: CpuLevel | null }
   /** The host can remove anyone. A guest leaves the room instead of removing their last player. */
-  | { type: "removeSeat"; seat: number }
+  | ({ type: "removeSeat" } & ForSeat)
   /** The rest is for the host. */
   | { type: "changeSetup"; changes: SetupChanges }
-  | { type: "setCpu"; seat: number; level: CpuLevel | null }
+  | ({ type: "setCpu"; level: CpuLevel | null } & ForSeat)
   /** Also a rematch. */
   | { type: "startMatch" }
   | { type: "nextRound" }

@@ -27,6 +27,8 @@ export class GuestRoom implements OnlineRoom {
   private computer: number | null = null;
   private play: OnlineRound | null = null;
   private ended = false;
+  /** For each request that the host hasn't answered: how many calls of `act` its answer settles. */
+  private readonly asked: number[] = [];
 
   constructor(private readonly options: GuestRoomOptions) {
     const { link, code, version = PROTOCOL_VERSION } = options;
@@ -69,20 +71,17 @@ export class GuestRoom implements OnlineRoom {
     }
     const { state, computer } = this;
     if (computer === null) return false;
-    if (message.type === "lobby") {
-      const lobby = withReady(createLobby(readLobbySetup(message.setup), computer), message.ready);
-      if (!lobby) return false;
-      this.play = null;
-      const { series = null, round = 0 } = state ?? {};
-      this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, notice: null });
-      return true;
+    if (message.type === "unchanged" || ("answered" in message && message.answered)) {
+      const settled = this.asked.shift() ?? 0;
+      if (!state) return false;
+      if (message.type === "unchanged") {
+        this.change({ ...state, answered: state.answered + settled });
+        return true;
+      }
+      return this.showLobby({ ...state, answered: state.answered + settled }, message);
     }
+    if (message.type === "lobby" || message.type === "ready") return this.showLobby(state, message);
     if (!state) return false;
-    if (message.type === "ready") {
-      const lobby = state.phase === "lobby" ? withReady(state.lobby, message.ready) : null;
-      if (lobby) this.change({ ...state, lobby });
-      return lobby !== null;
-    }
     if (message.type === "round") return this.startRound(state, message);
     if (message.round !== state.round || !this.play) return false;
     if (message.type === "paused") {
@@ -96,6 +95,21 @@ export class GuestRoom implements OnlineRoom {
       const series = recordRound(state.series!, message.finish);
       this.change({ ...state, phase: series.winners.length > 0 ? "matchOver" : "roundOver", series, pausedBy: null });
     }
+    return true;
+  }
+
+  private showLobby(state: RoomState | null, message: Extract<HostMessage, { type: "lobby" | "ready" }>): boolean {
+    if (message.type === "ready") {
+      const lobby = state?.phase === "lobby" ? withReady(state.lobby, message.ready) : null;
+      if (lobby) this.change({ ...state!, lobby });
+      return lobby !== null;
+    }
+    const computer = this.computer!;
+    const lobby = withReady(createLobby(readLobbySetup(message.setup), computer), message.ready);
+    if (!lobby) return false;
+    this.play = null;
+    const { series = null, round = 0, answered = 0 } = state ?? {};
+    this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, notice: null, answered });
     return true;
   }
 
@@ -118,36 +132,44 @@ export class GuestRoom implements OnlineRoom {
   }
 
   act(action: RoomAction): void {
-    const { state } = this;
-    if (!state || this.ended) return;
-    const { lobby, phase } = state;
-    if (action.type === "addSeat") {
-      if (phase === "lobby" && action.level === null) this.send({ type: "addPlayer" });
+    if (!this.state || this.ended) return;
+    const request = this.state.phase === "lobby" ? this.requestFor(action) : null;
+    if (request) {
+      this.asked.push(1);
+      this.send(request);
       return;
     }
-    // Everything else is for a person here, by the number they have on this computer.
-    if (!("seat" in action) || typeof action.seat !== "number") return;
-    const own = lobby.setup.seats[action.seat]?.player;
-    if (own?.kind !== "person" || own.computer !== state.computer) return;
+    if (action.type === "pause") this.pause(action);
+    // Settled at once, but not before anything that came earlier.
+    if (this.asked.length > 0) this.asked[this.asked.length - 1]!++;
+    else this.change({ ...this.state, answered: this.state.answered + 1 });
+  }
+
+  /** What to ask the host for. Null for what a guest can't do. People are named by the number they have on this computer. */
+  private requestFor(action: RoomAction): GuestMessage | null {
+    const { lobby, computer } = this.state!;
+    if (action.type === "addSeat") return action.level === null ? { type: "addPlayer" } : null;
+    if (action.type !== "ready" && action.type !== "removeSeat" && action.type !== "choose") return null;
+    const own = action.player ?? (action.seat === "shared" ? undefined : lobby.setup.seats[action.seat]?.player);
+    if (own?.kind !== "person" || own.computer !== computer) return null;
     const player = own.localPlayer;
-    if (action.type === "pause") {
-      if (!this.play || this.play.winners || !mayPauseOnline(lobby, action.seat)) return;
-      this.send({ type: "pause", player, paused: action.paused });
-      // The boards here stop at once. They go on only when the host says so.
-      if (!action.paused) return;
-      this.play.paused = true;
-      this.change({ ...state, pausedBy: action.seat });
-    } else if (phase !== "lobby") {
-      return;
-    } else if (action.type === "removeSeat") {
-      this.send({ type: "removePlayer", player });
-    } else if (action.type === "ready") {
-      this.send({ type: "ready", player, ready: action.ready, setup: checksumPlain(lobby.setup) });
-    } else if (action.type === "choose") {
-      const { board } = action;
-      if (board.gameMode === "fusion") this.send({ type: "chooseFusion", player, games: board.games });
-      else this.send({ type: "choose", player, gameMode: board.gameMode, rulePreset: board.rulePreset });
-    }
+    if (action.type === "removeSeat") return { type: "removePlayer", player };
+    if (action.type === "ready") return { type: "ready", player, ready: action.ready, setup: action.setup ?? checksumPlain(lobby.setup) };
+    const { board } = action;
+    if (board.gameMode === "fusion") return { type: "chooseFusion", player, games: board.games };
+    return { type: "choose", player, gameMode: board.gameMode, rulePreset: board.rulePreset };
+  }
+
+  private pause({ seat, paused }: Extract<RoomAction, { type: "pause" }>): void {
+    const { lobby, computer } = this.state!;
+    const own = lobby.setup.seats[seat]?.player;
+    if (own?.kind !== "person" || own.computer !== computer) return;
+    if (!this.play || this.play.winners || !mayPauseOnline(lobby, seat)) return;
+    this.send({ type: "pause", player: own.localPlayer, paused });
+    // The boards here stop at once. They go on only when the host says so.
+    if (!paused) return;
+    this.play.paused = true;
+    this.change({ ...this.state!, pausedBy: seat });
   }
 
   tick(buttons: (seat: number) => number): boolean {
