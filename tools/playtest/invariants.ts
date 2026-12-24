@@ -223,6 +223,14 @@ function checkFusionFrame(before: BoardView, after: BoardView, events: readonly 
     if (before.clearing.length !== event.tiles + event.garbage) throw new Error("The board showed other cells as clearing");
   }
   if (after.alive && gone !== expected) throw new Error(`${gone} viruses moved or went, not ${expected}`);
+  const small = [...(after.fallingHelper === "filler" ? [after.falling] : []), ...[...after.next, after.hold?.piece].flatMap((piece) => (piece?.helper === "filler" ? [piece.cells] : []))];
+  if (small.some((piece) => piece.length < 1 || piece.length > 2)) throw new Error("A filler has more than two blocks");
+  const shifters = [...after.next, after.hold?.piece, after.falling.length > 0 ? { cells: after.falling, helper: after.fallingHelper, becomes: after.fallingBecomes } : null];
+  for (const piece of shifters) {
+    if ((piece?.helper === "shifter") !== (piece?.becomes !== undefined)) throw new Error("Only a shifter can become something else");
+    const games = [piece, ...(piece?.becomes ?? [])].map((shape) => shape && fusionTile(shape.cells[0]!.tile)!.game);
+    if (new Set(games).size < games.length) throw new Error("A shifter has two shapes of one game");
+  }
   const { swapMeter, cursor } = after;
   if (swapMeter && (swapMeter.left < 0 || swapMeter.left > swapMeter.full)) throw new Error("The swap meter left its range");
   if (cursor && (!swapMeter || cursor.x < 0 || cursor.x > width - 2 || cursor.y < 0 || cursor.y >= after.visibleHeight)) throw new Error("The cursor left the board");

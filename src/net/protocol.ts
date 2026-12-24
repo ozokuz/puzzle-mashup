@@ -10,7 +10,7 @@ import { SWAP_BOARDS } from "../core/swap";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 34;
+export const PROTOCOL_VERSION = 35;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -87,7 +87,7 @@ const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SE
 const token = text(64);
 
 /** Seats of the lobby whose players are out of the match for good. */
-const kicked = list(seat, 0, MAX_SEATS);
+const outOfMatch = list(seat, 0, MAX_SEATS);
 const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
 /** Why play stands still, if it does. */
 const PAUSE = {
@@ -143,12 +143,12 @@ const FROM_HOST = {
   /** The guests' computers that have lost their connection and can come back. */
   absent: { computers: absent },
   /** Everyone who was kicked from this match or has left it. Comes before the round's end that it may lead to. */
-  kicked: { round, seats: kicked },
+  outOfMatch: { round, seats: outOfMatch },
   /**
    * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
    * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
    */
-  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, kicked, ...PAUSE },
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, outOfMatch, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */

@@ -1,4 +1,5 @@
 /** Falling and locking, shared by the games whose pieces lock after some frames on the ground. */
+import type { BoardContext } from "./board";
 
 /** Progress towards the next row, in tenths of a frame. */
 export interface FallClock {
@@ -58,4 +59,45 @@ export function lockDelayOver(delay: LockDelay, { groundedFrames, maxResets }: L
   }
   delay.touched ||= frame.grounded;
   return frame.grounded && delay.frames >= groundedFrames;
+}
+
+/** The part of the state of a board that settles after every piece, as Blob's and Capsule's do. */
+interface SettlingBoard {
+  settling: object | null;
+  rest?: true;
+}
+
+interface PieceInPlay<State> {
+  spawnBlocked(state: State): boolean;
+  spawn(state: State): void;
+  canFall(state: State): boolean;
+}
+
+/** Deals the next piece. False means that none came: a top-out, or the player is on another board. */
+export function nextPiece<State extends SettlingBoard>(state: State, context: BoardContext, { spawnBlocked, spawn }: PieceInPlay<State>): boolean {
+  if (context.left) {
+    state.settling = null;
+    state.rest = true;
+    return false;
+  }
+  if (spawnBlocked(state)) {
+    context.emit({ type: "toppedOut" });
+    return false;
+  }
+  spawn(state);
+  return true;
+}
+
+/**
+ * Wakes a board at rest with its next piece, and puts one that was left to rest once a piece that nobody touched has
+ * landed. True means that no piece is in play on this frame.
+ */
+export function isAtRest<State extends SettlingBoard>(state: State, context: BoardContext, piece: PieceInPlay<State>): boolean {
+  if (state.rest) {
+    delete state.rest;
+    if (!nextPiece(state, context, piece)) return true;
+  }
+  if (!context.left || context.left.touched || piece.canFall(state)) return false;
+  state.rest = true;
+  return true;
 }

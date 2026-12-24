@@ -303,7 +303,7 @@ class RoomMatch {
       this.rounds.push({ frames: this.frames, finish: this.state.series!.rounds.at(-1)!.finish, isTiebreak: this.state.series!.rounds.at(-1)!.isTiebreak });
       this.agree();
       const { series } = this.state;
-      this.rules.drop(series!.kicked, series!.rounds.at(-1)!.finish);
+      this.rules.drop(series!.outOfMatch, series!.rounds.at(-1)!.finish);
       this.rules.check(series!);
       this.transcript.push(checksumPlain(series));
       if (this.state.phase === "matchOver") break;
@@ -365,7 +365,7 @@ class RoomMatch {
       this.steer();
     }
     const { finish } = this.state.series!.rounds.at(-1)!;
-    this.rules.record(finish, this.state.series!.kicked);
+    this.rules.record(finish, this.state.series!.outOfMatch);
     this.rules.check(this.state.series!);
     this.wait(DRAIN_TICKS);
   }
@@ -399,8 +399,8 @@ class RoomMatch {
       return;
     }
     // Only those with a player in the match, and nobody who is in trouble already.
-    const { lobby, kicked, phase } = this.state;
-    const seatsOf = (guest: Guest) => lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === guest.room.state?.computer && !kicked.includes(seat) ? [seat] : []));
+    const { lobby, outOfMatch, phase } = this.state;
+    const seatsOf = (guest: Guest) => lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === guest.room.state?.computer && !outOfMatch.includes(seat) ? [seat] : []));
     const candidates = this.guests.filter((guest) => guest.isIn && !guest.isGone && seatsOf(guest).length > 0 && phase === "playing");
     if (candidates.length === 0) return;
     const guest = candidates[nextInt(random, candidates.length)]!;
@@ -478,10 +478,10 @@ class RoomMatch {
   /** Everyone who is in the room must see the same room and the same boards, and no board may ever have been repaired. */
   private agree(): void {
     const shownBy = (computer: Computer) => {
-      const { phase, lobby, series, round, pausedBy, interruption, absent, kicked } = computer.room.state!;
+      const { phase, lobby, series, round, pausedBy, interruption, absent, outOfMatch } = computer.room.state!;
       const { play } = computer;
       return sorted({
-        phase, setup: lobby.setup, ready: lobby.seats.map(({ ready }) => ready), series, round, pausedBy, interruption, absent, kicked,
+        phase, setup: lobby.setup, ready: lobby.seats.map(({ ready }) => ready), series, round, pausedBy, interruption, absent, outOfMatch,
         boards: play && phase !== "lobby" ? boardsOf(play) : null, targets: phase !== "lobby" ? play?.targeting : null, finish: phase !== "lobby" ? play?.result : null,
       });
     };

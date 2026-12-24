@@ -40,6 +40,29 @@ export function escapeMayPause(controls: readonly SeatControls[], mayPause: (sea
   return (atKeyboard.length > 0 ? atKeyboard : seats).every(mayPause);
 }
 
+/** Someone at this computer who can press pause. */
+export interface Pauser {
+  /** Where the pause counts as coming from. */
+  seat: number;
+  controls: SeatControls;
+  /** False while the host keeps pausing to themselves, and for those who only watch online. */
+  mayPause: boolean;
+}
+
+/** Who pauses with this press, if anyone may. */
+export function pauserOf(all: readonly Pauser[], press: Press): Pauser | undefined {
+  if (press.input !== "Escape") return all.find((own) => own.mayPause && isPausePress(own.controls, press));
+  return escapeMayPause(all.map((own) => own.controls), (i) => all[i]!.mayPause) ? all.find((own) => own.mayPause) : undefined;
+}
+
+/**
+ * Whether this press opens a menu while play goes on. It does where nobody may pause, because they need a way out too.
+ * Otherwise the pause screen has it.
+ */
+export function asksForMenu(all: readonly Pauser[], press: Press): boolean {
+  return !all.some((own) => own.mayPause) && (press.input === "Escape" || all.some((own) => isPausePress(own.controls, press)));
+}
+
 /** Two players of this computer whose inputs overlap. */
 export interface SharedInputs {
   names: [string, string];

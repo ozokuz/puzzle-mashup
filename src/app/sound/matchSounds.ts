@@ -34,6 +34,6 @@ export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent
   if (has("hardDropped")) player.play("hardDrop");
   else if (has("pieceLocked")) player.play("lock");
   if (has("pieceHeld")) player.play("hold");
-  if (has("pieceRotated")) player.play("rotate");
+  if (has("pieceRotated") || has("pieceShifted")) player.play("rotate");
   if (has("pieceMoved")) player.play("move");
 }

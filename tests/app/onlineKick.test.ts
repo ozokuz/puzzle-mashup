@@ -80,29 +80,43 @@ test("the host kicks both players of a lost computer, wins the match, and they c
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
-test("a kicked guest who comes back while the others play on watches, and has a menu", async () => {
+test("a kicked guest who comes back watches the rest of the match, with a menu and a way out", async () => {
   const cable = await join(1);
-  await host.choose("Add a player here");
-  await guest.choose("Ready", FIRST);
-  await host.choose("Ready", HOST_SEAT);
-  await host.choose("Ready", "Player 3 (you)");
-  await shows(host, "Start", undefined, "");
-  await host.choose("Start");
-  await Promise.all([top(host, "play"), top(guest, "play")]);
-  await expect.poll(() => guest.page.locator(".watching").isVisible()).toBe(false);
+  await host.focus("Add a CPU");
+  await host.press("Enter");
+  await shows(host, "Add a CPU", undefined, "Level 3 · 3 of 99 players");
+  await startMatch(1);
   cable.cut();
   await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);
   await host.choose("Kick Player 2");
-  await top(host, "play");
+  await top(host, "play", 8000);
   cable.mend();
   await top(guest, "play", 8000);
-  await expect.poll(() => guest.page.locator(".watching").isVisible()).toBe(true);
-  await guest.press("Escape");
-  await top(guest, "watch");
-  expect(await items(guest)).toEqual(["Back to the match", "Options", "Leave the room"]);
-  expect(await host.topScreen()).toBe("play");
+
+  const isWatching = () => guest.page.locator(".watching").isVisible();
+  /** The menu opens with both inputs, and nothing pauses. */
+  const looksAtMenu = async (input: string) => {
+    await guest.press(input);
+    await top(guest, "watch");
+    expect(await heading(guest)).toBe("You are watching");
+    expect(await items(guest)).toEqual(["Back to the match", "Options", "Leave the room"]);
+    expect(await host.topScreen()).toBe("play");
+  };
+  await expect.poll(isWatching).toBe(true);
+  await guest.screenshotSizes("kick-guest-watches");
+  await looksAtMenu("Escape");
+  await guest.screenshotSizes("kick-guest-menu");
+  await guest.choose("Back to the match");
+  await top(guest, "play");
+
+  for (let i = 0; i < 80 && (await host.topScreen()) === "play"; i++) await host.press("Space");
+  await Promise.all([top(host, "round-result", 10_000), top(guest, "round-result", 10_000)]);
+  await Promise.all([top(host, "play", 10_000), top(guest, "play", 10_000)]);
+  await expect.poll(isWatching).toBe(true);
+  await looksAtMenu("KeyP");
   await guest.choose("Leave the room");
   await top(guest, "title");
+  expect(await host.topScreen()).toBe("play");
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 

@@ -42,10 +42,10 @@ test("Panel: garbage blocks show their edges, and the cursor and rising row are 
 
 test("Fusion: every game's own letters", () => {
   const text = draw({
-    gameMode: "fusion", games: ["tetra", "blob", "capsule", "panel"], start: { rows: ["IrgbyuR1"], pieces: "uv T 123" },
+    gameMode: "fusion", games: ["tetra", "blob", "capsule", "panel"], start: { rows: ["IrgbyuR1"], pieces: "uv T 123 +I +uv *123/uv/T" },
   });
   expect(text).toContain(" 0 |IrgbyuR1|");
   expect(text).toMatch(/^falling Uv at 3,16 4,16$/m);
-  expect(text).toMatch(/^next T 123/m);
+  expect(text).toMatch(/^next T 123 \+I \+Uv \*123\/Uv\/T$/m);
   expect(text).toMatch(/^swap meter 180 of 180$/m);
 });

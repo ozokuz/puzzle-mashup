@@ -17,6 +17,15 @@ export interface TargetingInput {
   choice: TargetingChoice;
 }
 
+/** For the screen: who aims at whom after a frame, by seat of the round. */
+export interface TargetingFrame {
+  /** Who the next attack goes to, or -1. */
+  targets: readonly number[];
+  choices: readonly TargetingChoice[];
+  /** Only for the seats of people here: whose garbage waits for them. Empty for all others. */
+  attackers: readonly (readonly number[])[];
+}
+
 /** How high a stack is, and its board without the hidden rows. */
 export interface StackHeight {
   rows: number;

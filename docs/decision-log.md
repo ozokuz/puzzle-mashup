@@ -350,7 +350,7 @@ The values in #3's table (gravity, lock delay, repeat, next pieces, removing gar
 | --- | --- | --- |
 | Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
 | CPUs | Offered since ticket 20. A CPU keeps its seat and level when the match type changes. | `room/lobby.ts` |
-| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Shifting does nothing yet. | `input/bindings.ts` |
+| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Changing a shifter does something since ticket 43. | `input/bindings.ts` |
 | Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
 | Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
 
@@ -400,7 +400,7 @@ GDD 5.6 allows CPUs to be weaker at Fusion at first.
 | Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
 | Swapping | One swap at a time, only if it clears something at once, at least 30% of the meter is left, and it beats placing the piece (below) | `clearingSwaps`, `search` |
 | Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
-| Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |
+| Building chains on purpose | Not directly. The CPU takes the best clear it can see, and longer chains come from looking ahead. Since ticket 43 it also keeps its colored tiles while the stack is low. | `CHAIN_TILES` |
 
 ### Swap or place? (ticket 23)
 
@@ -621,8 +621,7 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | How long does it count? | For a CPU's first 200 decisions. By then the boards differ, or a preference wouldn't help either. Following it all round long cost Modern Tetra about 2 to 3 of 100 rounds. | `PREFERRED_DECISIONS` |
 | Can it choose a losing move? | Only when every option loses | `cpu/beamSearch.ts` |
 | What does it cost? | About 2 of 100 rounds in Capsule and Modern Blob, against the same CPU without one. **The owner accepted that.** | |
-| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Not Fusion: its CPUs are out of scope in #58, so they press the same buttons as before, and equal ones on level 5 still mirror each other. | the planners |
-| Exactly equal ends in Fusion | It takes the end found first, as before. The other games take the option found first, and that alone changed one Fusion round in 55. | `cpu/beamSearch.ts`, `Limits` |
+| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Fusion's got it later, in [ticket 45](#ticket-45-step-9-playtest), because its CPUs were out of scope in #58. | the planners |
 | Two Tetra tests that rested on a few rounds | **The owner decided:** their numbers stay, but the average of 10 rounds has to reach them. Seeds count up from 1. Playing as usual after the opening is still checked in every round. Level 4's streaks averaged 2.9 over 80 rounds, and 3.2 without a preference, so the owner set 2.5 for it. Level 5 keeps 4. | `tetraSpins.test.ts`, `tetraOpener.test.ts` |
 | Tetra's 4-wide openings | Each CPU decides by its preference whether it opens with one, still in 25% of rounds. They aren't the same rounds as before. | `cpu/tetraPlanner.ts`, `Opener` |
 | Tetra's perfect clears and combos | Unchanged. They are chosen by what they send. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
@@ -847,6 +846,7 @@ Choices marked **(provisional)** wait for the owner.
 | A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
+| A guest asks for a board that the host is already repairing | Once is allowed if the host found the error itself, because both can find it at the same time when that player goes out. Whoever asks more often is put out. | `Peer.mayAskAgain` |
 | Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
 
 ### Limits
@@ -955,6 +955,9 @@ Choices marked **(provisional)** wait for the owner.
 | --- | --- | --- |
 | What does a spectator see? | The grid with all boards, names, scores, targets of the others, standings and results, as an eliminated player does | `playScreen.ts` |
 | What does pressing pause do for them? | It opens a menu with the options and the way out. Play goes on behind it. | `watchScreen.ts` |
+| Who counts as watching? | Everyone at a computer without a player in the match. That includes a guest whose players were all kicked and who came back, for the rest of the match. | `net/room.ts`, `seatsInMatch` |
+| **A guest who plays while only the host can pause (provisional)** | Their pause input opens the same menu, titled "The round goes on". Their board plays on without input meanwhile. | `input/seatControls.ts`, `asksForMenu` |
+| **Two players at one computer, one of them kicked (provisional)** | The kicked one's pause input does nothing. The other one can pause, and the pause screen has the way out. A menu would take away the input of whoever still plays. | `asksForMenu` |
 | A spectator who asks the host for a pause, readiness or a game | Ignored, because the request may only have come too late. Inputs and targets in a round put them out, since no working game sends them. | `receiveFromGuest`, `OnlineRound.receive` |
 
 ### Connections
@@ -1032,6 +1035,90 @@ These settle how the playtest judges Swap. They change no rule and no number of 
 | In which order is the record played? | Cases where a percentage counts that the owner may still change come last, as a plan of their own, so that only they are repeated after a change. They are chosen from the finished plan, so all seeds and rounds are fixed beforehand all the same. | `step8.ts`, `OPEN_PERCENTAGES` |
 | What counts as a swap combo in the report? | One that got at least 25%, which the first clear on another board gives. Each is counted once for every bonus it reached. | `swapUse.ts` |
 | Does it matter for passing how often swap combos happen, or which games win? | No. It is reported, and the owner judges it. | `report.ts` |
+
+## Ticket 42: Fillers in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When does a filler come? | Every piece has a chance of 1 in 10 to be one, by a roll of its own. So the share counts all pieces, and two fillers can follow each other. | `dealHelpers`, `FUSION_RULES.piecesPerHelper` |
+| Do players get the same fillers? | Yes, with the same games, as for the bag's pieces | `helperStream` |
+| One block or two? | Equally often, whatever the game | `dealFiller` |
+| Two blobs or two capsule halves | An ordinary blob pair or capsule, which plays as usual. It only counts as a filler for the share and the look. | `kindOf` |
+| Which Tetra block? | The color of the I piece for all of them. The color has no effect on play. | `FILLER_TILES` |
+| How do they turn? | Two Tetra blocks turn and kick like a capsule, and two panels trade places. Turning one block changes nothing, but counts as a turn for the lock delay, like turning an O. | `ONE_BLOCK`, `TWO_BLOCKS` |
+| Opener protection | A filler counts as a placement | `core/seat.ts` |
+| CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Ticket 43: Shifters in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which shape does a shifter start with? | Any of the chosen games', evenly, so that someone who never changes it keeps equal shares. The order of the changes is that of the chosen games. **Provisional.** | `dealShifter` |
+| Which shapes? | One piece of each chosen game: any of the 7 tetrominoes, and any colors | `dealShifter` |
+| How does the new shape come in? | As it was dealt: unturned, at the same height, and as far from where it would appear as the last shape was. A wider one moves in from the wall, since a wall isn't what the GDD means by no room. **Provisional.** | `tryShift` |
+| Does a change on the ground buy time? | Yes, like a turn, with the same limit | `fusionBoard.ts`, `step` |
+| While swapping panels | The frozen piece doesn't change | `fusionBoard.ts`, `step` |
+| In hold | It keeps the shape it showed, and can be changed again once it is back in play | `hold` |
+| How is it recognized? | A white outline, with its other shapes small beside it, the next one first. Ticket 44 has the final look. | `boardRenderer.ts` |
+| Sound | The one for turning | `matchSounds.ts` |
+| CPUs | At every level, all shapes are options like any other placement | `fusionPlanner.ts`, `Shapes` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+### Why CPUs lost to random buttons in Blob + Panel
+
+The test against random buttons failed for this combination at different levels with every new deal. It is the only combination of those tried where that happens.
+
+- **Random buttons aren't weak here.** They leave tiles lying, and with four colors and matches of three, chains of 4 or 5 happen by accident. In the lost rounds they sent about 100 to 500 units.
+- **The CPU had nothing to send back.** It spent every small match at once, for the room it made, even on a nearly empty board. About as many clears as its opponent's sent about a tenth of the garbage. Then 100 or more units landed on it.
+- **The fix:** below the high stack, and with at least 7 colored tiles on the board, a color match is worth its attack only (`CHAIN_TILES`). With fewer tiles, two links aren't possible and it clears as before. Full lines count as before.
+- **Tried without effect:** rewarding cleared garbage, punishing garbage on the board or on colors, and counting waiting garbage as height. Never counting the room on a low board helped most, but then CPUs leave the only useful clear on a nearly empty board, which the tests for fillers, shifters and swaps rule out.
+
+## Ticket 44: Fusion that is easy to follow
+
+Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as before. All of these are **provisional** until the owner has played with them.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
+| How do viruses differ from blobs? | On a Fusion board they stand on a dark plate with bolts, because they never fall and Tetra pieces land on them. Capsule's own boards stay as they are. | `drawSolidBase` |
+| How can sinking be followed? | The sinking piece carries arrows. What it crushes cracks and is pressed flat where it was, and waits in small above the board in the column where it will come back. Garbage cracks too, but doesn't wait there. | `BoardView.sinking`, the `piecesCrushed` event |
+| And rain? | The rules put crushed pieces back at once. They are drawn falling for 14 frames, within the 18 frames before anything clears, and then have a white frame that fades for half a second. | `piecesReturned`, `render/boardEffects.ts` |
+| What about crushed pieces without room? | They are lost, as before, and nothing marks it | – |
+| When does the shared chain show? | From its first clear on, because the time to extend it counts from there. The bar is full until the clear has settled. When it is empty, the number turns pale: only a piece that is still settling can extend the chain. | `BoardView.sharedChain` |
+| How does the swap meter run low? | From a quarter on it is orange and says SWAP LOW, then SWAP EMPTY. It has a line at every second. While swapping it also stands above the frozen piece, and both meters and the cursor blink when it is low. | `drawMeter` in `render/boardRenderer.ts` |
+| How does a frozen piece look? | Under ice, with its colors showing through. Its ghost is hidden meanwhile, because it covered what can be swapped. | `drawFrozen` |
+| Do Fusion boards need a cue of their own among other boards? | No. A match is Fusion for everyone or for nobody, so they never stand beside boards of a single game. | `boardOf` in `core/room/lobby.ts` |
+| How is a shifter marked? | A badge with two circling arrows on each of its blocks, the white outline, and its other shapes small beside it, the next one first. The small shapes are hidden while it is frozen, because it can't change then. Blocks under 6 pixels have no outline, which would hide the piece. | `drawHelperMark`, `drawShapesBeside` |
+| How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |
+
+## Ticket 45: Step 9 playtest
+
+The numbers are in the [step 9 report](reports/step-9/README.md).
+
+### Fusion CPUs
+
+Three flaws of the planner made rounds between equal CPUs much longer than they are now. All were fixed before anyone looked at Fusion's numbers, as #46 asks. Apart from the preferences, which are decided, this is **provisional** until the owner has seen how the CPUs play now.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Does a clear go on with a chain that is still running? | Yes, if the piece can lock before the chain's time is over at the level's usual speed. It then counts as the next link. Before, the planner counted every clear as a first link, and left clears that would have made a chain longer. In practice only levels 4 and 5 are fast enough. | `RunningChain` in `fusionPlanner.ts` |
+| And clears further ahead? | They still count as the first links of a new chain. Carrying the chain on through the look-ahead was no better in a small trial. Swaps don't count a running chain either: where the cursor is doesn't show until the piece is frozen. | `expand` |
+| Do Fusion's CPUs have a preference of their own? | **The owner decided on 24 December: yes,** like those of the other games. This is final. Without one, nothing landed in the first 3 minutes between two level 5 CPUs in 9 of 11 combinations. #58 had left Fusion out because its CPUs weren't in its scope. All numbers of this playtest are with preferences. | `fusionPlanner.ts` |
+| A shifter that has no room for its next shape, on the way to a later one | Left as it is: the CPU keeps trying where it stands, and drops the piece after 14 presses at the latest. In 198 rounds of CPUs that happened to 3 of 52,444 pieces, and it got to that drop for none. | `steer` |
+| What does a CPU do while a swap's clear settles? | It waits. The board takes no buttons then, and a hold that was lost there put the wrong piece where another one was planned. People see it by the chain's bar, which stays full until then. | `isSettling` |
+| Tried and left out | Letting waiting garbage land in the look-ahead, and counting no room for full lines: neither won more rounds. Saving up for lines of three and four lost most rounds in Tetra + Blob. Seeing chains that one more tile would set off won 32 of 40 rounds, but costs much more thinking time, is more than a fix, and didn't bring Tetra + Blob under 5 minutes. | |
+
+### The playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which seeds? | From 9000001 for the record and from 9100001 for the trial, which plays the same cases. Used up while looking for causes: 9150001–9160030. | `tools/playtest/step9.ts` |
+| How many rounds per level step? | 100, half of them in each seat, and 400 for level 3 vs 2 in Tetra + Capsule. There both levels mostly lose to their own stack, and level 3 gets there sooner because it is faster. It won 27 of 40 rounds before the trial, 27 of 40 without raising, and 21 of 40 without looking ahead, so the look-ahead helps. | `CLOSE_STEP_ROUNDS` |
+| What are "many players"? | Four with different combinations, 12 with all levels, and one round with 99 | `fullFusion` |
+| Which rounds count for the length? | Those of #46's aim: both players with the same combination at the same level, 3 to 5 together, on one computer | `compareLengths` |
+| When has a helper cleared something? | If any clear came before the next piece, including one that a swap made in between | `FusionUse` |
+| How is a chain's length counted? | Once, by its last link: the links of one length less those one longer | `comparePlay` |
 
 ## Issue 68: Versus balance per rule preset
 

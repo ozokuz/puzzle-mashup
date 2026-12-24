@@ -6,7 +6,7 @@ import { BLOCKED, fusionTile, isLoose, partnerOf, unlinked, type FusionCells } f
 import { FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
 
 /** Panel's swapping in Fusion: the cursor, and how long it can still be used. */
-export interface SwapState {
+export interface PanelSwapState {
   /** The left one of the two cells. */
   x: number;
   y: number;
@@ -16,11 +16,11 @@ export interface SwapState {
   meter: number;
 }
 
-export const newSwapState = (): SwapState => ({
+export const newPanelSwap = (): PanelSwapState => ({
   x: Math.floor(FUSION_WIDTH / 2) - 1, y: 1, sideways: { direction: 0, wait: 0 }, vertical: { direction: 0, wait: 0 }, meter: FUSION_RULES.swapMeterFrames,
 });
 
-export function moveCursor(swap: SwapState, buttons: number, pressed: number): void {
+export function moveCursor(swap: PanelSwapState, buttons: number, pressed: number): void {
   const { repeatDelay, repeatInterval } = FUSION_RULES;
   const upDown = (mask: number) => (mask & Button.Up ? Button.Right : 0) | (mask & Button.SoftDrop ? Button.Left : 0);
   const dx = stepSideways(swap.sideways, buttons, pressed, repeatDelay, repeatInterval);
@@ -33,7 +33,7 @@ export function moveCursor(swap: SwapState, buttons: number, pressed: number): v
  * Trades the two cells under the cursor. Only loose pieces move, into each other's place or an empty
  * one. A capsule half leaves its partner, unless both are under the cursor. False means nothing moved.
  */
-export function swapCells(cells: FusionCells, { x, y }: Pick<SwapState, "x" | "y">): boolean {
+export function swapCells(cells: FusionCells, { x, y }: Pick<PanelSwapState, "x" | "y">): boolean {
   const left = y * FUSION_WIDTH + x;
   const right = left + 1;
   const pair = [cells[left]!, cells[right]!];

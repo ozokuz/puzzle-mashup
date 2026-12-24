@@ -1,7 +1,7 @@
 import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
@@ -200,6 +200,8 @@ function landing(state: CapsuleState): FallingCapsule {
   return { ...falling, y };
 }
 
+const CAPSULE = { spawnBlocked, spawn, canFall };
+
 function step(state: CapsuleState, buttons: number, context: BoardContext): void {
   const rules = rulesOf(state);
   const pressed = buttons & ~state.heldBefore;
@@ -212,14 +214,7 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     settleStep(state, state.settling, context);
     return;
   }
-  if (state.rest) {
-    delete state.rest;
-    if (!nextCapsule(state, context)) return;
-  }
-  if (context.left && !context.left.touched && !canFall(state)) {
-    state.rest = true;
-    return;
-  }
+  if (isAtRest(state, context, CAPSULE)) return;
 
   if (state.raiseWait === 0 && !context.left && (buttons & Button.Raise || state.raiseAsked || hasStalled(state, context))) {
     if (!raise(state, context)) {
@@ -335,22 +330,7 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
       return;
     }
   }
-  nextCapsule(state, context);
-}
-
-/** False means that none came: a top-out, or the player is on another board. */
-function nextCapsule(state: CapsuleState, context: BoardContext): boolean {
-  if (context.left) {
-    state.settling = null;
-    state.rest = true;
-    return false;
-  }
-  if (spawnBlocked(state)) {
-    context.emit({ type: "toppedOut" });
-    return false;
-  }
-  spawn(state);
-  return true;
+  nextPiece(state, context, CAPSULE);
 }
 
 /** The colors of an attack's halves repeat after this many, so they look the same after some have landed. */

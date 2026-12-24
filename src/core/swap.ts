@@ -1,8 +1,7 @@
-import type { BoardSetup } from "./board";
+import type { BoardSetup, HeldInput } from "./board";
 import { Button } from "./buttons";
 import { FRAMES_PER_SECOND } from "./longRounds";
 import type { MatchSetup, SeatSetup } from "./match";
-import type { SidewaysRepeat } from "./repeat";
 
 /** GDD 4.2: seconds between swaps. */
 export const SWAP_SECONDS = { least: 10, most: 120, normal: 30 } as const;
@@ -100,13 +99,10 @@ export function checkBoards({ matchType, swapFrames, seats }: MatchSetup): void 
 
 const SIDEWAYS = Button.Left | Button.Right;
 
-/** Every board keeps these, so that a direction still held goes on from one board to the next. */
-interface HeldInput {
-  heldBefore: number;
-  sideways: SidewaysRepeat;
-}
-
-/** Makes another board the active one, and returns its state. The board that was active is left. */
+/**
+ * Makes another board the active one, and returns its state. The board that was active is left. Both states come from a
+ * `GameModule`, whose type makes sure of `HeldInput`.
+ */
 export function swapTo(swap: SwapState, next: number, board: unknown): unknown {
   const { state, touched } = swap.left[next]!;
   swap.left[swap.active] = { state: board, touched: swap.touched, busy: true };
