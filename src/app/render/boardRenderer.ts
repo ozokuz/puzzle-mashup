@@ -21,6 +21,15 @@ const INCOMING_CELLS = 4;
 /** Width of the column beside a board, in cells. */
 const SIDE_CELLS = 5;
 
+/** What a shifter can become, in parts of the cells it is drawn with. */
+const OTHER_SHAPES = 0.4;
+/** They are small, and flat colors would hide which game each belongs to. */
+const OTHER_SHAPES_DETAIL = 5;
+/** Between those shapes, in their own cells. */
+const SHAPE_GAP = 1;
+
+const rowWidth = (pieces: readonly PiecePreview[], cell: number) => pieces.reduce((sum, { width }) => sum + width + SHAPE_GAP, -SHAPE_GAP) * cell;
+
 /** Draws every board on the one canvas. It reads views and changes nothing. */
 export class BoardRenderer {
   private readonly batch: SpriteBatch;
@@ -101,7 +110,45 @@ export class BoardRenderer {
     if (view.alive) {
       this.tiles(view.ghost, x, bottom, cell, GHOST);
       this.tiles(view.falling, x, bottom, cell, WHITE);
+      if (view.fallingBecomes) this.drawShifter(view, view.fallingBecomes, x, bottom, cell);
       if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell);
+    }
+  }
+
+  /** The outline of a shifter in play, and its other shapes above it, or below it at the top of the board. */
+  private drawShifter({ falling, width, height }: BoardView, others: readonly PiecePreview[], x: number, bottom: number, cell: number): void {
+    this.outline(falling, x, bottom, cell, WHITE);
+    if (falling.length === 0 || cell < DETAIL_CELL) return;
+    const small = cell * OTHER_SHAPES;
+    const plate = { width: rowWidth(others, small) + small, height: small * 2.6 };
+    const columns = falling.map((c) => c.x);
+    const middle = x + ((Math.min(...columns) + Math.max(...columns) + 1) / 2) * cell;
+    const left = Math.max(x, Math.min(x + width * cell - plate.width, middle - plate.width / 2));
+    const top = Math.max(...falling.map((c) => c.y)) + 1;
+    const isAbove = top * cell + plate.height + small / 2 <= height * cell;
+    const plateTop = isAbove ? bottom - top * cell - small / 2 - plate.height : bottom - Math.min(...falling.map((c) => c.y)) * cell + small / 2;
+    this.batch.rect(left, plateTop, plate.width, plate.height, this.assets.colors.panel);
+    this.shapesInRow(others, left + plate.width / 2, plateTop + plate.height / 2, small, WHITE);
+  }
+
+  /** A line around cells that belong together. */
+  private outline(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, color: Color): void {
+    const line = Math.max(1, Math.round(cell / 9));
+    const has = (column: number, row: number) => cells.some((c) => c.x === column && c.y === row);
+    for (const c of cells) {
+      const [left, top] = [x + c.x * cell, bottom - (c.y + 1) * cell];
+      if (!has(c.x - 1, c.y)) this.batch.rect(left, top, line, cell, color);
+      if (!has(c.x + 1, c.y)) this.batch.rect(left + cell - line, top, line, cell, color);
+      if (!has(c.x, c.y + 1)) this.batch.rect(left, top, cell, line, color);
+      if (!has(c.x, c.y - 1)) this.batch.rect(left, top + cell - line, cell, line, color);
+    }
+  }
+
+  private shapesInRow(pieces: readonly PiecePreview[], centerX: number, centerY: number, cell: number, tint: Color): void {
+    let left = centerX - rowWidth(pieces, cell) / 2;
+    for (const piece of pieces) {
+      this.tiles(piece.cells, left, centerY + (piece.height * cell) / 2, cell, tint, OTHER_SHAPES_DETAIL);
+      left += (piece.width + SHAPE_GAP) * cell;
     }
   }
 
@@ -249,15 +296,21 @@ export class BoardRenderer {
   }
 
   private preview(piece: PiecePreview, centerX: number, centerY: number, cell: number, tint = WHITE): void {
-    this.tiles(piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, tint);
+    const left = centerX - (piece.width * cell) / 2;
+    // A shifter makes room below for what it can become.
+    const bottom = centerY + (piece.height / 2 - (piece.becomes ? 0.5 : 0)) * cell;
+    this.tiles(piece.cells, left, bottom, cell, tint);
+    if (!piece.becomes) return;
+    this.outline(piece.cells, left, bottom, cell, tint);
+    this.shapesInRow(piece.becomes, centerX, centerY + cell * 1.1, cell * OTHER_SHAPES, tint);
   }
 
-  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
-    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
+  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color, detail = DETAIL_CELL): void {
+    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint, detail);
   }
 
-  private tile(tile: number, x: number, y: number, cell: number, tint: Color): void {
-    if (cell < DETAIL_CELL) {
+  private tile(tile: number, x: number, y: number, cell: number, tint: Color, detail = DETAIL_CELL): void {
+    if (cell < detail) {
       this.batch.rect(x, y, cell, cell, this.assets.tileColor(tile));
       return;
     }
