@@ -127,7 +127,7 @@ export class BoardRenderer {
       this.tiles(view.falling, x, bottom, cell, WHITE, isFusion);
       if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
       if (isFrozen) this.drawFrozen(view, x, bottom, cell);
-      if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell, this.isLow(view));
+      if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell, this.isLow(view) ? this.meterColor(view) : this.assets.colors.notice);
     }
   }
 
@@ -216,14 +216,13 @@ export class BoardRenderer {
     }
   }
 
-  private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number, isLow: boolean): void {
+  private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number, color: Color): void {
     const [left, top, width] = [x + cursor.x * cell, bottom - (cursor.y + 1) * cell, cursor.width * cell];
-    const { notice, meterLow } = this.assets.colors;
-    if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, isLow ? meterLow : notice);
+    if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, color);
     const pixels = cursor.width * TILE_PIXELS;
     // Pictures are square, so the cursor is painted in the top part of one.
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawCursor(context, pixels, TILE_PIXELS);
-    this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, isLow ? meterLow : WHITE);
+    this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, color);
   }
 
   /** The part of the next row that has come in already. Returns how far the stack is raised, in pixels. */

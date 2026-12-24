@@ -631,3 +631,19 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | Opener protection | A filler counts as a placement | `core/seat.ts` |
 | CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |
+
+## Ticket 44: Fusion that is easy to follow
+
+Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as before. All of these are **provisional** until the owner has played with them.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. At 3 pixels, the size with 99 players in the smallest window, only colors and density are left. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
+| How do viruses differ from blobs? | On a Fusion board they stand on a dark plate with bolts, because they never fall and Tetra pieces land on them. Capsule's own boards stay as they are. | `drawSolidBase` |
+| How can sinking be followed? | The sinking piece carries arrows. What it crushes cracks and is pressed flat where it was, and waits in small above the board in the column where it will come back. Garbage cracks too, but doesn't wait there. | `BoardView.sinking`, the `piecesCrushed` event |
+| And rain? | The rules put crushed pieces back at once. They are drawn falling for 14 frames, within the 18 frames before anything clears, and then have a white frame that fades for half a second. | `piecesReturned`, `render/boardEffects.ts` |
+| What about crushed pieces without room? | They are lost, as before, and nothing marks it | – |
+| When does the shared chain show? | From its first clear on, because the time to extend it counts from there. The bar is full until the clear has settled. When it is empty, the number turns pale: only a piece that is still settling can extend the chain. | `BoardView.sharedChain` |
+| How does the swap meter run low? | From a quarter on it is orange and says SWAP LOW, then SWAP EMPTY. It has a line at every second. While swapping it also stands above the frozen piece, and both meters and the cursor blink when it is low. | `drawMeter` in `render/boardRenderer.ts` |
+| How does a frozen piece look? | Under ice, with its colors showing through. Its ghost is hidden meanwhile, because it covered what can be swapped. | `drawFrozen` |
+| How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |
