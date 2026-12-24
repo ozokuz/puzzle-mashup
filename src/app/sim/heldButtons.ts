@@ -42,6 +42,12 @@ export class SeatButtons {
   private active = 0;
   /** On the active board, down since before the swap. */
   private quiet = 0;
+  /**
+   * Pressed for the first frame after a swap with one key, while another one had the same button down before it. The
+   * match takes a button that stays down for a held one, so it sees this one up for that frame.
+   */
+  private late = 0;
+  private lastGiven = 0;
 
   constructor(boards: number) {
     this.boards = Array.from({ length: boards }, () => new HeldButtons());
@@ -59,13 +65,17 @@ export class SeatButtons {
 
   /** The mask for the next frame, on which this board is active. */
   next(active: number): number {
-    if (active !== this.active) {
+    const hasSwapped = active !== this.active;
+    if (hasSwapped) {
       const [before, after] = [this.boards[this.active]!.given, this.boards[active]!.given];
       this.quiet = after & ~(before & SIDEWAYS);
       this.active = active;
     }
     const mask = this.boards.map((board) => board.next())[active]!;
     this.quiet &= mask;
-    return mask & ~this.quiet;
+    const given = (mask & ~this.quiet) | this.late;
+    this.late = hasSwapped ? given & this.lastGiven & ~SIDEWAYS : 0;
+    this.lastGiven = given & ~this.late;
+    return this.lastGiven;
   }
 }

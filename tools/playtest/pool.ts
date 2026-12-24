@@ -36,8 +36,9 @@ export async function playAll(cases: PlaytestCase[], recordings: string, workers
 export function serveRounds(): boolean {
   return serveTasks(({ playtestCases, recordings }: Setup, task: RoundTask): ReportedRound => {
     const test = playtestCases[task.test]!;
+    const started = performance.now();
     const { problem, ...round } = playRound(test, task.seed);
-    const reported: ReportedRound = round;
+    const reported: ReportedRound = { ...round, took: Math.round(performance.now() - started) / 1000 };
     if (problem) {
       mkdirSync(recordings, { recursive: true });
       const file = join(recordings, `${test.name.replace(/[^\w]+/g, "-")}-seed-${task.seed}.json`);

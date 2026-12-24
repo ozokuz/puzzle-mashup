@@ -206,3 +206,22 @@ test.each(SEEDS)("losses, returns, kicks and people who leave, at random: everyo
   // Something did happen.
   expect(first.cutOffs() + second.cutOffs() + kicks).toBeGreaterThan(0);
 });
+
+// #37: the playtest found a match that went on for a thousand rounds.
+test("a tiebreak between players who are all away ends in a shared win", () => {
+  const { table, first } = midMatch({ eliminateAbsent: true, scoring: { ...DEFAULT_SCORING, rounds: 1 } });
+  table.play(roundCpus(table, [0, 3]), () => table.host.views().filter(({ alive }) => alive).length === 2);
+  first.cut();
+  run(table, 20);
+  expect(lastFinish(table)![0]).toEqual([1, 2]);
+  expect(table.host.state).toMatchObject({ phase: "roundOver", series: { tied: [1, 2] } });
+  for (let tiebreak = 1; tiebreak <= 3; tiebreak++) {
+    expect(table.host.state.phase).toBe("roundOver");
+    table.host.act({ type: "nextRound" });
+    run(table, 20);
+  }
+  expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [1, 2] } });
+  first.back();
+  run(table, 20);
+  expectAlike(table);
+});

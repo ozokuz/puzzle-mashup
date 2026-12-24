@@ -116,8 +116,11 @@ const DELAYS: Record<string, () => number> = {
   never: () => Infinity,
 };
 
-/** That a round with each of these seats at every level is the same on any number of threads, however slow they are. */
-export function testThreads(name: string, round: MatchSetup, frames: number): void {
+/**
+ * That a round with each of these seats at every level is the same on any number of threads, however slow they are.
+ * `parts` is how many rounds share the seats: each then gets that share of the slow threads, so that they stay too slow.
+ */
+export function testThreads(name: string, round: MatchSetup, frames: number, parts = 1): void {
   describe(`${name} with every board at every level`, () => {
     const { setup, levels } = everyLevel(round);
     let plain: ReturnType<typeof playCpus> | undefined;
@@ -139,7 +142,7 @@ export function testThreads(name: string, round: MatchSetup, frames: number): vo
     });
 
     test("plays the same round when threads are too slow for all of it, and choose what is urgent", async () => {
-      const slow = [new SteadyThread(6), new SteadyThread(3)];
+      const slow = [new SteadyThread(6 / parts), new SteadyThread(3 / parts)];
       const threads = new CpuThreads(slow);
       expect(await playCpus(setup, levels, SEED, frames, threads, () => slow.forEach((thread) => thread.nextFrame()))).toEqual(await expected());
       expect(threads.counts.late).toBeGreaterThan(0);
