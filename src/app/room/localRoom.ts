@@ -8,7 +8,7 @@ import type { App } from "../app";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
-import { playScreen, type Pauser } from "../ui/screens/playScreen";
+import { playScreen, type Pauser, type TargetingControls } from "../ui/screens/playScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";
@@ -84,6 +84,14 @@ export class LocalRoom implements Room {
     const cpus = cpuLevels(lobby.setup);
     const people = cpus.flatMap((level, seat) => (level === null ? [seat] : []));
     const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
+    const targeting: TargetingControls = {
+      controls: (seat) => app.localTargeting(this.localPlayer(seat)!),
+      mouseSeat: () => {
+        const owner = app.mouseOwner(people.map((seat) => this.localPlayer(seat)!));
+        return people.find((seat) => this.localPlayer(seat) === owner)!;
+      },
+      names: lobby.seats.map(({ player }) => player.name.split(" (")[0]!),
+    };
     // Whoever watches CPUs can pause with any device, as if from the first seat.
     const watcher = (): Pauser => ({ seat: 0, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: true });
     app.screens.show(
@@ -91,6 +99,7 @@ export class LocalRoom implements Room {
         play: app.sim.round(matchSetupOf(lobby), currentRound(series).seed, cpus),
         people,
         controls,
+        targeting,
         pausers: () => (people.length === 0 ? [watcher()] : people.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPause(lobby, seat) }))),
         captions: scoreCaptions(lobby, series),
         onOver: (winners) => {

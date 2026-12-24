@@ -5,7 +5,7 @@ import { createMatch, type Match } from "../../core/match";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
 import { HeldButtons } from "./heldButtons";
-import type { SimCommand, SimCrash, SimMessage, TargetingFrame } from "./simProtocol";
+import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
 /** One per seat. People's seats have none. */
@@ -21,14 +21,14 @@ function send(message: SimMessage): void {
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views(), events, targeting: targetingOf(current) });
+  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views(), events, ...targetingOf(current) });
 }
 
 /** Alone and between two players there is nothing to choose. */
-function targetingOf(current: Match): TargetingFrame | undefined {
-  if (current.setup.seats.length <= 2) return undefined;
+function targetingOf(current: Match): Pick<SimFrame, "targeting"> {
+  if (current.setup.seats.length <= 2) return {};
   const { targets, choices } = current;
-  return { targets, choices, attackers: cpus.map((cpu, seat) => (cpu ? [] : current.attackers(seat))) };
+  return { targeting: { targets, choices, attackers: cpus.map((cpu, seat) => (cpu ? [] : current.attackers(seat))) } };
 }
 
 const clock = new FrameClock((due) => {

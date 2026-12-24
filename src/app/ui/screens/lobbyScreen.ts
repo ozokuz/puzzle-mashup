@@ -7,7 +7,7 @@ import {
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
 import type { App } from "../../app";
-import { isConnected, sharedAmong } from "../../input/seatControls";
+import { bothControls, isConnected, sharedAmong } from "../../input/seatControls";
 import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
@@ -185,10 +185,16 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const tuning = el("p", { class: "hint tuning" });
   const invitation = el("p", { class: "invitation" });
   const hint = el("p", { class: "hint" });
+  /** Between two players there are no targets to choose. */
+  const hasTargets = () => room.lobby.seats.length > 2;
+  const controlsOf = (seat: number, player: number) => {
+    const controls = app.localControls(player, boardOf(room.lobby, seat).gameMode);
+    return hasTargets() ? bothControls(controls, app.localTargeting(player)) : controls;
+  };
   const refreshAround = () => {
     const here = seats().flatMap((seat) => {
       const player = room.localPlayer(seat);
-      return player === null ? [] : [{ name: room.lobby.seats[seat]!.player.name, controls: app.localControls(player, boardOf(room.lobby, seat).gameMode) }];
+      return player === null ? [] : [{ name: room.lobby.seats[seat]!.player.name, controls: controlsOf(seat, player) }];
     });
     tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().map((seat) => boardOf(room.lobby, seat)));
     warning.textContent = room.online?.warning || overlapText(sharedAmong(here));
@@ -217,6 +223,16 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       run: () => room.addSeat(newLevel),
     },
   ];
+  /** Several people here share one mouse, for clicking on targets. */
+  const mouse = (): MenuItem => {
+    const players = () => seats().flatMap((seat) => room.localPlayer(seat) ?? []);
+    const owner = () => app.mouseOwner(players());
+    const item = choice("Mouse", () => {
+      const seat = seats().find((own) => room.localPlayer(own) === owner());
+      return seat === undefined ? "" : `${room.lobby.seats[seat]!.player.name} clicks on targets`;
+    }, (direction) => app.saveSettings({ mousePlayer: cycle(players(), players().indexOf(owner()), direction) }));
+    return { ...item, hidden: () => !hasTargets() || players().length < 2 };
+  };
   const isLong = () => room.lobby.seats.length > OPEN_SEATS;
   const waitingFor = () => joinNames(room.lobby.seats.filter((seat) => !seat.ready).map((seat) => seat.player.name), WAITING_SHOWN);
   const startText = () => {
@@ -245,6 +261,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       run: () => app.screens.push(tuningScreen(app, room)),
     },
     ...(room.canChangeSeats ? adding() : []),
+    mouse(),
     ...seats().flatMap((seat): MenuItem[] =>
       isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
     ),

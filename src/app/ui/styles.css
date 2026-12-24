@@ -248,6 +248,27 @@ dd {
   flex-shrink: 0;
 }
 
+/* Whom the player aims at, in the color of the frame around that board. */
+.caption .target {
+  overflow: hidden;
+  min-width: 0;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caption .target:empty {
+  display: none;
+}
+
+.caption .target:not(:empty)::before {
+  content: "◎ ";
+}
+
+.caption.small .target {
+  font-size: 0.8rem;
+}
+
 .captions .caption.small {
   gap: 0.35rem;
   padding: 0 0.15rem;
