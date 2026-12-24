@@ -54,6 +54,7 @@ export function caseMoment(test: PlaytestCase, seed: number, frame: number): Mom
 /** Plays a recording up to the frame. */
 export function recordingMoment(recording: Recording, frame: number): Moment | Ended {
   if ("link" in recording) throw new Error("This recording is of a round over a simulated link, which can't be inspected");
+  if ("test" in recording) throw new Error("This recording is of an online match, which can't be inspected");
   const match = replay({ ...recording, buttons: recording.buttons.slice(0, frame) });
   if (match.phase === "finished" || match.roundFrame < frame) return endOf(match);
   return momentOf(match, recording.setup.seats.map(() => ({ player: null, decision: null })));
