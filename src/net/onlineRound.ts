@@ -9,9 +9,10 @@ import { createReferee, finishingGroups, judgeFrame, type RefereeState } from ".
 import { HOST_COMPUTER } from "../core/room/lobby";
 import { isFullFinish } from "../core/room/series";
 import { attackersOf, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
+import { boardsOf } from "../core/swap";
 import { isTargetingChoice, type TargetingChoice } from "../core/targeting";
 import { InputWriter, readInputs, type InputFrame } from "./inputCode";
-import type { GuestRoundMessage, HostRoundMessage } from "./protocol";
+import type { GarbageRow, GuestRoundMessage, HostRoundMessage } from "./protocol";
 import type { RoomTargeting } from "./room";
 
 /** How often the copies of a board are compared. */
@@ -50,13 +51,21 @@ interface PlayedFrame {
 
 /** `sentAt` is how many frames the host had played when it sent this to the guests. */
 type PendingGarbage = GarbageDelivery & { sentAt: number };
-type GarbageRow = [to: number, from: number, units: number, frame: number, readyFrame: number];
-
-const toRow = ({ seat, from, units, frame, readyFrame }: GarbageDelivery): GarbageRow => [seat, from!, units, frame, readyFrame ?? frame];
-/** On a guest's computer, where `sentAt` doesn't count. */
-const fromRow = ([seat, from, units, frame, readyFrame]: GarbageRow): PendingGarbage => ({ seat, from, units, frame, readyFrame, sentAt: 0 });
 
 const NO_GARBAGE: readonly GarbageDelivery[] = [];
+
+function toRow({ seat, from, units, frame, readyFrame = frame, fromBoard, forBoard, attack }: GarbageDelivery): GarbageRow {
+  if (!attack) return [seat, from!, units, frame, readyFrame];
+  return [seat, from!, units, frame, readyFrame, fromBoard!, forBoard!, [attack.units, attack.growth, ...(attack.sameGame ?? [])]];
+}
+
+/** On a guest's computer, where `sentAt` doesn't count. */
+function fromRow([seat, from, units, frame, readyFrame, fromBoard, forBoard, attack]: GarbageRow): PendingGarbage {
+  const delivery = { seat, from, units, frame, readyFrame, sentAt: 0 };
+  if (!attack) return delivery;
+  const [original, growth, ...sameGame] = attack;
+  return { ...delivery, fromBoard: fromBoard!, forBoard: forBoard!, attack: { units: original!, ...(sameGame.length > 0 && { sameGame }), growth: growth! } };
+}
 
 type BoardMessage = Extract<HostRoundMessage, { type: "state" }>;
 
@@ -509,10 +518,18 @@ export class OnlineRound {
     return true;
   }
 
+  /** In Swap it must say which boards it is about, and otherwise it can't. */
+  private isPossible([to, from, , , , fromBoard, forBoard]: GarbageRow): boolean {
+    const { seats, swapFrames } = this.options.setup;
+    if (!seats[to] || !seats[from]) return false;
+    if (fromBoard === undefined || forBoard === undefined) return swapFrames === undefined;
+    return swapFrames !== undefined && fromBoard < boardsOf(seats[from]).length && forBoard < boardsOf(seats[to]).length;
+  }
+
   private namesRealSeats({ garbage, eliminate, out, targets, choices, checks }: Extract<HostRoundMessage, { type: "play" }>): boolean {
     const seats = this.seats.length;
     return (
-      garbage.every(([to, from]) => to < seats && from < seats) &&
+      garbage.every((row) => this.isPossible(row)) &&
       eliminate.every(([seat]) => seat < seats) &&
       out.every((seat) => seat < seats) &&
       targets.every(([seat, target]) => seat < seats && target < seats) &&
@@ -542,7 +559,7 @@ export class OnlineRound {
         const { frame, state: sent, pending: rows } = boards.get(seat)!;
         const state = clonePlain(sent) as SeatState;
         const pending = rows.map(fromRow);
-        if (pending.some((delivery) => delivery.seat !== seat || delivery.from! >= this.seats.length)) throw new Error("Garbage for another seat");
+        if (!rows.every((row) => row[0] === seat && this.isPossible(row))) throw new Error("Garbage for another seat");
         const again = goesOn && living.includes(seat) ? this.history[seat]!.slice(frame - this.historyStart[seat]!) : [];
         again.forEach(({ buttons, garbage }, i) => {
           const taken = pending.splice(0, garbage.length);
