@@ -438,9 +438,10 @@ dd {
   border-radius: 0.3em;
 }
 
+/* Yellow on its own, because a yellow row would look like the menu's focus. */
 .standing.own {
-  color: #1c173d;
-  background: var(--focus);
+  color: var(--focus);
+  background: #3b3380;
 }
 
 .standing.header,

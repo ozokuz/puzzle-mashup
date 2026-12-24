@@ -672,6 +672,8 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 
 ## Ticket 31: Placement
 
+All of these are **provisional** until the owner has seen them.
+
 | Question | Choice | Where |
 | --- | --- | --- |
 | Which numbers can the host pick? | Wins 1–9 as before, a round limit of 1–20, and a target score of 5–300 in steps of 5 | `room/series.ts`, `SCORING_NUMBERS` |
