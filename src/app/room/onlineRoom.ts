@@ -190,6 +190,10 @@ export class OnlineRoom implements Room {
 
   removeSeat(): void {}
 
+  setCpuCount(): void {}
+
+  changeCpus(): void {}
+
   startMatch(): void {
     this.act({ type: "startMatch" });
   }

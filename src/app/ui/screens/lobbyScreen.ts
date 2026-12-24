@@ -17,11 +17,14 @@ import { overlapText } from "../overlaps";
 import type { Screen } from "../screen";
 import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
+import { cpusScreen, cpusText } from "./cpusScreen";
 import { menuCard } from "./menuCard";
 import { tuningScreen } from "./tuningScreen";
 
 /** With more seats than this, each gets a single row that opens a card with the rest. */
 const OPEN_SEATS = 4;
+/** The heading of the list. */
+const PLAYERS = "Players";
 /** How many names stand beside "Start". */
 const WAITING_SHOWN = 3;
 /** The seat that can be opened to a friend, until #33 opens the whole room. */
@@ -203,7 +206,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const here = () => seats().filter((seat) => room.localPlayer(seat) !== null).length;
   const adding = (): MenuItem[] => [
     {
-      heading: "Players",
+      heading: PLAYERS,
       label: "Add a player here",
       detail: () => `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`,
       dimmed: () => !canAddSeat(room.lobby, "person"),
@@ -216,6 +219,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       adjust: (direction) => (newLevel = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(newLevel), direction)),
       run: () => room.addSeat(newLevel),
     },
+    { label: "CPU players", detail: () => cpusText(room), run: () => app.screens.push(cpusScreen(app, room)) },
   ];
   const isLong = () => room.lobby.seats.length > OPEN_SEATS;
   const waitingFor = () => joinNames(room.lobby.seats.filter((seat) => !seat.ready).map((seat) => seat.player.name), WAITING_SHOWN);
@@ -223,6 +227,39 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     if (room.lobby.seats.length < MIN_SEATS) return "Needs two players";
     if (!canStart(room.lobby)) return `Waiting for ${waitingFor()}`;
     return room.isHost ? "" : "The host starts the match";
+  };
+
+  /** A long list says how many are ready, and leads to those who aren't, one after another. */
+  let shownWaiting = -1;
+  const readiness: MenuItem = {
+    label: "Readiness",
+    detail: () => {
+      const ready = room.lobby.seats.filter((seat) => seat.ready).length;
+      return ready === room.lobby.seats.length ? "Everyone is ready" : `${ready} of ${room.lobby.seats.length} ready · Show who isn't`;
+    },
+    dimmed: () => room.lobby.seats.every((seat) => seat.ready),
+    run: () => {
+      const waiting = seats().filter((seat) => !room.lobby.seats[seat]!.ready);
+      shownWaiting = waiting.find((seat) => seat > shownWaiting) ?? waiting[0]!;
+      menu.focusItem(rows.heading(shownWaiting), PLAYERS);
+    },
+  };
+  const matchItems = (): MenuItem[] => {
+    const start: MenuItem = { label: "Start", detail: startText, dimmed: () => !room.isHost || !canStart(room.lobby), run: () => room.startMatch() };
+    const [first, ...others] = [...(isLong() ? [readiness] : []), start];
+    return [
+      { ...first!, heading: "Match" },
+      ...others,
+      { label: "Options", run: () => app.openOptions() },
+      { label: room.leaveLabel, run: () => app.showTitle() },
+    ];
+  };
+  const playerItems = (): MenuItem[] => {
+    const own = seats().flatMap((seat): MenuItem[] =>
+      isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
+    );
+    if (room.canChangeSeats) return [...adding(), ...own];
+    return isLong() ? [{ ...own[0]!, heading: PLAYERS }, ...own.slice(1)] : own;
   };
 
   const items = (): MenuItem[] => [
@@ -244,19 +281,8 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
       run: () => app.screens.push(tuningScreen(app, room)),
     },
-    ...(room.canChangeSeats ? adding() : []),
-    ...seats().flatMap((seat): MenuItem[] =>
-      isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
-    ),
-    {
-      heading: "Match",
-      label: "Start",
-      detail: startText,
-      dimmed: () => !room.isHost || !canStart(room.lobby),
-      run: () => room.startMatch(),
-    },
-    { label: "Options", run: () => app.openOptions() },
-    { label: room.leaveLabel, run: () => app.showTitle() },
+    // A long list of players comes last, so that nobody has to go through it to start.
+    ...(isLong() ? [...matchItems(), ...playerItems()] : [...playerItems(), ...matchItems()]),
   ];
 
   /** What the list was made for. Another number of seats or another host needs a new one. */

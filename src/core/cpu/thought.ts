@@ -9,8 +9,16 @@ export interface Answer {
 
 /** Does a CPU's searches somewhere else. */
 export interface ThinkingHelper {
-  /** Starts a search, with what the planner's `search` takes. The function that comes back gives the answer once it is there. */
-  ask(view: BoardView, skill: CpuSkill, before: BoardView | null): () => Answer | null;
+  /** Starts a search, with what the planner's `search` takes. */
+  ask(view: BoardView, skill: CpuSkill, before: BoardView | null): Asked;
+}
+
+/** A search that a helper was asked for. */
+export interface Asked {
+  /** The answer once it is there. */
+  answer(): Answer | null;
+  /** Called at most once, when the search begins here after all. Only for measuring. */
+  onLate?(): void;
 }
 
 /** With this many frames left, the CPU stops relying on its helper and starts on the search itself. */
@@ -31,7 +39,7 @@ export class Thought {
 
   constructor(
     private readonly search: Generator<void, unknown[]>,
-    private readonly answer?: () => Answer | null,
+    private readonly asked?: Asked,
   ) {}
 
   /**
@@ -40,8 +48,8 @@ export class Thought {
    */
   frame(framesLeft: number): unknown[] | null {
     this.frames++;
-    if (!this.answer) this.workUpTo(this.frames);
-    else if (framesLeft <= SPARE_FRAMES && !this.answer()) {
+    if (!this.asked) this.workUpTo(this.frames);
+    else if (framesLeft <= SPARE_FRAMES && !this.asked.answer()) {
       const missing = this.frames + framesLeft - this.steps;
       this.workUpTo(this.steps + Math.ceil(missing / (framesLeft + 1)));
     }
@@ -50,17 +58,18 @@ export class Thought {
 
   /** The plans if the search has ended by now, for a CPU that has to know. */
   settle(): unknown[] | null {
-    if (!this.answer?.()) this.workUpTo(this.frames);
+    if (!this.asked?.answer()) this.workUpTo(this.frames);
     return this.known();
   }
 
   private known(): unknown[] | null {
-    const answer = this.own ?? this.answer?.() ?? null;
+    const answer = this.own ?? this.asked?.answer() ?? null;
     return answer && answer.steps <= this.frames ? answer.plans : null;
   }
 
   private workUpTo(step: number): void {
     while (!this.own && this.steps < step) {
+      if (this.steps === 0) this.asked?.onLate?.();
       const { done, value } = this.search.next();
       this.steps++;
       if (done) this.own = { plans: value, steps: this.steps };

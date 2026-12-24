@@ -24,7 +24,7 @@ describe("a search whose answer doesn't come", () => {
       while (++steps < length) yield;
       return ["plan"];
     }
-    const thought = new Thought(search(), answer);
+    const thought = new Thought(search(), answer && { answer });
     const perFrame: number[] = [];
     for (let frame = 0; ; frame++) {
       const before = steps;

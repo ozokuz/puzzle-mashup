@@ -1,5 +1,5 @@
 import { builtBoards, fusionBoards, type FusionBoardSetup, type GameBoardSetup } from "../board";
-import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../cpu/levels";
 import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type MatchType } from "../match";
 import { checksumPlain, fields } from "../plainData";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
@@ -130,17 +130,21 @@ function withSetup(lobby: Lobby, setup: LobbySetup, seats = lobby.seats): Lobby 
   return { setup, seats: seats.map((seat, i): LobbySeat => (i === host || seat.player.kind === "cpu" ? seat : { ...seat, ready: false })) };
 }
 
+/** The same choices, with this one for its own match type. */
+function withBoard(choices: BoardChoices, choice: BoardChoice | undefined): BoardChoices {
+  if (!choice) return choices;
+  return choice.gameMode === "fusion"
+    ? { ...choices, fusion: { gameMode: choice.gameMode, games: [...choice.games] } }
+    : { ...choices, versus: { gameMode: choice.gameMode, rulePreset: choice.rulePreset } };
+}
+
 /** What one seat plays, or with "shared" what everyone does. */
 export function chooseBoard(lobby: Lobby, seat: number | "shared", choice: BoardChoice): Lobby {
   const { setup } = lobby;
   if (setup.selection === "shared" && seat !== "shared") throw new Error("Under shared selection the host chooses");
   if ((choice.gameMode === "fusion") !== (setup.matchType === "fusion")) throw new Error(`Not a choice in ${setup.matchType}: ${choice.gameMode}`);
-  const change = (choices: BoardChoices): BoardChoices =>
-    choice.gameMode === "fusion"
-      ? { ...choices, fusion: { gameMode: choice.gameMode, games: [...choice.games] } }
-      : { ...choices, versus: { gameMode: choice.gameMode, rulePreset: choice.rulePreset } };
-  if (seat === "shared") return withSetup(lobby, { ...setup, shared: change(setup.shared) });
-  return withSetup(lobby, { ...setup, seats: setup.seats.map((own, i) => (i === seat ? { ...own, choices: change(own.choices) } : own)) });
+  if (seat === "shared") return withSetup(lobby, { ...setup, shared: withBoard(setup.shared, choice) });
+  return withSetup(lobby, { ...setup, seats: setup.seats.map((own, i) => (i === seat ? { ...own, choices: withBoard(own.choices, choice) } : own)) });
 }
 
 /** The player for a CPU's level, or for null a person at this computer. Null if there is no room for one more. */
@@ -166,6 +170,43 @@ export function addSeat(lobby: Lobby, level: CpuLevel | null, computer = HOST_CO
 export function removeSeat(lobby: Lobby, seat: number): Lobby {
   const others = <T>(all: T[]) => all.filter((_, i) => i !== seat);
   return withSetup(lobby, { ...lobby.setup, seats: others(lobby.setup.seats) }, others(lobby.seats).map(named));
+}
+
+/** What many CPUs get at once. They take turns over `boards`. */
+export interface CpuChanges {
+  level?: CpuLevel;
+  boards?: readonly BoardChoice[];
+}
+
+/** How many CPUs fit in beside the people. */
+export function mostCpus({ setup }: Lobby): number {
+  return MAX_SEATS - setup.seats.filter(({ player }) => player.kind === "person").length;
+}
+
+/** Adds CPUs at the end, or removes the last ones, until there are this many or no room is left. The others stay as they are. */
+export function setCpuCount(lobby: Lobby, count: number, { level = DEFAULT_CPU_LEVEL, boards = [] }: CpuChanges = {}): Lobby {
+  const { setup, seats } = lobby;
+  const cpus = cpuLevels(setup).flatMap((own, seat) => (own === null ? [] : [seat]));
+  const wanted = Math.max(0, Math.min(count, mostCpus(lobby)));
+  if (wanted < cpus.length) {
+    const gone = new Set(cpus.slice(wanted));
+    const stays = (_: unknown, seat: number) => !gone.has(seat);
+    return withSetup(lobby, { ...setup, seats: setup.seats.filter(stays) }, seats.filter(stays).map(named));
+  }
+  const player: SeatPlayer = { kind: "cpu", level };
+  const added = Array.from({ length: wanted - cpus.length }, (_, i): SeatPlan => ({ player, choices: withBoard(DEFAULT_CHOICES, boards[(cpus.length + i) % boards.length]) }));
+  return withSetup(lobby, { ...setup, seats: [...setup.seats, ...added] }, [...seats, ...added.map((_, i) => newSeat(player, seats.length + i))]);
+}
+
+/** Changes every CPU at once. */
+export function changeCpus(lobby: Lobby, { level, boards = [] }: CpuChanges): Lobby {
+  let cpus = 0;
+  const plans = lobby.setup.seats.map((own): SeatPlan => {
+    if (own.player.kind !== "cpu") return own;
+    return { player: { kind: "cpu", level: level ?? own.player.level }, choices: withBoard(own.choices, boards[cpus++ % boards.length]) };
+  });
+  const seats = lobby.seats.map((own, seat) => (plans[seat]!.player.kind === "cpu" ? newSeat(plans[seat]!.player, seat) : own));
+  return withSetup(lobby, { ...lobby.setup, seats: plans }, seats);
 }
 
 /** Gives a seat to a CPU of this level, or back to a person at the host's computer. */

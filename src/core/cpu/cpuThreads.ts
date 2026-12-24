@@ -84,9 +84,10 @@ export class CpuThreads {
       ask: (view, skill, before) => {
         const search = this.counts.asked++;
         let found: Answer | null = null;
+        const onLate = () => this.counts.late++;
         this.open.set(search, ({ plans, steps }) => (found = { plans: board.gameMode === "tetra" ? plans.map(withOwnShape) : plans, steps }));
         thread.post({ type: "search", planner, search, view, skill, before });
-        return () => found;
+        return { answer: () => found, onLate };
       },
     };
   }

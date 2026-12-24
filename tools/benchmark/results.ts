@@ -31,6 +31,20 @@ export interface SimulationResult {
   views: Timing;
   /** Boards not topped out at the end. */
   boardsAlive: number;
+  /** Only with live CPUs. */
+  live?: {
+    /** The CPUs' share of the simulation's thread: their inputs, their views, and thinking that no other thread had done in time. */
+    thinking: Timing;
+    /** All of a frame's work on that thread. */
+    whole: Timing;
+    rounds: number;
+    attacks: number;
+    /** Searches given to other threads, and those that the simulation had to do because the answer was late. */
+    asked: number;
+    late: number;
+  };
+  /** Only at 60 frames per second: frames that weren't done when the next one was due. */
+  missedFrames?: number;
 }
 
 export interface ScreenResult {

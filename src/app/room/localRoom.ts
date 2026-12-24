@@ -1,7 +1,7 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  addSeat, boardOf, changeSetup, chooseBoard, cpuLevels, createLobby, hostSeat, matchSetupOf, mayPause, removeSeat, setCpu, setReady,
-  type BoardChoice, type Lobby, type SetupChanges,
+  addSeat, boardOf, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, hostSeat, matchSetupOf, mayPause, removeSeat, setCpu, setCpuCount, setReady,
+  type BoardChoice, type CpuChanges, type Lobby, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
 import type { App } from "../app";
@@ -66,6 +66,14 @@ export class LocalRoom implements Room {
 
   removeSeat(seat: number): void {
     this.update(removeSeat(this.current, seat));
+  }
+
+  setCpuCount(count: number, added: CpuChanges): void {
+    this.update(setCpuCount(this.current, count, added));
+  }
+
+  changeCpus(changes: CpuChanges): void {
+    this.update(changeCpus(this.current, changes));
   }
 
   /** Remembers the setup. */

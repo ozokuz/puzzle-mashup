@@ -1,7 +1,10 @@
 // Plays the benchmark round at 60 frames per second and posts views, as the app's simulation worker does.
 import type { BoardView } from "../../src/core/boardView";
 import { FRAMES_PER_SECOND } from "../../src/core/match";
+import { CpuThreads } from "../../src/core/cpu/cpuThreads";
+import { startCpuThreads } from "../../src/app/sim/cpuThreads";
 import { recordBenchmark, type LineupName } from "./lineups";
+import { simulateLive, TimedLive, type LiveLevel } from "./live";
 import type { SimulationResult } from "./results";
 import { TimedReplay } from "./simulate";
 
@@ -10,6 +13,8 @@ export interface ScreenJob {
   boards: number;
   seed: number;
   frames: number;
+  /** Plays live CPUs instead of a recording. */
+  level?: LiveLevel;
 }
 export type ScreenMessage =
   | { type: "ready" }
@@ -19,22 +24,29 @@ export type ScreenMessage =
 const FRAME_MS = 1000 / FRAMES_PER_SECOND;
 const send = (message: ScreenMessage) => postMessage(message);
 
-let replay: TimedReplay;
+let replay: TimedReplay | TimedLive;
 
 onmessage = ({ data }: MessageEvent<ScreenJob | "go">) => {
   if (data !== "go") {
-    // Recording it here also warms up the JIT compiler.
-    replay = new TimedReplay(recordBenchmark(data.lineup, data.boards, data.seed, data.frames));
+    // Recording or playing here also warms up the JIT compiler.
+    if (data.level === undefined) replay = new TimedReplay(recordBenchmark(data.lineup, data.boards, data.seed, data.frames));
+    else {
+      const job = { ...data, level: data.level };
+      simulateLive({ ...job, seed: data.seed + 1000, frames: 300 });
+      replay = new TimedLive(job, new CpuThreads(startCpuThreads()));
+    }
     send({ type: "ready" });
     return;
   }
   let nextFrameAt = performance.now();
+  let missedFrames = 0;
   const run = () => {
     while (nextFrameAt <= performance.now() && !replay.finished) {
       send({ type: "views", views: replay.frame() });
       nextFrameAt += FRAME_MS;
+      if (performance.now() > nextFrameAt) missedFrames++;
     }
-    if (replay.finished) send({ type: "done", result: replay.result() });
+    if (replay.finished) send({ type: "done", result: { ...replay.result(), missedFrames } });
     else setTimeout(run, nextFrameAt - performance.now());
   };
   run();
