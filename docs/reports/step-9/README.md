@@ -34,7 +34,7 @@ GDD 11 leaves these open until all games are built. They are now, and the values
 
 ## Playtest
 
-6,860 rounds, 14,249 simulated minutes, on commit `78dc218`. Rounds and seeds, from 9000001, were fixed before the run, and it was the first and only one on them. It ran in 8 parts on a server. The only play code that changed since is Tetra's own planner, which Fusion doesn't use. The [full results](playtest.md) have every case.
+6,860 rounds, 14,249 simulated minutes, on commit `78dc218`. Rounds and seeds, from 9000001, were fixed before the run, and it was the first and only one on them. It ran in 8 parts on a server. Merges since then changed Tetra's own planner, which Fusion doesn't use, and how CPUs share out their thinking to threads. A slice of these rounds played again gives the same results. The [full results](playtest.md) have every case.
 
 | Part | Rounds | Longest | Ended in 1st minute |
 | --- | --- | --- | --- |
