@@ -1,11 +1,21 @@
+/* The menus' colors. The four after them are the games' (GAME_COLORS in assets/drawn/palette.ts). */
 :root {
   --ink: #f6f4ff;
   --soft: #c9c6f2;
-  --card: #241f4d;
+  --card: #1f1940;
+  --item: #342c69;
+  --well: #100c22;
   --focus: #ffd93b;
+  --on-focus: #1a1433;
+  --warning: #ffb04a;
+  --tetra: #1c78c4;
+  --blob: #a04c66;
+  --capsule: #8dcfab;
+  --panel: #cc852e;
+  --games: linear-gradient(to right, var(--tetra) 25%, var(--blob) 25% 50%, var(--capsule) 50% 75%, var(--panel) 75%);
   font-family: "Trebuchet MS", "Noto Sans", system-ui, sans-serif;
   color: var(--ink);
-  background: #171432;
+  background: var(--well);
 }
 
 * {
@@ -19,7 +29,7 @@ body {
   cursor: default;
 }
 
-canvas,
+body > canvas,
 .screen {
   position: fixed;
   inset: 0;
@@ -63,28 +73,18 @@ canvas,
   padding: 2rem 2.5rem;
   overflow-y: auto;
   scrollbar-color: #5a50a8 transparent;
-  background: var(--card);
-  border-radius: 1.25rem;
+  /* A band of the four games over every card. */
+  background: var(--games) top / 100% 0.4rem no-repeat, var(--card);
+  border-radius: 0.9rem;
 }
 
 h1 {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: clamp(3.5rem, 13vh, 8rem);
-  font-weight: 900;
-  line-height: 0.92;
-  letter-spacing: -0.03em;
 }
 
-h1 span:first-child {
-  color: #3fd0e6;
-  transform: rotate(-3deg) translateX(-0.35em);
-}
-
-h1 span:last-child {
-  color: #ff5c72;
-  transform: rotate(-3deg) translateX(0.35em);
+.logo {
+  width: auto;
+  height: clamp(8rem, 25vh, 16rem);
 }
 
 h2 {
@@ -115,9 +115,38 @@ dt {
   padding: 0.8rem 1.2rem;
   font-size: 1.35rem;
   font-weight: 800;
-  background: #342d6b;
-  border-radius: 0.75rem;
+  background: var(--item);
+  border-radius: 0.6rem;
+  /* A thick lower edge, like the tiles have. */
+  box-shadow: inset 0 -0.2rem rgb(20 10 60 / 0.45);
   white-space: nowrap;
+}
+
+.game-icons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.2rem;
+  align-self: center;
+  margin-left: auto;
+}
+
+.game-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Three or more leave the words little room. */
+.game-icons:has(> :nth-child(3)) {
+  gap: 0.1rem;
+}
+
+.game-icons:has(> :nth-child(3)) .game-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.game-icons + small {
+  margin-left: -0.4rem;
 }
 
 .menu-item small {
@@ -129,7 +158,7 @@ dt {
 }
 
 .menu-item.focused {
-  color: #1c173d;
+  color: var(--on-focus);
   background: var(--focus);
   outline: 4px solid #fff;
 }
@@ -203,8 +232,8 @@ dd {
   max-width: 34rem;
   padding: 0.35rem 0.9rem;
   font-weight: 700;
-  color: #1c173d;
-  background: #ffb04a;
+  color: var(--on-focus);
+  background: var(--warning);
   border-radius: 0.6rem;
 }
 
@@ -265,16 +294,16 @@ dd {
   text-align: center;
   white-space: pre-line;
   user-select: text;
-  background: #171432;
+  background: var(--well);
   border-radius: 0.6rem;
 }
 
-.invitation:empty,
 .message {
   max-width: 28rem;
   text-align: center;
 }
 
+.invitation:empty,
 .warning:empty {
   display: none;
 }
@@ -384,8 +413,8 @@ dd {
   left: 50%;
   padding: 0.8rem 1.6rem;
   border-radius: 0.8rem;
-  color: #1c173d;
-  background: #ffb04a;
+  color: var(--on-focus);
+  background: var(--warning);
   font-size: 1.35rem;
   font-weight: 800;
   white-space: nowrap;
@@ -436,7 +465,7 @@ dd {
   font-weight: 800;
   text-align: center;
   white-space: pre;
-  background: #171432;
+  background: var(--well);
   border-radius: 0.75rem;
 }
 
@@ -458,12 +487,12 @@ dd {
   font-size: 1.2rem;
   font-weight: 800;
   text-align: center;
-  background: #342d6b;
+  background: var(--item);
   border-radius: 0.5rem;
 }
 
 .key.focused {
-  color: #1c173d;
+  color: var(--on-focus);
   background: var(--focus);
   outline: 3px solid #fff;
 }
@@ -480,7 +509,14 @@ dd {
 }
 
 .title .menu-item.paired {
-  justify-content: center;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+/* Two to a row, so the icon stands before the name. */
+.title .paired .game-icons {
+  order: -1;
+  margin-left: 0;
 }
 
 .title .menu-heading {
@@ -495,8 +531,8 @@ dd {
     padding: 1rem;
   }
 
-  .title h1 {
-    font-size: 9vh;
+  .logo {
+    height: 20vh;
   }
 
   .title .menu {
@@ -541,7 +577,7 @@ dd {
 /* Yellow on its own, because a yellow row would look like the menu's focus. */
 .standing.own {
   color: var(--focus);
-  background: #3b3380;
+  background: var(--item);
 }
 
 .standing.header,

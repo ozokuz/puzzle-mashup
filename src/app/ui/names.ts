@@ -24,6 +24,12 @@ export function boardName(board: BoardChoice): string {
   return `${GAME_NAMES[board.gameMode]} ${PRESET_NAMES[board.rulePreset]}`;
 }
 
+/** Each game once, in order, for icons. */
+export function gamesOf(choice: PlayerChoice): BoardGame[] {
+  const boards = "boards" in choice ? choice.boards : [choice];
+  return [...new Set(boards.flatMap((board) => (board.gameMode === "fusion" ? board.games : [board.gameMode])))];
+}
+
 /** For a seat: one board, or in Swap all of them in order. */
 export function choiceName(choice: PlayerChoice): string {
   return "boards" in choice ? choice.boards.map(boardName).join(" → ") : boardName(choice);

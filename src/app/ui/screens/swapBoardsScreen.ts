@@ -4,7 +4,7 @@ import { SWAP_BOARDS } from "../../../core/swap";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
-import { boardName, choiceName } from "../names";
+import { boardName, choiceName, gamesOf } from "../names";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 
@@ -24,6 +24,7 @@ export function swapBoardsItem(app: App, room: Room, seat: number | "shared"): M
       const boards = boardsAt(room, seat);
       return boards ? choiceName(boards) : "";
     },
+    games: () => gamesOf(boardsAt(room, seat) ?? { boards: [] }),
     run: () => app.screens.push(swapBoardsScreen(app, room, seat)),
   };
 }
@@ -59,6 +60,7 @@ function swapBoardsScreen(app: App, room: Room, seat: number | "shared"): Screen
       const board = boards().boards[place];
       return board ? boardName(board) : "No more games";
     },
+    games: () => gamesOf({ boards: boards().boards.slice(place, place + 1) }),
     // One empty row at most, to add a game with.
     hidden: () => place >= SWAP_BOARDS.least && place > boards().boards.length,
     adjust: (direction) => change(changeSwapBoard(boards(), place, direction)),
