@@ -74,7 +74,7 @@ describe("the lobby", () => {
     table.wait(20);
     guest.act({ type: "choose", board: { gameMode: "fusion", games: ["tetra", "blob"] } });
     table.wait(20);
-    expect(table.host.state.lobby.setup.fusionBoards[1]).toEqual({ gameMode: "fusion", games: ["tetra", "blob"] });
+    expect(table.host.state.lobby.setup.seats[1]!.choices.fusion).toEqual({ gameMode: "fusion", games: ["tetra", "blob"] });
     ready(table, guest);
     table.host.act({ type: "startMatch" });
     table.play(guest, [mashing(), nothing], () => guest.state!.phase === "matchOver");
@@ -90,7 +90,7 @@ describe("the lobby", () => {
     const table = new RoomTable();
     const { guest } = table.join();
     guest.act({ type: "choose", board: blob });
-    expect(table.host.state.lobby.setup.boards[1]).toEqual(blob);
+    expect(table.host.state.lobby.setup.seats[1]!.choices.versus).toEqual(blob);
     ready(table, guest);
     expect(shared(guest).ready).toEqual([true, true]);
     table.host.act({ type: "changeSetup", changes: { hostOnlyPause: true } });

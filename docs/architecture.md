@@ -34,15 +34,17 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | File | Holds |
 | --- | --- |
 | `match.ts` | `Match`, the main interface: `createMatch(setup, seed)`, `step(buttons, garbage)`, `view`, `checksum`, `save`, `restoreMatch` |
-| `seat.ts` | One player's board and waiting garbage. An attack is scaled and cancels its own waiting garbage here. `createSeat`, `seatRules` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what its attacks send after scaling and cancelling, and whether the player topped out |
-| `referee.ts` | Everything between players. `judgeFrame` takes every seat's report for one frame and returns garbage deliveries and the winners |
+| `seat.ts` | One player's board and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
+| `attack.ts` | Scaling. `AttackShare` is an attack on its way through waiting garbage from several games. `wholeUnits` rounds and keeps the fraction |
+| `referee.ts` | Everything between players. `judgeFrame` takes every living seat's report for one frame and returns garbage deliveries, who fell and the winners. `RefereeState.eliminations` lists who fell on which frame, together or not |
+| `targeting.ts` | `chooseTargets`: who each player's next attack goes to |
 | `tuning.ts` | `MatchTuning`, the five settings of GDD 3.5 with both 3.2 tables, by the receiver's rule preset. `matchupPercent` and `setMatchup` read and change a percentage, Fusion's single one included. Also the values a host can pick, and `readTuning` for untrusted data |
 | `longRounds.ts` | GDD 3.4: `speedAt` and `strengthAt` for a round frame |
 | `board.ts` | `BoardModule`, the shared board interface; the list of built games; `BoardSetup` and `PreparedBoard` |
 | `garbage.ts` | Waiting garbage: accepting, cancelling, landing, and the shapes each game receives (`GARBAGE_SHAPES`) |
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
-| `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
+| `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `addSeat`, `removeSeat`, `setCpu`, `setReady`, `canStart`, `matchSetupOf`. See [Seats in the lobby](#seats-in-the-lobby) |
 | `room/series.ts` | `MatchSeries`: the rounds, round wins and winners of one match. `currentRound` gives the next seed, `recordRound` adds a result |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
@@ -58,9 +60,11 @@ Rules to keep:
 - **State is JSON-shaped and integer-only.** Save, restore and checksum are generic because of this, and `checksum` throws on a fraction.
 - **A seat depends only on its setup, seeds, own buttons and stamped garbage.** Garbage stamped for a frame already played is refused. Garbage for a later frame is left out of the checksum, since computers may hear of it at different times.
 - **A board knows nothing about opponents.** It emits `attack` in units at full strength, and calls `context.takeGarbage()` when its rules let garbage land. `takeGarbage(8)` takes exactly that many or nothing, regardless of the landing limit, which Capsule's garbage rows use. `context.garbageWaiting()` only asks, for rules such as Capsule's stall protection. An attack that differs against the same game adds `sameGame`, a list of parts that arrive as separate pieces: Capsule's piece counts and Panel's blocks go there.
-- **Garbage goes board → own seat (scale, cancel) → referee (cancel same-frame attacks, stamp) → other seat (wait, land).** Offline, `Match` asks the referee after every frame, so garbage reaches the other seat on the next one. Online, only the host asks it, once it has every seat's report for a frame, and passes `nextFrame` so that nothing is stamped for a frame the receiver has played. A delivery has the `frame` it appears on and the `readyFrame` it can land from.
-- **What scaling leaves over is part of the seat,** in `SeatState.fraction`, so it is in the board's checksum and travels with a repaired board.
-- **Attacks have a target only between two seats.** `opponentOf` in `seat.ts` is where targeting goes.
+- **Garbage goes board → own seat (cancel) → referee (pick the target, scale for it, cancel same-frame attacks, stamp) → other seat (wait, land).** Offline, `Match` asks the referee after every frame, so garbage reaches the other seat on the next one. Online, only the host asks it, once it has every seat's report for a frame, and passes `nextFrame` so that nothing is stamped for a frame the receiver has played. A delivery has the `frame` it appears on, the `readyFrame` it can land from, and the seat it is `from`.
+- **A seat never knows its target.** It knows every board in the setup, so it cancels each piece of waiting garbage by the table of the board that sent it, and reports what is left for every kind of opponent board (`AttackAmounts`, by `boardKind`). The referee takes the entry of the target.
+- **What scaling leaves over** is in `SeatState.fraction`, so it is in the board's checksum and travels with a repaired board. Only when the opponents' boards differ does the referee keep what sending leaves over, in `RefereeState.fractions`.
+- **Two-player checksums are the ones from before many seats.** What only matters with more players, such as `from` and the targets, is left out of them (`comparableSeat`, `comparableReferee`). `tests/core/twoPlayers.test.ts` replays recorded rounds. If a later rule changes two-player rounds on purpose, record them again. Never do it just to make the test pass.
+- **`RefereeState.targets` is always the target that the next attack hits.** `judgeFrame` reads it, and chooses again only after a frame with a delivery or an elimination. The work per frame grows with the number of seats, not its square: keep it so.
 - **A garbage row in Capsule** emits `virusesRaised` with `garbage` set, and `garbageLanded` with 8 units on the same frame. A raise emits only `virusesRaised`, without `garbage`. Whether a row is due is `rowDue` in the board's state, and its viruses come from `rowStream`.
 - **Panel has no falling piece.** Each cell has a phase (still, swapping, hovering, falling, clearing) and may carry the chain flag. Garbage blocks are objects that can reach far above the board, and the cells under them hold a plain garbage tile. Its frame order is fixed: input, finished clears, falling, matches, end of chain, rise, garbage, top-out. `raising` stays set through a clear or chain, which is how a raise pressed then is remembered. `BoardView` shows its `cursor` and `rising` row.
 - **Opener protection counts `pieceLocked`, or `panelsSwapped` in Panel.** `openerActions` in `tuning.ts` turns the host's setting into swaps.
@@ -70,9 +74,17 @@ Rules to keep:
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
+## Seats in the lobby
+
+- **`LobbySetup.seats` is a list of 0 to 99.** Each seat has a `player` and its own `choices`. It is what gets saved, sent and checksummed. `Lobby.seats` is a second list in the same order, with names, readiness and whether the player is here or elsewhere, as this computer sees it.
+- **A person is a `computer` and a `localPlayer`** on it, both from 0. The host's computer is 0. Removing a seat never changes anyone else's device or profile, though names count places and do change.
+- **The host may have no seat.** `hostSeat(setup)` is the seat of computer 0's local player 0, or null. The shared choice is in `LobbySetup.shared`.
+- **To add a match type,** add its choice to `BoardChoices`, its default to `DEFAULT_CHOICES` and its check to `readChoices`.
+- **`readLobbySetup` also reads setups from before #29,** which had exactly two seats in three lists.
+
 ## Fusion
 
-A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; the lobby keeps each seat's Versus and Fusion choices apart, and `boardOf` gives the one that counts.
+A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; each seat's `choices` keep Versus and Fusion apart, and `boardOf` gives the one that counts.
 
 | File in `src/core/fusion/` | Holds |
 | --- | --- |
@@ -151,7 +163,9 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
 - **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `HeldButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed and buttons.
-- **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.drawBoard(view, x, y, cell)` draws any board at any size, using flat colors when cells are tiny. Menus are HTML above the canvas.
+- **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices and places. Boards use flat colors when cells are tiny.
+- **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins and when the window changes, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves.
+- **Menus** are HTML above the canvas.
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
 - **Sounds:** `sound/matchSounds.ts` maps match events to sound names; `SoundPlayer` plays them.
 - **Music:** `musicMood(views, people)` in `sound/musicMood.ts` turns the boards on show into a track and a danger from 0 to 1. It reads nothing but `BoardView`s, and nothing goes back to the simulation. `playScreen` calls it for every frame and tells `MusicPlayer` to play, pause or stop. The player has its own `AudioContext`, whose time it stops for a pause. A track that has started in a round keeps its place while another one is heard.
@@ -161,9 +175,11 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Profiles:** `shared/profiles.ts` holds `Profile` and the functions that change one. A profile stores only rebound actions, so `bindingsOf(profile, set)` follows the defaults for the rest, and a new game needs nothing there. A binding set is a game mode or `fusion`; the screens list every set that has defaults. `shared/localPlayers.ts` says which device and profile each local player uses. Change them through `app.saveProfiles`, `updateProfile` and `setLocalPlayer`.
 - **Profile files:** `shared/profileFile.ts` writes a profile as JSON with a version, and reads and checks untrusted files. It covers every set in `BINDING_SETS` with the actions in its defaults, so a new binding set needs nothing there. `main/profileFiles.ts` shows the system's file dialogs and does the reading and writing. The page passes only a profile's id and never a path. `ui/screens/profileFileScreens.ts` waits for the dialog and says how it went.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
-- **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. When another computer changes the lobby, screens get `onRoomChanged`.
-- **CPU seats:** `LobbySetup.cpus` holds a level or null per seat, set with `setCpu`. They are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
-- **Rounds:** `playScreen` plays any `RoundPlan`: who plays and may pause here, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
+- **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. It is offered only while the lobby has two seats, because an online room has two until #33. When another computer changes the lobby, screens get `onRoomChanged`.
+- **CPU seats:** `cpuLevels(setup)` gives a level or null per seat. CPUs are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
+- **The lobby's list:** up to four seats show all their rows. With more, each seat has one row that opens a card with the same rows (`seatRows` in `lobbyScreen.ts`). New setup rows go in `items`, and the list is made again when the seats change.
+- **Local players:** `settings.localPlayers` has a device and profile for each, up to 8. A seat's `localPlayer` says which one plays there. `app.localPlayer(index)` adds one when its seat is new.
+- **Rounds:** `playScreen` plays any `RoundPlan`: who plays here, who may pause (`pausers`, also someone who only watches, with any device), controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. In a list that changes by itself, give items a `key`, and focus stays on them. `menuCard` wraps a menu in a titled card whose list scrolls. An item with `beside` shares a row with the one before it, as Classic and Modern do on the title. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen. `characters` replaces the rows of keys.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. It shows the percentages of one rule preset at a time; which one isn't part of the setup. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
@@ -231,7 +247,7 @@ In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for
 
 ## Benchmark
 
-`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". The large-lobby layout lives in `screenPage.ts`, not in the game.
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
 
 ## Adding a game mode
 
@@ -245,7 +261,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 
 ## Tests
 
-- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame.
+- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end.
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. Capsule: `RYB` are viruses, `ryb` single halves, `123` left halves whose partner is the letter to the right, and `456` bottom halves whose partner is above; `CapsuleDriver` is in `tests/support/capsule.ts`. Without `start`, a Capsule board gets random viruses. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.

@@ -78,7 +78,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | When 99 boards count as "under 4 ms per frame" | 99% of frames must be under it, not only the average. Only the simulation counts, not building views for the screen. | `tools/benchmark/results.ts` |
 | When the screen counts as 60 fps | At least 59.5 on average, and at most 1% of pictures over 25 ms after the last | `results.ts` |
 | Which GPU | The one the app gets by default, the integrated one on the reference machine | `tools/benchmark/screen.ts` |
-| What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
+| What 99 boards look like | One large board and 98 in a grid. Since #29 this is the game's own layout. | `render/boardLayout.ts` |
 | Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
 | Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
 
@@ -122,7 +122,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Who moves through the lobby | Any device can change and ready either seat | `ui/screens/lobbyScreen.ts` |
+| Who moves through the lobby | Any device can change and ready every seat of this computer | `ui/screens/lobbyScreen.ts` |
 | Title screen | "Host" comes first, as in GDD 7. Playing alone stays below it. | `ui/screens/titleScreen.ts` |
 | Game and preset | One lobby item goes through every built pair | `lobbyScreen.ts` |
 
@@ -136,7 +136,7 @@ These replace ticket 8's temporary input choices.
 | Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting in step 7. It has no Fusion keys yet. | `profiles.ts`, `SECOND_KEYBOARD` |
 | Device and profile | Chosen separately per player. Two players may choose the same device, and the lobby then warns if they share inputs. | `shared/localPlayers.ts` |
 | Playing alone | Uses player 1's profile, on every device at once | `app.ts`, `soloControls` |
-| What counts as an overlap | The same input on the same device for both players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
+| What counts as an overlap | The same input on the same device for any two local players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
 | Escape when only the host may pause | It pauses only if the host is the only one at the keyboard. Otherwise the host uses their own pause input. | `seatControls.ts`, `escapeMayPause` |
 | One input for two actions of the same game | Allowed, and shown beside the input. GDD 6.1 itself does this in Fusion. | `ui/screens/bindingsScreen.ts` |
 | Actions without any input | Allowed, except pausing, which keeps at least one | `profiles.ts`, `canRemoveInput` |
@@ -160,9 +160,8 @@ These replace ticket 8's temporary input choices.
 | Growing garbage strength | It multiplies the other scaling, so since #70 it counts for cancelling too. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
 | Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
 | Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
-| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `seat.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept in integers. #28 splits it when the opponents' boards differ. | `seat.ts` |
 | Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
-| More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
 
 ### Match tuning and display
 
@@ -195,8 +194,8 @@ These replace ticket 8's temporary input choices.
 | Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
 | Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose. Since #64, levels 4 and 5 do on Modern. | `tetraPlanner.ts` |
 | Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
-| "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
-| Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
+| "Only the host pauses" when the host has no seat | Anyone here may pause, or nobody could | `lobby.ts`, `mayPause` |
+| Pausing while only CPUs play | Escape or any local player's pause input | `room/localRoom.ts` |
 | Names | "CPU 2 (level 3)", numbered by seat | `lobby.ts` |
 | What "clearly stronger" means in the playtest | The 95% interval of the higher level's win rate lies above 50%. Draws are left out. | `tools/playtest/report.ts` |
 
@@ -223,7 +222,7 @@ These replace ticket 8's temporary input choices.
 | Address shown | Every IPv4 address of the computer, since only the players know which network or VPN they share | `net/node/sockets.ts` |
 | Room code | 4 letters without I and O, new for each room. Capitals don't matter when typing it. | `room/onlineRoom.ts` |
 | Names | "Player 1" and "Player 2", as offline, with "(you)" for the own seat. Profile names aren't sent. | `core/room/lobby.ts` |
-| Device and profile online | The first local player's, whichever seat they have | `room/onlineRoom.ts`, `controls` |
+| Device and profile online | A guest uses their first local player's. The host keeps those of their seat. | `net/hostRoom.ts`, `freshLobby` |
 | Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
 | Removing a guest | Only by closing the room. Kicking comes with step 7. | `lobbyScreen.ts`, `playedBy` |
 | Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
@@ -504,7 +503,7 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What does opener protection do with a fraction? | A smaller attack sends nothing, but the fraction that scaling leaves still goes to the next attack. It was never part of what the attack cancels or sends. | `core/seat.ts`, `resolveAttack` |
 | What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
-| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
+| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee, which since #28 also picks the amount for the target. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
 
 ## Issue 61: The Panel CPU keeps playing
@@ -609,7 +608,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | --- | --- | --- |
 | Which attacks and cancelling does the receiver's preset scale? | Both, since #70 scales an attack once, before it cancels | `core/seat.ts`, `seatRules` |
 | Where is Fusion's percentage? | Beside the two tables, as `fusionPercent` | `core/tuning.ts` |
-| Which preset does the tuning screen show first? | The one player 1 last chose for Versus. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
+| Which preset does the tuning screen show first? | The shared one, or the one in the first seat. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
 | Does "Restore defaults" restore both presets? | Yes, and everything else, as before | `tuningScreen.ts` |
 | How does the lobby show mixed presets? | It names the receiver's preset: "Tetra → Blob Classic 35%". With equal presets it shows only the games. | `ui/tuning.ts`, `tuningSummary` |
 | **Which saved tuning moves to the new defaults?** | Any that equals the first defaults or those of #56 in every value and was saved before this. That includes first defaults that a host picked again by hand after #56, because #58 counts both as old. | `OLD_DEFAULTS`, `renewTuning` |
@@ -670,3 +669,56 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | Volume | 0 (off) to 10, at first 6. While it is off, no track is made. | `shared/settings.ts` |
 | A file without a danger layer | Plays at 60% while calm and gets louder | `musicPlayer.ts` |
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
+
+## Issue 28: Rounds with any number of seats
+
+Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What does "the least garbage" count for Even?** | Units after scaling, as they are delivered, cancelled later or not. That is "received garbage" in the glossary. A receiver with a low percentage, such as Blob, therefore draws more attacks than one with a high percentage. Garbage that cancels out on the same frame or disappears with its receiver doesn't count. | `core/referee.ts` |
+| When is a target chosen? | At the start of the round, and after every frame that delivered garbage or eliminated someone. All attacks of a frame go by the targets from before it. | `core/targeting.ts` |
+| What if the target falls on the frame of the attack? | The garbage disappears, like any for an eliminated player. The next attack goes to someone else. | `judgeFrame` |
+| How does an attack cancel garbage from several games? | Oldest first. Each piece uses up the share of the attack that it costs by its own sender's percentage, and by pieces if both play Capsule. The rest of the share goes to the target by the target's percentage. | `core/attack.ts` |
+| How exact is that share? | Between garbage of the same percentage it is exact. From one percentage to another it is rounded up to the next hundred-millionth of a unit, so nobody loses a unit to it. | `AttackShare` |
+| **Where do fractions go when opponents' boards differ?** | The seat can't know what sending leaves over, because that depends on the target. So the referee keeps that for the sender's next sent attack, and the seat keeps what cancelling leaves. An attack that gets through takes the seat's fraction along. Nothing is lost, but a fraction left by sending can't cancel. If all opponents have the same percentage, there is one remainder as before. | `seat.ts`, `referee.ts` |
+| When is an attack "smaller" for opener protection? | When it can't cancel everything that waits, whoever sent it. It then cancels as much once more, and nothing is sent. | `resolveAttack` |
+| Can small rests from different senders land together? | Yes, as rests from one sender always could. Until then each keeps its sender. | `core/garbage.ts`, `takeGarbage` |
+| Panel, with garbage from Panel and from others waiting | Up to 4 rows from the others land, and everything from Panel players. Panel garbage doesn't wait behind garbage that is over the limit. | `takeGarbage` |
+| Waiting garbage of an eliminated player | It isn't shown any more | `viewSeat` |
+| Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 14, because a repaired board now says who sent its garbage | `net/protocol.ts` |
+
+## Issue 29: Local matches with three or more players
+
+The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
+
+### Lobby
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Who is the host among several people here? (**provisional**) | Local player 1. Without a seat for them, the host only runs the match. | `core/room/lobby.ts`, `hostSeat` |
+| How does the host give up their seat? | By removing it or giving it to a CPU. The next person added here gets it back, at the end of the list. | `freeLocalPlayer` |
+| Fewest players for a match | 2. The lobby can have fewer meanwhile, but not start. | `MIN_SEATS` |
+| What does a new seat play? | Tetra Modern, or in Fusion the first combination | `DEFAULT_CHOICES` |
+| Does adding or removing a seat count as changing the setup? | Yes. It clears readiness, except the host's and CPUs'. | `withSetup` |
+| Names (**provisional**) | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
+| What is shared when "Same for everyone" is turned on? | The last shared choice. In a setup saved before this, it is the first seat's. | `LobbySetup.shared` |
+| Device of a third or later local player | The first connected controller that nobody holds, or else the keyboard, with the first profile. Remembered from then on. | `shared/localPlayers.ts`, `withLocalPlayer` |
+| How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
+| Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
+| Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
+| When can a friend join online? | Only while the lobby has two seats, until #33 | `lobbyScreen.ts`, `playedBy` |
+
+### Match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Two players | Boards of equal size, as before | `render/boardLayout.ts` |
+| How large are opponents? (**provisional**) | The local boards get as much room as they can use. Opponents keep at least half their height or 150 pixels, up to what 55% of the window allows. They are at most 80% as tall as a local board. | `boardLayout.ts` |
+| Nobody plays here | All boards are in one grid | `boardLayout.ts` |
+| What is left out around small boards? | Next, hold, streaks and waiting garbage, where a board would have to shrink too much for them. Names go in slots under 70 pixels. | `boardLayout.ts` |
+| How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
+| Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
+| Order in the score | Most round wins first, then by seat | `ui/score.ts` |
+| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` is 15. | `net/protocol.ts` |

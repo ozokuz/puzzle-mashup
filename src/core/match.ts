@@ -4,9 +4,9 @@ import { ALL_BUTTONS } from "./buttons";
 import type { MatchEvent } from "./events";
 import type { GarbageDelivery } from "./garbage";
 import { checksumPlain, clonePlain } from "./plainData";
-import { seedsForSeat } from "./random";
-import { createReferee, judgeFrame, type RefereeState } from "./referee";
-import { createSeat, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
+import { refereeSeed, seedsForSeat } from "./random";
+import { comparableReferee, createReferee, judgeFrame, type Elimination, type RefereeState } from "./referee";
+import { comparableSeat, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
 import type { MatchTuning } from "./tuning";
 
 export const MATCH_TYPES = ["versus", "fusion"] as const;
@@ -14,6 +14,8 @@ export const MATCH_TYPES = ["versus", "fusion"] as const;
 export type MatchType = (typeof MATCH_TYPES)[number];
 
 export const FRAMES_PER_SECOND = 60;
+/** GDD 5.1. */
+export const MAX_SEATS = 99;
 
 export interface SeatSetup {
   board: BoardSetup;
@@ -22,6 +24,7 @@ export interface SeatSetup {
 /** Fixed for the whole match. */
 export interface MatchSetup {
   matchType: MatchType;
+  /** 1 to `MAX_SEATS`. */
   seats: SeatSetup[];
   /** The host's garbage settings. Left out, they are the defaults. */
   tuning?: MatchTuning;
@@ -59,9 +62,10 @@ export class Match {
 
   static create(setup: MatchSetup, seed: number): Match {
     if (setup.seats.length < 1) throw new Error("A match needs at least one seat");
+    if (setup.seats.length > MAX_SEATS) throw new Error(`A match has at most ${MAX_SEATS} seats, not ${setup.seats.length}`);
     const ownSetup = clonePlain(setup);
     const seats = ownSetup.seats.map((seat, i) => createSeat(seat.board, seedsForSeat(seed, 0, i)));
-    const referee = createReferee(ownSetup);
+    const referee = createReferee(ownSetup, refereeSeed(seed, 0));
     return new Match(ownSetup, seed >>> 0, { phase: "playing", round: { index: 0, frame: 0, seats, referee }, winners: [] });
   }
 
@@ -81,6 +85,16 @@ export class Match {
 
   get winners(): readonly number[] {
     return this.state.winners;
+  }
+
+  /** Per seat, who its next attack goes to. -1 for a seat that is out or has no opponent. */
+  get targets(): readonly number[] {
+    return this.state.round.referee.targets;
+  }
+
+  /** Who fell on which frame, in order. The winner of a round isn't among them, unless the last players fell together. */
+  get eliminations(): readonly Elimination[] {
+    return this.state.round.referee.eliminations;
   }
 
   /**
@@ -110,10 +124,12 @@ export class Match {
 
   private accept(garbage: readonly GarbageDelivery[]): void {
     const { round } = this.state;
-    for (const { seat, units, frame, readyFrame = frame } of garbage) {
+    for (const delivery of garbage) {
+      const { seat, from, units, frame } = delivery;
       if (frame < round.frame) throw new Error(`Garbage for frame ${frame} came after frame ${round.frame - 1} was played`);
       if (!Number.isSafeInteger(units) || units <= 0) throw new Error(`Bad garbage amount: ${units}`);
-      this.seat(seat).scheduled.push({ units, frame, readyFrame });
+      if (from !== undefined && !round.seats[from]) throw new Error(`Garbage from seat ${from}, which isn't there`);
+      scheduleGarbage(this.seat(seat), delivery);
     }
   }
 
@@ -130,10 +146,9 @@ export class Match {
    * stamped for a later frame is left out, because computers may hear of it at different times.
    */
   checksum(seat?: number): number {
-    const played = (s: SeatState): SeatState => ({ ...s, scheduled: [] });
-    if (seat !== undefined) return checksumPlain(played(this.seat(seat)));
+    if (seat !== undefined) return seatChecksum(this.seat(seat), this.rules[seat]!);
     const { round } = this.state;
-    return checksumPlain({ ...this.state, round: { ...round, seats: round.seats.map(played) } });
+    return checksumPlain({ ...this.state, round: { ...round, seats: round.seats.map((s, i) => comparableSeat(s, this.rules[i]!)), referee: comparableReferee(round.referee) } });
   }
 
   save(): SavedMatch {

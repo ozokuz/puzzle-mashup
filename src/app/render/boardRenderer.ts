@@ -1,6 +1,7 @@
 import type { BoardView, PiecePreview, PlacedTile, Streak } from "../../core/boardView";
 import type { Notice } from "../ui/notices";
 import type { AssetSet, Color } from "../assets/assets";
+import type { BoardPlace } from "./boardLayout";
 import { SpriteBatch } from "./spriteBatch";
 
 const WHITE: Color = [1, 1, 1, 1];
@@ -13,13 +14,21 @@ const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBac
 const TILE_PIXELS = 64;
 /** Below this many pixels per cell, tiles are flat colors. */
 const DETAIL_CELL = 10;
-const MARGIN = 24;
 /** Thickness of the bridge between joined tiles, in cells. */
 const JOIN = 0.56;
 /** Width of waiting garbage, in cells. */
 const INCOMING_CELLS = 4;
-/** Width of the column beside a board, in cells. */
-const SIDE_CELLS = 5;
+/** Laid over a board whose player is out. */
+const OUT_SHADE = 0.6;
+
+/** What the canvas shows. The lists have one entry per seat. */
+export interface BoardScene {
+  views: readonly BoardView[];
+  notices: readonly (Notice | null)[];
+  places: readonly BoardPlace[];
+}
+
+export const EMPTY_SCENE: BoardScene = { views: [], notices: [], places: [] };
 
 /** Draws every board on the one canvas. It reads views and changes nothing. */
 export class BoardRenderer {
@@ -32,35 +41,37 @@ export class BoardRenderer {
     this.batch = new SpriteBatch(canvas);
   }
 
-  /** Local players' boards, side by side at the largest size that fits. */
-  draw(views: readonly BoardView[], notices: readonly (Notice | null)[]): void {
-    this.drawFrame((width, height) => this.drawLocalBoards(views, notices, width, height));
-  }
-
-  /** One picture on the canvas. `paint` gets the canvas size and draws boards into it. */
-  drawFrame(paint: (width: number, height: number) => void): void {
-    const { width, height } = this.batch.begin(this.assets.colors.background);
-    paint(width, height);
+  /** Every board in its place. */
+  draw({ views, notices, places }: BoardScene): void {
+    this.batch.begin(this.assets.colors.background);
+    views.forEach((view, seat) => {
+      const place = places[seat];
+      if (place) this.drawPlayer(view, notices[seat] ?? null, place, views.length > 1);
+    });
     this.batch.end();
   }
 
-  /** Fills an area at the canvas's top left. */
-  drawLocalBoards(views: readonly BoardView[], notices: readonly (Notice | null)[], width: number, height: number): void {
-    const columnWidth = width / Math.max(1, views.length);
-    views.forEach((view, i) => {
-      const cell = Math.floor(
-        Math.min((height - MARGIN * 2) / view.height, (columnWidth - MARGIN * 2) / (view.width + SIDE_CELLS * 2)),
-      );
-      const x = Math.round(columnWidth * (i + 0.5) - (view.width * cell) / 2);
-      const y = Math.round((height - view.height * cell) / 2);
-      this.drawBoard(view, x, y, cell);
-      const top = y + (view.height - view.visibleHeight) * cell;
-      this.drawNext(view, x + view.width * cell + cell, top, cell);
+  /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
+  private drawPlayer(view: BoardView, notice: Notice | null, { x, y, cell, hasSides }: BoardPlace, marksOut: boolean): void {
+    this.drawBoard(view, x, y, cell);
+    const width = view.width * cell;
+    const top = y + (view.height - view.visibleHeight) * cell;
+    if (hasSides) {
+      this.drawNext(view, x + width + cell, top, cell);
       const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
       this.drawIncoming(view, x - cell, used, y + view.height * cell, cell);
-      const notice = notices[i];
-      if (notice) this.drawNotice(notice, x + (view.width * cell) / 2, top + cell * 4, view.width * cell, cell);
-    });
+    }
+    if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
+    else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + cell * 4, width, cell);
+  }
+
+  private drawOut(view: BoardView, x: number, y: number, cell: number): void {
+    const { colors, font } = this.assets;
+    const [red, green, blue] = colors.background;
+    const [width, height] = [view.width * cell, view.height * cell];
+    this.batch.rect(x, y, width, height, [red, green, blue, OUT_SHADE]);
+    const size = width * 0.3;
+    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, colors.label, { font, align: "center", outline: true, maxWidth: width });
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
