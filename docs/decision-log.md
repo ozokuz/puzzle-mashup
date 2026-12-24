@@ -547,7 +547,8 @@ Results are in the [report](reports/spec-58/issue-63.md).
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Which levels play for quads? | 4 and 5. Levels 1 to 3 play exactly as before. | `cpu/levels.ts`, `tactics` |
+| Which levels play for quads? | 4 and 5. Levels 1 to 3 only keep the right column open on a low board. Their one change is the next row. | `cpu/levels.ts`, `tactics` |
+| When do levels 1 to 3 save up for a quad? | On a board of up to 10 rows, as before. On Modern, only while no garbage shows: with garbage, they clear whatever they can. They used to build on top of garbage whose holes were elsewhere, and #58 asks Tetra to dig first under pressure. Classic stays as it was, because level 3 seemed to get worse there. | `cpu/tetraPlanner.ts`, `expandTidily` |
 | Where is the well? | Wherever the stack is lowest, with a small bonus at a wall. So the hole of a garbage row becomes the well as well. | `cpu/tetraRating.ts`, `rateForQuads` |
 | When is there danger? | When the stack and the waiting rows together are higher than 14 rows, or 8 while any garbage shows. Then every clear is welcome. **[Start]** | `TACTICS.safeHeight` |
 | Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit, 8 rows today, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
