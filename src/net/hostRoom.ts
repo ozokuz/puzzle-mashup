@@ -1,6 +1,6 @@
 import type { BoardView } from "../core/boardView";
 import { boardModule } from "../core/board";
-import { createCpu, type CpuPlayer } from "../core/cpu/cpuPlayer";
+import { createSeatCpu, type Cpu } from "../core/cpu/cpuPlayer";
 import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
 import {
@@ -29,7 +29,7 @@ export class HostRoom implements OnlineRoom {
   /** Connected, but not in the room yet. */
   private readonly callers = new Set<Link>();
   private play: OnlineRound | null = null;
-  private cpu: CpuPlayer | null = null;
+  private cpu: Cpu | null = null;
 
   constructor(private readonly options: HostRoomOptions) {
     this.state = {
@@ -181,7 +181,7 @@ export class HostRoom implements OnlineRoom {
     const round = this.state.round + 1;
     const setup = matchSetupOf(lobby);
     const level = cpuLevels(lobby.setup)[HOST_SEAT] ?? null;
-    this.cpu = level === null ? null : createCpu(setup.seats[HOST_SEAT]!.board, level, seed, HOST_SEAT);
+    this.cpu = level === null ? null : createSeatCpu(setup.seats[HOST_SEAT]!, level, seed, HOST_SEAT);
     this.play = new OnlineRound({ setup, seed, round, ownSeat: HOST_SEAT, isHost: true, send: (message) => this.send(message as HostMessage) }); // only the guest sends the other kind
     this.send({ type: "round", round, matchSeed: series.seed, number });
     this.change({ phase: "playing", series, round, pausedBy: null });
