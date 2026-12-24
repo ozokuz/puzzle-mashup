@@ -246,7 +246,7 @@ describe("a match", () => {
     table.ready();
     table.host.act({ type: "startMatch" });
     guest.leave();
-    expect(table.host.state).toMatchObject({ kicked: [1], interruption: null, notice: { what: "left" } });
+    expect(table.host.state).toMatchObject({ outOfMatch: [1], interruption: null, notice: { what: "left" } });
     table.play([() => 0], () => table.host.state.phase !== "playing", 10);
     expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [0] } });
     // Nobody is left for a rematch.

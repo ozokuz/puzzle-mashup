@@ -1,7 +1,7 @@
 import { expect } from "vitest";
-import { createCpu } from "../../src/core/cpu/cpuPlayer";
+import { createSeatCpu } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
-import { boardOf } from "../../src/core/room/lobby";
+import { matchSetupOf } from "../../src/core/room/lobby";
 import { currentRound } from "../../src/core/room/series";
 import type { OnlineRoom } from "../../src/net/room";
 import { Button } from "./drive";
@@ -10,10 +10,10 @@ import { GOOD } from "./severalGuests";
 
 /** What everyone in the room must see alike. */
 export function shared({ state }: Pick<OnlineRoom, "state">) {
-  const { phase, lobby, series, round, pausedBy, interruption, absent, kicked } = state!;
+  const { phase, lobby, series, round, pausedBy, interruption, absent, outOfMatch } = state!;
   return {
     phase, setup: lobby.setup, ready: lobby.seats.map((seat) => seat.ready), names: lobby.seats.map((seat) => seat.player.name), series, round,
-    pausedBy, interruption, absent, kicked,
+    pausedBy, interruption, absent, outOfMatch,
   };
 }
 export function expectSameRoom(table: RoomTable): void {
@@ -46,10 +46,11 @@ export function run(table: RoomTable, ticks: number): void {
 export function roundCpus(table: RoomTable, order: readonly number[], level: CpuLevel = 3): (() => number)[] {
   const { lobby, series } = table.host.state;
   const { players, seed } = currentRound(series!);
+  const setup = matchSetupOf(lobby, players);
   return players.map((seat, i) => {
     const { player } = lobby.setup.seats[seat]!;
     const room = player.kind === "person" && player.computer > 0 ? table.guests[player.computer - 1]! : table.host;
-    const cpu = createCpu(boardOf(lobby, seat), level, seed, i);
+    const cpu = createSeatCpu(setup.seats[i]!, level, seed, i);
     const falls = order.indexOf(seat);
     return () => {
       const { frame } = room;

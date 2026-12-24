@@ -143,7 +143,7 @@ describe("a match", () => {
     run(table, 50);
     second.guest.leave();
     run(table, 20);
-    expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, kicked: [3], notice: { what: "left", players: ["Player 4"] } });
+    expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, outOfMatch: [3], notice: { what: "left", players: ["Player 4"] } });
     expect(shared(first.guest)).toEqual(shared(table.host));
     first.guest.leave();
     table.guests.length = 0;

@@ -3,14 +3,16 @@ import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode, RulePreset } from "../../src/core/gameModes";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
-import { DEFAULT_TUNING, type MatchTuning } from "../../src/core/tuning";
+import type { MatchTuning } from "../../src/core/tuning";
 import { boardsFor, gameSets, swapSeat } from "../../tools/playtest/swapSets";
 import { testDeterminism } from "./determinism";
+import { RECORDED_TUNING } from "./oldDefaults";
 
 export { boardsFor, gameSets, swapSeat };
 
+/** The percentages are those that the tests were written with, whatever the defaults are now, so that enough garbage waits through swaps. */
 export const swapSetup = (seats: readonly (readonly GameBoardSetup[])[], swapFrames: number): MatchSetup => ({
-  matchType: "swap", swapFrames, seats: seats.map(swapSeat),
+  matchType: "swap", swapFrames, seats: seats.map(swapSeat), tuning: RECORDED_TUNING,
 });
 
 export const game = (gameMode: GameMode, rows?: string[], pieces = "", rulePreset: RulePreset = "modern"): GameBoardSetup => ({
@@ -23,7 +25,7 @@ export class SwapDriver {
   readonly events: MatchEvent[] = [];
 
   constructor(seats: readonly (readonly GameBoardSetup[])[], public interval = 100_000, tuning: Partial<MatchTuning> = {}) {
-    this.match = createMatch({ ...swapSetup(seats, interval), tuning: { ...DEFAULT_TUNING, ...tuning } }, 1);
+    this.match = createMatch({ ...swapSetup(seats, interval), tuning: { ...RECORDED_TUNING, ...tuning } }, 1);
   }
 
   frames(count: number, ...buttons: number[]): this {

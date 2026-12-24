@@ -420,7 +420,7 @@ Seeds that are used up, so a later change needs others for its final check: 1000
 
 ## Issue 24: Versus balance
 
-Targets, evidence and results are in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so it is **[Start]**, not **[Tested]**.
+Targets, evidence and results are in the [balance report](reports/versus-balance/first-balance/README.md). Every value here comes from CPUs, so it is **[Start]**, not **[Tested]**.
 
 ### Numbers
 
@@ -450,7 +450,7 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and the placements per unit missed too. They cancelled no clearly larger share of Blob's chains, but did of Panel's, which the bar left out. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | [Report](reports/versus-balance/README.md#the-chain-rule) |
+| **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and the placements per unit missed too. They cancelled no clearly larger share of Blob's chains, but did of Panel's, which the bar left out. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | [Report](reports/versus-balance/first-balance/README.md#the-chain-rule) |
 | When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them, until the defaults change again (#67). | `renewTuning`, `DEFAULTS_VERSION` |
 | What does a guest do with a host's old values? | Plays with them. Only a computer's own saved setup moves. | `readLobbySetup` |
 | Can the old defaults still be picked? | Yes, each of them, 33% included | `TUNING_CHOICES` |
@@ -547,7 +547,8 @@ Results are in the [report](reports/spec-58/issue-63.md).
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Which levels play for quads? | 4 and 5. Levels 1 to 3 play exactly as before. | `cpu/levels.ts`, `tactics` |
+| Which levels play for quads? | 4 and 5. Levels 1 to 3 only keep the right column open on a low board. Their one change is the next row. | `cpu/levels.ts`, `tactics` |
+| When do levels 1 to 3 save up for a quad? | On a board of up to 10 rows, as before. On Modern, only while no garbage shows: with garbage, they clear whatever they can. They used to build on top of garbage whose holes were elsewhere, and #58 asks Tetra to dig first under pressure. Classic stays as it was, because level 3 seemed to get worse there. | `cpu/tetraPlanner.ts`, `expandTidily` |
 | Where is the well? | Wherever the stack is lowest, with a small bonus at a wall. So the hole of a garbage row becomes the well as well. | `cpu/tetraRating.ts`, `rateForQuads` |
 | When is there danger? | When the stack and the waiting rows together are higher than 14 rows, or 8 while any garbage shows. Then every clear is welcome. **[Start]** | `TACTICS.safeHeight` |
 | Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit, 8 rows today, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
@@ -569,7 +570,7 @@ All numbers are **[Start]**, tuned mostly against the CPU before this change. Be
 | Which levels save up for 6 or more? | 4 and 5. Level 3 still takes any chain from 3. | `levels.ts`, `tactics` |
 | **Why did CPUs fill their own board (#54)?** | They counted on chains whose spot no pair could reach any more, waited for the one color that sets off the best chain, and built towers beside empty columns. Now only spots within reach count, chains for several colors are worth more than one, and towers cost points. This goes for every level that builds chains. | `chainWorth`, `rate` |
 | What the CPU expects of waiting garbage | That it lands in full rows after the next pair that pops nothing, at most 24 at once. Where the rest goes is random, so that is left out. | `land` |
-| How much an attack cancels in its plans | The lowest of Blob's default percentages for its rule preset, 10% today. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
+| How much an attack cancels in its plans | The lowest of Blob's default percentages for its rule preset: 15% on Classic and 12% on Modern since #68. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
 | Look-ahead and thinking time | Unchanged. Looking a fourth pair ahead took too many frames and won less. | `levels.ts` |
 
 ## Ticket 64: Tetra CPUs make T-spins
@@ -637,7 +638,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | How does the lobby show mixed presets? | It names the receiver's preset: "Tetra → Blob Classic 35%". With equal presets it shows only the games. | `ui/tuning.ts`, `tuningSummary` |
 | **Which saved tuning moves to the new defaults?** | Any that equals the first defaults or those of #56 in every value and was saved before this. That includes first defaults that a host picked again by hand after #56, because #58 counts both as old. | `OLD_DEFAULTS`, `renewTuning` |
 | What if a host had changed anything? | Every value stays, and each percentage now counts for both presets | `readTuning` |
-| What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
+| What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, then 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
@@ -843,6 +844,7 @@ Choices marked **(provisional)** wait for the owner.
 | A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
+| A guest asks for a board that the host is already repairing | Once is allowed if the host found the error itself, because both can find it at the same time when that player goes out. Whoever asks more often is put out. | `Peer.mayAskAgain` |
 | Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` is 18. | `net/protocol.ts` |
 
 ### Limits
@@ -951,6 +953,9 @@ Choices marked **(provisional)** wait for the owner.
 | --- | --- | --- |
 | What does a spectator see? | The grid with all boards, names, scores, targets of the others, standings and results, as an eliminated player does | `playScreen.ts` |
 | What does pressing pause do for them? | It opens a menu with the options and the way out. Play goes on behind it. | `watchScreen.ts` |
+| Who counts as watching? | Everyone at a computer without a player in the match. That includes a guest whose players were all kicked and who came back, for the rest of the match. | `net/room.ts`, `seatsInMatch` |
+| **A guest who plays while only the host can pause (provisional)** | Their pause input opens the same menu, titled "The round goes on". Their board plays on without input meanwhile. | `input/seatControls.ts`, `asksForMenu` |
+| **Two players at one computer, one of them kicked (provisional)** | The kicked one's pause input does nothing. The other one can pause, and the pause screen has the way out. A menu would take away the input of whoever still plays. | `asksForMenu` |
 | A spectator who asks the host for a pause, readiness or a game | Ignored, because the request may only have come too late. Inputs and targets in a round put them out, since no working game sends them. | `receiveFromGuest`, `OnlineRound.receive` |
 
 ### Connections
@@ -990,7 +995,11 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | And on the frame that a swap begins with? | It lets go of everything, because that frame is played on a board it doesn't see as active yet | `SwapCpu` |
 | Mistakes and preferences | Each board has its own random stream, so a CPU chooses differently on each | `createSeatCpu` |
 | Which interval does the benchmark use? | The shortest, 10 seconds, because then most boards go on after they were left | `tools/benchmark/lineups.ts` |
-| Can an older version play along? | No. `PROTOCOL_VERSION` was raised. The online part of #40 raises it again. | `net/protocol.ts` |
+| What do guests hear about garbage? | In Swap also which board it came from, which board its units count for, and the attack at its original strength. Every computer works out for itself what it is worth after a swap. | `net/protocol.ts`, `GarbageRow` |
+| What does a guest get who comes back or begins to watch? | All boards of every player, with garbage that is still on its way in the same form as during play | `net/protocol.ts`, `state` |
+| Is a swap announced online? | No. It follows from the round frame, which is the same for everyone. | `core/swap.ts`, `activeBoard` |
+| What does a repair send? | All boards of the player at once, because a board that was left goes on by itself and can differ too | `net/onlineRound.ts` |
+| Can an older version play along? | No. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
 
 ## Ticket 42: Fillers in Fusion
 
@@ -1074,3 +1083,64 @@ Three flaws of the planner made rounds between equal CPUs much longer than they 
 | Which rounds count for the length? | Those of #46's aim: both players with the same combination at the same level, 3 to 5 together, on one computer | `compareLengths` |
 | When has a helper cleared something? | If any clear came before the next piece, including one that a swap made in between | `FusionUse` |
 | How is a chain's length counted? | Once, by its last link: the links of one length less those one longer | `comparePlay` |
+
+## Issue 68: Versus balance per rule preset
+
+Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**, and **the owner approves them before they are merged.** Only matchup percentages changed.
+
+**The receiver's preset alone picks the table** (#67), so the tables below are for a Classic and for a Modern receiver, whatever the sender plays. They were tuned with both players on the same preset. Mixed presets are neither tuned nor judged.
+
+The numbers in the tables are from tuning: wins at levels 3 / 4 / 5, or a median over the three levels. The chosen values were confirmed in 100 rounds per level. Values next to them often had fewer. **Modern Tetra vs Capsule was chosen again** after Tetra's levels 1 to 3 learned to dig (#63), from 60 rounds per level.
+
+### Classic
+
+Tetra → Blob (35%), Tetra → Capsule (75%) and Tetra → Tetra (100%) stay.
+
+| Sender → receiver | Old | New | Reason |
+| --- | --- | --- | --- |
+| Blob → Tetra | 45% | 50% | Blob should send more. The median is 1:01, and Tetra wins only 13% at level 3, as before (14%). |
+| Blob → Blob | 10% | 15% | Blob should send more. It meets the length, with little room: 1:04. |
+| Blob → Capsule | 33% | 45% | Blob should send more, and it won only 15% |
+| Capsule → Blob | 60% | 45% | The same. Together, wins are at 55% and the median at 1:38. |
+| Blob → Panel | 10% | 20% | Blob should send more, and it won no round |
+| Panel → Blob | 40% | 10% | Blob needs this to survive: 78 / 53 / 33% in 4:15. Panel's attacks count for little here. |
+| Capsule → Tetra | 200% | 175% | The smallest step that brings Tetra above 35% together (38%). Level 3 still misses: 0 / 36 / 77%. |
+| Capsule → Capsule | 275% | 240% | Capsule should send less. 230% took 5:02, 240% takes 4:48. |
+| Capsule → Panel | 40% | 150% | Capsule won under 1% |
+| Panel → Capsule | 60% | 45% | The same. Wins are at 51% together, but levels 3 and 5 miss: 89 / 58 / 6%. |
+| Tetra → Panel | 25% | 120% | Tetra won no round. Old values took three quarters of its attack away. |
+| Panel → Tetra | 100% | 90% | The same. Tetra now wins 25 / 64 / 60% in 2:13, inside every target. |
+| Panel → Panel | 50% | 70% | Panel's CPU survives longer. 50% took over 5 minutes at every level, 70% takes 4:08 / 3:47 / 3:35. |
+
+### Modern
+
+Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay.
+
+| Sender → receiver | Old | New | Reason |
+| --- | --- | --- | --- |
+| Tetra → Blob | 35% | 15% | Tetra won 75%, in 27 seconds |
+| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:14 now. Tetra won 5 / 49 / 97%, and no pair tried met both levels 3 and 5. Since it digs, it wins 14% at level 3. |
+| Blob → Blob | 10% | 12% | Blob should send more. **The length misses: 0:48.** |
+| Capsule → Blob | 60% | 90% | Blob won 87%. Wins are even now, but **the length misses: 0:50.** |
+| Blob → Panel | 10% | 25% | Blob should send more, and it won 1% |
+| Panel → Blob | 40% | 35% | Together with the last one: 62 / 47 / 32% in 1:24 |
+| Tetra → Capsule | 75% | 25% | Tetra won 97%. Now it wins 20 / 70 / 100% in 4:42, so only level 5 misses. At 20%, rounds took over 5 minutes, and at 30% Tetra won 74% together. |
+| Capsule → Capsule | 275% | 200% | Capsule should send less. 185% took 5 minutes, 200% takes 4:38. |
+| Capsule → Panel | 40% | 170% | Capsule won no round |
+| Panel → Capsule | 60% | 50% | Together with the last one: 66 / 43 / 32% in 4:09 |
+| Tetra → Panel | 25% | 40% | At 25% Tetra won 5% at level 3 and 31% together, in 5:54 |
+| Panel → Tetra | 100% | 120% | Balances the last one: 13 / 64 / 77% in 4:29. Since Tetra digs, it wins 27% at level 3, which meets the target. 170% against 65% had rounds of 0:45 at level 5. |
+| Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:35 / 3:41 / 2:43 |
+
+### Choices
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Which of the owner's wishes went before a target?** | "Blob sends more", in two Modern matchups. Blob vs Blob stays at 12%, though 8% would meet the length. Blob → Capsule stays at 33%, though 20% against 75% meets every target, because Blob would send about a third less per minute. | `DEFAULT_TUNING` |
+| Where does Blob not send more? | Modern Blob → Tetra went down to 30%, because rounds were far too short. Blob still sends more there per minute (137 instead of 108), because it lives longer. In Modern Blob vs Capsule it sends less (110 instead of 139). | `DEFAULT_TUNING` |
+| Did "Capsule vs Capsule sends less" cost a target? | No. But each player sends only 7% less per minute on Classic and 17% on Modern. 200% on Classic would send 12% less, with a median of 5:38. | `DEFAULT_TUNING` |
+| Why do levels 3 and 5 miss so often? | CPUs of one level gain differently from level to level (#53), and one percentage counts for all levels | – |
+| Which saved tuning moves to the new defaults? | Any saved before this that equals the first defaults or those of #56 and #67 in every value. One changed value keeps them all, for both presets. | `renewTuning`, `DEFAULTS_VERSION`, now 4 |
+| Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |
+| How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |

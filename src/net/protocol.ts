@@ -10,7 +10,7 @@ import { SWAP_BOARDS } from "../core/swap";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 30;
+export const PROTOCOL_VERSION = 33;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -66,17 +66,28 @@ const inputs = (max: number): Check<[seat: number, ...code: number[]]> => {
   return (v): v is [number, ...number[]] => numbers(v) && seat(v[0]);
 };
 
+const units = integer(1, 1_000_000);
+const board = integer(0, SWAP_BOARDS.most - 1);
+/** The attack's units, its growth, and its pieces for a board with the sender's own game, if those differ. */
+const attack = list(integer(1, 100_000_000), 2, 100);
+
+/** Garbage on its way: whose, how much, and the first frames on which it counts and can land. The last three are there in Swap only, where the receiver's board works out what it comes to. */
+export type GarbageRow = [
+  to: number, from: number, units: number, frame: number, readyFrame: number,
+  ...inSwap: [] | [fromBoard: number, forBoard: number, attack: number[]],
+];
+const plainGarbage = row<[number, number, number, number, number]>(seat, seat, units, frame, frame);
+const swapGarbage = row<[number, number, number, number, number, number, number, number[]]>(seat, seat, units, frame, frame, board, board, attack);
+const garbage = sparse<GarbageRow>((v): v is GarbageRow => plainGarbage(v) || swapGarbage(v), 10_000);
+
 /** The seat's board after everything else in the message, to find boards that fell out of step. */
 const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SEATS);
-
-/** Garbage on its way: whose, how much, and the first frames on which it counts and can land. */
-const garbage = sparse(row<[to: number, from: number, units: number, frame: number, readyFrame: number]>(seat, seat, integer(1, 1_000_000), frame, frame), 10_000);
 
 /** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
 const token = text(64);
 
 /** Seats of the lobby whose players are out of the match for good. */
-const kicked = list(seat, 0, MAX_SEATS);
+const outOfMatch = list(seat, 0, MAX_SEATS);
 const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
 /** Why play stands still, if it does. */
 const PAUSE = {
@@ -132,12 +143,12 @@ const FROM_HOST = {
   /** The guests' computers that have lost their connection and can come back. */
   absent: { computers: absent },
   /** Everyone who was kicked from this match or has left it. Comes before the round's end that it may lead to. */
-  kicked: { round, seats: kicked },
+  outOfMatch: { round, seats: outOfMatch },
   /**
    * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
    * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
    */
-  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, kicked, ...PAUSE },
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, outOfMatch, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */

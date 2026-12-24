@@ -5,11 +5,9 @@ import { createMatch, type MatchSetup } from "../../src/core/match";
 import { Button } from "../support/drive";
 import type { OnlineRound } from "../../src/net/onlineRound";
 import { OnlinePair, type Buttons } from "../support/online";
+import { setupOf } from "../support/severalGuests";
 import { DOUBLE, EMPTY_TETRA, QUAD } from "../support/versus";
 
-const setupOf = (...boards: MatchSetup["seats"][number]["board"][]): MatchSetup => ({
-  matchType: "versus", seats: boards.map((board) => ({ board })),
-});
 const nothing: Buttons = () => 0;
 const quadAt = (at: number): Buttons => (frame) => (frame === at ? Button.RotateCw : frame === at + 1 ? Button.HardDrop : 0);
 const dropAt = (at: number): Buttons => (frame) => (frame === at ? Button.HardDrop : 0);

@@ -103,7 +103,7 @@ function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
 }
 
 /** Not used by any other plan, nor for tuning. See docs/reports/versus-balance. */
-const BALANCE_SEED = 700_001;
+const BALANCE_SEED = 6_850_001;
 /** Per matchup, preset and level. Levels 3 to 5 together make 600. */
 const BALANCE_ROUNDS = 200;
 
@@ -184,6 +184,7 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
         ...CPU_LEVELS.map((level) => swapping(seats, SWAP_SECONDS.normal, `CPU level ${level}`, { kind: "cpu", level }, 2)),
         swapping(seats, SWAP_SECONDS.least, "random buttons", { kind: "random" }, 5),
         swapping(seats, SWAP_SECONDS.least, "careful scripts", careful, 1),
+        { ...swapping(seats, SWAP_SECONDS.least, "poor link", { kind: "cpu", level: 3 }, 1), link: LINKS.poor! },
       ];
     }),
     swapping(swapCrowd(8), SWAP_SECONDS.least, "CPU level 3", { kind: "cpu", level: 3 }, 2),

@@ -1,24 +1,23 @@
 import type { BoardView } from "../core/boardView";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
-import { hostSeat, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
+import { hostSeat, type CpuChanges, type Lobby, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
-import type { TargetingChoice } from "../core/targeting";
+import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
 
 /** Who paused, when it was a host who has no seat. */
 export const NO_SEAT = -1;
 
-/** With the limit on, only the host's own seat may, or a host without one. Nobody who was kicked may. */
-export function mayPauseOnline({ lobby: { setup }, kicked }: Pick<RoomState, "lobby" | "kicked">, seat: number): boolean {
-  if (kicked.includes(seat)) return false;
+/** With the limit on, only the host's own seat may, or a host without one. Nobody who is out of the match may. */
+export function mayPauseOnline({ lobby: { setup }, outOfMatch }: Pick<RoomState, "lobby" | "outOfMatch">, seat: number): boolean {
+  if (outOfMatch.includes(seat)) return false;
   return !setup.hostOnlyPause || seat === (hostSeat(setup) ?? NO_SEAT);
 }
 
-/** The seat of one of the people at a computer, or null. */
-export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: number): number | null {
-  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === computer && player.localPlayer === localPlayer);
-  return seat < 0 ? null : seat;
+/** The seats of the people at this computer, without those who are out of the match for good. */
+export function seatsInMatch({ lobby: { setup }, computer, outOfMatch }: Pick<RoomState, "lobby" | "computer" | "outOfMatch">): number[] {
+  return setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === computer && !outOfMatch.includes(seat) ? [seat] : []));
 }
 
 /** A guest is gone. For the host. */
@@ -57,7 +56,7 @@ export interface RoomState {
   /** Guests' computers that have lost their connection. Their seats wait for them. */
   absent: readonly number[];
   /** Seats of those who were kicked from this match or have left it, lowest first. The series has them once their last round is over. */
-  kicked: readonly number[];
+  outOfMatch: readonly number[];
   /** This guest's own connection is gone, and it is trying to get back. The rest is as it was then. */
   cutOff: boolean;
   /** For the host: guests' computers that are here without a seat. */
@@ -81,8 +80,8 @@ export const isPaused = ({ pausedBy, interruption }: Pick<RoomState, "pausedBy" 
 export const resultOf = (series: MatchSeries) => ({ phase: series.winners.length > 0 ? "matchOver" : "roundOver", series }) as const;
 
 /** The seats whose computer has lost its connection, without those who are out of the match for good. */
-export function absentSeats({ lobby, absent, kicked }: Pick<RoomState, "lobby" | "absent" | "kicked">): number[] {
-  return lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && absent.includes(player.computer) && !kicked.includes(seat) ? [seat] : []));
+export function absentSeats({ lobby, absent, outOfMatch }: Pick<RoomState, "lobby" | "absent" | "outOfMatch">): number[] {
+  return lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && absent.includes(player.computer) && !outOfMatch.includes(seat) ? [seat] : []));
 }
 
 /** Seats are the lobby's. A guest can act only for the people at their own computer. */
@@ -112,14 +111,6 @@ export type RoomAction =
   | { type: "nextRound" }
   | { type: "openLobby" };
 
-/** Who aims at whom, by seat of the round. */
-export interface RoomTargeting {
-  targets: readonly number[];
-  choices: readonly TargetingChoice[];
-  /** Only for the people here: whose garbage waits for them. Empty for all others. */
-  attackers: readonly (readonly number[])[];
-}
-
 /** One computer's side of a room. It needs a `tick` every sixtieth of a second while a round is on. */
 export interface OnlineRoom {
   /** Null until the host lets this computer in. */
@@ -133,7 +124,7 @@ export interface OnlineRoom {
   readonly frame: number;
   readonly isWaiting: boolean;
   /** Null where nobody can choose. */
-  readonly targeting: RoomTargeting | null;
+  readonly targeting: TargetingFrame | null;
   /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */
   views(withOthers?: (seat: number) => boolean): BoardView[];
   takeEvents(): MatchEvent[];
