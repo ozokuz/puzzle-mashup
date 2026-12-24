@@ -45,6 +45,10 @@ interface RunningChain {
   reaches(presses: number): boolean;
 }
 
+function runningChain({ sharedChain }: BoardView, { thinkFrames, inputFrames }: CpuSkill): RunningChain | null {
+  return sharedChain ? { links: sharedChain.length, reaches: (presses) => thinkFrames + (presses - 1) * inputFrames < sharedChain.left } : null;
+}
+
 const LOST = -1e9;
 /** More presses than any placement needs. The piece must be stuck, so drop it. */
 const STUCK_PRESSES = 14;
@@ -359,10 +363,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     decides: newPieceInPlay,
     *search(view: BoardView, character, report) {
       const { root, afterHold } = searchRoots(view);
-      const { sharedChain } = view;
-      const running: RunningChain | null = sharedChain
-        ? { links: sharedChain.length, reaches: (presses) => character.thinkFrames + (presses - 1) * character.inputFrames < sharedChain.left }
-        : null;
+      const running = runningChain(view, character);
       const mayHold = view.hold?.available && swapsAndHolds(character);
       const placements = (cells: Uint8Array, gained: number) => [
         ...expand(games, { ...root, cells, gained }, null, running), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold, running) : []),
@@ -414,11 +415,12 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     },
     bestPlacements(view, skill) {
       const { root, afterHold } = searchRoots(view);
+      const running = runningChain(view, skill);
       /** What the same search would take if it had only these. */
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
         const search = beamSearch(
-          from, { ...skill, preference: null }, (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
+          from, { ...skill, preference: null }, (node: Node, depth) => (depth === 0 ? expand(games, node, first, running) : expand(games, node)), (options) => ([found] = options),
         );
         while (!search.next().done);
         return found ? { ...found, considered } : null;
