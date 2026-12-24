@@ -19,6 +19,8 @@ export const MAX_INPUTS = 8;
 export const MAX_NAME_LENGTH = 16;
 /** Used by the app itself, on every screen. */
 const RESERVED_KEYS = ["Escape", "F11"];
+/** Left to the system, so `Keyboard` never reports them. Right Alt is missing here, because as AltGr it is reported. */
+const UNREPORTED_KEYS = ["ControlLeft", "ControlRight", "AltLeft", "MetaLeft", "MetaRight"];
 
 const ACTIONS: readonly Action[] = [...(Object.keys(Button) as ButtonName[]), "Pause"];
 const DEVICE_KINDS: readonly DeviceKind[] = ["keyboard", "controller"];
@@ -94,14 +96,14 @@ function withInputs(profile: Profile, set: BindingSet, device: DeviceKind, actio
 
 export function isBindable(device: DeviceKind, input: string): boolean {
   if (device === "controller") return (CONTROLLER_INPUTS as readonly string[]).includes(input);
-  return /^\w{1,32}$/.test(input) && !RESERVED_KEYS.includes(input);
+  return /^\w{1,32}$/.test(input) && !RESERVED_KEYS.includes(input) && !UNREPORTED_KEYS.includes(input);
 }
 
-/** Adds a profile with the default bindings at the end. */
-export function createProfile(profiles: readonly Profile[], name: string): Profile[] {
+/** Adds a profile at the end, with the default bindings unless it brings changes. */
+export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}): Profile[] {
   let number = profiles.length + 1;
   while (profiles.some(({ id }) => id === `p${number}`)) number++;
-  return [...profiles, { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes: {} }];
+  return [...profiles, { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes }];
 }
 
 /** An empty name keeps the old one. */
@@ -138,14 +140,26 @@ export function readProfiles(raw: unknown): Profile[] {
   return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
 }
 
-function readChanges(raw: unknown): Profile["changes"] {
-  return pick(BINDING_SETS, raw, (set) =>
-    pick(DEVICE_KINDS, set, (actions, device) =>
-      pick(ACTIONS, actions, (inputs) =>
-        Array.isArray(inputs) ? [...new Set(inputs)].filter((i) => typeof i === "string" && isBindable(device, i)).slice(0, MAX_INPUTS) : [],
-      ),
-    ),
+/** Reads rebound actions from untrusted JSON, for every binding set the app knows. */
+export function readChanges(raw: unknown): Profile["changes"] {
+  return pick(BINDING_SETS, raw, (devices, set) =>
+    pick(DEVICE_KINDS, devices, (actions, device) => {
+      const own = pick(knownActions(set, device), actions, (inputs) => readInputs(device, inputs));
+      // Pausing always keeps an input, so without a usable one it follows the defaults.
+      if (own.Pause?.length === 0) delete own.Pause;
+      return own;
+    }),
   );
+}
+
+/** A binding set may have actions that are no board's buttons. */
+function knownActions(set: BindingSet, device: DeviceKind): Action[] {
+  return [...new Set([...ACTIONS, ...(DEFAULT_BINDINGS[set] ? actionsOf(set, device) : [])])];
+}
+
+function readInputs(device: DeviceKind, raw: unknown): string[] {
+  const inputs: unknown[] = Array.isArray(raw) ? raw : [];
+  return [...new Set(inputs)].filter((input) => typeof input === "string" && isBindable(device, input)).slice(0, MAX_INPUTS) as string[];
 }
 
 /** The known fields of an untrusted object, each read by `read`. */

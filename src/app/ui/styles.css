@@ -213,6 +213,11 @@ dd {
 }
 
 .invitation:empty,
+.message {
+  max-width: 28rem;
+  text-align: center;
+}
+
 .warning:empty {
   display: none;
 }
