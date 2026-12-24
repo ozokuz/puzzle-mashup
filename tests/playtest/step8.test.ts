@@ -1,7 +1,10 @@
 // #41: the step 8 plan, and what its report says about swaps and swap combos.
 import { describe, expect, test } from "vitest";
+import { describeBoard } from "../../src/core/board";
 import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { boardsOf } from "../../src/core/swap";
+import { lastParts, splitWithLast } from "../../tools/playtest/lastCases";
+import { join, type PlayedPart } from "../../tools/playtest/parts";
 import { PLANS } from "../../tools/playtest/plans";
 import { TROUBLES } from "../../tools/playtest/playRoom";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
@@ -89,6 +92,35 @@ describe("the plan", () => {
     const record = seeds(plan);
     expect([...seeds(trial)].filter((seed) => record.has(seed))).toEqual([]);
     expect(roundTasks(trial).length).toBeLessThan(roundTasks(plan).length / 2);
+  });
+});
+
+describe("cases that come last", () => {
+  const isLate = (test: PlaytestCase) => test.match.seats.some((seat, i) => {
+    const player = test.players[i]!;
+    return player.kind === "cpu" && player.level < 4 && boardsOf(seat).some((board) => describeBoard(board) === "tetra modern");
+  });
+
+  test("are those with a CPU of level 1 to 3 on Tetra Modern, and only the last parts have them", () => {
+    expect(plan.filter(({ last }) => last)).toEqual(plan.filter(isLate));
+    const late = lastParts(plan, 12);
+    expect(late).toBeGreaterThan(0);
+    for (let number = 1; number <= 12; number++) {
+      const own = splitWithLast(plan, { number, of: 12 });
+      expect(own.length).toBeGreaterThan(500);
+      expect(own.every(({ test }) => Boolean(plan[test]!.last) === number > 12 - late), `part ${number}`).toBe(true);
+    }
+  });
+
+  test.each([true, false])("the parts together are the whole plan, whether or not it has any", (hasLast) => {
+    const cases = hasLast ? plan : plan.map(({ last: _, ...test }) => test);
+    const play = (number: number): PlayedPart => {
+      const rounds: ReportedRound[][] = cases.map(() => []);
+      for (const { test, seed } of splitWithLast(cases, { number, of: 5 })) rounds[test]!.push({ seed, outcome: "finished", winners: [0], frames: 1, checksum: seed, seats: [] });
+      return { plan: "p", part: { number, of: 5 }, cases, rounds };
+    };
+    expect(join([5, 1, 3, 2, 4].map(play)).rounds.flat()).toHaveLength(roundTasks(plan).length);
+    expect(() => join([1, 2, 3, 4].map(play))).toThrow("part 5 of 5 is missing");
   });
 });
 

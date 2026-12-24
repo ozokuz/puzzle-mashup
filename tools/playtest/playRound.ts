@@ -48,6 +48,8 @@ export interface PlaytestCase {
   compared?: Compared;
   /** Plays online: seat 1 is the host's computer, seat 2 the guest's, over this connection. */
   link?: LinkQuality;
+  /** Only the last parts of a plan play it, because something it needs is still changing. */
+  last?: true;
 }
 
 /** What sets the players of a case apart, and what to call the case in the report. */

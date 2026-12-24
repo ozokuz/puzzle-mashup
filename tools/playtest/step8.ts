@@ -2,7 +2,7 @@ import type { GameBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { GameMode } from "../../src/core/gameModes";
 import { DEFAULT_SCORING, type ScoringChoices } from "../../src/core/room/series";
-import { SWAP_SECONDS } from "../../src/core/swap";
+import { boardsOf, SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { TROUBLES, type RoomPlan } from "./playRoom";
 import type { PlaytestCase } from "./playRound";
@@ -29,6 +29,10 @@ const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
 function stepRounds(games: readonly GameMode[], seconds: number, higher: CpuLevel): number {
   return CLOSE_STEPS.find((step) => step.games === games.join("+") && step.seconds === seconds && step.higher === higher)?.rounds ?? STEP_ROUNDS;
 }
+
+/** Has a CPU of level 1 to 3 on Tetra Modern. Those may still change while the others are final (#58). */
+const isWaiting = ({ match, players }: PlaytestCase) =>
+  players.some((player, seat) => player.kind === "cpu" && player.level <= 3 && boardsOf(match.seats[seat]!).some((board) => board.gameMode === "tetra" && board.rulePreset === "modern"));
 
 /**
  * Swap: every set of 2 to 4 games at a short, the default and a long interval. Equal CPUs show how long rounds take and how
@@ -62,7 +66,7 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
     });
   };
 
-  return [
+  const cases: PlaytestCase[] = [
     // Online with 99. The host's CPUs take most seats, and every computer plays all boards.
     online(99, SWAP_SECONDS.least, "average", false, 1, { hostPeople: 1, people: [1, 1, 2] }),
     // Everybody has another set of games. The most boards first, so that the threads finish together.
@@ -106,4 +110,5 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
     ...everyInterval((seconds) => [one(swapCrowd(4), seconds, "CPU levels 1 to 4, 3 rounds, tiebreak", (seat) => cpu(CPU_LEVELS[seat]!), 10, { scoring: { ...DEFAULT_SCORING, mode: "placement", rounds: 3 } })]),
     ...everySet((games) => [one(pair(games, 0), SWAP_SECONDS.least, "online, poor link, CPU level 4", cpu(4), 4, { link: links.poor })]),
   ];
+  return cases.map((test) => (isWaiting(test) ? { ...test, last: true } : test));
 }

@@ -248,7 +248,9 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
+| `step8.ts` | The cases of `step-8` and `step-8-trial`, with their seeds and numbers of rounds |
 | `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
+| `swapUse.ts` | `compareSwaps`: between equal CPUs, by level and by set of games, how long rounds take, how many end before a swap, how often swap combos happen and how far they get, and how many players lose right after a swap |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `crowdRules.ts` | `CrowdRules`: a second model of everything between players, checked on every frame. It works out all targets, the balance of garbage sent, landed and cancelled, and the finishing order by itself, and compares |
@@ -258,6 +260,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `playRoom.ts` | A whole online match in a real `HostRoom` with `GuestRoom`s, for cases that also have a `room`. `TROUBLES` are the things that go wrong in it. After every round all computers must show the same room and boards |
 | `crowds.ts` | `compareGroups`: how often each game or targeting strategy wins, and its mean finishing position, for cases with `compared` |
 | `parts.ts` | `splitRounds` for `--part`, and `join`, which puts the files of all parts together |
+| `lastCases.ts` | Which part plays what. Cases marked `last` are only in the last parts, so that the rest can be played while their code still changes |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves. `countSwap` adds Swap's: combos by the bonus they reached, clears on boards that were left, and placements, attacks, landed garbage and top-outs by game |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
@@ -265,6 +268,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
 - `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, over a poor link, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
+- `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own.
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
