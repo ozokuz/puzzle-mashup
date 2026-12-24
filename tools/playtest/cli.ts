@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
 import { compareMatchups } from "./balance";
+import { compareLengths, comparePlay } from "./fusionUse";
 import { combine } from "./combine";
 import { compareGroups } from "./crowds";
 import { checkFrame } from "./invariants";
@@ -89,7 +90,7 @@ function joinFolders(folders: readonly string[], name: string, out: string | und
 
 function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[][], out: string): boolean {
   const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
-  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds), compareGroups(cases, rounds), compareSwaps(cases, rounds));
+  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds), compareGroups(cases, rounds), compareSwaps(cases, rounds), { lengths: compareLengths(cases, rounds), play: comparePlay(cases, summaries) });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));
   console.log(toMarkdown(report));
