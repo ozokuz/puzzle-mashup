@@ -106,13 +106,13 @@ export function settle(cells: FusionCells): void {
   for (let at = FUSION_WIDTH; at < cells.length; at++) if (isLoose(cells[at]!)) lower(cells, at, FUSION_HEIGHT);
 }
 
-/** Lands a tile on top of a column. False means the column is full and the tile is lost. */
-export function dropFromTop(cells: FusionCells, x: number, tile: number): boolean {
+/** Lands a tile on top of a column. Returns its row, or null if the column is full and the tile is lost. */
+export function dropFromTop(cells: FusionCells, x: number, tile: number): number | null {
   let y = FUSION_HEIGHT;
   while (y > 0 && cells[(y - 1) * FUSION_WIDTH + x] === Tile.Empty) y--;
-  if (y === FUSION_HEIGHT) return false;
+  if (y === FUSION_HEIGHT) return null;
   cells[y * FUSION_WIDTH + x] = tile;
-  return true;
+  return y;
 }
 
 /** Cells that clear together by one game's rule. */

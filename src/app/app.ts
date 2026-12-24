@@ -6,6 +6,7 @@ import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
 import { Keyboard } from "./input/keyboard";
 import { controlsFor, type SeatControls } from "./input/seatControls";
+import type { BoardEffects } from "./render/boardEffects";
 import { BoardRenderer } from "./render/boardRenderer";
 import type { LeaveReason } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
@@ -42,6 +43,7 @@ export class App {
   /** What the canvas shows, one entry per board. */
   views: readonly BoardView[] = [];
   notices: readonly (Notice | null)[] = [];
+  effects: readonly BoardEffects[] = [];
   private onlineRoom: OnlineRoom | null = null;
 
   constructor(
@@ -69,7 +71,7 @@ export class App {
     const renderer = new BoardRenderer(canvas, drawnAssets);
     const draw = () => {
       controllers.poll(performance.now());
-      renderer.draw(this.views, this.notices);
+      renderer.draw(this.views, this.notices, this.effects);
       requestAnimationFrame(draw);
     };
     window.addEventListener("message", ({ data, source, ports }) => {

@@ -1,3 +1,4 @@
+import type { PlacedTile } from "./boardView";
 import type { GameMode } from "./gameModes";
 
 /** What made a line clear special. Classic rules only ever fill in `lines`. */
@@ -77,6 +78,10 @@ export type BoardEvent =
   | { type: "virusesRaised"; viruses: number; garbage?: true }
   /** Two cells traded places. Counts as Panel's placement for opener protection. */
   | { type: "panelsSwapped" }
+  /** A sinking Tetra piece in Fusion moved into these cells, garbage among them. */
+  | { type: "piecesCrushed"; cells: PlacedTile[] }
+  /** What it crushed came back in from the top and lies here now. */
+  | { type: "piecesReturned"; cells: PlacedTile[] }
   | ({ type: "fusionCleared" } & FusionClearDetails)
   | ({ type: "panelsCleared" } & PanelClearDetails)
   /**

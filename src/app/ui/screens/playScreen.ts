@@ -1,6 +1,7 @@
 import type { App } from "../../app";
 import type { Press } from "../../input/device";
 import { escapeMayPause, heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
+import { EffectTimeline } from "../../render/boardEffects";
 import type { RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
@@ -49,6 +50,7 @@ export interface RoundPlan {
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
 export function playScreen(app: App, { play, people, pausers, controls, captions, mayPause, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
+  const effects = new EffectTimeline();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for the other computer…");
   let overTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,6 +87,8 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
     waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame);
     app.notices = notices.at(frame.frame, frame.views.length);
+    effects.add(frame.events, frame.frame);
+    app.effects = effects.at(frame.frame, frame.views.length);
     playMatchSounds(app.sounds, frame.events);
     summary.frames = frame.frame;
     for (const event of frame.events) {
@@ -129,6 +133,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
       play.stop();
       app.views = [];
       app.notices = [];
+      app.effects = [];
     },
   };
   return screen;

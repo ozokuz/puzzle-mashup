@@ -1,6 +1,7 @@
-import type { BoardView, PiecePreview, PlacedTile, Streak } from "../../core/boardView";
+import type { BoardView, HelperKind, PiecePreview, PlacedTile, Streak } from "../../core/boardView";
 import type { Notice } from "../ui/notices";
 import type { AssetSet, Color } from "../assets/assets";
+import type { BoardEffects } from "./boardEffects";
 import { SpriteBatch } from "./spriteBatch";
 
 const WHITE: Color = [1, 1, 1, 1];
@@ -11,8 +12,14 @@ const INCOMING_ROW: Color = [0.45, 0.45, 0.5, 1];
 const UNAVAILABLE: Color = [1, 1, 1, 0.35];
 const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK", chain: "CHAIN" };
 const TILE_PIXELS = 64;
-/** Below this many pixels per cell, tiles are flat colors. */
+const SMALL_TILE_PIXELS = 16;
+/** Below this many pixels per cell, tiles are flat colors, or on a Fusion board small signs of their game. */
 const DETAIL_CELL = 10;
+/** A limit counts as low from this part on. */
+const LOW = 0.25;
+/** A row of crushed tiles that wait above a board is at most this large, in cells. */
+const WAITING_TILE = 0.7;
+const FRAMES_PER_SECOND = 60;
 const MARGIN = 24;
 /** Thickness of the bridge between joined tiles, in cells. */
 const JOIN = 0.56;
@@ -33,8 +40,8 @@ export class BoardRenderer {
   }
 
   /** Local players' boards, side by side at the largest size that fits. */
-  draw(views: readonly BoardView[], notices: readonly (Notice | null)[]): void {
-    this.drawFrame((width, height) => this.drawLocalBoards(views, notices, width, height));
+  draw(views: readonly BoardView[], notices: readonly (Notice | null)[], effects: readonly BoardEffects[]): void {
+    this.drawFrame((width, height) => this.drawLocalBoards(views, notices, width, height, effects));
   }
 
   /** One picture on the canvas. `paint` gets the canvas size and draws boards into it. */
@@ -45,7 +52,7 @@ export class BoardRenderer {
   }
 
   /** Fills an area at the canvas's top left. */
-  drawLocalBoards(views: readonly BoardView[], notices: readonly (Notice | null)[], width: number, height: number): void {
+  drawLocalBoards(views: readonly BoardView[], notices: readonly (Notice | null)[], width: number, height: number, effects: readonly BoardEffects[] = []): void {
     const columnWidth = width / Math.max(1, views.length);
     views.forEach((view, i) => {
       const cell = Math.floor(
@@ -53,7 +60,7 @@ export class BoardRenderer {
       );
       const x = Math.round(columnWidth * (i + 0.5) - (view.width * cell) / 2);
       const y = Math.round((height - view.height * cell) / 2);
-      this.drawBoard(view, x, y, cell);
+      this.drawBoard(view, x, y, cell, effects[i]);
       const top = y + (view.height - view.visibleHeight) * cell;
       this.drawNext(view, x + view.width * cell + cell, top, cell);
       const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
@@ -64,8 +71,13 @@ export class BoardRenderer {
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
-  drawBoard(view: BoardView, x: number, y: number, cell: number): void {
+  drawBoard(board: BoardView, x: number, y: number, cell: number, effects?: BoardEffects): void {
     const { batch } = this;
+    const isFusion = board.gameMode === "fusion";
+    // What is still on its way back isn't in its place yet. A tile that has changed since is drawn as it is now.
+    const returned = effects?.returned.filter((c) => board.cells[c.y * board.width + c.x] === c.tile) ?? [];
+    const onTheWay = new Set(returned.filter(({ fallen }) => fallen < 1).map((c) => c.y * board.width + c.x));
+    const view = onTheWay.size === 0 ? board : { ...board, cells: board.cells.map((tile, at) => (onTheWay.has(at) ? 0 : tile)) };
     const { colors } = this.assets;
     const width = view.width * cell;
     const hidden = (view.height - view.visibleHeight) * cell;
@@ -90,28 +102,128 @@ export class BoardRenderer {
     for (let i = 0; i < view.cells.length; i++) {
       const tile = view.cells[i]!;
       if (tile === 0) continue;
-      this.tile(tile, x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell, cell, WHITE);
+      const [left, top] = [x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell];
+      if (isFusion && cell >= DETAIL_CELL && this.assets.isSolid(tile)) this.overlay("solid base", (c) => this.assets.drawSolidBase(c, TILE_PIXELS), left, top, cell);
+      this.tile(tile, left, top, cell, WHITE, isFusion);
+    }
+    for (const { x: column, y: row, tile, order, fallen } of returned) {
+      if (fallen === 1) continue;
+      const height = row + (view.visibleHeight + order - row) * (1 - fallen * fallen);
+      this.tile(tile, x + column * cell, bottom - (height + 1) * cell, cell, WHITE, isFusion);
     }
     if (cell >= DETAIL_CELL) {
+      this.drawCrushedAndReturned({ crushed: effects?.crushed ?? [], returned }, x, bottom, cell);
       for (const c of view.clearing) {
+        if (onTheWay.has(c.y * view.width + c.x)) continue;
         const paint = (context: CanvasRenderingContext2D) => this.assets.drawClearing(context, TILE_PIXELS);
         this.batch.picture("clearing", TILE_PIXELS, paint, x + c.x * cell, bottom - (c.y + 1) * cell, cell, cell, WHITE);
       }
     }
+    this.drawSinking(view, x, bottom, cell);
     if (view.alive) {
-      this.tiles(view.ghost, x, bottom, cell, GHOST);
-      this.tiles(view.falling, x, bottom, cell, WHITE);
-      if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell);
+      // With a cursor over a falling piece, the piece is frozen, and its ghost would only cover what can be swapped.
+      const isFrozen = view.cursor !== undefined && view.falling.length > 0;
+      if (!isFrozen) this.tiles(view.ghost, x, bottom, cell, GHOST, isFusion);
+      this.tiles(view.falling, x, bottom, cell, WHITE, isFusion);
+      if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
+      if (isFrozen) this.drawFrozen(view, x, bottom, cell);
+      if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell, this.isLow(view));
     }
   }
 
-  private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number): void {
+  /** The sinking piece, and above the board what it has crushed, in the columns where it will come back. */
+  private drawSinking({ sinking, width, visibleHeight, height }: BoardView, x: number, bottom: number, cell: number): void {
+    if (!sinking) return;
+    if (cell >= DETAIL_CELL) {
+      // Once more, over what is still fading where it is now.
+      this.tiles(sinking.piece, x, bottom, cell, WHITE);
+      for (const c of sinking.piece) this.overlay("sinking", (context) => this.assets.drawSinking(context, TILE_PIXELS), x + c.x * cell, bottom - (c.y + 1) * cell, cell);
+    }
+    const tallest = Math.max(0, ...sinking.crushed.map((c) => c.y + 1));
+    // All of a column fits in the hidden rows.
+    const size = Math.min(WAITING_TILE, (height - visibleHeight) / Math.max(1, tallest)) * cell;
+    const floor = bottom - visibleHeight * cell;
+    for (let column = 0; column < width; column++) {
+      const own = sinking.crushed.filter((c) => c.x === column);
+      for (const c of own) this.tile(c.tile, x + (column + 0.5) * cell - size / 2, floor - (c.y + 1) * size, size, WHITE, true);
+    }
+  }
+
+  /** Crushed tiles crack and are pressed flat. A frame fades around those that have come back. */
+  private drawCrushedAndReturned({ crushed, returned }: BoardEffects, x: number, bottom: number, cell: number): void {
+    const line = Math.max(1, Math.round(cell / 12));
+    for (const { x: column, y: row, mark, fallen } of returned) {
+      if (fallen < 1 || mark === 0) continue;
+      this.frame(x + column * cell, bottom - (row + 1) * cell, cell, cell, line, [1, 1, 1, mark]);
+    }
+    for (const { x: column, y: row, tile, progress } of crushed) {
+      const [width, height] = [cell * (1 + progress * 0.5), cell * (1 - progress * 0.7)];
+      const [left, top] = [x + (column + 0.5) * cell - width / 2, bottom - row * cell - height];
+      const tint: Color = [1, 1, 1, 1 - progress * progress];
+      this.batch.picture(`tile ${tile}`, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), left, top, width, height, tint);
+      this.batch.picture("crushed", TILE_PIXELS, (c) => this.assets.drawCrushed(c, TILE_PIXELS), left, top, width, height, tint);
+    }
+  }
+
+  /** Ice over the piece, and above it how much longer it can stay. */
+  private drawFrozen(view: BoardView, x: number, bottom: number, cell: number): void {
+    if (cell < DETAIL_CELL) return;
+    const { falling, swapMeter } = view;
+    for (const c of falling) this.overlay("frozen", (context) => this.assets.drawFrozen(context, TILE_PIXELS), x + c.x * cell, bottom - (c.y + 1) * cell, cell);
+    if (!swapMeter) return;
+    const [width, height] = [cell * 2.4, Math.max(4, Math.round(cell * 0.28))];
+    const columns = falling.map((c) => c.x);
+    const middle = ((Math.min(...columns) + Math.max(...columns) + 1) / 2) * cell;
+    const left = Math.max(0, Math.min(view.width * cell - width, middle - width / 2));
+    const top = bottom - (Math.max(...falling.map((c) => c.y)) + 1) * cell - height * 1.8;
+    this.drawMeter(swapMeter, x + left, top, width, height, this.meterColor(view));
+  }
+
+  private markHelper(helper: HelperKind, cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
+    if (cell < DETAIL_CELL) return;
+    const paint = (context: CanvasRenderingContext2D) => this.assets.drawHelperMark(context, helper, TILE_PIXELS);
+    for (const c of cells) this.overlay(`helper ${helper}`, paint, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
+  }
+
+  private frame(x: number, y: number, width: number, height: number, line: number, color: Color): void {
+    this.batch.rect(x, y, width, line, color);
+    this.batch.rect(x, y + height - line, width, line, color);
+    this.batch.rect(x, y + line, line, height - line * 2, color);
+    this.batch.rect(x + width - line, y + line, line, height - line * 2, color);
+  }
+
+  private isLow({ swapMeter }: BoardView): boolean {
+    return swapMeter !== undefined && swapMeter.left <= swapMeter.full * LOW;
+  }
+
+  /** Blinks while the last of it is being used up. */
+  private meterColor(view: BoardView): Color {
+    const { meter, meterLow, notice } = this.assets.colors;
+    if (!this.isLow(view)) return meter;
+    return view.cursor && Math.floor(view.swapMeter!.left / 6) % 2 === 1 ? notice : meterLow;
+  }
+
+  /** What is left, against the right end, with a gap at every full second. */
+  private drawMeter({ left, full }: { left: number; full: number }, x: number, y: number, width: number, height: number, color: Color): void {
+    const { colors } = this.assets;
+    const line = Math.max(1, Math.round(height / 7));
+    this.batch.rect(x - line, y - line, width + line * 2, height + line * 2, colors.boardFrame);
+    this.batch.rect(x, y, width, height, colors.panel);
+    const part = (left / full) * width;
+    this.batch.rect(x + width - part, y, part, height, color);
+    for (let second = FRAMES_PER_SECOND; second < full; second += FRAMES_PER_SECOND) {
+      this.batch.rect(x + width - (second / full) * width, y, line, height, colors.boardFrame);
+    }
+  }
+
+  private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number, isLow: boolean): void {
     const [left, top, width] = [x + cursor.x * cell, bottom - (cursor.y + 1) * cell, cursor.width * cell];
-    if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, this.assets.colors.notice);
+    const { notice, meterLow } = this.assets.colors;
+    if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, isLow ? meterLow : notice);
     const pixels = cursor.width * TILE_PIXELS;
     // Pictures are square, so the cursor is painted in the top part of one.
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawCursor(context, pixels, TILE_PIXELS);
-    this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, WHITE);
+    this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, isLow ? meterLow : WHITE);
   }
 
   /** The part of the next row that has come in already. Returns how far the stack is raised, in pixels. */
@@ -173,17 +285,24 @@ export class BoardRenderer {
       top += cell * 5;
     }
     if (view.swapMeter) {
-      this.batch.text("SWAP", right, top, cell * 0.6, colors.label, { font, align: "right" });
-      const [left, y, height] = [right - width, top + cell * 0.95, cell * 0.5];
-      const line = Math.max(1, Math.round(cell / 14));
-      this.batch.rect(left - line, y - line, width + line * 2, height + line * 2, colors.boardFrame);
-      this.batch.rect(left, y, width, height, colors.panel);
-      // Runs out towards the board, and turns red near the end.
-      const part = view.swapMeter.left / view.swapMeter.full;
-      this.batch.rect(right - width * part, y, width * part, height, part > 0.25 ? colors.garbageOnTheWay : colors.garbageReady);
+      const isLow = this.isLow(view);
+      const label = view.swapMeter.left === 0 ? "SWAP EMPTY" : isLow ? "SWAP LOW" : "SWAP";
+      this.batch.text(label, right, top, cell * 0.6, isLow ? colors.meterLow : colors.label, { font, align: "right", maxWidth: width });
+      this.drawMeter(view.swapMeter, right - width, top + cell * 0.95, width, cell * 0.5, this.meterColor(view));
       top += cell * 2.2;
     }
+    if (view.sharedChain) {
+      const { length, left, full } = view.sharedChain;
+      const options = { font, align: "right", maxWidth: width } as const;
+      // Out of time, only a piece that is still settling can go on with it.
+      const color: Color = left > 0 ? colors.chain : colors.label;
+      this.batch.text("CHAIN", right, top, cell * 0.6, colors.label, options);
+      this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, color, options);
+      this.drawMeter({ left, full }, right - width, top + cell * 2.75, width, cell * 0.5, color);
+      top += cell * 4;
+    }
     for (const { kind, length } of view.streaks) {
+      if (kind === "chain" && view.sharedChain) continue;
       const options = { font, align: "right", maxWidth: width } as const;
       this.batch.text(STREAK_NAMES[kind], right, top, cell * 0.6, colors.label, options);
       this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, colors.notice, options);
@@ -250,13 +369,24 @@ export class BoardRenderer {
 
   private preview(piece: PiecePreview, centerX: number, centerY: number, cell: number, tint = WHITE): void {
     this.tiles(piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, tint);
+    if (piece.helper) this.markHelper(piece.helper, piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, tint);
   }
 
-  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
-    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
+  /** Something over or under one tile. */
+  private overlay(key: string, paint: (context: CanvasRenderingContext2D) => void, x: number, y: number, cell: number, tint = WHITE): void {
+    this.batch.picture(key, TILE_PIXELS, paint, x, y, cell, cell, tint);
   }
 
-  private tile(tile: number, x: number, y: number, cell: number, tint: Color): void {
+  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color, isFusion = false): void {
+    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint, isFusion);
+  }
+
+  /** `isFusion` keeps the games apart where there is no room for details. */
+  private tile(tile: number, x: number, y: number, cell: number, tint: Color, isFusion = false): void {
+    if (cell < DETAIL_CELL && isFusion) {
+      this.batch.picture(`small ${tile}`, SMALL_TILE_PIXELS, (c) => this.assets.drawSmallTile(c, tile, SMALL_TILE_PIXELS), x, y, cell, cell, tint);
+      return;
+    }
     if (cell < DETAIL_CELL) {
       this.batch.rect(x, y, cell, cell, this.assets.tileColor(tile));
       return;

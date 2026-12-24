@@ -57,6 +57,14 @@ export interface BoardView {
   hold: { piece: PiecePreview | null; available: boolean } | null;
   /** The cells a cursor covers, for games without a falling piece, and in Fusion while swapping. */
   cursor?: { x: number; y: number; width: number };
+  /**
+   * Only in Fusion, while a Tetra piece passes through loose ones: the piece, which is among the cells
+   * too, and what it has crushed so far that will come back from the top. There, y counts up from the
+   * one that lands first in its column.
+   */
+  sinking?: { piece: PlacedTile[]; crushed: PlacedTile[] };
+  /** Fusion's shared chain from its first link on, with the frames left to extend it, of how many. */
+  sharedChain?: { length: number; left: number; full: number };
   /** With Panel in Fusion: the frames left for swapping, of how many. */
   swapMeter?: { left: number; full: number };
   /**

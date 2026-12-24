@@ -1,5 +1,5 @@
 import type { BoardContext, BoardModule, FusionBoardSetup } from "../board";
-import type { PlacedTile } from "../boardView";
+import type { BoardView, PlacedTile } from "../boardView";
 import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
@@ -386,8 +386,8 @@ function lock(state: FusionState, context: BoardContext, hardDropped: boolean): 
 
   const sinker: Sinker = { ...falling, crushed: [] };
   if (hardDropped) {
-    while (sinkRow(state, sinker));
-    rain(state, sinker);
+    while (sinkRow(state, sinker, context));
+    rain(state, sinker, context);
   } else if (canSink(state, sinker)) {
     settling.sinker = sinker;
     settling.frames = FUSION_RULES.sinkFrames;
@@ -405,35 +405,42 @@ function canSink(state: FusionState, sinker: Sinker): boolean {
 }
 
 /** Moves it down one row, crushing what is there. What lies on it comes along. */
-function sinkRow(state: FusionState, sinker: Sinker): boolean {
+function sinkRow(state: FusionState, sinker: Sinker, context: BoardContext): boolean {
   if (!canSink(state, sinker)) return false;
   write(state, pieceCells(sinker).map((cell) => ({ ...cell, tile: Tile.Empty })));
   sinker.y--;
+  const hit: PlacedTile[] = [];
   for (const { x, y } of pieceCells(sinker)) {
     const at = y * FUSION_WIDTH + x;
     const tile = state.cells[at]!;
+    if (tile !== Tile.Empty) hit.push({ x, y, tile });
     if (fusionTile(tile)?.game) sinker.crushed.unshift({ x, tile: unlinked(tile) });
     removeCell(state.cells, at);
   }
   write(state, pieceCells(sinker));
   settle(state.cells);
+  if (hit.length > 0) context.emit({ type: "piecesCrushed", cells: hit });
   return true;
 }
 
 /** Crushed pieces come back in from the top, each in its own column. What has no room is lost. */
-function rain(state: FusionState, { crushed }: Sinker): void {
-  for (const { x, tile } of crushed) dropFromTop(state.cells, x, tile);
+function rain(state: FusionState, { crushed }: Sinker, context: BoardContext): void {
+  const cells = crushed.flatMap(({ x, tile }) => {
+    const y = dropFromTop(state.cells, x, tile);
+    return y === null ? [] : [{ x, y, tile }];
+  });
+  if (cells.length > 0) context.emit({ type: "piecesReturned", cells });
 }
 
 /** Counts down, then sinks a row, clears a link, lands garbage, or deals the next piece. */
 function settleStep(state: FusionState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
   if (settling.sinker) {
-    if (sinkRow(state, settling.sinker) && canSink(state, settling.sinker)) {
+    if (sinkRow(state, settling.sinker, context) && canSink(state, settling.sinker)) {
       settling.frames = FUSION_RULES.sinkFrames;
       return;
     }
-    rain(state, settling.sinker);
+    rain(state, settling.sinker, context);
     settling.sinker = null;
     settling.frames = SETTLE_FRAMES;
     return;
@@ -502,6 +509,11 @@ function clearing({ settling, cells, games }: FusionState): PlacedTile[] {
   return [...matched, ...garbage].map((at) => ({ x: at % FUSION_WIDTH, y: Math.floor(at / FUSION_WIDTH), tile: cells[at]! }));
 }
 
+function sinking({ piece, x, y, rotation, crushed }: Sinker): NonNullable<BoardView["sinking"]> {
+  const heights = new Array<number>(FUSION_WIDTH).fill(0);
+  return { piece: placed(piece, x, y, rotation), crushed: crushed.map((tile) => ({ ...tile, y: heights[tile.x]!++ })) };
+}
+
 const hasPiece = ({ settling }: FusionState) => !settling || settling.afterSwap;
 
 export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
@@ -525,6 +537,8 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     hold: { piece: state.held && previewOf(state.held), available: !state.holdUsed },
     ...(state.swap ? { swapMeter: { left: state.swap.meter, full: FUSION_RULES.swapMeterFrames } } : {}),
     ...(state.swap && state.swapping ? { cursor: { x: state.swap.x, y: state.swap.y, width: 2 } } : {}),
+    ...(state.settling?.sinker ? { sinking: sinking(state.settling.sinker) } : {}),
+    ...(state.chain > 0 ? { sharedChain: { length: state.chain, left: Math.max(0, state.chainFrames), full: FUSION_RULES.chainFrames } } : {}),
     // One clear isn't a chain yet.
     streaks: state.chain >= 2 ? [{ kind: "chain", length: state.chain }] : [],
   }),

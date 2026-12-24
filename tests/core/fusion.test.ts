@@ -160,6 +160,34 @@ describe("sinking (GDD 4.3)", () => {
     expect(d.rows).toEqual(["....r...", "....b...", "...OO...", "..#OO..."]);
   });
 
+  test("a player sees what a sinking piece has crushed, and in which columns it will come back", () => {
+    const d = new FusionDriver(["...g#...", "...rg..."]);
+    d.until(() => d.of("pieceLocked", 0).length > 0, 3000);
+    expect(d.view(0).sinking).toMatchObject({ crushed: [] });
+    expect(d.view(0).sinking!.piece.map(({ x, y }) => [x, y]).sort()).toEqual([[3, 2], [3, 3], [4, 2], [4, 3]]);
+    d.frames(2);
+    // Garbage won't come back.
+    expect(d.view(0).sinking!.crushed).toEqual([{ x: 3, y: 0, tile: Tile.BlobGreen }]);
+    d.frames(2);
+    expect(d.of("piecesCrushed", 0).map(({ cells }) => cells)).toEqual([
+      [{ x: 3, y: 1, tile: Tile.BlobGreen }, { x: 4, y: 1, tile: Tile.BlobGarbage }],
+      [{ x: 3, y: 0, tile: Tile.BlobRed }, { x: 4, y: 0, tile: Tile.BlobGreen }],
+    ]);
+    expect(d.view(0).sinking).toBeUndefined();
+    expect(d.rows).toEqual(["...g....", "...rg...", "...OO...", "...OO..."]);
+    const [returned, ...others] = d.of("piecesReturned", 0);
+    expect(returned!.cells.map(({ x, y, tile }) => [x, y, LETTERS[tile]]).sort()).toEqual([[3, 2, "r"], [3, 3, "g"], [4, 2, "g"]]);
+    expect(others).toEqual([]);
+  });
+
+  test("a hard drop reports the same, and a piece that crushes nothing reports nothing", () => {
+    const d = new FusionDriver(["...g....", "...r...."]).drop();
+    expect(d.of("piecesCrushed", 0).flatMap(({ cells }) => cells.map(({ tile }) => LETTERS[tile]))).toEqual(["g", "r"]);
+    expect(d.of("piecesReturned", 0)).toMatchObject([{ cells: [{ x: 3, y: 2 }, { x: 3, y: 3 }] }]);
+    const empty = new FusionDriver().drop();
+    expect([...empty.of("piecesCrushed", 0), ...empty.of("piecesReturned", 0)]).toEqual([]);
+  });
+
   test("blobs don't sink, and halves of a pair fall apart", () => {
     const d = new FusionDriver(["...g...."], "rb O O O").tap(Button.RotateCw).drop();
     expect(d.rows).toEqual(["...r....", "...gb..."]);
@@ -242,6 +270,20 @@ describe("the shared chain and attacks (GDD 4.3)", () => {
       d.tap(Button.Left, 3).drop().frames(wait).drop();
       expect(d.of("fusionCleared", 0).map((clear) => clear.chain), `${wait} frames`).toEqual([1, chain]);
     }
+  });
+
+  test("a player sees the chain's length and the time left from the first link on", () => {
+    const d = new FusionDriver(["III..III"], "O O O");
+    expect(d.view(0).sharedChain).toBeUndefined();
+    d.frames(1, Button.HardDrop);
+    d.until(() => d.of("fusionCleared", 0).length > 0);
+    expect(d.view(0).sharedChain).toEqual({ length: 1, left: 30, full: 30 });
+    d.until(() => d.view(0).falling.length > 0);
+    const { left } = d.view(0).sharedChain!;
+    d.frames(10);
+    expect(d.view(0).sharedChain).toEqual({ length: 1, left: left - 10, full: 30 });
+    d.frames(left - 10);
+    expect(d.view(0).sharedChain).toBeUndefined();
   });
 
   test("the chain ends after half a second without a clear", () => {
