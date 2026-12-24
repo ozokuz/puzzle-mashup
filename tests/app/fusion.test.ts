@@ -122,3 +122,37 @@ test("all four games together: viruses, raising, and swapping within the meter",
   expect(await heading(app)).toBe("Player 1 wins the match");
   expect(app.errors).toEqual([]);
 });
+
+test("fillers in play, in the next pieces, in hold and on the board (#42)", async () => {
+  const userData = temporaryUserData();
+  const app = await DesktopApp.launch(userData.folder);
+  close = async () => {
+    await app.close();
+    userData.remove();
+  };
+  await app.choose("Host");
+  await app.screen("lobby");
+  await app.focus("Match type");
+  await app.press("ArrowRight");
+  for (const seat of [HOST, GUEST]) {
+    await app.focus("Game", seat);
+    for (let i = 0; i < 11 && (await app.focusedDetail()) !== "Tetra + Blob + Capsule + Panel"; i++) await app.press("ArrowRight");
+  }
+  await app.prepare({ rows: [], pieces: "+II +I +r +u +1 +uv +12 +rg T" }, { rows: [], pieces: "+uv +12 +rg +II +u +1 +I T" });
+  await app.choose("Ready", HOST);
+  await app.choose("Ready", GUEST);
+  await app.choose("Start");
+  await app.screen("play");
+  await app.page.waitForTimeout(300);
+  await app.screenshotSizes("fusion-fillers");
+  // Player 1 turns the two blocks and drops them at the wall, holds the single one, and spreads the next three out.
+  await app.press("KeyX", "ArrowLeft", "ArrowLeft", "ArrowLeft", "Space");
+  await app.page.waitForTimeout(700);
+  await app.press("KeyC");
+  for (const presses of [2, 1, 0]) {
+    await app.press(...Array<string>(presses).fill("ArrowLeft"), "Space");
+    await app.page.waitForTimeout(700);
+  }
+  await app.screenshotSizes("fusion-fillers-landed");
+  expect(app.errors).toEqual([]);
+});
