@@ -519,8 +519,8 @@ describe("against other games", () => {
     return [d.waiting[1]!, d.of("garbageSent", 0)[0]!.units];
   }
 
-  test("Modern Tetra gets 175% of the units and Blob 90%, and Capsule 200% of the pieces", () => {
-    expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([21, 21]); // of 12 units
+  test("Modern Tetra gets 200% of the units and Blob 90%, and Capsule 200% of the pieces", () => {
+    expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([24, 24]); // of 12 units
     expect(sent(FOUR_LINES, EMPTY_BLOB)).toEqual([10, 10]);
     expect(sent(FOUR_LINES, EMPTY)).toEqual([8, 8]); // of 4 pieces
     expect(sent(["Rrr....."], EMPTY)).toEqual([10, 10]); // of 5 pieces
@@ -536,7 +536,7 @@ describe("against other games", () => {
   });
 
   test.each([
-    ["Modern", EMPTY, 4, 1], // 20% of 24 and 33% of 5
+    ["Modern", EMPTY, 6, 1], // 25% of 24 and 33% of 5
     ["Classic", classic(EMPTY), 18, 2], // 75% and 45%
   ] as const)("a Tetra quad and a Blob chain reach %s Capsule at their percentages", (_preset, board, fromTetra, fromBlob) => {
     expect(new VersusDriver(QUAD, board).drop(0).waiting).toEqual([0, fromTetra]);
