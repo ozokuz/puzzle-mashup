@@ -15,7 +15,8 @@ afterEach(() => close?.());
 const type = (label: string, text: string) => typeInto(guest, label, text);
 
 async function pileUp(app: DesktopApp): Promise<void> {
-  for (let i = 0; i < 60 && (await app.topScreen()) === "play"; i++) await app.press("Space");
+  // Blob takes its time between pieces.
+  for (let i = 0; i < 300 && (await app.topScreen()) === "play"; i++) await app.press("Space");
 }
 
 test("a friend joins from another copy of the game, and they play, pause, finish and part", async () => {
