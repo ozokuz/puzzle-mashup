@@ -210,11 +210,41 @@ describe("clearing", () => {
 });
 
 describe("raising the stack by hand", () => {
-  test("a press brings in one whole row, and holding brings more", () => {
-    const d = new PanelDriver(["RGBYRG"]).frames(1, Button.Raise).frames(15);
+  const sixteenths = (d: PanelDriver) => d.view.rising!.sixteenths;
+
+  test("letting go stops the stack where it is, and it rises on from there", () => {
+    const d = new PanelDriver(["RGBYRG"]).frames(6, Button.Raise);
+    expect(sixteenths(d)).toBe(6);
+    // The normal rise takes 15 frames for a sixteenth.
+    expect(sixteenths(d.frames(14))).toBe(6);
+    expect(sixteenths(d.frames(1))).toBe(7);
+    expect(d.panels).toHaveLength(1);
+  });
+
+  test("holding it on brings row after row at an even speed", () => {
+    const d = new PanelDriver(["RGBYRG"]);
+    const heights = Array.from({ length: 40 }, () => {
+      d.frames(1, Button.Raise);
+      return d.panels.length * 16 + sixteenths(d);
+    });
+    expect(heights).toEqual(Array.from({ length: 40 }, (_, i) => 16 + i + 1));
+  });
+
+  test("what rises beyond a whole row isn't lost", () => {
+    // 10 of the 15 frames for a sixteenth, then a whole row by hand.
+    const d = new PanelDriver(["RGBYRG"]).frames(10).frames(16, Button.Raise);
     expect(d.panels).toHaveLength(2);
-    expect(d.frames(100).panels).toHaveLength(2);
-    expect(d.frames(48, Button.Raise).panels).toHaveLength(5);
+    expect(sixteenths(d)).toBe(0);
+    expect(sixteenths(d.frames(5))).toBe(1);
+  });
+
+  test("it ends the pause after a combo, and letting go doesn't bring the pause back", () => {
+    const d = new PanelDriver(["RRRRRR", "GBYBYG"]).frames(1);
+    d.until(() => d.view.clearing.length === 0);
+    const before = sixteenths(d);
+    expect(sixteenths(d.frames(30))).toBe(before);
+    expect(sixteenths(d.frames(1, Button.Raise))).toBe(before + 1);
+    expect(sixteenths(d.frames(15))).toBe(before + 2);
   });
 
   test("holding it during a clear raises as soon as that is over", () => {
@@ -224,67 +254,35 @@ describe("raising the stack by hand", () => {
     expect(d.frames(1, Button.Raise).panels).toHaveLength(2);
   });
 
-  test("presses during a clear bring in one row right after it, without its pause", () => {
-    const d = new PanelDriver(["RRRRRR", "GBYBYG"]).frames(10).tap(Button.Raise, 3);
-    d.until(() => d.view.clearing.length === 0);
-    // The raise has begun on the frame the panels went.
-    expect(d.frames(14).panels).toHaveLength(1);
-    expect(d.frames(1).panels).toHaveLength(2);
-    expect(d.frames(230).panels).toHaveLength(2);
+  test("presses during a clear do nothing, not even to its pause", () => {
+    const pressed = new PanelDriver(["RRRRRR", "GBYBYG"]).frames(10).tap(Button.Raise, 3);
+    const calm = new PanelDriver(["RRRRRR", "GBYBYG"]).frames(16);
+    expect(pressed.match.roundFrame).toBe(calm.match.roundFrame);
+    expect(pressed.frames(200).view).toEqual(calm.frames(200).view);
   });
 
-  test("a press while panels of a chain are in the air waits for the chain to end", () => {
+  test("holding it while panels of a chain are in the air waits for the chain to end", () => {
     const d = new PanelDriver(["..G...", "..R...", "..R...", "Y.RGGY"]).frames(2);
-    d.until(() => d.view.clearing.length === 0);
-    d.tap(Button.Raise);
-    d.until(() => d.clears.length === 2);
-    expect(d.panels).toHaveLength(1);
-    d.until(() => d.view.streaks.length === 0);
-    expect(d.frames(15).panels).toHaveLength(2);
-    expect(d.frames(230).panels).toHaveLength(2);
+    const before = sixteenths(d);
+    for (let i = 0; d.clears.length < 2 || d.view.streaks.length > 0; i++) {
+      expect(i).toBeLessThan(300);
+      expect(sixteenths(d)).toBe(before);
+      d.frames(1, Button.Raise);
+    }
+    expect(d.frames(16, Button.Raise).panels).toHaveLength(2);
   });
 
-  test("a raise under way when a clear starts is dropped", () => {
-    const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
-    d.until(() => d.clears.length === 1);
-    expect(d.panels).toHaveLength(1);
-    d.until(() => d.view.clearing.length === 0);
-    // A raise takes 16 frames at most. This is the rest of a normal rise.
-    expect(d.until(() => d.panels.length === 2)).toBeGreaterThan(150);
-  });
-
-  test("a raise under way when a combo clears is dropped, and the combo's pause stays", () => {
-    const d = new PanelDriver(["RRGRGG", "GBYBYG"]).swapAt(2, 2).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
-    d.until(() => d.clears.length === 1);
-    expect(d.clears).toMatchObject([{ panels: 6 }]);
-    d.until(() => d.view.clearing.length === 0);
-    const { rising } = d.view;
-    expect(d.frames(59).view.rising).toEqual(rising);
-    expect(d.until(() => d.panels.length === 2)).toBeGreaterThan(100);
-  });
-
-  test("a press during a clear still counts after an earlier raise was dropped", () => {
-    const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
-    d.until(() => d.clears.length === 1);
-    d.tap(Button.Raise);
-    d.until(() => d.view.clearing.length === 0);
-    expect(d.frames(16).panels).toHaveLength(2);
-  });
-
-  test("a button still held when its own row clears doesn't count as another press", () => {
-    const d = new PanelDriver(["R.....", "R....."], "modern", 1, `RGBYRG${CALM}`).frames(16 + 10, Button.Raise);
-    expect(d.clears).toHaveLength(1);
-    d.until(() => d.view.clearing.length === 0);
-    expect(d.frames(150).panels).toEqual([".GBYRG"]);
-  });
-
-  test("a press during a clear is forgotten when the stack is at the top after it", () => {
-    const d = new PanelDriver([...TOWER, "BRRR.Y"]).frames(1).tap(Button.Raise);
-    d.until(() => d.view.clearing.length === 0);
-    expect(d.panels).toHaveLength(12);
-    // Room again: the topmost panel comes down.
-    d.swapAt(0, 11).frames(60);
-    expect(d.panels).toHaveLength(11);
+  test("a clear stops it part of the way, and holding on goes on from there", () => {
+    const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).frames(4, Button.Raise).frames(1, Button.Swap | Button.Raise);
+    while (d.clears.length === 0) d.frames(1, Button.Raise);
+    const stopped = sixteenths(d);
+    expect(stopped).toBeGreaterThan(4);
+    while (d.view.clearing.length > 0) {
+      expect(sixteenths(d)).toBe(stopped);
+      d.frames(1, Button.Raise);
+    }
+    expect(d.frames(1, Button.Raise).panels).toHaveLength(1);
+    expect(sixteenths(d)).toBeGreaterThan(stopped);
   });
 
   test("never pushes panels past the top", () => {

@@ -3,6 +3,8 @@
 // from ae0ee6f, also before #28, because #58 changed when a raise ends there. The buttons stayed the same.
 // The 4 Fusion rounds were recorded again with #42 and #43 (4ef5bb5 and ae0ee6f together), also before #28, because fillers and
 // shifters changed what is dealt.
+// The 12 rounds with Panel were played and recorded anew with #85, by CPUs of levels 4 and 5, because a raise lasts only as
+// long as its button is held. The 28 random pairings with Panel were taken again. The rounds without Panel stayed the same.
 // All of them play with the percentages of that time, which are written out, so that new defaults change nothing here.
 import { expect, test } from "vitest";
 import { goldenPairings, goldenRounds, randomPairings, startGolden, sumUp, unpackButtons } from "../support/goldenRounds";

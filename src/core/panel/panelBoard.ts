@@ -50,8 +50,6 @@ export interface PanelState {
   upDown: SidewaysRepeat;
   /** Out of `riseGoal`. */
   riseProgress: number;
-  /** The player is bringing in a whole row, or has asked for one during a clear or chain. */
-  raising: boolean;
   /** Frames for which the stack doesn't rise. */
   pause: number;
   /** Idle frames spent at the top. */
@@ -95,7 +93,6 @@ function create(setup: GameBoardSetup, seeds: BoardSeeds): PanelState {
     sideways: { direction: 0, wait: 0 },
     upDown: { direction: 0, wait: 0 },
     riseProgress: 0,
-    raising: false,
     pause: 0,
     idleAtTop: 0,
     chain: 0,
@@ -202,7 +199,7 @@ function step(state: PanelState, buttons: number, context: BoardContext): void {
   fall(state, context);
   clearMatches(state, context);
   endChain(state, context);
-  if (!context.left) rise(state, buttons, pressed, context.speed);
+  if (!context.left) rise(state, buttons, context.speed);
   bringInGarbage(state, context);
   if (!context.left) watchTop(state, context);
 }
@@ -355,8 +352,6 @@ function clearMatches(state: PanelState, context: BoardContext): void {
   const cells = matchedCells((at) => (phases[at] === Phase.Still && isPanel(tiles[at]!) ? tiles[at]! : 0));
   if (cells.length > 0) {
     const combo = comboBlocks(cells.length);
-    // A raise under way ends here. One pressed during this clear or its chain is remembered.
-    if (state.chain === 0) state.raising = false;
     const continues = state.chain > 0 && cells.some((at) => chaining[at] === 1);
     if (continues || state.chain === 0) state.chain++;
     if (continues || combo.length > 0) state.pause = Math.min(MAX_PAUSE_FRAMES, state.pause + PAUSE_FRAMES);
@@ -409,28 +404,20 @@ function reachesTop(state: PanelState): boolean {
   return state.blocks.some((block) => !block.entering && block.y + block.height > TOP_ROW);
 }
 
-function rise(state: PanelState, held: number, pressed: number, speed: number): void {
-  if (isChaining(state)) {
-    // It has to wait. Only a new press counts, or a button still held from the last row would bring another.
-    if (pressed & Button.Raise) state.raising = true;
-    return;
-  }
-  if (reachesTop(state)) {
-    state.raising = false;
-    if (state.pause > 0) state.pause--;
-    return;
-  }
-  if (held & Button.Raise) state.raising = true;
-  if (state.raising) state.pause = 0;
+function rise(state: PanelState, held: number, speed: number): void {
+  if (isChaining(state)) return;
+  const isAtTop = reachesTop(state);
+  const isRaising = !isAtTop && (held & Button.Raise) !== 0;
+  if (isRaising) state.pause = 0;
   if (state.pause > 0) {
     state.pause--;
     return;
   }
+  if (isAtTop) return;
   const goal = riseGoal(state);
-  state.riseProgress += state.raising ? goal / RAISE_FRAMES : (speed * RISE_SCALE) / 10;
+  state.riseProgress += isRaising ? goal / RAISE_FRAMES : (speed * RISE_SCALE) / 10;
   if (state.riseProgress < goal) return;
-  state.riseProgress = state.raising ? 0 : state.riseProgress - goal;
-  state.raising = false;
+  state.riseProgress -= goal;
   addRow(state);
 }
 

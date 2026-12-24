@@ -28,7 +28,7 @@ _Avoid_: rule preset
 
 **Top-out**: losing because a board overflows or a new piece can't spawn.
 
-**Raise**: an upward shift that adds a row at the bottom, in Capsule, Panel and Fusion. The player asks for it. Only Capsule's stall protection makes one by itself.
+**Raise**: an upward shift that adds a row at the bottom, in Capsule, Panel and Fusion. The player asks for it: in Panel for as long as the button is held, otherwise a row at a time. Only Capsule's stall protection makes one by itself.
 _Avoid_: rise, which is Panel's stack moving up by itself; garbage row
 
 **Virus**: a fixed colored cell in Capsule and Fusion. Clearing one strengthens the attack.
