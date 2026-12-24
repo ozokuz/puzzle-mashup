@@ -4,7 +4,10 @@ import { Button } from "../../src/core/buttons";
 import { createSeatCpu, type Cpu } from "../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, CPU_SKILLS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
-import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
+import { createMatch, FRAMES_PER_SECOND, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
+import { playRound } from "../../tools/playtest/playRound";
+import type { PlayerSpec } from "../../tools/playtest/players";
+import { swapMatch } from "../../tools/playtest/swapSets";
 import { USED } from "./cpu";
 import { boardsFor, gameSets, swapSetup } from "./swap";
 
@@ -28,7 +31,7 @@ export function playCpus(match: Match, cpus: readonly Cpu[], frames: number, eac
 
 /** The shortest interval that a host can choose, so that there are many swaps. */
 const INTERVAL = 600;
-const PARTS = 3;
+const PARTS = 6;
 
 /** The game that the coming frame is played in. */
 function nextGame(view: BoardView): BoardView["gameMode"] {
@@ -97,6 +100,18 @@ export function testSwapCpus(part: number): void {
         if (match.roundFrame % INTERVAL === 0) judge();
       });
       expect(judged).toBeGreaterThan(CPU_LEVELS.length * 2);
+    });
+
+    test("outlast someone pressing random buttons, from the lowest level up, and the highest level beats the lowest", () => {
+      const seat = boardsFor(games, 0);
+      const winnerOf = (players: PlayerSpec[], seed: number) => {
+        const result = playRound({ name: "duel", match: swapMatch([seat, seat], INTERVAL / FRAMES_PER_SECOND), players, rounds: 1, firstSeed: seed }, seed);
+        expect(result.problem?.message).toBeUndefined();
+        return result.winners[0];
+      };
+      const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
+      for (const level of CPU_LEVELS) expect(winnerOf([{ kind: "random" }, cpu(level)], level), `level ${level}`).toBe(1);
+      expect([1, 2, 3].filter((seed) => winnerOf([cpu(1), cpu(5)], seed) === 1).length).toBeGreaterThanOrEqual(2);
     });
 
     test("play the same way from the same seed, and another way from another", () => {
