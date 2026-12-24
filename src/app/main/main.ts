@@ -1,6 +1,7 @@
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, net, protocol } from "electron";
+import { serveProfileFiles } from "./profileFiles";
 import { serveRooms } from "./roomBridge";
 import { SettingsStore } from "./settingsStore";
 
@@ -57,6 +58,7 @@ function openWindow(settings: SettingsStore): void {
     return fullscreen;
   });
   ipcMain.handle("app:quit", () => app.quit());
+  serveProfileFiles(ipcMain, window, settings);
   window.on("close", rooms.leave);
   app.on("before-quit", rooms.leave);
   void window.loadURL(PAGE);
