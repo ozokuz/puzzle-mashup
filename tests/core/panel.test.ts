@@ -480,14 +480,15 @@ describe("garbage between Panel and other games (GDD 3)", () => {
   test("another Panel player gets the combo's own blocks, others its units at their percentage", () => {
     const full = percentages({ panel: { panel: 100 } });
     expect(new VersusDriver(EIGHT, EMPTY_PANEL, full).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3, 4]);
-    // At today's 50%, less than 3 units wait for more, so the two blocks become one of 3.
-    expect(new VersusDriver(EIGHT, EMPTY_PANEL).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3]);
-    expect(new VersusDriver(EIGHT, EMPTY_TETRA).frames(1).waiting).toEqual([0, 7]);
-    expect(new VersusDriver(SIX, EMPTY_BLOB).frames(1).waiting).toEqual([0, 2]); // 40% of 5
+    const less = percentages({ panel: { panel: 50, tetra: 100, blob: 40 } });
+    // At 50%, less than 3 units wait for more, so the two blocks become one of 3.
+    expect(new VersusDriver(EIGHT, EMPTY_PANEL, less).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3]);
+    expect(new VersusDriver(EIGHT, EMPTY_TETRA, less).frames(1).waiting).toEqual([0, 7]);
+    expect(new VersusDriver(SIX, EMPTY_BLOB, less).frames(1).waiting).toEqual([0, 2]); // 40% of 5
   });
 
   test("its attack cancels waiting garbage first", () => {
-    const d = new VersusDriver(SIX, EMPTY_PANEL, { openerPlacements: 0 });
+    const d = new VersusDriver(SIX, EMPTY_PANEL, { ...percentages({ panel: { panel: 50 } }), openerPlacements: 0 });
     d.give(0, 12);
     expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 2 }]); // 50% of 5
     expect(d.waiting).toEqual([10, 0]);

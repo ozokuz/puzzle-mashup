@@ -5,6 +5,7 @@ import { builtBoards, describeBoard } from "../../src/core/board";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { mixSeed } from "../../src/core/random";
+import { RECORDED_TUNING } from "./oldDefaults";
 import { playRandomly } from "./randomPlay";
 
 export const GOLDEN_FILE = resolve(import.meta.dirname, "fixtures/twoPlayerRounds.json");
@@ -36,7 +37,7 @@ export function unpackButtons(packed: string): number[][] {
 }
 
 export function startGolden(setup: MatchSetup, seed: number, startFrame: number): Match {
-  const saved = createMatch(setup, seed).save();
+  const saved = createMatch({ tuning: RECORDED_TUNING, ...setup }, seed).save();
   saved.state.round.frame = startFrame;
   return restoreMatch(saved);
 }
@@ -67,7 +68,7 @@ export function randomPairings(): { name: string; checksum: () => number }[] {
       checksum: () => {
         let sum = 0;
         for (let seed = 1; seed <= 3; seed++) {
-          playRandomly({ matchType: "versus", seats: [{ board: a }, { board: b }] }, seed, 6000, (match) => {
+          playRandomly({ matchType: "versus", seats: [{ board: a }, { board: b }], tuning: RECORDED_TUNING }, seed, 6000, (match) => {
             if (match.roundFrame % 50 === 0 || match.phase === "finished") sum = mixSeed(sum, match.checksum(), match.checksum(0), match.checksum(1));
           });
         }

@@ -103,7 +103,7 @@ function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
 }
 
 /** Not used by any other plan, nor for tuning. See docs/reports/versus-balance. */
-const BALANCE_SEED = 700_001;
+const BALANCE_SEED = 6_850_001;
 /** Per matchup, preset and level. Levels 3 to 5 together make 600. */
 const BALANCE_ROUNDS = 200;
 
