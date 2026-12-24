@@ -38,6 +38,13 @@ interface Node {
   queue: readonly Shapes[];
 }
 
+/** The shared chain that a clear would go on with, if the piece gets there in time. */
+interface RunningChain {
+  links: number;
+  /** Whether a placement that takes this many presses locks before the chain ends. */
+  reaches(presses: number): boolean;
+}
+
 const LOST = -1e9;
 /** More presses than any placement needs. The piece must be stuck, so drop it. */
 const STUCK_PRESSES = 14;
@@ -166,14 +173,14 @@ function countLoose(cells: Uint8Array): number {
   return count;
 }
 
-/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes where that counts. */
-function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean): number {
+/** Clears everything that clears, after `earlierLinks` of a chain that is still running. Returns what that is worth: the attack, and the room it makes where that counts. */
+function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean, earlierLinks = 0): number {
   const score = { sparePoints: 0 };
   let units = 0;
   let tiles = 0;
   let viruses = 0;
   let savesTiles: boolean | undefined;
-  for (let chain = 1; mayMatch(cells); chain++) {
+  for (let chain = earlierLinks + 1; mayMatch(cells); chain++) {
     const matches = findMatches(cells, games);
     if (matches.length === 0) break;
     units += linkAttack(matches, chain, score, cells);
@@ -233,13 +240,20 @@ function canReach(tops: readonly number[], piece: FusionPiece, x: number): boole
   return true;
 }
 
-function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null): Candidate<Plan, Node>[] {
+/** From a new piece to its hard drop, that press included. */
+function pressesTo(piece: FusionPiece, x: number, rotation: number, before: number): number {
+  const { turns, spawn } = kindOf(piece);
+  return before + Math.min(rotation, turns - rotation) + Math.abs(x - spawn(piece).x) + 1;
+}
+
+/** Only the first placement can go on with a running chain: how long later ones take can't be told yet. */
+function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null, running: RunningChain | null = null): Candidate<Plan, Node>[] {
   const [shapes, ...queue] = node.queue;
   if (!shapes) return [];
   const found: Candidate<Plan, Node>[] = [];
   const tops = topsOf(node.cells);
   const high = isHigh(tops);
-  for (const piece of shapes) {
+  for (const [changes, piece] of shapes.entries()) {
     const shape = shapes.length > 1 ? piece.game : null;
     for (const rotation of usefulTurns(piece)) {
       // An origin can be outside when the piece's own cells aren't.
@@ -247,7 +261,8 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
         if (!canReach(tops, piece, x)) continue;
         const cells = node.cells.slice();
         if (!drop(cells, piece, x, rotation, tops)) continue;
-        const gained = node.gained + runChain(cells, games, high);
+        const goesOn = running?.reaches(pressesTo(piece, x, rotation, changes + (first === null ? 0 : 1)));
+        const gained = node.gained + runChain(cells, games, high, goesOn ? running!.links : 0);
         found.push({
           plan: { kind: "place", first, shape, x, rotation },
           score: middleBlocked(cells) ? LOST : gained + rate(cells),
@@ -344,9 +359,13 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     decides: newPieceInPlay,
     *search(view: BoardView, character, report) {
       const { root, afterHold } = searchRoots(view);
+      const { sharedChain } = view;
+      const running: RunningChain | null = sharedChain
+        ? { links: sharedChain.length, reaches: (presses) => character.thinkFrames + (presses - 1) * character.inputFrames < sharedChain.left }
+        : null;
       const mayHold = view.hold?.available && swapsAndHolds(character);
       const placements = (cells: Uint8Array, gained: number) => [
-        ...expand(games, { ...root, cells, gained }), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold) : []),
+        ...expand(games, { ...root, cells, gained }, null, running), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold, running) : []),
       ];
       const now = placements(root.cells, 0);
       const swaps = swapsAndHolds(character) ? clearingSwaps(view, games) : [];
