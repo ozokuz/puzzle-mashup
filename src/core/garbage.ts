@@ -8,6 +8,8 @@ export interface GarbageDelivery {
   seat: number;
   /** The seat that sent it. Left out for garbage from nobody. Between two players that means the opponent. */
   from?: number;
+  /** Which of the sender's boards it came from. Only when the sender has several. */
+  fromBoard?: number;
   units: number;
   /** The seat sees it, and can cancel it, from this frame. */
   frame: number;
@@ -24,6 +26,14 @@ export interface WaitingGarbage {
   readyFrame: number;
   /** The seat that sent it, for the seat's own rules. Left out for garbage from nobody. A board never gets it. */
   from?: number;
+  fromBoard?: number;
+}
+
+/** Who sent garbage: the fields that waiting garbage and deliveries share, without those that are left out. */
+export type GarbageOrigin = Pick<WaitingGarbage, "from" | "fromBoard">;
+
+export function originOf({ from, fromBoard }: GarbageOrigin): GarbageOrigin {
+  return { ...(from === undefined ? {} : { from }), ...(fromBoard === undefined ? {} : { fromBoard }) };
 }
 
 /**
@@ -48,8 +58,8 @@ function landable(units: number, { whole, smallest }: GarbageShape): number {
   return rest >= smallest ? units : units - rest;
 }
 
-export function acceptGarbage(waiting: WaitingGarbage[], units: number, readyFrame: number, stream: RandomStream, from?: number): void {
-  waiting.push({ units, roll: nextUint32(stream), readyFrame, ...(from === undefined ? {} : { from }) });
+export function acceptGarbage(waiting: WaitingGarbage[], units: number, readyFrame: number, stream: RandomStream, origin: GarbageOrigin = {}): void {
+  waiting.push({ units, roll: nextUint32(stream), readyFrame, ...originOf(origin) });
 }
 
 export function totalUnits(waiting: readonly { units: number }[]): number {
@@ -106,10 +116,10 @@ export function takeGarbage(
   }
 }
 
-/** Rests from the same sender become one. Others stay apart, because each is cancelled by its sender's table. */
+/** Rests from the same board of the same sender become one. Others stay apart, because each is cancelled by its sender's table. */
 function joinRest(rests: WaitingGarbage[], attack: WaitingGarbage): WaitingGarbage[] {
   const last = rests.at(-1);
-  if (last && last.from === attack.from) {
+  if (last && last.from === attack.from && last.fromBoard === attack.fromBoard) {
     attack.units += last.units;
     last.units = 0;
   }

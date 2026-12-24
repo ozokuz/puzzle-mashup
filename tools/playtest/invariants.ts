@@ -30,7 +30,8 @@ function checkTetra(view: BoardView): void {
   for (const { x, y } of view.alive ? view.ghost : []) {
     if (y < 0 || view.cells[y * view.width + x] !== 0) throw new Error(`Ghost cell inside a block at ${x},${y}`);
   }
-  if (view.falling.length !== 4) throw new Error("The falling piece lost a cell");
+  // On a board that was left there may be none.
+  if (view.falling.length !== 4 && view.falling.length !== 0) throw new Error("The falling piece lost a cell");
   for (let y = 0; y < view.height; y++) {
     let blocks = 0;
     for (let x = 0; x < view.width; x++) {
@@ -243,6 +244,29 @@ const FRAME_CHECKS: Partial<Record<BoardGame, FrameCheck>> = {
 };
 
 export const checkFrame: FrameCheck = (before, after, events) => {
+  if (!after.swap) {
+    checkOne(before, after, events);
+    return;
+  }
+  const [old, now] = [boardsInOrder(before), boardsInOrder(after)];
+  now.forEach((view, i) => {
+    const own = events.filter((event) => "board" in event && event.board === i);
+    checkOne({ ...old[i]!, alive: after.alive }, { ...view, alive: after.alive }, own);
+    if (view !== after && own.some((event) => event.type === "garbageLanded") && view.gameMode !== "panel") throw new Error("Garbage landed on a board that was left");
+  });
+  const { active, others, framesLeft, interval } = after.swap;
+  if (after.alive && now[active]!.gameMode === "tetra" && now[active]!.falling.length !== 4) throw new Error("The active board has no piece");
+  if (framesLeft < 0 || framesLeft > interval) throw new Error(`${framesLeft} frames are left of ${interval}`);
+  if (others.some((other) => other.waitingGarbage > 0 || other.incoming.length > 0)) throw new Error("Garbage waits for a board that was left");
+};
+
+/** In the order the player chose. */
+function boardsInOrder(view: BoardView): BoardView[] {
+  const boards = [view, ...view.swap!.others];
+  return boards.map((_, i) => boards[(i - view.swap!.active + boards.length) % boards.length]!);
+}
+
+const checkOne: FrameCheck = (before, after, events) => {
   const check = FRAME_CHECKS[after.gameMode];
   if (check) check(before, after, events);
   else checkBoard(after);

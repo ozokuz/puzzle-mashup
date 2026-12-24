@@ -14,7 +14,7 @@ const GAME_MODE_NAMES: Record<GameMode, string> = {
 
 export const GAME_NAMES: Record<BoardGame, string> = { ...GAME_MODE_NAMES, fusion: "Fusion" };
 
-export const MATCH_TYPE_NAMES: Record<MatchType, string> = { versus: "Versus", fusion: "Fusion" };
+export const MATCH_TYPE_NAMES: Record<MatchType, string> = { versus: "Versus", swap: "Swap", fusion: "Fusion" };
 
 export const PRESET_NAMES: Record<RulePreset, string> = { classic: "Classic", modern: "Modern" };
 

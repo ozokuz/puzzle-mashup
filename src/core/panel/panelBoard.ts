@@ -202,9 +202,16 @@ function step(state: PanelState, buttons: number, context: BoardContext): void {
   fall(state, context);
   clearMatches(state, context);
   endChain(state, context);
-  rise(state, buttons, pressed, context.speed);
+  if (!context.left) rise(state, buttons, pressed, context.speed);
   bringInGarbage(state, context);
-  watchTop(state, context);
+  if (!context.left) watchTop(state, context);
+}
+
+/** Nothing moves, clears or hangs in the air. Rising and time at the top don't count. */
+function isAtRest(state: PanelState): boolean {
+  if (state.chain > 0 || state.phases.some((phase) => phase !== Phase.Still)) return false;
+  return state.blocks.every(({ x, y, width, turning, entering }) =>
+    turning === 0 && !entering && Array.from({ length: width }, (_, i) => isSolid(state, x + i, y - 1)).includes(true));
 }
 
 /** The sideways repeat, turned: up is right. */
@@ -494,6 +501,7 @@ export const panelBoard: GameModule<PanelState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  activity: (state) => (isAtRest(state) ? "rest" : "settling"),
   garbageShape(garbage) {
     let y = 0;
     const cells = blocksOf(garbage).flatMap((block) => {

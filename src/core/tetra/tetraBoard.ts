@@ -42,6 +42,8 @@ export interface TetraState {
   /** Whether the last thing the piece did was turn, and by which kick. */
   lastTurn: "none" | "turn" | "lastKick";
   streaks: TetraStreaks;
+  /** The board was left and has come to rest. The next piece appears when the player is back. */
+  rest?: true;
 }
 
 function rulesOf(state: TetraState): TetraRules {
@@ -188,6 +190,19 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   const pressed = buttons & ~state.heldBefore;
   state.heldBefore = buttons;
 
+  if (state.rest) {
+    delete state.rest;
+    if (!spawn(state)) {
+      context.emit({ type: "toppedOut" });
+      return;
+    }
+  }
+  if (context.left && !context.left.touched && !canMove(state, 0, -1)) {
+    state.holdUsed = false;
+    state.rest = true;
+    return;
+  }
+
   if (rules.holdGhostHardDrop && pressed & Button.Hold && !state.holdUsed) {
     context.emit({ type: "pieceHeld" });
     if (!hold(state)) {
@@ -280,7 +295,8 @@ function lock(state: TetraState, context: BoardContext): void {
     }
   }
   state.holdUsed = false;
-  if (!spawn(state)) context.emit({ type: "toppedOut" });
+  if (context.left) state.rest = true;
+  else if (!spawn(state)) context.emit({ type: "toppedOut" });
 }
 
 function clearLines(state: TetraState): number {
@@ -333,6 +349,7 @@ export const tetraBoard: GameModule<TetraState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  activity: (state) => (state.rest ? "rest" : "piece"),
   garbageShape: ({ units, roll }) => ({
     width: TETRA_WIDTH,
     height: units / UNITS_PER_ROW,
@@ -344,8 +361,8 @@ export const tetraBoard: GameModule<TetraState> = {
     const f = state.falling;
     const { holdGhostHardDrop, nextShown } = rulesOf(state);
     const { tile, rotations } = TETRA_PIECES[f.piece]!;
-    const falling: PlacedTile[] = rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
-    const drop = holdGhostHardDrop ? dropDistance(state) : 0;
+    const falling: PlacedTile[] = state.rest ? [] : rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
+    const drop = holdGhostHardDrop && !state.rest ? dropDistance(state) : 0;
     const { combo, backToBack } = state.streaks;
     return {
       width: TETRA_WIDTH,

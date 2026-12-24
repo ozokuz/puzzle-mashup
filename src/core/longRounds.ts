@@ -1,6 +1,6 @@
 /** GDD 3.4: after 3 minutes of play, garbage and speed grow until the round ends. Frames of play don't count pauses. */
 
-const FRAMES_PER_SECOND = 60;
+export const FRAMES_PER_SECOND = 60;
 const START = 3 * 60 * FRAMES_PER_SECOND;
 const SPEED_STEP = 30 * FRAMES_PER_SECOND;
 

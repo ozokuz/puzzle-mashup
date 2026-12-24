@@ -3,6 +3,7 @@ import { sumOf, takeFrom, type GarbageDelivery } from "./garbage";
 import type { MatchSetup } from "./match";
 import { createStream } from "./random";
 import type { SeatReport } from "./seat";
+import { activeSetup } from "./swap";
 import { chooseTargets, type TargetingState } from "./targeting";
 import { DEFAULT_TUNING } from "./tuning";
 
@@ -67,15 +68,15 @@ export function judgeFrame(
   if (eliminated.length > 0) state.eliminations.push({ frame, seats: eliminated });
 
   /** By sender. */
-  const attacks = new Map<number, { to: number; parts: number[] }>();
+  const attacks = new Map<number, { to: number; parts: number[]; boards: number[] }>();
   for (const seat of before) {
     const to = state.targets[seat]!;
     const { attacks: reported } = reports[seat]!;
     if (to < 0 || reported.length === 0) continue;
-    const kind = boardKind(setup.seats[to]!.board);
-    const { units, fraction } = wholeUnits(reported.flatMap((amounts) => amounts[kind]!), state.fractions[seat]!);
+    const kind = boardKind(activeSetup(setup, to, frame));
+    const { units, fraction } = wholeUnits(reported.flatMap(({ amounts }) => amounts[kind]!), state.fractions[seat]!);
     state.fractions[seat] = fraction;
-    attacks.set(seat, { to, parts: units });
+    attacks.set(seat, { to, parts: units, boards: reported.flatMap(({ amounts, board }) => amounts[kind]!.map(() => board)) });
   }
 
   for (const [seat, attack] of attacks) {
@@ -87,15 +88,16 @@ export function judgeFrame(
   }
 
   const ruling: Ruling = { deliveries: [], sent: [], eliminated, winners: null };
-  for (const [seat, { to, parts }] of attacks) {
+  for (const [seat, { to, parts, boards }] of attacks) {
     if (!state.alive[to]) continue;
+    const hasSeveral = setup.seats[seat]!.otherBoards !== undefined;
     const effective = Math.max(frame + 1, nextFrame(to));
     const readyFrame = Math.max(frame + tuning.travelFrames, effective);
-    for (const units of parts) {
+    for (const [i, units] of parts.entries()) {
       if (units === 0) continue;
       state.received[to]! += units;
       ruling.sent.push({ seat, to, units });
-      ruling.deliveries.push({ seat: to, from: seat, units, frame: effective, readyFrame });
+      ruling.deliveries.push({ seat: to, from: seat, ...(hasSeveral ? { fromBoard: boards[i]! } : {}), units, frame: effective, readyFrame });
     }
   }
   if (eliminated.length > 0 || ruling.deliveries.length > 0) chooseTargets(state);

@@ -88,7 +88,10 @@ export type BoardEvent =
   | { type: "toppedOut" };
 
 /** What happens to one player, the garbage around their board included. */
-export type SeatEvent = BoardEvent | { type: "garbageCancelled"; units: number };
+export type SeatEvent = (BoardEvent | { type: "garbageCancelled"; units: number } | { type: "swapped" }) & {
+  /** Only in Swap: which of the player's boards it happened on. For a swap, the board that is active now. */
+  board?: number;
+};
 
 export type MatchEvent =
   | (SeatEvent & { seat: number })

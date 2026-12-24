@@ -13,7 +13,7 @@ import { EMPTY_TETRA, QUAD, start, TWO_CHAIN } from "../support/versus";
 const setup: MatchSetup = { matchType: "versus", seats: [{ board: QUAD }, { board: EMPTY_TETRA }] };
 test("five seats of different games played apart give the same boards, targets and end as a match", () => {
   const five: MatchSetup = { ...setup, seats: [QUAD, TWO_CHAIN, start("capsule", FOUR_LINES, "RBYRBYRR"), panelSetup(["RRRGGG", "BBBYYY"]), EMPTY_TETRA].map((board) => ({ board })) };
-  const seats = five.seats.map(({ board }, i) => createSeat(board, seedsForSeat(5, 0, i)));
+  const seats = five.seats.map((own, i) => createSeat(own, seedsForSeat(5, 0, i)));
   const rules = seats.map((_, i) => seatRules(five, i));
   const referee = createReferee(five, refereeSeed(5, 0));
   const match = createMatch(five, 5);
@@ -40,11 +40,11 @@ test("five seats of different games played apart give the same boards, targets a
 
 /** A report of one attack on a Modern Tetra player, or of none. */
 const report = (parts: number[] = [], toppedOut = false): SeatReport => ({
-  attacks: parts.length > 0 ? [{ "tetra modern": parts.map((units) => units * UNIT) }] : [], toppedOut,
+  attacks: parts.length > 0 ? [{ board: 0, amounts: { "tetra modern": parts.map((units) => units * UNIT) } }] : [], toppedOut,
 });
 
 test("seats played apart with a referee and no delay give the same boards as a match", () => {
-  const seats = setup.seats.map(({ board }, i) => createSeat(board, seedsForSeat(5, 0, i)));
+  const seats = setup.seats.map((own, i) => createSeat(own, seedsForSeat(5, 0, i)));
   const rules = seats.map((_, i) => seatRules(setup, i));
   const referee = createReferee(setup, 1);
   const match = createMatch(setup, 5);

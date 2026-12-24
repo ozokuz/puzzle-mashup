@@ -81,7 +81,7 @@ export class OnlineRound {
 
   constructor(private readonly options: OnlineRoundOptions) {
     const { setup, seed, isHost } = options;
-    this.seats = setup.seats.map(({ board }, seat) => createSeat(board, seedsForSeat(seed, 0, seat)));
+    this.seats = setup.seats.map((own, seat) => createSeat(own, seedsForSeat(seed, 0, seat)));
     this.rules = setup.seats.map((_, seat) => seatRules(setup, seat));
     this.played = setup.seats.map(() => 0);
     this.pending = setup.seats.map(() => []);
