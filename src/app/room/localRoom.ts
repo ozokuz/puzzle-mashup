@@ -1,9 +1,10 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  addSeat, boardOf, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu, setReady,
-  type BoardChoice, type Lobby, type SetupChanges,
+  addSeat, boardsOfSeat, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu,
+  setCpuCount, setReady, type CpuChanges, type Lobby, type PlayerChoice, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
+import { activeBoard } from "../../core/swap";
 import type { App } from "../app";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
@@ -25,6 +26,7 @@ export class LocalRoom implements Room {
 
   constructor(private readonly app: App) {
     this.current = createLobby(app.settings.lobbySetup);
+    this.prepareCpus();
   }
 
   get lobby(): Lobby {
@@ -50,7 +52,7 @@ export class LocalRoom implements Room {
     this.update(changeSetup(this.current, changes));
   }
 
-  chooseBoard(seat: number | "shared", board: BoardChoice): void {
+  chooseBoard(seat: number | "shared", board: PlayerChoice): void {
     this.update(chooseBoard(this.current, seat, board));
   }
 
@@ -70,6 +72,14 @@ export class LocalRoom implements Room {
     this.update(removeSeat(this.current, seat));
   }
 
+  setCpuCount(count: number, added: CpuChanges): void {
+    this.update(setCpuCount(this.current, count, added));
+  }
+
+  changeCpus(changes: CpuChanges): void {
+    this.update(changeCpus(this.current, changes));
+  }
+
   isAbsent(): boolean {
     return false;
   }
@@ -83,6 +93,11 @@ export class LocalRoom implements Room {
     const changed = lobby.setup !== this.current.setup;
     this.current = lobby;
     if (changed) this.app.saveSettings({ lobbySetup: lobby.setup });
+    this.prepareCpus();
+  }
+
+  private prepareCpus(): void {
+    if (cpuLevels(this.current.setup).some((level) => level !== null)) this.app.sim.prepareCpus();
   }
 
   startMatch(): void {
@@ -94,18 +109,24 @@ export class LocalRoom implements Room {
     const { players, seed } = currentRound(series);
     const levels = cpuLevels(lobby.setup);
     const people = levels.flatMap((level, seat) => (level === null ? [seat] : []));
-    const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
+    const setup = matchSetupOf(lobby, players);
+    const controls = (seat: number) => boardsOfSeat(lobby, seat).map((board) => app.localControls(this.localPlayer(seat)!, board.gameMode));
+    /** The game that a seat plays on a frame. */
+    const gameOn = (frame: number, seat: number) => {
+      const boards = boardsOfSeat(lobby, seat);
+      return boards[activeBoard(setup.swapFrames, boards.length, frame)]!.gameMode;
+    };
     // Whoever watches CPUs can pause with any device, as if from the first seat.
-    const watcher = (): Pauser => ({ seat: 0, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: true });
+    const watcher = (frame: number): Pauser => ({ seat: 0, controls: app.soloControls(gameOn(frame, 0)), mayPause: true });
     app.screens.show(
       playScreen(app, {
-        play: app.sim.round(matchSetupOf(lobby, players), seed, players.map((seat) => levels[seat] ?? null)),
+        play: app.sim.round(setup, seed, players.map((seat) => levels[seat] ?? null)),
         // The round counts only those who play it. The others watch a tiebreak round, and can still pause.
         // Local player 1 first, whichever seat they have: their game picks the music.
         people: players.flatMap((seat, i) => (people.includes(seat) ? [i] : [])).sort((a, b) => this.localPlayer(players[a]!)! - this.localPlayer(players[b]!)!),
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
-        pausers: () => (people.length === 0 ? [watcher()] : people.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPause(lobby, seat) }))),
+        pausers: (frame) => (people.length === 0 ? [watcher(frame)] : people.map((seat) => ({ seat, controls: app.localControls(this.localPlayer(seat)!, gameOn(frame, seat)), mayPause: mayPause(lobby, seat) }))),
         captions: scoreCaptions(lobby, series),
         onOver: (finish) => {
           const next = recordRound(series, finish);

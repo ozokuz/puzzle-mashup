@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 import type { PreparedBoard } from "../../src/core/board";
+import type { BoardView } from "../../src/core/boardView";
+import type { MatchEvent } from "../../src/core/events";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const SCREENSHOTS = join(ROOT, "test-results/screenshots");
@@ -71,8 +73,8 @@ export class DesktopApp {
     for (const key of keys) await this.page.keyboard.press(key, { delay: 40 });
   }
 
-  /** Starts the next rounds from these boards, one per seat of the round. Calling it again changes them. */
-  async prepare(...starts: PreparedBoard[]): Promise<void> {
+  /** Starts the next rounds from these boards, one per seat of the round, or in Swap a list for each seat. Calling it again changes them. */
+  async prepare(...starts: (PreparedBoard | PreparedBoard[])[]): Promise<void> {
     await this.changeStart({ starts });
   }
 
@@ -82,22 +84,47 @@ export class DesktopApp {
   }
 
   /** Changes the message that starts a round on its way to the simulation. */
-  private async changeStart(changes: { starts?: PreparedBoard[]; seed?: number }): Promise<void> {
+  private async changeStart(changes: { starts?: (PreparedBoard | PreparedBoard[])[]; seed?: number }): Promise<void> {
     await this.page.evaluate(({ starts, seed }) => {
       const scope = window as unknown as { testStart?: { starts?: object[]; seed?: number } };
       const isPatched = scope.testStart !== undefined;
       scope.testStart = { ...scope.testStart, ...(starts ? { starts } : {}), ...(seed === undefined ? {} : { seed }) };
       if (isPatched) return;
       const post = Worker.prototype.postMessage as (message: unknown) => void;
-      Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object }[] } }) {
+      Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object; otherBoards?: object[] }[] } }) {
         if (message.type === "start") {
+          const seen = { events: [] as unknown[], views: [] as unknown[] };
+          if (!("seenRound" in scope)) {
+            this.addEventListener("message", ({ data }: MessageEvent<{ type: string; events: unknown[]; views: unknown[] }>) => {
+              if (data.type !== "frame") return;
+              const { seenRound } = scope as unknown as { seenRound: typeof seen };
+              seenRound.events.push(...data.events);
+              seenRound.views = data.views;
+            });
+          }
+          Object.assign(scope, { seenRound: seen });
           const now = scope.testStart!;
-          if (now.starts) message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: now.starts![i] }));
+          if (now.starts) {
+            message.setup!.seats.forEach(({ board, otherBoards = [] }, i) => {
+              const starts = [now.starts![i]].flat();
+              [board, ...otherBoards].forEach((own, turn) => starts[turn] && Object.assign(own, { start: starts[turn] }));
+            });
+          }
           if (now.seed !== undefined) message.seed = now.seed;
         }
         post.call(this, message);
       };
     }, changes);
+  }
+
+  /** Everything that has happened in the round so far, if it began after `prepare` or `fixSeed`. */
+  async matchEvents(): Promise<MatchEvent[]> {
+    return this.page.evaluate(() => (window as unknown as { seenRound?: { events: MatchEvent[] } }).seenRound?.events ?? []);
+  }
+
+  /** The newest views that the screen has got of it. */
+  async views(): Promise<BoardView[]> {
+    return this.page.evaluate(() => (window as unknown as { seenRound: { views: BoardView[] } }).seenRound.views);
   }
 
   /** Plugs in a pretend controller. The browser offers no virtual one. */
@@ -224,9 +251,22 @@ export class DesktopApp {
     });
   }
 
-  /** Moves down the top menu to an item. `group` is the heading it stands under. */
+  /** Whether an item is so far down the top menu that going up is quicker. */
+  private async isFarDown(label: string, group?: string): Promise<boolean> {
+    return this.page.locator(".screen:last-child .menu-item:not([hidden])").evaluateAll((items, [name, heading]) => {
+      const from = items.findIndex((item) => item.classList.contains("focused"));
+      const down = items.findIndex((_, i) => {
+        const item = items[(from + i) % items.length] as HTMLElement;
+        return item.firstChild!.textContent === name && (heading === undefined || item.dataset.group === heading);
+      });
+      return down > 40 && items.length - down < down;
+    }, [label, group] as const);
+  }
+
+  /** Moves down the top menu to an item, or up if that is much shorter. `group` is the heading it stands under. */
   async focus(label: string, group?: string): Promise<void> {
-    for (let i = 0; i < 40; i++) {
+    const towards = (await this.isFarDown(label, group)) ? "ArrowUp" : "ArrowDown";
+    for (let i = 0; i < 60; i++) {
       const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
       if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
       // Some items stand two to a row.
@@ -236,7 +276,7 @@ export class DesktopApp {
         if ((await this.focusedItem()) === label) return;
         await this.press("ArrowLeft");
       }
-      await this.press("ArrowDown");
+      await this.press(towards);
     }
     throw new Error(`No menu item ${group ?? ""} ${label}`);
   }

@@ -1,6 +1,6 @@
 import type { BoardGame, GameMode, RulePreset } from "../../core/gameModes";
 import type { MatchType } from "../../core/match";
-import type { BoardChoice } from "../../core/room/lobby";
+import type { BoardChoice, PlayerChoice } from "../../core/room/lobby";
 import type { TargetingStrategy } from "../../core/targeting";
 import type { Action, BindingSet } from "../input/bindings";
 import type { DeviceKind } from "../input/device";
@@ -22,6 +22,22 @@ export const PRESET_NAMES: Record<RulePreset, string> = { classic: "Classic", mo
 export function boardName(board: BoardChoice): string {
   if (board.gameMode === "fusion") return board.games.map((game) => GAME_NAMES[game]).join(" + ");
   return `${GAME_NAMES[board.gameMode]} ${PRESET_NAMES[board.rulePreset]}`;
+}
+
+/** Each game once, in order, for icons. */
+export function gamesOf(choice: PlayerChoice): BoardGame[] {
+  const boards = "boards" in choice ? choice.boards : [choice];
+  return [...new Set(boards.flatMap((board) => (board.gameMode === "fusion" ? board.games : [board.gameMode])))];
+}
+
+/** For a seat: one board, or in Swap all of them in order. */
+export function choiceName(choice: PlayerChoice): string {
+  return "boards" in choice ? choice.boards.map(boardName).join(" → ") : boardName(choice);
+}
+
+/** The same where there is little room. Four presets don't fit there. */
+export function shortChoiceName(choice: PlayerChoice): string {
+  return "boards" in choice ? choice.boards.map((board) => GAME_NAMES[board.gameMode]).join(" → ") : boardName(choice);
 }
 
 /** "A, B and C". From `most` names on, the rest are counted. */
