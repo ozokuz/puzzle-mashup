@@ -1,7 +1,8 @@
+import type { FoundRoom } from "../../net/discovery";
 import type { ProfileContent, ProfileFileProblem } from "./profileFile";
 import type { Settings } from "./settings";
 
-export type HostResult = { ok: true; addresses: string[]; port: number } | { ok: false };
+export type HostResult = { ok: true; addresses: string[]; port: number; /** What a search on the local network calls the room. */ name: string } | { ok: false };
 export type JoinResult = "connected" | "badAddress" | "unreachable" | "cancelled";
 export type ExportResult = "saved" | "cancelled" | "failed";
 export type ImportResult = { ok: true; profile: ProfileContent } | { ok: false; problem: ProfileFileProblem | "cancelled" | "unreadable" };
@@ -26,6 +27,9 @@ export interface DesktopBridge {
   joinRoom(address: string, isReturn?: boolean): Promise<JoinResult>;
   /** Stops listening, or gives up connecting. */
   closeRoom(): Promise<void>;
+  /** Looks for rooms on the local network until `stopSearch`, and reports every change. Null means that it can't. */
+  searchRooms(onRooms: (rooms: FoundRoom[] | null) => void): Promise<void>;
+  stopSearch(): Promise<void>;
 }
 
 declare global {

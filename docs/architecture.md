@@ -183,7 +183,8 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `lobbyForecast.ts` | `LobbyForecast`: the lobby with the presses that the room hasn't answered yet |
 | `protocol.ts` | Every message with its fields and limits, `PROTOCOL_VERSION`, and `readGuestMessage` / `readHostMessage`, which return null for anything malformed |
 | `link.ts`, `simulatedLink.ts` | `Link`, a connection. The simulated one has delay, jitter and hiccups in ticks, can be `cut` or go silent, and repeats exactly |
-| `address.ts`, `node/sockets.ts` | Typed addresses; the WebSocket server and client as `Link`s |
+| `address.ts`, `node/interfaces.ts`, `node/sockets.ts` | Typed addresses; this computer's own; the WebSocket server and client as `Link`s |
+| `discovery.ts`, `node/discovery.ts` | What a room announces on the local network, and `readAnnouncement`, which refuses anything else; `announceRoom` and `searchRooms` |
 
 - **Computers and seats.** The host's computer is number 0 and guests count from 1, with the lowest free number for a newcomer. `SeatPlayer.computer` says who has which seat. A computer may have several seats, or none. The host's plays all CPUs. Everyone is connected only to the host.
 - **How a round works.** `owners` gives the computer of each of the round's seats. Each computer steps its own seats every tick and sends their buttons. It reproduces all other seats from the buttons that arrive, so those boards run some frames behind. The host judges frame N with `judgeFrame` once every seat that isn't out has played N. That is why attacks and top-outs of the same frame still meet, however far apart the computers are.
@@ -210,6 +211,8 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Slow connections.** A `Link` breaks once more than `MAX_BACKLOG` characters wait to be sent, so nobody can make the host's memory grow. The guest then comes back as after any loss. In tests, `LinkQuality.rate` makes a link slow.
 - **Raise `PROTOCOL_VERSION`** when a message changes, and also when any game's rules or the garbage defaults do. An older version would replace a percentage that it doesn't offer with its own default.
 - **In the app,** sockets are in the main process (`main/roomBridge.ts`) and the room is in `sim/roomWorker.ts`. Each connection is a `MessagePort` between them, so the UI thread never carries play. `room/onlineRoom.ts` turns `RoomState` into screens. `App.reconnect` makes the new connections. Before the game quits, `roomBridge.ts` closes its links, so that the others hear that it has left.
+
+- **Finding rooms on the LAN.** An open room whose host allows it (`Settings.findableOnLan`) sends its name, address and version to a UDP multicast group every second, once per network of the computer. A search joins that group and drops rooms it hasn't heard for 4 seconds. Nothing is asked or answered, so a computer that isn't searching never reacts. `main/roomBridge.ts` starts and stops both: announcing follows the room server and the setting, and searching follows `roomSearchScreen.ts`. Typed addresses don't use any of this. Keep the fields of an announcement as they are, because other versions read them too.
 
 ## App
 

@@ -1,8 +1,8 @@
-import { networkInterfaces } from "node:os";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_PORT, formatAddress, type Address } from "../address";
 import { MAX_BACKLOG, SILENCE_MS, type Link } from "../link";
 import { MAX_GUEST_MESSAGE_LENGTH, MAX_GUESTS, MAX_MESSAGE_LENGTH } from "../protocol";
+import { ipv4Interfaces } from "./interfaces";
 
 const CONNECT_TIMEOUT_MS = 5000;
 const PING_MS = 250;
@@ -159,8 +159,7 @@ function listen(port: number): Promise<WebSocketServer> {
 }
 
 function localAddresses(): string[] {
-  const all = Object.values(networkInterfaces()).flatMap((addresses) => addresses ?? []);
-  return all.filter((address) => address.family === "IPv4" && !address.internal).map((address) => address.address);
+  return ipv4Interfaces().filter(({ internal }) => !internal).map(({ address }) => address);
 }
 
 /** Connects to a host. Fails if nobody answers there. */
