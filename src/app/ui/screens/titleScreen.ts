@@ -7,7 +7,7 @@ import type { Screen } from "../screen";
 
 export function titleScreen(app: App, message = ""): Screen {
   const menu = new Menu(app.sounds, [
-    { label: "Host", detail: "2 players", run: () => app.hostHere() },
+    { label: "Host", detail: "2 to 99 players", run: () => app.hostHere() },
     { label: "Join", detail: "A friend's room", run: () => app.openJoin() },
     // One row per game: Classic on the left, Modern on the right.
     ...builtBoards().map((board, i, all) => ({

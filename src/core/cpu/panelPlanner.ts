@@ -49,6 +49,14 @@ function heightOf(cells: Uint8Array, x: number): number {
   return 0;
 }
 
+const heightsOf = (cells: Uint8Array) => Array.from({ length: PANEL_WIDTH }, (_, x) => heightOf(cells, x));
+
+/** Whether a swap can move what is here. */
+function isFree(cells: Uint8Array, x: number, y: number): boolean {
+  const tile = cells[cellAt(x, y)]!;
+  return tile === Tile.Empty || isPanel(tile);
+}
+
 /** Panels come down until they rest. Garbage is taken to stay where it is, and so is `GOING`. */
 function settle(cells: Uint8Array): void {
   for (let x = 0; x < PANEL_WIDTH; x++) {
@@ -134,7 +142,6 @@ function carries(cells: Uint8Array, x: number, y: number): boolean {
 
 /** Every way worth trying: all single swaps, and bringing three of a color together over longer ways. */
 function* waysOf(cells: Uint8Array, reach: number): Generator<Spot[]> {
-  const isFree = (x: number, y: number) => cells[cellAt(x, y)] === Tile.Empty || isPanel(cells[cellAt(x, y)]!);
   /** Whether a panel can be carried there without dropping. */
   const isOpen = (from: number, to: number, y: number) => {
     for (let x = Math.min(from, to); x <= Math.max(from, to); x++) if (!carries(cells, x, y)) return false;
@@ -143,13 +150,13 @@ function* waysOf(cells: Uint8Array, reach: number): Generator<Spot[]> {
   for (let y = 0; y < PANEL_VISIBLE_HEIGHT; y++) {
     for (let x = 0; x < PANEL_WIDTH - 1; x++) {
       const [left, right] = [cells[cellAt(x, y)], cells[cellAt(x + 1, y)]];
-      if (left !== right && isFree(x, y) && isFree(x + 1, y)) yield [{ x, y }];
+      if (left !== right && isFree(cells, x, y) && isFree(cells, x + 1, y)) yield [{ x, y }];
     }
   }
   for (let color: number = Tile.PanelRed; color <= Tile.PanelPurple; color++) {
     /** Per row, where the color is. */
     const places = Array.from({ length: PANEL_VISIBLE_HEIGHT }, (_, y) =>
-      Array.from({ length: PANEL_WIDTH }, (_, x) => x).filter((x) => cells[cellAt(x, y)] === color && isFree(x, y)),
+      Array.from({ length: PANEL_WIDTH }, (_, x) => x).filter((x) => cells[cellAt(x, y)] === color),
     );
     for (let y = 0; y < PANEL_VISIBLE_HEIGHT; y++) {
       const row = places[y]!;
@@ -218,7 +225,7 @@ function flatten(cells: Uint8Array, heights: readonly number[]): Spot[] | null {
     const edges = heights.flatMap((height, x) => (height <= highest - FLAT ? [x] : []));
     for (const to of edges.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))) {
       const swaps = carry(from, to, y);
-      if (swaps.every(({ x }) => [x, x + 1].every((at) => cells[cellAt(at, y)] === Tile.Empty || isPanel(cells[cellAt(at, y)]!)))) return swaps;
+      if (swaps.every(({ x }) => isFree(cells, x, y) && isFree(cells, x + 1, y))) return swaps;
     }
   }
   return null;
@@ -258,7 +265,7 @@ function pressesFor(cursor: Spot, swaps: readonly Spot[]): number[] {
 
 /** How high the stack gets if the player raises it now and all waiting garbage lands. */
 function heightAfterRaise({ cells, waitingGarbage }: BoardView): number {
-  const highest = Math.max(...Array.from({ length: PANEL_WIDTH }, (_, x) => heightOf(cells, x)));
+  const highest = Math.max(...heightsOf(cells));
   return highest + Math.ceil(waitingGarbage / UNITS_PER_ROW) + 1;
 }
 
@@ -270,7 +277,7 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
   const isClearing = view.clearing.length > 0;
   for (const { x, y, tile } of view.clearing) cells[cellAt(x, y)] = isPanel(tile) && skill.extendsChains ? GOING : STUCK;
   const chain = skill.extendsChains && isClearing ? (view.streaks.find((streak) => streak.kind === "chain")?.length ?? 1) : 0;
-  const heights = Array.from({ length: PANEL_WIDTH }, (_, x) => heightOf(cells, x));
+  const heights = heightsOf(cells);
   const highest = Math.max(...heights);
   /** Garbage is nothing to work with, so only panels count here. */
   const panelHeights = Array.from({ length: PANEL_WIDTH }, (_, x) => {

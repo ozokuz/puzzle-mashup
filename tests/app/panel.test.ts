@@ -89,7 +89,7 @@ test("Panel CPUs play Tetra and each other from the lobby", async () => {
   };
   await app.choose("Played by", "Player 1 (host)");
   await app.choose("Played by", "Player 2");
-  await setGame("Panel Modern", "Player 1 (host)");
+  await setGame("Panel Modern", "Player 1");
   await app.screenshotSizes("lobby-panel");
   await app.choose("Start");
   await app.screen("play");

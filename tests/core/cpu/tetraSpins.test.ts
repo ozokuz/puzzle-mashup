@@ -1,17 +1,15 @@
 // #64: strong Tetra CPUs make T-spins on Modern, and reach places that a straight drop can't.
 import { describe, expect, test } from "vitest";
-import type { MatchEvent } from "../../../src/core/events";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
-import { createCpu, type CpuDecision } from "../../../src/core/cpu/cpuPlayer";
-import { createMatch } from "../../../src/core/match";
+import type { CpuDecision } from "../../../src/core/cpu/cpuPlayer";
+import { CpuAlone, withoutOpening, type TetraClear } from "../../support/cpu";
 import { printStack } from "../../support/drive";
 
 const LEVELS: CpuLevel[] = [4, 5];
-type Clear = Extract<MatchEvent, { type: "linesCleared" }>;
 
 interface Played {
   /** What each placement cleared. */
-  clears: (Clear | null)[];
+  clears: (TetraClear | null)[];
   stack: string[];
   /** For each placement that was planned: where the plan wanted the piece, and where it locked. */
   places: { planned: string; locked: string; straight: boolean }[];
@@ -19,24 +17,20 @@ interface Played {
 
 /** Lets a CPU play alone on Modern, with garbage units landing every so many frames if asked for. */
 function play(level: CpuLevel, rows: string[], pieces: string, placements: number, { seed = 1, garbageEvery = 0 } = {}): Played {
-  const board = { gameMode: "tetra" as const, rulePreset: "modern" as const, start: { rows, pieces } };
-  const match = createMatch({ matchType: "versus", seats: [{ board }] }, seed);
   let decision: CpuDecision | undefined;
-  const cpu = createCpu(board, level, seed, 0, (next) => (decision = next));
+  const board = { gameMode: "tetra" as const, rulePreset: "modern" as const, start: { rows, pieces } };
+  const cpu = new CpuAlone(board, level, { seed, garbageEvery, observer: (next) => (decision = next) });
   const played: Played = { clears: [], stack: [], places: [] };
-  while (played.clears.length < placements && match.phase === "playing") {
-    const view = match.view(0);
-    const buttons = cpu.buttons(view);
-    const frame = match.roundFrame;
-    const garbage = garbageEvery > 0 && frame % garbageEvery === 0 && frame > 0 ? [{ seat: 0, units: 12, frame }] : [];
-    const events = match.step([buttons], garbage);
+  while (played.clears.length < placements && cpu.match.phase === "playing") {
+    const { ghost } = cpu.view;
+    const events = cpu.frame();
     if (!events.some(({ type }) => type === "pieceLocked")) continue;
     const clear = events.find((event) => event.type === "linesCleared") ?? null;
     played.clears.push(clear);
     if (decision && decision.chosen !== null) {
       const { x, y, spin, straight } = decision.options[decision.chosen]!.plan;
       // Only a hard drop locks a CPU's piece, so the ghost shows where. Turning on the same frame doesn't happen.
-      const [left, bottom] = [Math.min(...view.ghost.map((c) => c.x)), Math.min(...view.ghost.map((c) => c.y))];
+      const [left, bottom] = [Math.min(...ghost.map((c) => c.x)), Math.min(...ghost.map((c) => c.y))];
       played.places.push({
         planned: `${x},${y} ${clear ? spin : "none"}`,
         locked: `${left},${bottom} ${clear?.spin ?? "none"}`,
@@ -44,7 +38,7 @@ function play(level: CpuLevel, rows: string[], pieces: string, placements: numbe
       });
     }
   }
-  played.stack = printStack(match.view(0));
+  played.stack = printStack(cpu.view);
   return played;
 }
 
@@ -53,8 +47,8 @@ const holesIn = (stack: string[]) =>
   stack.flatMap((row, y) => [...row].filter((cell, x) => cell === "." && stack.slice(0, y).some((above) => above[x] !== "."))).length;
 
 /** Clears that kept back-to-back going, streak by streak. */
-function streaksOf(clears: Clear[]): Clear[][] {
-  const streaks: Clear[][] = [];
+function streaksOf(clears: TetraClear[]): TetraClear[][] {
+  const streaks: TetraClear[][] = [];
   for (const clear of clears) {
     if (clear.backToBack === 1) streaks.push([]);
     if (clear.backToBack > 0) streaks.at(-1)!.push(clear);
@@ -62,7 +56,11 @@ function streaksOf(clears: Clear[]): Clear[][] {
   return streaks;
 }
 
-const hasBoth = (streak: Clear[]) => streak.some(({ lines }) => lines === 4) && streak.some(({ spin }) => spin === "tSpin");
+/** Enough for an average, because a single round can have few T-spins. */
+const ROUNDS = 10;
+const average = (numbers: number[]) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
+
+const hasBoth = (streak: TetraClear[]) => streak.some(({ lines }) => lines === 4) && streak.some(({ spin }) => spin === "tSpin");
 
 const firstClear = ({ clears }: Played) => clears.find((clear) => clear !== null);
 
@@ -84,12 +82,15 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     expect(holesIn(play(level, rows, "IOTSZ", 2).stack)).toBe(0);
   });
 
+  // A round that opens with a 4-wide has fewer of both.
   test("builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak", () => {
-    const rounds = [1, 2, 3].map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 }).clears.filter((clear) => clear !== null));
+    const played = withoutOpening(() => Array.from({ length: ROUNDS }, (_, i) => i + 1).map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 })));
+    const rounds = played.map(({ clears }) => clears.filter((clear) => clear !== null));
     const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
-    expect(doubles.length).toBeGreaterThanOrEqual(3 * rounds.length);
-    const mixed = rounds.map((clears) => Math.max(...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
-    expect(Math.min(...mixed)).toBeGreaterThanOrEqual(4);
+    expect(doubles.length / rounds.length).toBeGreaterThanOrEqual(3);
+    // 0 for a round without such a streak. The owner set level 4's number: it averages about 3 over many rounds.
+    const mixed = rounds.map((clears) => Math.max(0, ...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
+    expect(average(mixed)).toBeGreaterThanOrEqual(level === 4 ? 2.5 : 4);
   });
 
   test("brings every piece to the planned place, with the planned spin", () => {

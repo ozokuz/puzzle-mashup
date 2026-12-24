@@ -6,8 +6,8 @@ import { GAME_MODES } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
 import { DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES } from "../../../src/core/tuning";
 import {
-  boardOf, canStart, changeSetup, chooseBoard, createLobby, matchSetupOf, mayPause, readLobbySetup, setCpu, setReady,
-  type Lobby,
+  addSeat, boardOf, canAddSeat, canStart, changeSetup, chooseBoard, cpuLevels, createLobby, hostSeat, matchSetupOf, mayPause, readLobbySetup,
+  rememberedSetup, removeSeat, setCpu, setReady, type Lobby,
 } from "../../../src/core/room/lobby";
 import { forBothPresets, SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS } from "../../support/oldDefaults";
 
@@ -58,14 +58,14 @@ test("per-player selection gives each seat its own game and preset", () => {
 
 test("shared selection gives everyone the host's choice", () => {
   let lobby = changeSetup(createLobby(), { selection: "shared" });
-  lobby = chooseBoard(lobby, HOST, CLASSIC);
+  lobby = chooseBoard(lobby, "shared", CLASSIC);
   expect(matchSetupOf(lobby).seats).toEqual([{ board: CLASSIC }, { board: CLASSIC }]);
   expect(() => chooseBoard(lobby, GUEST, MODERN)).toThrow(/host/);
 });
 
 test("trying shared selection doesn't lose the guest's own choice", () => {
   let lobby = chooseBoard(changeSetup(createLobby(), { selection: "perPlayer" }), GUEST, CLASSIC);
-  lobby = chooseBoard(changeSetup(lobby, { selection: "shared" }), HOST, MODERN);
+  lobby = chooseBoard(changeSetup(lobby, { selection: "shared" }), "shared", MODERN);
   expect(boardOf(changeSetup(lobby, { selection: "perPlayer" }), GUEST)).toEqual(CLASSIC);
 });
 
@@ -145,12 +145,13 @@ test("a damaged or outdated saved setup falls back to defaults", () => {
   }]) {
     expect(readLobbySetup(raw), JSON.stringify(raw)).toEqual(defaults);
   }
-  expect(readLobbySetup({ boards: [{ gameMode: "none" }, CLASSIC] }).boards).toEqual([defaults.boards[0], CLASSIC]);
+  const versus = readLobbySetup({ boards: [{ gameMode: "none" }, CLASSIC] }).seats.map((seat) => seat.choices.versus);
+  expect(versus).toEqual([MODERN, CLASSIC]);
 });
 
 test("a CPU can take either seat or both, is always ready, and starts at the middle level", () => {
   const people = createLobby();
-  expect(people.setup.cpus).toEqual([null, null]);
+  expect(cpuLevels(people.setup)).toEqual([null, null]);
   const one = setCpu(people, GUEST, DEFAULT_CPU_LEVEL);
   expect(one.seats[GUEST]).toEqual({ player: { kind: "cpu", level: 3, name: "CPU 2 (level 3)" }, ready: true });
   expect(canStart(one)).toBe(false);
@@ -179,6 +180,98 @@ test("someone can always pause, even if the host only watches", () => {
 test("CPU seats and their levels are remembered, and wrong ones are left out", () => {
   const lobby = setCpu(setCpu(createLobby(), HOST, 1), GUEST, 5);
   expect(createLobby(readLobbySetup(JSON.parse(JSON.stringify(lobby.setup))))).toEqual(lobby);
-  for (const cpus of [undefined, 3, [6, 0], [1.5, "3"], [{}]]) expect(readLobbySetup({ cpus }).cpus).toEqual([null, null]);
-  expect(readLobbySetup({ cpus: ["x", 4] }).cpus).toEqual([null, 4]);
+  for (const cpus of [undefined, 3, [6, 0], [1.5, "3"], [{}]]) expect(cpuLevels(readLobbySetup({ cpus }))).toEqual([null, null]);
+  expect(cpuLevels(readLobbySetup({ cpus: ["x", 4] }))).toEqual([null, 4]);
+});
+
+const names = (lobby: Lobby) => lobby.seats.map((seat) => seat.player.name);
+const localPlayers = (lobby: Lobby) => lobby.setup.seats.map(({ player }) => (player.kind === "person" ? player.localPlayer : "cpu"));
+const reload = (lobby: Lobby) => createLobby(readLobbySetup(saved(lobby.setup)));
+/** The same action a number of times. */
+const times = (count: number, lobby: Lobby, change: (lobby: Lobby) => Lobby) => Array.from({ length: count }).reduce<Lobby>(change, lobby);
+
+test("seats for people and CPUs can be added and removed, and everyone is named after their place", () => {
+  let lobby = addSeat(addSeat(createLobby(), 4), null);
+  expect(names(lobby)).toEqual(["Player 1", "Player 2", "CPU 3 (level 4)", "Player 4"]);
+  lobby = removeSeat(lobby, 1);
+  expect(names(lobby)).toEqual(["Player 1", "CPU 2 (level 4)", "Player 3"]);
+  // Whoever stays keeps their own device and profile. The next one gets those that are free.
+  expect(localPlayers(lobby)).toEqual([0, "cpu", 2]);
+  expect(localPlayers(addSeat(lobby, null))).toEqual([0, "cpu", 2, 1]);
+  expect(matchSetupOf(lobby).seats).toHaveLength(3);
+});
+
+test("a match has at most 99 players, and 8 of them can be people at this computer", () => {
+  const people = times(20, createLobby(), (lobby) => addSeat(lobby, null));
+  expect(people.seats).toHaveLength(8);
+  expect(canAddSeat(people, "person")).toBe(false);
+  const full = times(200, people, (lobby) => addSeat(lobby, 3));
+  expect(full.seats).toHaveLength(99);
+  expect(canAddSeat(full, "cpu")).toBe(false);
+  expect(reload(full)).toEqual(full);
+  // No ninth person takes a CPU's seat either.
+  expect(setCpu(full, 50, null)).toEqual(full);
+});
+
+test("every seat must be ready, and a match needs two", () => {
+  const three = addSeat(readied(), null);
+  expect(canStart(setReady(setReady(three, 1, true), 2, false))).toBe(false);
+  expect(canStart(setReady(setReady(three, 1, true), 2, true))).toBe(true);
+  const alone = setReady(removeSeat(createLobby(), 1), 0, true);
+  expect(canStart(alone)).toBe(false);
+  expect(canStart(removeSeat(alone, 0))).toBe(false);
+});
+
+test("adding or removing a seat clears everyone's readiness but the host's", () => {
+  const four = [1, 2, 3].reduce((lobby, seat) => setReady(lobby, seat, true), addSeat(addSeat(readied(), null), null));
+  expect(readiness(addSeat(four, 2))).toEqual([true, false, false, false, true]);
+  expect(readiness(removeSeat(four, 2))).toEqual([true, false, false]);
+  expect(readiness(removeSeat(four, 0))).toEqual([false, false, false]);
+});
+
+test("the host can give up their seat, still makes the shared choice, and takes a seat again", () => {
+  let lobby = removeSeat(addSeat(addSeat(changeSetup(createLobby(), { selection: "shared" }), 1), 1), 0);
+  expect(hostSeat(lobby.setup)).toBeNull();
+  lobby = removeSeat(chooseBoard(lobby, "shared", CLASSIC), 0);
+  expect(matchSetupOf(lobby).seats).toEqual([{ board: CLASSIC }, { board: CLASSIC }]);
+  expect(canStart(lobby)).toBe(true);
+  expect(hostSeat(addSeat(lobby, null).setup)).toBe(2);
+});
+
+test("the setup comes back with all its seats, whoever has them", () => {
+  let lobby = times(3, addSeat(addSeat(createLobby(), 5), null), (own) => addSeat(own, 1));
+  lobby = removeSeat(chooseBoard(chooseBoard(lobby, 3, CLASSIC), 2, { gameMode: "panel", rulePreset: "modern" }), 0);
+  expect(reload(lobby)).toEqual(lobby);
+  const empty = removeSeat(removeSeat(createLobby(), 0), 0);
+  expect(reload(empty)).toEqual(empty);
+});
+
+test("a setup saved while a lobby had two seats still loads, the host's choice being the shared one", () => {
+  // As version 13 saved it.
+  const old = {
+    matchType: "fusion", selection: "shared", boards: [{ gameMode: "tetra", rulePreset: "classic" }, { gameMode: "blob", rulePreset: "modern" }],
+    fusionBoards: [{ gameMode: "fusion", games: ["tetra", "panel"] }, { gameMode: "fusion", games: ["tetra", "blob"] }],
+    cpus: [null, 5], scoring: { mode: "firstTo", wins: 7 }, hostOnlyPause: true, tuning: DEFAULT_TUNING,
+  };
+  const lobby = createLobby(readLobbySetup(saved(old)));
+  expect(names(lobby)).toEqual(["Player 1", "CPU 2 (level 5)"]);
+  expect(lobby.setup).toMatchObject({ scoring: { wins: 7 }, hostOnlyPause: true });
+  expect(matchSetupOf(lobby).seats.map((seat) => seat.board)).toEqual(Array(2).fill({ gameMode: "fusion", games: ["tetra", "panel"] }));
+  const own = changeSetup(lobby, { matchType: "versus", selection: "perPlayer" });
+  expect([boardOf(own, 0), boardOf(own, 1)]).toEqual([CLASSIC, { gameMode: "blob", rulePreset: "modern" }]);
+});
+
+test("damaged seats become people here, and nobody sits twice", () => {
+  const person = (localPlayer: unknown, computer: unknown = 0) => ({ player: { kind: "person", computer, localPlayer } });
+  const lobby = createLobby(readLobbySetup({ seats: [person(1), null, person(1), person(9), { player: { kind: "cpu", level: 6 } }, { player: { kind: "cpu", level: 2 } }] }));
+  expect(localPlayers(lobby)).toEqual([1, 0, 2, 3, 4, "cpu"]);
+  expect(readLobbySetup({ seats: Array(500).fill({ player: { kind: "cpu", level: 1 } }) }).seats).toHaveLength(99);
+});
+
+test("a guest's seat is remembered as one for a person here", () => {
+  const lobby = addSeat(addSeat(removeSeat(createLobby(), 1), null, 1), 3);
+  expect(lobby.seats.map((seat) => seat.player.kind)).toEqual(["local", "remote", "cpu"]);
+  // On the guest's own computer it is the other way round.
+  expect(createLobby(lobby.setup, 1).seats.map((seat) => seat.player.kind)).toEqual(["remote", "local", "cpu"]);
+  expect(localPlayers(createLobby(rememberedSetup(lobby.setup)))).toEqual([0, 1, "cpu"]);
 });

@@ -23,6 +23,12 @@ export function boardName(board: BoardChoice): string {
   return `${GAME_NAMES[board.gameMode]} ${PRESET_NAMES[board.rulePreset]}`;
 }
 
+/** "A, B and C". From `most` names on, the rest are counted. */
+export function joinNames(names: readonly string[], most = Infinity): string {
+  const shown = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;
+  return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+}
+
 export const DEVICE_NAMES: Record<DeviceChoice, string> = {
   keyboard: "Keyboard",
   controller1: "Controller 1",

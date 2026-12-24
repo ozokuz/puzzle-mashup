@@ -16,6 +16,17 @@ function play(series: MatchSeries, ...boards: BoardSetup[]): MatchSeries {
   expect(match.phase).toBe("finished");
   return recordRound(series, match.winners);
 }
+test("First-to works for any number of players, and everyone in a true draw gets the win", () => {
+  let series = createSeries(5, { mode: "firstTo", wins: 2 }, 7);
+  series = play(series, doomed, steady, doomed, doomed, doomed);
+  series = recordRound(series, [0, 1, 4]);
+  expect(series.roundWins).toEqual([1, 2, 0, 0, 1]);
+  expect(series.winners).toEqual([1]);
+  const fallen = play(createSeries(3, { mode: "firstTo", wins: 1 }, 7), doomed, doomed, doomed);
+  expect(fallen.winners).toEqual([0, 1, 2]);
+  expect(createSeries(99, { mode: "firstTo", wins: 3 }, 7).roundWins).toHaveLength(99);
+});
+
 const start = (wins: number) => createSeries(2, { mode: "firstTo", wins }, 7);
 
 test("First-to 3 goes on until a player has outlasted the other three times", () => {

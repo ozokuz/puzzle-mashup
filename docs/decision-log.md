@@ -78,7 +78,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | When 99 boards count as "under 4 ms per frame" | 99% of frames must be under it, not only the average. Only the simulation counts, not building views for the screen. | `tools/benchmark/results.ts` |
 | When the screen counts as 60 fps | At least 59.5 on average, and at most 1% of pictures over 25 ms after the last | `results.ts` |
 | Which GPU | The one the app gets by default, the integrated one on the reference machine | `tools/benchmark/screen.ts` |
-| What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
+| What 99 boards look like | One large board and 98 in a grid. Since #29 this is the game's own layout. | `render/boardLayout.ts` |
 | Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
 | Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
 
@@ -122,7 +122,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Who moves through the lobby | Any device can change and ready either seat | `ui/screens/lobbyScreen.ts` |
+| Who moves through the lobby | Any device can change and ready every seat of this computer | `ui/screens/lobbyScreen.ts` |
 | Title screen | "Host" comes first, as in GDD 7. Playing alone stays below it. | `ui/screens/titleScreen.ts` |
 | Game and preset | One lobby item goes through every built pair | `lobbyScreen.ts` |
 
@@ -136,7 +136,7 @@ These replace ticket 8's temporary input choices.
 | Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting in step 7. It has no Fusion keys yet. | `profiles.ts`, `SECOND_KEYBOARD` |
 | Device and profile | Chosen separately per player. Two players may choose the same device, and the lobby then warns if they share inputs. | `shared/localPlayers.ts` |
 | Playing alone | Uses player 1's profile, on every device at once | `app.ts`, `soloControls` |
-| What counts as an overlap | The same input on the same device for both players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
+| What counts as an overlap | The same input on the same device for any two local players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
 | Escape when only the host may pause | It pauses only if the host is the only one at the keyboard. Otherwise the host uses their own pause input. | `seatControls.ts`, `escapeMayPause` |
 | One input for two actions of the same game | Allowed, and shown beside the input. GDD 6.1 itself does this in Fusion. | `ui/screens/bindingsScreen.ts` |
 | Actions without any input | Allowed, except pausing, which keeps at least one | `profiles.ts`, `canRemoveInput` |
@@ -194,8 +194,8 @@ These replace ticket 8's temporary input choices.
 | Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
 | Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose. Since #64, levels 4 and 5 do on Modern. | `tetraPlanner.ts` |
 | Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
-| "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
-| Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
+| "Only the host pauses" when the host has no seat | Anyone here may pause, or nobody could | `lobby.ts`, `mayPause` |
+| Pausing while only CPUs play | Escape or any local player's pause input | `room/localRoom.ts` |
 | Names | "CPU 2 (level 3)", numbered by seat | `lobby.ts` |
 | What "clearly stronger" means in the playtest | The 95% interval of the higher level's win rate lies above 50%. Draws are left out. | `tools/playtest/report.ts` |
 
@@ -222,7 +222,7 @@ These replace ticket 8's temporary input choices.
 | Address shown | Every IPv4 address of the computer, since only the players know which network or VPN they share | `net/node/sockets.ts` |
 | Room code | 4 letters without I and O, new for each room. Capitals don't matter when typing it. | `room/onlineRoom.ts` |
 | Names | "Player 1" and "Player 2", as offline, with "(you)" for the own seat. Profile names aren't sent. | `core/room/lobby.ts` |
-| Device and profile online | The first local player's, whichever seat they have | `room/onlineRoom.ts`, `controls` |
+| Device and profile online | A guest uses their first local player's. The host keeps those of their seat. | `net/hostRoom.ts`, `freshLobby` |
 | Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
 | Removing a guest | Only by closing the room. Kicking comes with step 7. | `lobbyScreen.ts`, `playedBy` |
 | Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
@@ -488,8 +488,8 @@ The numbers before and after are in the [report](reports/spec-58/issue-60.md).
 | A clear of three beside a chain that isn't a link of it | Adds no pause, like any plain clear | `clearMatches` |
 | **What counts as a press during a clear or chain** | Pressing the button anew. One still held from the row that caused the clear doesn't, or a long press would bring a second row. A button held until the clear is over raises then, as before. | `rise` |
 | Several presses during one clear | One row | `rise` |
-| **A raise under way when a clear starts** | It goes on after the clear. Before, it was dropped. Otherwise a press just before a clear would be lost and one just after its start wouldn't. | `rise` |
-| **A raise after a clear, and the pause of a combo or chain** | The raise ends the pause, like any raise, even if the clear has just earned it. That holds for a raise pressed during the clear and for one that was already under way when it started. So a player who raises just before a combo gets no pause from it. | `rise` |
+| **A raise under way when a clear starts** | It is dropped, as before, and the clear keeps the pause it earns. Decided by the owner. Only a press during the clear or chain is remembered. | `clearMatches` |
+| **A raise after a clear, and the pause of a combo or chain** | A raise pressed during the clear or chain ends the pause, like any raise, even if the clear has just earned it. | `rise` |
 | Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
 | The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 10 | `net/protocol.ts` |
@@ -549,7 +549,7 @@ Results are in the [report](reports/spec-58/issue-63.md).
 | Which levels play for quads? | 4 and 5. Levels 1 to 3 play exactly as before. | `cpu/levels.ts`, `tactics` |
 | Where is the well? | Wherever the stack is lowest, with a small bonus at a wall. So the hole of a garbage row becomes the well as well. | `cpu/tetraRating.ts`, `rateForQuads` |
 | When is there danger? | When the stack and the waiting rows together are higher than 14 rows, or 8 while any garbage shows. Then every clear is welcome. **[Start]** | `TACTICS.safeHeight` |
-| Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit of 8 rows, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
+| Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit, 8 rows today, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
 | How far do levels 4 and 5 look ahead? | One piece further than in other games, and along twice as many boards. They follow 3 or 4 boards per frame, so the first input doesn't come later. **[Start]** | `tetraPlanner.ts`, `WIDER`, `BOARDS_PER_FRAME` |
 | Looking past Classic's only next piece | The CPU averages over all seven pieces. It knows no more than a person, but doesn't count on the piece it needs. | `expectAnyPiece` |
 | Same numbers for both presets? | Yes. Both were tuned and ended close together. | `TACTICS` |
@@ -561,12 +561,14 @@ All numbers are **[Start]**, tuned mostly against the CPU before this change. Be
 | Question | Choice | Where |
 | --- | --- | --- |
 | **When is time short?** | With 6 or more garbage waiting or lying on the board, or more than 38 blobs on the board and on the way. The CPU sees only its own board, so the garbage there has to tell what the opponent's attacks leave time for. | `cpu/blobPlanner.ts`, `moodOf` |
-| When does only survival count? | With more than 44 on the board and on the way, or a spawn column 8 high. Then every blob that goes counts, single pops included. | `moodOf` |
-| Chains of 4 and 5 | Not aimed at, but set off when time is short and nothing longer is ready. Holding them back until the garbage has landed would lose them. | `SHORT_CHAIN_COST` |
+| When does only survival count? | With more than 44 on the board and on the way, or a high spawn column. Then every blob that goes counts, single pops included. | `moodOf` |
+| **What is a large 3-chain?** | One of at least 16 blobs. The smallest has 12. While time is short, levels 4 and 5 add 300 points to a large one and take 300 off a small one, so they build on if they can still make it larger. A small one still goes off when garbage would bury it. | `LARGE_BLOBS`, `HURRIED_CHAIN` |
+| Chains of 4 and 5 | Not aimed at, and they cost levels 4 and 5 1000 points while time is short. They still go off when nothing better is likely. Making them cost more gave fewer of them, but lost on Classic. | `HURRIED_CHAIN` |
+| Why did so many end at 4 or 5 before the review? | Most went off when the spawn column was 8 high, which counted as danger although the rest of the board had room. Now it takes 10 at levels 4 and 5. It stays at 8 for the others, which lost more rounds with 10. | `HIGH_SPAWN_COLUMN` |
 | Which levels save up for 6 or more? | 4 and 5. Level 3 still takes any chain from 3. | `levels.ts`, `tactics` |
 | **Why did CPUs fill their own board (#54)?** | They counted on chains whose spot no pair could reach any more, waited for the one color that sets off the best chain, and built towers beside empty columns. Now only spots within reach count, chains for several colors are worth more than one, and towers cost points. This goes for every level that builds chains. | `chainWorth`, `rate` |
 | What the CPU expects of waiting garbage | That it lands in full rows after the next pair that pops nothing, at most 24 at once. Where the rest goes is random, so that is left out. | `land` |
-| How much an attack cancels in its plans | 10%, the lowest of Blob's percentages. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
+| How much an attack cancels in its plans | The lowest of Blob's default percentages for its rule preset, 10% today. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
 | Look-ahead and thinking time | Unchanged. Looking a fourth pair ahead took too many frames and won less. | `levels.ts` |
 
 ## Ticket 64: Tetra CPUs make T-spins
@@ -592,13 +594,35 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | Which CPUs do this? | Levels 4 and 5 on Modern. Classic and levels 1 to 3 play exactly as before. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
 | How does it find them? | A second search follows all the visible pieces, but only placements that clear a line or can still empty the board. It runs beside the usual search and stops with it, so the first input doesn't come later. | `cpu/tetraSequences.ts` |
 | How does it choose between them and quads or T-spins? | By attack units: what the plan sends, less 4 for every piece it takes and less the bonus of a back-to-back that it breaks. A perfect clear has to win by 20 and the start of a combo by 35, for the stack they use up. A combo in a 4-wide needs no such lead. | `worthOf`, `leastForCombo` |
-| When does it build a 4-wide? | Only while garbage shows, and with a back-to-back of at most 3. Without these limits it won more often, but built almost nothing else, and #63 and #64 ask for quads and T-spins. | `TACTICS.fourWideStreak` |
+| When does it build a 4-wide? | Apart from an opening, only while garbage shows, and with a back-to-back of at most 3. Without these limits it won more often, but built almost nothing else, and #63 and #64 ask for quads and T-spins. | `TACTICS.fourWideStreak` |
+| Does it open a round with a 4-wide? | **Yes, in 25% of rounds. The owner decided this for variety,** after seeing what it costs. It wins no more rounds. Over whole rounds, two equal level 5 CPUs make about 25% fewer quads (26 instead of 35 per player) and 19% fewer T-spin doubles (18 instead of 22). At level 4 it is 19% and 18%. See the [report](reports/spec-58/four-wide-opener.md). | `TACTICS.openerPercent`, `Opener` |
+| Which rounds, and until when? | Each CPU decides from the round's seed and its seat, so both, one or neither may open. The opening is over for good after its first combo of 2 or more, or once the stack and the waiting garbage pass 15 rows. Then the CPU plays as usual. | `Opener` |
 | Where is the 4-wide? | At either wall | `rateForFourWide` |
 | When does its combo start? | At 12 rows, or as soon as garbage waits. Until then it builds on, up to 15 rows. | `leastForCombo` |
 | What is danger? | For building: more than 15 rows, waiting ones included. For following a combo or perfect clear: more than 20. The usual search then decides alone. It may still clear line by line when that is the best defense. | `TACTICS.fourWideHeight`, `sequenceHeight` |
+| How much does the second search do per frame? | It looks at up to 90 boards. What a combo may send after the last visible piece counts as seven, one for each piece that may come. It was 60 at first, which left some perfect clears unfound. With 90, fewer choices differ from those of a search without a limit than before these seven were counted. | `SequenceSearch.spend` |
 | Perfect clears with garbage waiting | Only if every piece on the way clears a line, because garbage lands after any other | `SequenceSearch.empty` |
 | How high can a perfect clear be? | 4 rows. More take more pieces than show. | `HIGHEST_PERFECT_CLEAR` |
 | The first clear of a combo | The board shows a combo only from the second clear on. The CPU notices the first from the frame before, as a person would. | `hasJustCleared` |
+
+## CPU preferences
+
+**The owner decided this for the CPU part of #58:** each CPU gets a small preference of its own, so that two equal CPUs of one game stop mirroring each other. Both players still get the same pieces. The numbers are in the [report](reports/spec-58/cpu-preferences.md). All new numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where does a preference come from? | One number for the whole round, from the CPU's own random stream, so from the round's seed and the seat | `cpu/cpuPlayer.ts`, `CpuCharacter` |
+| Does it change the CPU's other random choices? | No. It is read from a copy of the stream, so mistakes and thinking times are drawn as before, and Panel's CPU plays exactly as before. | `cpu/cpuPlayer.ts` |
+| What does it change? | Which first placement the CPU takes, when several lead to about equally good boards. It counts only after the search, so the search still finds the same boards. | `cpu/beamSearch.ts` |
+| How close is "about equally good"? | Less than 4 points apart, in every game. 12 broke the mirroring faster, but changed what CPUs did on prepared boards more often. | `PREFERENCE_POINTS` |
+| How long does it count? | For a CPU's first 200 decisions. By then the boards differ, or a preference wouldn't help either. Following it all round long cost Modern Tetra about 2 to 3 of 100 rounds. | `PREFERRED_DECISIONS` |
+| Can it choose a losing move? | Only when every option loses | `cpu/beamSearch.ts` |
+| What does it cost? | About 2 of 100 rounds in Capsule and Modern Blob, against the same CPU without one. **The owner accepted that.** | |
+| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Not Fusion: its CPUs are out of scope in #58, so they press the same buttons as before, and equal ones on level 5 still mirror each other. | the planners |
+| Exactly equal ends in Fusion | It takes the end found first, as before. The other games take the option found first, and that alone changed one Fusion round in 55. | `cpu/beamSearch.ts`, `Limits` |
+| Two Tetra tests that rested on a few rounds | **The owner decided:** their numbers stay, but the average of 10 rounds has to reach them. Seeds count up from 1. Playing as usual after the opening is still checked in every round. Level 4's streaks averaged 2.9 over 80 rounds, and 3.2 without a preference, so the owner set 2.5 for it. Level 5 keeps 4. | `tetraSpins.test.ts`, `tetraOpener.test.ts` |
+| Tetra's 4-wide openings | Each CPU decides by its preference whether it opens with one, still in 25% of rounds. They aren't the same rounds as before. | `cpu/tetraPlanner.ts`, `Opener` |
+| Tetra's perfect clears and combos | Unchanged. They are chosen by what they send. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
 
 ## Issue 67: Percentages per rule preset
 
@@ -608,7 +632,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | --- | --- | --- |
 | Which attacks and cancelling does the receiver's preset scale? | Both, since #70 scales an attack once, before it cancels | `core/seat.ts`, `seatRules` |
 | Where is Fusion's percentage? | Beside the two tables, as `fusionPercent` | `core/tuning.ts` |
-| Which preset does the tuning screen show first? | The one player 1 last chose for Versus. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
+| Which preset does the tuning screen show first? | The shared one, or the one in the first seat. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
 | Does "Restore defaults" restore both presets? | Yes, and everything else, as before | `tuningScreen.ts` |
 | How does the lobby show mixed presets? | It names the receiver's preset: "Tetra → Blob Classic 35%". With equal presets it shows only the games. | `ui/tuning.ts`, `tuningSummary` |
 | **Which saved tuning moves to the new defaults?** | Any that equals the first defaults or those of #56 in every value and was saved before this. That includes first defaults that a host picked again by hand after #56, because #58 counts both as old. | `OLD_DEFAULTS`, `renewTuning` |
@@ -619,7 +643,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 
 ## Issue 28: Rounds with any number of seats
 
-Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before. The app still offers two seats.
+Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before.
 
 | Question | Choice | Where |
 | --- | --- | --- |
@@ -677,3 +701,37 @@ Waiting garbage fits the active game after every swap, and clears on different b
 | Opener protection | A placement on any board uses up 1/14 of it and a Panel swap 1/23, by default. It lasts until more than all of it is used. | `seatRules`, `openerRules` |
 | Chains that hold back their garbage | Nothing to do: #25 tried it and didn't adopt it, so garbage of a chain on a board that was left is sent with each link, as always | [Issue 24](#issue-24-versus-balance) |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 29: Local matches with three or more players
+
+The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
+
+### Lobby
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Who is the host among several people here? (**provisional**) | Local player 1. Without a seat for them, the host only runs the match. | `core/room/lobby.ts`, `hostSeat` |
+| How does the host give up their seat? | By removing it or giving it to a CPU. The next person added here gets it back, at the end of the list. | `freeLocalPlayer` |
+| Fewest players for a match | 2. The lobby can have fewer meanwhile, but not start. | `MIN_SEATS` |
+| What does a new seat play? | Tetra Modern, or in Fusion the first combination | `DEFAULT_CHOICES` |
+| Does adding or removing a seat count as changing the setup? | Yes. It clears readiness, except the host's and CPUs'. | `withSetup` |
+| Names (**provisional**) | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
+| What is shared when "Same for everyone" is turned on? | The last shared choice. In a setup saved before this, it is the first seat's. | `LobbySetup.shared` |
+| Device of a third or later local player | The first connected controller that nobody holds, or else the keyboard, with the first profile. Remembered from then on. | `shared/localPlayers.ts`, `withLocalPlayer` |
+| How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
+| Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
+| Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
+| When can a friend join online? | Only while the lobby has two seats, until #33 | `lobbyScreen.ts`, `playedBy` |
+
+### Match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Two players | Boards of equal size, as before | `render/boardLayout.ts` |
+| How large are opponents? (**provisional**) | The local boards get as much room as they can use. Opponents keep at least half their height or 150 pixels, up to what 55% of the window allows. They are at most 80% as tall as a local board. | `boardLayout.ts` |
+| Nobody plays here | All boards are in one grid | `boardLayout.ts` |
+| What is left out around small boards? | Next, hold, streaks and waiting garbage, where a board would have to shrink too much for them. Names go in slots under 70 pixels. | `boardLayout.ts` |
+| How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
+| Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
+| Order in the score | Most round wins first, then by seat | `ui/score.ts` |
+| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` is 15. | `net/protocol.ts` |

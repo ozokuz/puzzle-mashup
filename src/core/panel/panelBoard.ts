@@ -355,6 +355,8 @@ function clearMatches(state: PanelState, context: BoardContext): void {
   const cells = matchedCells((at) => (phases[at] === Phase.Still && isPanel(tiles[at]!) ? tiles[at]! : 0));
   if (cells.length > 0) {
     const combo = comboBlocks(cells.length);
+    // A raise under way ends here. One pressed during this clear or its chain is remembered.
+    if (state.chain === 0) state.raising = false;
     const continues = state.chain > 0 && cells.some((at) => chaining[at] === 1);
     if (continues || state.chain === 0) state.chain++;
     if (continues || combo.length > 0) state.pause = Math.min(MAX_PAUSE_FRAMES, state.pause + PAUSE_FRAMES);

@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import type { InputDevice } from "../../src/app/input/device";
-import { controlsFor, escapeMayPause, heldOn, isPausePress, sharedInputs } from "../../src/app/input/seatControls";
+import { controlsFor, escapeMayPause, heldOn, isPausePress, sharedAmong, sharedInputs } from "../../src/app/input/seatControls";
+import { withLocalPlayer } from "../../src/app/shared/localPlayers";
+import { overlapText } from "../../src/app/ui/overlaps";
 import { boundSets, bindingsOf, DEFAULT_PROFILES } from "../../src/app/shared/profiles";
 import { readSettings } from "../../src/app/shared/settings";
 import { GAME_MODES } from "../../src/core/gameModes";
@@ -88,4 +90,29 @@ test("settings from when Options had a sound volume still load, without it", () 
   const settings = readSettings({ fullscreen: true, soundVolume: 3 });
   expect(settings.fullscreen).toBe(true);
   expect(settings).not.toHaveProperty("soundVolume");
+});
+
+test("the lobby warns about shared inputs among any of the players here", () => {
+  const { on } = rig();
+  const warn = (...controls: ReturnType<typeof on>[]) => overlapText(sharedAmong(controls.map((own, i) => ({ name: `Player ${i + 1}`, controls: own }))));
+  expect(warn(on("keyboard"), on("keyboard", second), on("controller1"), on("controller2"))).toBe("");
+  expect(warn(on("controller1"), on("keyboard", second), on("controller1"))).toMatch(/^⚠ Player 1 and Player 3 share /);
+  const three = warn(on("keyboard"), on("keyboard"), on("keyboard"), on("controller1"));
+  expect(three).toContain("Player 1 with Player 2, Player 1 with Player 3 and Player 2 with Player 3");
+  // Eight at one keyboard are 28 pairs.
+  expect(warn(...Array.from({ length: 8 }, () => on("keyboard")))).toContain("25 more");
+});
+
+test("up to 8 local players are remembered, each with a device and a profile", () => {
+  const localPlayers = Array.from({ length: 10 }, (_, i) => ({ device: i === 2 ? "controller3" : "keyboard", profileId: i % 2 ? second.id : standard.id }));
+  const loaded = readSettings(JSON.parse(JSON.stringify({ localPlayers })));
+  expect(loaded.localPlayers).toEqual(localPlayers.slice(0, 8));
+});
+
+test("a new local player gets a controller that nobody holds, or else the keyboard", () => {
+  const two = readSettings(null).localPlayers;
+  const plugged = (...devices: string[]) => (device: string) => devices.includes(device);
+  const added = withLocalPlayer([two[0]!, { ...two[1]!, device: "controller1" }], 3, DEFAULT_PROFILES, plugged("controller1", "controller2"));
+  expect(added.map((player) => player.device)).toEqual(["keyboard", "controller1", "controller2", "keyboard"]);
+  expect(withLocalPlayer(two, 1, DEFAULT_PROFILES, plugged())).toEqual(two);
 });
