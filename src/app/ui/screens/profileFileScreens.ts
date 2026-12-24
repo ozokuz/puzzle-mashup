@@ -38,21 +38,20 @@ export async function importProfile(app: App, onAdded: (name: string) => void): 
 
 /** Keeps input from the screens below while the system's file window is open. The function returned closes this, with a message if there is one. */
 function waitForFile(app: App, title: string): (heading?: string, text?: string) => void {
-  let done = false;
+  let finish: (() => void) | undefined;
   const waiting: Screen = {
     element: card("file-dialog", title, "Choose the file in the window that opened."),
     onNav: () => {},
     // An online match may have opened something over this in the meantime.
-    onReturn: () => {
-      if (done) app.screens.pop();
-    },
+    onReturn: () => finish?.(),
   };
   app.screens.push(waiting);
   return (heading, text = "") => {
-    done = true;
-    if (app.screens.top !== waiting) return;
-    app.screens.pop();
-    if (heading) app.screens.push(messageScreen(app, heading, text));
+    finish = () => {
+      app.screens.pop();
+      if (heading) app.screens.push(messageScreen(app, heading, text));
+    };
+    if (app.screens.top === waiting) finish();
   };
 }
 
