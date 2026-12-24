@@ -44,20 +44,29 @@ function run({ setup, seed, link: quality }: Pick<OnlineRecording, "setup" | "se
   }
   const views = SIDES.map((side) => rounds[side].view(side));
   const own: MatchEvent[][] = [[], []];
+  const frames = [0, 0];
+  /** After a frame. A computer that catches up plays two in one tick. */
+  const settle = (side: Side) => {
+    const round = rounds[side];
+    const events = round.takeEvents();
+    for (const event of events) hooks.seen?.(side, event);
+    if (round.frame === frames[side]) return;
+    frames[side] = round.frame;
+    const after = round.view(side);
+    own[side] = events.filter((event) => "seat" in event && event.seat === side);
+    hooks.played?.(side, views[side]!, after, own[side]!);
+    views[side] = after;
+  };
   let drained = 0;
   while (drained < DRAIN_TICKS && rounds[0].frame < frameLimit) {
     if (rounds.every((round) => round.winners)) drained++;
     link.tick();
     for (const side of SIDES) {
-      const round = rounds[side];
-      const played = round.tick(() => hooks.buttons(side, views[side]!, own[side]!));
-      const events = round.takeEvents();
-      for (const event of events) hooks.seen?.(side, event);
-      if (!played) continue;
-      const after = round.view(side);
-      own[side] = events.filter((event) => "seat" in event && event.seat === side);
-      hooks.played?.(side, views[side]!, after, own[side]!);
-      views[side] = after;
+      rounds[side].tick(() => {
+        if (rounds[side].frame !== frames[side]) settle(side);
+        return hooks.buttons(side, views[side]!, own[side]!);
+      });
+      settle(side);
     }
   }
   return rounds;

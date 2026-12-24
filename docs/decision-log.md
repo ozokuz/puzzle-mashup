@@ -209,7 +209,7 @@ These replace ticket 8's temporary input choices.
 | Attacks and top-outs on the same frame | Compared by round frame, not by when they arrive. A top-out one frame later wins, even if the host hears of it first. | `onlineRound.ts`, `judge` |
 | Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
 | Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
-| A computer that gets ahead of the other | Skips a frame now and again until level. This keeps garbage from arriving ever later after a stall. [Issue 33](#issue-33-online-with-several-guests) has the numbers. | `onlineRound.ts`, `holdsBack` |
+| A computer that falls behind the other | Catches up alone. Nobody waits for it. [Issue 33](#issue-33-online-with-several-guests) has the numbers. | `onlineRound.ts`, `isExtraDue` |
 | Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
 
 ### Rooms
@@ -777,8 +777,10 @@ Choices marked **(provisional)** wait for the owner.
 | What does a guest get? | One message with everything new: garbage, the other seats' inputs, who is out, targets and checksums. Nothing is sent per seat. | `net/protocol.ts`, `play` |
 | **How often? (provisional)** | 60 times per second up to 8 players, 30 up to 16, 20 up to 24, and 15 beyond. A round of 99 then shows others up to 50 ms later, and most of its bytes are inputs instead of headers. Own boards never wait. | `net/onlineRound.ts`, `ticksPerMessage` |
 | When is a frame judged? | Once every seat that isn't out has played it. Whoever is out holds up nothing, even if their computer falls silent. | `onlineRound.ts`, `judge` |
-| **Who counts as ahead? (provisional)** | A computer that was ahead during a whole second, going by its smallest lead. A single late message says nothing, and one poor connection doesn't slow the others. | `onlineRound.ts`, `Peer` |
-| **A guest whose computer itself stood still for a moment (provisional)** | The host skips a frame now and again until they are level, and so does everyone else, as between two before. A slow connection alone never causes it. | `onlineRound.ts`, `holdsBack` |
+| **How does a computer that fell behind catch up?** | Alone, as the owner's story 42 wants. It plays one extra frame every 4 ticks while it is 30 or more behind, so 25% faster, and otherwise every 15 ticks, from 2 frames on. After a freeze of 4 seconds that takes about 20 seconds. Everyone else plays on at normal speed. | `onlineRound.ts`, `isExtraDue` |
+| **Whom does it catch up with?** | A guest with the host. The host with the guests, once more than half of them are ahead, so one fast clock hurries nobody. | `isExtraDue` |
+| How is that measured? | A guest estimates it, less whatever a slow connection could explain. The host counts only frames that it has already heard of. If both estimated, they would hurry each other on. So a host may stay behind by as long as a message takes. | `onlineRound.ts`, `Peer.measure` |
+| A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
 | Do older versions play along? | No. The messages of a round are new, so `PROTOCOL_VERSION` is 17. | `net/protocol.ts` |
