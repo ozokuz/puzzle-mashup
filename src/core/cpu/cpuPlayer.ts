@@ -27,7 +27,7 @@ const MISTAKE_OPTIONS = 5;
 export const OPTIONS_IN_REACH = 1 + MISTAKE_OPTIONS;
 /**
  * A CPU follows its own preference for this many decisions. By then its board differs from an equal opponent's, which
- * is all that the preference is for, and every choice among nearly equal options costs a little.
+ * is all that the preference is for. Going on would cost strong Tetra CPUs a few rounds in a hundred.
  */
 const PREFERRED_DECISIONS = 200;
 /** Keeps a CPU's random choices apart from every stream of the match. */
