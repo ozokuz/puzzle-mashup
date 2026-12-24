@@ -102,7 +102,19 @@ The old CPU played both seats, and both versions chose on every board it met. 24
 - **Little else changes:** 25 of these 52,455 decisions differ, and 24 of them are the losing moves above.
 - **Almost only against Tetra:** one of the 22 lost rounds was against Capsule.
 - **Level 3 is unchanged.** The same fix made no difference in its 16,691 decisions.
-- **The results above are from before this fix.** These counts don't show how many more rounds it wins.
+- **The results above are from before this fix.**
+
+**It wins a few more rounds.** The fixed CPU against the one before, both on the same level, with `new-vs-old.mjs`. Seeds from 7250000, seats swapped every other round. Rounds and seeds were fixed before running, and each run was done once.
+
+| Preset, level | New won | 95% interval | Median round |
+| --- | --- | --- | --- |
+| Modern 5 | 223 of 400 (55.8%) | 50.9–60.5 | 3:35 |
+| Modern 4 | 211 of 400 (52.8%) | 47.9–57.6 | 3:00 |
+| Classic 5 | 104 of 200 (52.0%) | 45.1–58.8 | 3:55 |
+| Classic 4 | 110 of 200 (55.0%) | 48.1–61.7 | 2:59 |
+| Together | 648 of 1200 (54.0%) | 51.2–56.8 | |
+
+**Mostly the safe move only delays the loss.** In the 22 rounds from the first table, the fixed CPU took over at the losing move, against the same opponent. It won 2 of them (Modern 5, seed 7200001, and Classic 5, seed 7200010). 18 of the other 20 were lost within 3 seconds, and the other two after 13 seconds and 1:48.
 
 ## Changed expectations
 
