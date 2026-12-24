@@ -162,9 +162,22 @@ export class DesktopApp {
     });
   }
 
-  /** Moves down the top menu to an item. `group` is the heading it stands under. */
+  /** Whether an item is so far down the top menu that going up is quicker. */
+  private async isFarDown(label: string, group?: string): Promise<boolean> {
+    return this.page.locator(".screen:last-child .menu-item:not([hidden])").evaluateAll((items, [name, heading]) => {
+      const from = items.findIndex((item) => item.classList.contains("focused"));
+      const down = items.findIndex((_, i) => {
+        const item = items[(from + i) % items.length] as HTMLElement;
+        return item.firstChild!.textContent === name && (heading === undefined || item.dataset.group === heading);
+      });
+      return down > 40 && items.length - down < down;
+    }, [label, group] as const);
+  }
+
+  /** Moves down the top menu to an item, or up if that is much shorter. `group` is the heading it stands under. */
   async focus(label: string, group?: string): Promise<void> {
-    for (let i = 0; i < 40; i++) {
+    const towards = (await this.isFarDown(label, group)) ? "ArrowUp" : "ArrowDown";
+    for (let i = 0; i < 60; i++) {
       const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
       if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
       // Some items stand two to a row.
@@ -174,7 +187,7 @@ export class DesktopApp {
         if ((await this.focusedItem()) === label) return;
         await this.press("ArrowLeft");
       }
-      await this.press("ArrowDown");
+      await this.press(towards);
     }
     throw new Error(`No menu item ${group ?? ""} ${label}`);
   }

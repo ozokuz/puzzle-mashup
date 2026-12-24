@@ -1,15 +1,23 @@
 // Runs the match and its CPU players at 60 frames per second away from the UI thread.
-import { createCpu, type CpuPlayer } from "../../core/cpu/cpuPlayer";
+import type { CpuPlayer } from "../../core/cpu/cpuPlayer";
+import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
+import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
+import { startCpuThreads, warmedUp } from "./cpuThreads";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
 import { HeldButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
+/** The boards after the last frame, which is what the CPUs see too. */
+let views: BoardView[] = [];
+let paused = false;
 /** One per seat. People's seats have none. */
 let cpus: (CpuPlayer | null)[] = [];
+/** Started once there are CPUs, and kept. */
+let threads: CpuThreads | undefined;
 let held: HeldButtons[] = [];
 let recorded: number[][] = [];
 /** What people chose since the last frame, by seat. The newest counts. */
@@ -21,7 +29,7 @@ function send(message: SimMessage): void {
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views(), events, ...targetingOf(current) });
+  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views, events, ...targetingOf(current) });
 }
 
 /** Alone and between two players there is nothing to choose. */
@@ -37,12 +45,13 @@ const clock = new FrameClock((due) => {
   const events: MatchEvent[] = [];
   try {
     for (let i = 0; i < due && current.phase === "playing"; i++) {
-      const buttons = held.map((own, seat) => cpus[seat]?.buttons(current.view(seat)) ?? own.next());
+      const buttons = held.map((own, seat) => cpus[seat]?.buttons(views[seat]!) ?? own.next());
       const targeting = [...chosen].map(([seat, choice]): TargetingInput => ({ seat, frame: current.roundFrame, choice }));
       chosen.clear();
       recorded.push(buttons);
       recordedChoices.push(...targeting);
       events.push(...current.step(buttons, [], targeting));
+      views = current.views();
     }
     sendFrame(current, events);
   } catch (error) {
@@ -55,21 +64,37 @@ const clock = new FrameClock((due) => {
   if (current.phase !== "playing") clock.stop();
 });
 
+function cpuThreads(): CpuThreads {
+  return (threads ??= new CpuThreads(startCpuThreads()));
+}
+
+/** Starts the clock, unless something else has happened by then. */
+function begin(started: Match): void {
+  if (match === started && !paused) clock.start();
+}
+
 onmessage = ({ data }: MessageEvent<SimCommand>) => {
   switch (data.type) {
-    case "start":
+    case "prepareCpus":
+      cpuThreads();
+      break;
+    case "start": {
+      clock.stop();
       match = createMatch(data.setup, data.seed);
-      cpus = data.setup.seats.map(({ board }, seat) => {
-        const level = data.cpus[seat] ?? null;
-        return level === null ? null : createCpu(board, level, data.seed, seat);
-      });
+      const started = match;
+      const hasCpus = data.cpus.some((level) => level !== null);
+      cpus = createCpus(data.setup, data.cpus, data.seed, hasCpus ? cpuThreads() : undefined);
+      views = match.views();
+      paused = false;
       held = data.setup.seats.map(() => new HeldButtons());
       recorded = [];
       chosen = new Map();
       recordedChoices = [];
       sendFrame(match, []);
-      clock.start();
+      if (!hasCpus) clock.start();
+      else void warmedUp(cpuThreads()).then(() => begin(started));
       break;
+    }
     case "buttons":
       held[data.seat]?.set(data.held);
       break;
@@ -77,9 +102,11 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       if (match) chosen.set(data.seat, data.choice);
       break;
     case "pause":
+      paused = true;
       clock.stop();
       break;
     case "resume":
+      paused = false;
       if (match?.phase === "playing") clock.start();
       break;
     case "stop":

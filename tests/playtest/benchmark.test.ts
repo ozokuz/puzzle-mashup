@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { recordBenchmark } from "../../tools/benchmark/lineups";
+import { LIVE_LEVELS, TimedLive } from "../../tools/benchmark/live";
 import { screenVerdict, simulationVerdict, timing, type ScreenResult, type SimulationResult } from "../../tools/benchmark/results";
 
 // Rules for judging a benchmark. Timing itself is never checked here.
@@ -30,4 +31,14 @@ test("a benchmark round keeps all its boards playing", () => {
   expect(recording.setup.seats).toHaveLength(6);
   expect(recording.buttons).toHaveLength(1200);
   expect(recording.garbage.length).toBeGreaterThan(6);
+});
+
+test.each([["mixed", LIVE_LEVELS], ["fusion", ["mixed"]]] as const)("99 live CPUs play %s boards and send garbage", (lineup, levels) => {
+  for (const level of levels) {
+    const live = new TimedLive({ lineup, boards: 99, seed: 1, frames: 500, level });
+    while (!live.finished) live.frame();
+    const result = live.result();
+    expect(result.frames).toBe(500);
+    expect(result.live!.attacks, `level ${level}`).toBeGreaterThan(0);
+  }
 });
