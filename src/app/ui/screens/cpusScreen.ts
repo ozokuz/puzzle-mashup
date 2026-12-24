@@ -5,7 +5,7 @@ import { swapChoices } from "../../../core/room/swapChoice";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
-import { choiceName } from "../names";
+import { choiceName, gamesOf } from "../names";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 
@@ -53,8 +53,9 @@ export function cpusScreen(app: App, room: Room): Screen {
     const level = count() > 0 ? common(cpus().map((cpu) => cpu.level)) : newLevel;
     return level === null ? "Different levels" : `${level} of ${CPU_LEVELS.length}`;
   };
+  const shownGames = () => (count() > 1 ? chosen() : newGames);
   const gamesText = () => {
-    const at = count() > 1 ? chosen() : newGames;
+    const at = shownGames();
     if (at < 0) return "Different games";
     return at === choices().length - 1 ? "A mix of all" : choiceName(choices()[at]![0]!);
   };
@@ -72,6 +73,7 @@ export function cpusScreen(app: App, room: Room): Screen {
         newGames = cycle(choices().map((_, i) => i), newGames, direction);
         room.changeCpus({ boards: choices()[newGames]! });
       }),
+      games: () => [...new Set((choices()[shownGames()] ?? []).flatMap(gamesOf))],
       hidden: () => room.lobby.setup.selection === "shared",
     },
     step(`Remove ${STEP}`, () => count() - STEP),

@@ -12,6 +12,8 @@ export interface Profile {
   name: string;
   /** Only the actions that were rebound. Everything else follows the defaults, so new games need nothing here. */
   changes: Partial<Record<BindingSet, Partial<Record<DeviceKind, ActionInputs>>>>;
+  /** Pieces in colors and with signs that color-blind people can tell apart. Missing while it is off. */
+  colorBlindLook?: true;
 }
 
 /** GDD 6. */
@@ -113,12 +115,18 @@ export function isBindable(device: DeviceKind, input: string): boolean {
   return /^\w{1,32}$/.test(input) && !RESERVED_KEYS.includes(input) && !UNREPORTED_KEYS.includes(input);
 }
 
+export const usesColorBlindLook = (profile: Profile): boolean => profile.colorBlindLook === true;
+
+export function withColorBlindLook({ colorBlindLook: _, ...profile }: Profile, isOn: boolean): Profile {
+  return isOn ? { ...profile, colorBlindLook: true } : profile;
+}
+
 /** Adds a profile at the end, with the default bindings unless it brings changes. */
-export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}): Profile[] {
+export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}, colorBlindLook = false): Profile[] {
   let number = profiles.length + 1;
   // The id of the ready-made "Shared keyboard" stays free, so that reading saved profiles never takes a new one for it.
   while (profiles.some(({ id }) => id === `p${number}`) || `p${number}` === SHARED_KEYBOARD_ID) number++;
-  return [...profiles, { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes }];
+  return [...profiles, withColorBlindLook({ id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes }, colorBlindLook)];
 }
 
 /** An empty name keeps the old one. */
@@ -153,10 +161,10 @@ function withSecondTargeting(id: string, changes: Profile["changes"]): Profile["
 export function readProfiles(raw: unknown): Profile[] {
   const profiles: Profile[] = [];
   for (const entry of Array.isArray(raw) ? raw : []) {
-    const { id, name, changes } = fields(entry);
+    const { id, name, changes, colorBlindLook } = fields(entry);
     if (typeof id !== "string" || typeof name !== "string" || profiles.some((profile) => profile.id === id)) continue;
     const free = freeName(profiles, name);
-    if (free) profiles.push({ id, name: free, changes: withSecondTargeting(id, readChanges(changes)) });
+    if (free) profiles.push(withColorBlindLook({ id, name: free, changes: withSecondTargeting(id, readChanges(changes)) }, colorBlindLook === true));
   }
   return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
 }

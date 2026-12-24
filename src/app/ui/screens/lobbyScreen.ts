@@ -12,7 +12,7 @@ import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, choiceName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
@@ -64,11 +64,12 @@ function gameItems(app: App, room: Room, seat: number | "shared"): MenuItem[] {
 /** Any match type but Swap. */
 function gameItem(room: Room, seat: number | "shared"): MenuItem {
   const board = () => (seat === "shared" ? sharedChoice(room.lobby) : choiceOf(room.lobby, seat)) as BoardChoice;
-  return choice("Game", () => choiceName(board()), (direction) => {
+  const item = choice("Game", () => choiceName(board()), (direction) => {
     const built: BoardChoice[] = room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards();
     const at = built.findIndex((other) => boardName(other) === choiceName(board()));
     room.chooseBoard(seat, cycle(built, at, direction));
   });
+  return { ...item, games: () => gamesOf(board()) };
 }
 
 function seatRows(app: App, room: Room): SeatRows {
@@ -137,6 +138,7 @@ function seatRows(app: App, room: Room): SeatRows {
       ...item,
       detail: () => (exists() ? ((typeof item.detail === "function" ? item.detail() : item.detail) ?? "") : ""),
       hidden: () => !exists() || !isShown(),
+      ...(item.games ? { games: () => (exists() ? item.games!() : []) } : {}),
       ...(item.dimmed ? { dimmed: () => exists() && item.dimmed!() } : {}),
     });
     return [
@@ -158,6 +160,7 @@ function seatRows(app: App, room: Room): SeatRows {
   };
   const summary = (seat: number): MenuItem => ({
     label: heading(seat),
+    games: () => (isShared() || seat >= room.lobby.seats.length ? [] : gamesOf(choiceOf(room.lobby, seat))),
     detail: () => {
       if (seat >= room.lobby.seats.length) return "";
       const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];

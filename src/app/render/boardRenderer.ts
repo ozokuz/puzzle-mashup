@@ -10,14 +10,17 @@ import { SpriteBatch } from "./spriteBatch";
 import { columnTops } from "./stackOutline";
 
 const WHITE: Color = [1, 1, 1, 1];
-const GHOST: Color = [1, 1, 1, 0.3];
 /** A row that can't be used until it has come in whole. */
 const INCOMING_ROW: Color = [0.45, 0.45, 0.5, 1];
 /** A held piece that can't be used again yet. */
 const UNAVAILABLE: Color = [1, 1, 1, 0.35];
 const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK", chain: "CHAIN" };
 const TILE_PIXELS = 64;
-/** Below this many pixels per cell, tiles are flat colors, or on a Fusion board small signs of their game. */
+/** The size of a stud at a corner of a board, in cells. */
+const CORNER = 0.55;
+/** How round the plates beside a board are, in cells. */
+const PLATE_CORNER = 0.35;
+/** Below this many pixels per cell, tiles are small signs of their game and color. */
 const DETAIL_CELL = 10;
 /** Below this, the outline of a piece would hide the piece. */
 const PIECE_OUTLINE_CELL = 6;
@@ -29,8 +32,8 @@ const WAITING_TILE = 0.7;
 const OUTLINE_CELL = 4;
 /** The stack inside its outline. */
 const STACK_SHADE = 0.45;
-/** Thickness of the bridge between joined tiles, in cells. */
-const JOIN = 0.56;
+/** How far towards white the edge of an outlined stack is. */
+const OUTLINE_LIGHT = 0.4;
 /** Width of waiting garbage, in cells. */
 const INCOMING_CELLS = 4;
 /** Laid over a board whose player is out. */
@@ -73,9 +76,15 @@ export class BoardRenderer {
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly assets: AssetSet,
+    private assets: AssetSet,
   ) {
     this.batch = new SpriteBatch(canvas);
+  }
+
+  /** From the next picture on, everything looks like this. */
+  use(assets: AssetSet): void {
+    this.assets = assets;
+    this.batch.forget();
   }
 
   /** Every board in its place. */
@@ -139,14 +148,15 @@ export class BoardRenderer {
   private drawSwapMeter({ x, y, width, height }: Box, label: string, value: string, part: number, color: Color): void {
     const { colors, font } = this.assets;
     const middle = x + width / 2;
-    const options = { font, align: "center", maxWidth: width * 0.9 } as const;
-    this.batch.text(label, middle, y, Math.min(16, height * 0.24), colors.label, options);
-    this.batch.text(value, middle, y + height * 0.24, height * 0.5, colors.notice, options);
-    this.drawBar({ x: x + width * 0.08, y: y + height * 0.84, width: width * 0.84, height: Math.max(3, height * 0.08) }, part, color);
+    const options = { font, align: "center", maxWidth: width * 0.8 } as const;
+    this.plate(x + width * 0.03, y, width * 0.94, height * 0.96, height / 3, colors.panel);
+    this.batch.text(label, middle, y + height * 0.08, Math.min(16, height * 0.22), colors.label, options);
+    this.batch.text(value, middle, y + height * 0.29, height * 0.46, colors.notice, options);
+    this.drawBar({ x: x + width * 0.12, y: y + height * 0.8, width: width * 0.76, height: Math.max(3, height * 0.08) }, part, color, colors.background);
   }
 
-  private drawBar({ x, y, width, height }: Box, part: number, color: Color): void {
-    this.batch.rect(x, y, width, height, this.assets.colors.panel);
+  private drawBar({ x, y, width, height }: Box, part: number, color: Color, empty = this.assets.colors.panel): void {
+    this.batch.rect(x, y, width, height, empty);
     this.batch.rect(x, y, width * Math.max(0, Math.min(1, part)), height, color);
   }
 
@@ -203,23 +213,21 @@ export class BoardRenderer {
     const returned = effects?.returned.filter((c) => board.cells[c.y * board.width + c.x] === c.tile) ?? [];
     const onTheWay = new Set(returned.filter(({ fallen }) => fallen < 1).map((c) => c.y * board.width + c.x));
     const view = onTheWay.size === 0 ? board : { ...board, cells: board.cells.map((tile, at) => (onTheWay.has(at) ? 0 : tile)) };
-    const { colors } = this.assets;
+    const look = this.assets.boards[view.gameMode];
+    const isFlat = this.isFlat(view, cell);
     const width = view.width * cell;
     const hidden = (view.height - view.visibleHeight) * cell;
     const visible = view.visibleHeight * cell;
-    const line = Math.max(1, Math.round(cell / 10));
+    const line = Math.max(cell < 7 ? 1 : 2, Math.round(cell / 8));
 
-    batch.rect(x, y, width, hidden, colors.hiddenRows);
-    batch.rect(x - line, y + hidden, line, visible + line, colors.boardFrame);
-    batch.rect(x + width, y + hidden, line, visible + line, colors.boardFrame);
-    batch.rect(x, y + hidden + visible, width, line, colors.boardFrame);
-    batch.rect(x, y + hidden, width, visible, colors.boardFill);
-    if (cell >= DETAIL_CELL) {
-      for (let i = 1; i < view.width; i++) batch.rect(x + i * cell, y + hidden, 1, visible, colors.boardGrid);
-      for (let i = 1; i < view.visibleHeight; i++) batch.rect(x, y + hidden + i * cell, width, 1, colors.boardGrid);
-    }
+    batch.rect(x, y, width, hidden, look.hiddenRows);
+    batch.rect(x - line, y + hidden, line, visible + line, look.frame);
+    batch.rect(x + width, y + hidden, line, visible + line, look.frame);
+    batch.rect(x, y + hidden + visible, width, line, look.frame);
+    batch.rect(x, y + hidden, width, visible, look.fill);
+    if (cell >= DETAIL_CELL) this.drawEmptyBoard(view, x, y + hidden, cell);
     // Marks where the hidden rows begin.
-    batch.rect(x, y + hidden, width, 1, [...colors.boardFrame.slice(0, 3), 0.5] as unknown as Color);
+    batch.rect(x, y + hidden, width, 1, [...look.frame.slice(0, 3), 0.5] as unknown as Color);
 
     // A rising stack stands a little above its place, and the next row shows below it.
     const bottom = y + view.height * cell - this.drawRising(view, x, y + view.height * cell, cell, line);
@@ -230,12 +238,12 @@ export class BoardRenderer {
       if (tile === 0) continue;
       const [left, top] = [x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell];
       if (isFusion && cell >= DETAIL_CELL && this.assets.isSolid(tile)) this.overlay("solid base", (c) => this.assets.drawSolidBase(c, TILE_PIXELS), left, top, cell);
-      this.tile(tile, left, top, cell, WHITE, isFusion);
+      this.tile(tile, left, top, cell, WHITE, isFlat);
     }
     for (const { x: column, y: row, tile, order, fallen } of returned) {
       if (fallen === 1) continue;
       const height = row + (view.visibleHeight + order - row) * (1 - fallen * fallen);
-      this.tile(tile, x + column * cell, bottom - (height + 1) * cell, cell, WHITE, isFusion);
+      this.tile(tile, x + column * cell, bottom - (height + 1) * cell, cell, WHITE);
     }
     if (cell >= DETAIL_CELL) {
       this.drawCrushedAndReturned({ crushed: effects?.crushed ?? [], returned }, x, bottom, cell);
@@ -249,13 +257,47 @@ export class BoardRenderer {
     if (view.alive) {
       // With a cursor over a falling piece, the piece is frozen, and its ghost would only cover what can be swapped.
       const isFrozen = view.cursor !== undefined && view.falling.length > 0;
-      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, GHOST, isFusion);
-      this.tiles(view.falling, x, bottom, cell, WHITE, isFusion);
+      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, [1, 1, 1, this.assets.ghost], isFlat);
+      this.tiles(view.falling, x, bottom, cell, WHITE, isFlat);
       if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
       // A frozen shifter can't change.
       if (view.fallingBecomes && !isFrozen) this.drawShapesBeside(view, view.fallingBecomes, x, bottom, cell);
       if (isFrozen) this.drawFrozen(view, x, bottom, cell);
       if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell, this.isLow(view) ? this.meterColor(view) : this.assets.colors.notice);
+    }
+  }
+
+  /** Its rows, and a stud outside each corner. */
+  private drawEmptyBoard({ gameMode, width, visibleHeight }: BoardView, x: number, y: number, cell: number): void {
+    const row = [width * TILE_PIXELS, TILE_PIXELS] as const;
+    for (let i = 0; i < visibleHeight; i++) {
+      this.batch.picture(`row ${gameMode} ${width}`, row, (c) => this.assets.drawRow(c, gameMode, width, TILE_PIXELS), x, y + i * cell, width * cell, cell, WHITE);
+    }
+    const size = Math.round(cell * CORNER);
+    for (const left of [x - size, x + width * cell]) {
+      for (const top of [y - size, y + visibleHeight * cell]) {
+        this.batch.picture(`corner ${gameMode}`, TILE_PIXELS, (c) => this.assets.drawCorner(c, gameMode, TILE_PIXELS), left, top, size, size, WHITE);
+      }
+    }
+  }
+
+  /** A plate with round corners. */
+  private plate(x: number, y: number, width: number, height: number, cell: number, color: Color): void {
+    const round = Math.min(Math.round(cell * PLATE_CORNER), width / 2, height / 2);
+    this.batch.rect(x + round, y, width - round * 2, height, color);
+    this.batch.rect(x, y + round, round, height - round * 2, color);
+    this.batch.rect(x + width - round, y + round, round, height - round * 2, color);
+    for (const [i, left, top] of [[0, x, y], [1, x + width - round, y], [2, x, y + height - round], [3, x + width - round, y + height - round]] as const) {
+      const paint = (c: CanvasRenderingContext2D) => {
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.rect(0, 0, TILE_PIXELS, TILE_PIXELS);
+        c.clip();
+        c.beginPath();
+        c.arc(i % 2 === 0 ? TILE_PIXELS : 0, i < 2 ? TILE_PIXELS : 0, TILE_PIXELS, 0, Math.PI * 2);
+        c.fill();
+      };
+      this.batch.picture(`round ${i}`, TILE_PIXELS, paint, left, top, round, round, color);
     }
   }
 
@@ -273,7 +315,7 @@ export class BoardRenderer {
     const floor = bottom - visibleHeight * cell;
     for (let column = 0; column < width; column++) {
       const own = sinking.crushed.filter((c) => c.x === column);
-      for (const c of own) this.tile(c.tile, x + (column + 0.5) * cell - size / 2, floor - (c.y + 1) * size, size, WHITE, true);
+      for (const c of own) this.tile(c.tile, x + (column + 0.5) * cell - size / 2, floor - (c.y + 1) * size, size, WHITE);
     }
   }
 
@@ -288,7 +330,7 @@ export class BoardRenderer {
       const [width, height] = [cell * (1 + progress * 0.5), cell * (1 - progress * 0.7)];
       const [left, top] = [x + (column + 0.5) * cell - width / 2, bottom - row * cell - height];
       const tint: Color = [1, 1, 1, 1 - progress * progress];
-      this.batch.picture(`tile ${tile}`, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), left, top, width, height, tint);
+      this.batch.picture(TILE_KEYS[tile]!, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), left, top, width, height, tint);
       this.batch.picture("crushed", TILE_PIXELS, (c) => this.assets.drawCrushed(c, TILE_PIXELS), left, top, width, height, tint);
     }
   }
@@ -336,12 +378,12 @@ export class BoardRenderer {
   private drawMeter({ left, full }: { left: number; full: number }, x: number, y: number, width: number, height: number, color: Color): void {
     const { colors } = this.assets;
     const line = Math.max(1, Math.round(height / 7));
-    this.batch.rect(x - line, y - line, width + line * 2, height + line * 2, colors.boardFrame);
+    this.batch.rect(x - line, y - line, width + line * 2, height + line * 2, colors.frame);
     this.batch.rect(x, y, width, height, colors.panel);
     const part = (left / full) * width;
     this.batch.rect(x + width - part, y, part, height, color);
     for (let second = FRAMES_PER_SECOND; second < full; second += FRAMES_PER_SECOND) {
-      this.batch.rect(x + width - (second / full) * width, y, line, height, colors.boardFrame);
+      this.batch.rect(x + width - (second / full) * width, y, line, height, colors.frame);
     }
   }
 
@@ -356,7 +398,7 @@ export class BoardRenderer {
     const top = Math.max(...falling.map((c) => c.y)) + 1;
     const isAbove = top * cell + plate.height + small / 2 <= height * cell;
     const plateTop = isAbove ? bottom - top * cell - small / 2 - plate.height : bottom - Math.min(...falling.map((c) => c.y)) * cell + small / 2;
-    this.batch.rect(left, plateTop, plate.width, plate.height, this.assets.colors.panel);
+    this.plate(left, plateTop, plate.width, plate.height, cell, this.assets.colors.panel);
     this.shapesInRow(others, left + plate.width / 2, plateTop + plate.height / 2, small, WHITE);
   }
 
@@ -376,15 +418,17 @@ export class BoardRenderer {
   private shapesInRow(pieces: readonly PiecePreview[], centerX: number, centerY: number, cell: number, tint: Color): void {
     let left = centerX - rowWidth(pieces, cell) / 2;
     for (const piece of pieces) {
-      this.tiles(piece.cells, left, centerY + (piece.height * cell) / 2, cell, tint, true);
+      this.tiles(piece.cells, left, centerY + (piece.height * cell) / 2, cell, tint);
       left += (piece.width + SHAPE_GAP) * cell;
     }
   }
 
   /** The stack as one shape with a bright edge, for the smallest boards. */
   private drawOutline(view: BoardView, x: number, bottom: number, cell: number): void {
-    const [red, green, blue] = this.assets.colors.label;
-    const edge: Color = [red, green, blue, 1];
+    const [red, green, blue] = this.assets.boards[view.gameMode].frame;
+    // Lighter than the frame, which some games have rather dark.
+    const light = (part: number) => part + (1 - part) * OUTLINE_LIGHT;
+    const edge: Color = [light(red), light(green), light(blue), 1];
     const tops = columnTops(view);
     tops.forEach((top, i) => {
       if (top === 0) return;
@@ -402,7 +446,7 @@ export class BoardRenderer {
     const [left, top, width] = [x + cursor.x * cell, bottom - (cursor.y + 1) * cell, cursor.width * cell];
     if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, color);
     const pixels = cursor.width * TILE_PIXELS;
-    // Pictures are square, so the cursor is painted in the top part of one.
+    // Painted in the top part of a square picture.
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawCursor(context, pixels, TILE_PIXELS);
     this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, color);
   }
@@ -412,10 +456,11 @@ export class BoardRenderer {
     if (!view.rising) return 0;
     const raised = Math.round((view.rising.sixteenths * cell) / 16);
     if (raised === 0) return 0;
-    view.rising.row.forEach((tile, i) => this.tile(tile, x + i * cell, floor - raised, cell, INCOMING_ROW));
+    const isFlat = this.isFlat(view, cell);
+    view.rising.row.forEach((tile, i) => this.tile(tile, x + i * cell, floor - raised, cell, INCOMING_ROW, isFlat));
     // Covers what is still below the floor.
     this.batch.rect(x, floor, view.width * cell, cell - raised, this.assets.colors.background);
-    this.batch.rect(x - line, floor, view.width * cell + line * 2, line, this.assets.colors.boardFrame);
+    this.batch.rect(x - line, floor, view.width * cell + line * 2, line, this.assets.boards[view.gameMode].frame);
     return raised;
   }
 
@@ -423,7 +468,8 @@ export class BoardRenderer {
   private joins(view: BoardView, x: number, bottom: number, cell: number): void {
     const { width, cells } = view;
     const visible = width * view.visibleHeight;
-    const thick = cell * JOIN;
+    const { thickness, fillsSquares } = this.assets.joint;
+    const thick = cell * thickness;
     const inset = (cell - thick) / 2;
     for (let i = 0; i < visible; i++) {
       const tile = cells[i]!;
@@ -432,7 +478,10 @@ export class BoardRenderer {
       const top = bottom - (Math.floor(i / width) + 1) * cell;
       const color = this.assets.tileColor(tile);
       if (i % width < width - 1 && cells[i + 1] === tile) this.batch.rect(left + cell / 2, top + inset, cell, thick, color);
-      if (i + width < visible && cells[i + width] === tile) this.batch.rect(left + inset, top - cell / 2, thick, cell, color);
+      if (i + width >= visible || cells[i + width] !== tile) continue;
+      this.batch.rect(left + inset, top - cell / 2, thick, cell, color);
+      // Without this, four in a square have a hole in the middle.
+      if (fillsSquares && i % width < width - 1 && cells[i + 1] === tile && cells[i + width + 1] === tile) this.batch.rect(left + cell / 2, top - cell / 2, cell, cell, color);
     }
   }
 
@@ -444,7 +493,7 @@ export class BoardRenderer {
     this.batch.text("NEXT", x, y, cell * 0.6, colors.label, { font });
     view.next.forEach((piece, i) => {
       const top = y + cell + i * small * 3.4;
-      this.batch.rect(x, top, width, small * 3.2, colors.panel);
+      this.plate(x, top, width, small * 3.2, cell, colors.panel);
       this.preview(piece, x + width / 2, top + small * 1.6, small);
     });
   }
@@ -458,7 +507,7 @@ export class BoardRenderer {
     if (view.hold) {
       const { piece, available } = view.hold;
       this.batch.text("HOLD", right, top, cell * 0.6, colors.label, { font, align: "right" });
-      this.batch.rect(right - width, top + cell, width, small * 3.2, colors.panel);
+      this.plate(right - width, top + cell, width, small * 3.2, cell, colors.panel);
       if (piece) {
         const tint = available ? WHITE : UNAVAILABLE;
         this.preview(piece, right - width / 2, top + cell + small * 1.6, small, tint);
@@ -517,10 +566,15 @@ export class BoardRenderer {
       const height = rows * small;
       const color = onTheWay ? colors.garbageOnTheWay : colors.garbageReady;
       this.batch.rect(left - edge, floor - height - edge, width + edge * 2, height + edge * 2, color);
+      this.batch.rect(left, floor - height, width, height, colors.background);
       const cells = shape.cells.filter((c) => c.y < rows);
-      if (small >= DETAIL_CELL) this.tiles(cells, left, floor, small, WHITE);
       // Too small for shapes: flat, with a gap so that rows can be counted.
-      else for (const c of cells) this.batch.rect(left + c.x * small, floor - (c.y + 1) * small, small - 1, small - 1, this.assets.tileColor(c.tile));
+      if (small < DETAIL_CELL) for (const c of cells) this.batch.rect(left + c.x * small, floor - (c.y + 1) * small, small - 1, small - 1, this.assets.tileColor(c.tile));
+      else this.tiles(cells, left, floor, small, WHITE);
+      if (!onTheWay) {
+        const arrow = Math.min(cell * 0.7, height + edge * 2);
+        this.batch.picture("landing", TILE_PIXELS, (c) => this.assets.drawLanding(c, TILE_PIXELS), left - edge * 2 - arrow, floor + edge - arrow, arrow, arrow, color);
+      }
       floor -= height + edge * 2 + gap;
     }
     // Too little for any shape, such as part of a row, waits for more.
@@ -562,24 +616,33 @@ export class BoardRenderer {
     this.batch.picture(key, TILE_PIXELS, paint, x, y, cell, cell, tint);
   }
 
-  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color, isFusion = false): void {
-    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint, isFusion);
+  /** Whether a board's tiles are plain squares at this size. */
+  private isFlat({ gameMode }: BoardView, cell: number): boolean {
+    return cell < DETAIL_CELL && gameMode !== "fusion" && this.assets.flatSmallBoards;
   }
 
-  /** `isFusion` keeps the games apart where there is no room for details. */
-  private tile(tile: number, x: number, y: number, cell: number, tint: Color, isFusion = false): void {
-    if (cell < DETAIL_CELL && isFusion) {
-      // Painted at the very size it is shown, because shrinking would blur away the few pixels there are.
-      const pixels = Math.max(1, Math.round(cell * window.devicePixelRatio));
-      this.batch.picture(`small ${tile} ${pixels}`, pixels, (c) => this.assets.drawSmallTile(c, tile, pixels), x, y, cell, cell, tint);
-      return;
-    }
-    if (cell < DETAIL_CELL) {
-      this.batch.rect(x, y, cell, cell, this.assets.tileColor(tile));
-      return;
-    }
-    this.batch.picture(`tile ${tile}`, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), x, y, cell, cell, tint);
+  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color, isFlat = false): void {
+    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint, isFlat);
   }
+
+  private tile(tile: number, x: number, y: number, cell: number, tint: Color, isFlat = false): void {
+    if (isFlat) return this.batch.rect(x, y, cell, cell, this.assets.tileColor(tile));
+    if (cell >= DETAIL_CELL) {
+      this.batch.picture(TILE_KEYS[tile]!, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), x, y, cell, cell, tint);
+      return;
+    }
+    // Painted at the very size it is shown, because shrinking would blur away the few pixels there are.
+    const pixels = Math.max(1, Math.round(cell * window.devicePixelRatio));
+    this.batch.picture(smallKeys(pixels)[tile]!, pixels, (c) => this.assets.drawSmallTile(c, tile, pixels), x, y, cell, cell, tint);
+  }
+}
+
+/** The names of tiles' pictures, by tile. Made once, because 99 boards ask for thousands of them in every frame. */
+const TILE_KEYS = Array.from({ length: 256 }, (_, tile) => `tile ${tile}`);
+const SMALL_KEYS: string[][] = [];
+
+function smallKeys(pixels: number): string[] {
+  return (SMALL_KEYS[pixels] ??= Array.from({ length: 256 }, (_, tile) => `small ${tile} ${pixels}`));
 }
 
 /** Counts down to 1 and never shows 0. */

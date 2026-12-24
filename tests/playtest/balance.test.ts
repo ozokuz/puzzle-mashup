@@ -85,8 +85,13 @@ test("win shares are compared with the targets before they are rounded", () => {
 });
 
 test("only the balance plan is judged by the targets: other plans have too few rounds, or other pairings", () => {
-  const judged = Object.entries(PLANS).filter(([, plan]) => compareMatchups(plan(), played(plan())).length > 0);
-  expect(judged.map(([name]) => name)).toEqual(["balance"]);
+  const judged = (plans: [string, PlaytestCase[]][]) => plans.filter(([, cases]) => compareMatchups(cases, played(cases)).length > 0).map(([name]) => name);
+  const plans = Object.entries(PLANS).map(([name, plan]): [string, PlaytestCase[]] => [name, plan()]);
+  // Step 10 repeats the balance plan. Its cases are the only reason that it is judged.
+  const [again, others] = [true, false].map((isAgain) => plans.filter(([name]) => name.startsWith("step-10") === isAgain)) as [typeof plans, typeof plans];
+  expect(judged(others)).toEqual(["balance"]);
+  expect(judged(again)).toEqual(["step-10", "step-10-balance", "step-10-open"]);
+  expect(judged(again.map(([name, cases]) => [name, cases.filter((c) => !c.name.startsWith("balance: "))]))).toEqual([]);
   // Not even with many rounds, if a level is missing or the presets differ.
   const many = (cases: PlaytestCase[]) => cases.map((c) => ({ ...c, rounds: 300 }));
   const oneLevel = many(PLANS.balance!().filter(({ name }) => name.endsWith("level 3")));

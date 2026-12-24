@@ -25,7 +25,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen until a lobby exists | `ui/screens/titleScreen.ts` |
+| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen, beside the rooms that came later | `ui/screens/titleScreen.ts` |
 | Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
 | Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
 | Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
@@ -115,7 +115,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Defaults the GDD doesn't give | Per-player selection, and Tetra Modern for both | `lobby.ts`, `DEFAULT_LOBBY_SETUP` |
 | What counts as changing the setup | Anything in `LobbySetup`: the match type, selection, games, seats, scoring, who may pause, what a lost connection does, and the tuning. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
 | The guest's choice while selection is shared | Kept, and back when selection is per player again | `lobby.ts`, `boardOf` |
-| Between rounds | The score shows for 2.2 seconds, then the next round starts by itself. It can't be paused there. | `ui/screens/roundResultScreen.ts` |
+| Between rounds | With two players and First-to, the score shows for 2.2 seconds, and then the next round starts by itself. It can't be paused there. Standings show for 4 seconds (#31). | `ui/screens/roundResultScreen.ts` |
 | Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. Online, the match setup opens instead while somebody waits for a seat ([Issue 36](#issue-36-spectators-and-joining-during-a-match)) or if only one player is left ([Issue 35](#issue-35-going-on-without-a-missing-player)). | `room/localRoom.ts` |
 
 ### Controls and interface
@@ -505,7 +505,7 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
 | Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee, which since #28 also picks the amount for the target. | `core/seat.ts`, `core/referee.ts` |
-| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
+| Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 11 | `net/protocol.ts` |
 
 ## Issue 61: The Panel CPU keeps playing
 
@@ -523,7 +523,7 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | Do higher levels do more? | Only levels 3 to 5 drop panels to prepare a clear and use `slide`. Every level evens out, raises, and uses `gather` and `pastime`. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
 | Thinking time | The search never delays the first input: all its parts together take at most 6 frames, the least that level 5 thinks for. On average it is 1.9. `slide` comes last and gets what is left. | `DECISION_FRAMES`, `Effort` |
 | Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
-| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
+| Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 12, because opener protection changed | `net/protocol.ts` |
 
 ## Issue 62: Capsule CPUs and full columns
 
@@ -642,6 +642,40 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, then 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Ticket 48: Finding rooms on the LAN
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What is a room called?** | "Room" and three random digits, new for each room. The computer's, user's or profile's name could tell strangers who is playing. The lobby shows the name to the host, who can pass it on. Hosts can't choose one yet. | `main/roomBridge.ts`, `randomName` |
+| What does an announcement hold? | The game, a random id, the version, the name and the address. Never the code. | `net/discovery.ts` |
+| How do computers find each other? | The host sends to a multicast group every second, and guests listen. The number is 47600, as for rooms. Routers don't pass it on, and most VPNs don't carry it, so friends on a VPN still type the address. | `net/node/discovery.ts` |
+| When is a room gone? | After 4 seconds of silence. There is no goodbye, because anyone could fake one. | `MISSED_ANNOUNCEMENTS` |
+| Which rooms announce themselves? | Every room that listens for guests, also when it is full or playing. A guest is then told that it is full, as with a typed address. | `roomBridge.ts`, `updateAnnouncement` |
+| Where is the host's option? | In the lobby of a room that is open to others. It isn't part of the match setup, so changing it clears nobody's readiness. | `lobbyScreen.ts` |
+| Where does a guest search? | On a screen of its own, opened from the join screen. Only that screen searches. | `ui/screens/roomSearchScreen.ts` |
+| Rooms of another version | Listed with "Different version", and can't be picked | `roomSearchScreen.ts` |
+| A room heard over several networks | Listed once, with the address heard first | `searchRooms` |
+| Announcements that lie | An address must be the sender's own, so nobody can send guests to a third computer. Anyone on the network can still announce a false room. | `readAnnouncement` |
+| Floods | At most 50 rooms, 4 from one address. Rooms already listed stay. The list changes at most 4 times per second. | `MAX_ROOMS`, `MAX_ROOMS_PER_SENDER` |
+
+## Issue 47: Profile files
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What is in a file? | A format name, version 1, and the profile's name and rebound actions, as JSON. Its id isn't, because it only counts on its own computer. | `shared/profileFile.ts` |
+| Do actions that were never rebound go along? | No. They follow the defaults of the app that imports, as in saved profiles. Two versions with different defaults can differ there. | `writeProfileFile` |
+| When does the version rise? | When an older app would misread the file. A new binding set or action doesn't raise it: an older app leaves out what it doesn't know. | `VERSION` |
+| Refuse or repair? | A wrong shape anywhere refuses the whole file. Inputs, actions and binding sets that the app doesn't know are left out. | `readProfileFile` |
+| An action whose inputs were all left out | It has none, as in saved profiles. Pausing follows the defaults instead, because it must keep one. | `shared/profiles.ts`, `readChanges` |
+| Ctrl, Left Alt and Meta | Now refused in files and saved profiles too. The keyboard never reports them, so they could not work. Right Alt stays, because some layouts report it as AltGr. | `isBindable` |
+| Largest file | 512 KiB, several times the largest profile | `MAX_PROFILE_FILE_BYTES` |
+| How is a file told from others? | By its content. Its name ends in `.json`, and the import dialog can also show all files. | `main/profileFiles.ts` |
+| Where are the commands? | Import is in the list of profiles, export in a profile's own menu. A message says how it went, and the new name if the old one was taken. | `ui/screens/profileFileScreens.ts` |
+| While the file dialog is open | The game ignores input, so a controller can't change anything behind it. An online match goes on. | `waitForFile` |
+| What if a match starts meanwhile? | How it went is shown on the first menu after the match, never during it | `ScreenStack.pushOutsidePlay` |
+| Which id does a new profile get? | Never that of the ready-made "Shared keyboard", even if that one was deleted. Otherwise, reading saved profiles could give it other targeting keys. | `createProfile` |
+| Who uses an imported profile? | Nobody, until a player picks it | `profileFileScreens.ts` |
 
 ## Issue 49: Music
 
@@ -1107,7 +1141,7 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
+| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawFamiliarSmallTile` in `assets/drawn/familiarTiles.ts`; the color-blind look has `drawSmallTile` in `smallTiles.ts` |
 | How do viruses differ from blobs? | On a Fusion board they stand on a dark plate with bolts, because they never fall and Tetra pieces land on them. Capsule's own boards stay as they are. | `drawSolidBase` |
 | How can sinking be followed? | The sinking piece carries arrows. What it crushes cracks and is pressed flat where it was, and waits in small above the board in the column where it will come back. Garbage cracks too, but doesn't wait there. | `BoardView.sinking`, the `piecesCrushed` event |
 | And rain? | The rules put crushed pieces back at once. They are drawn falling for 14 frames, within the 18 frames before anything clears, and then have a white frame that fades for half a second. | `piecesReturned`, `render/boardEffects.ts` |
@@ -1147,9 +1181,60 @@ Three flaws of the planner made rounds between equal CPUs much longer than they 
 | When has a helper cleared something? | If any clear came before the next piece, including one that a swap made in between | `FusionUse` |
 | How is a chain's length counted? | Once, by its last link: the links of one length less those one longer | `comparePlay` |
 
+## Issue 50: The art of the four games
+
+Only the display changed. All of this is **provisional** until the owner has seen it.
+
+The rows on pieces, their colors and signs, and small boards describe what is now the **color-blind look**. The familiar pieces are the default again ([Two looks](#two-looks)). Boards, frames, menus, clocks and marks are the same in both.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What sets the games apart? | Material and place. Tetra is cut stone on a blue ruled board, Blob is jelly on plum with drops, Capsule is white shells on green with plus signs, and Panel is enamel buttons on brown stripes. Fusion's violet board mixes all four. Each frame has studs of its own. | `assets/drawn/` |
+| How are colors told apart without seeing them? | Each has a sign: red a bolt, green a sprout, blue waves, yellow a sun, purple a moon. Light colors have dark signs and dark ones white signs. | `drawSign` in `drawn/shapes.ts` |
+| The same signs in every game? | Yes, and the same five colors. In Fusion, a red blob, half and panel match each other, and now they say so. | `MATCH_COLORS` |
+| Which colors? | Found by a search for the largest smallest difference (CIEDE2000) between any two, for normal sight and three kinds of color blindness. Before, blue and purple blobs differed by 2.3 for people without green cones, and two Tetra colors by 0.7 for people without red ones. Now nothing is under 13.5. | `drawn/palette.ts`, `tests/render/colors.test.ts` |
+| Panel's old signs | Replaced. Heart, triangle, diamond, star and circle are the signs of the game that inspired Panel. | `drawn/panelTiles.ts` |
+| Blob's old faces | Replaced. Round blobs with two large white eyes looked too much like those of the game that inspired Blob. Its garbage is a cracked pebble now. | `drawn/blobTiles.ts` |
+| Tetra's old colors | Replaced. They gave each piece the color it has in many well-known versions. No piece has that color any more, and each has an engraved mark. | `drawn/palette.ts` |
+| Viruses | Four creatures grown from the signs: a jagged one with bolts for horns, a ball of rays with three eyes, a one-eyed drifter with waving arms, and a sleepy bulb with leaves | `drawn/capsuleTiles.ts` |
+| Linked halves | Rim and shine run through both, and a white clasp holds the middle. On small boards one rim runs around both. | `drawHalf`, `drawSmallTile` |
+| Small boards of a single game | They now have the small signs of their game that Fusion's had, instead of flat colors | `tile` in `render/boardRenderer.ts` |
+| Garbage about to land | Has an arrow beside it, besides its color. The inside is dark, so that holes show. | `drawLanding` |
+| The ghost | A little brighter, because dark colors were hard to see on the tinted boards | `GHOST` |
+| Menus | The title is written on the games' own tiles, every card has a band of the four games' colors, and items about games show their icons | `drawn/logo.ts`, `ui/gameArt.ts` |
+| Swap's clock and combo | On round plates like the other things beside a board. The icons on a Games row are in the order of play. | `drawSwapMeter` in `render/boardRenderer.ts` |
+| Outlined stacks under 4 pixels | In the color of the game's frame with a lighter edge, instead of the same gray in every game | `drawOutline`, `OUTLINE_LIGHT` |
+| Tiles of 4 to 9 pixels | Panel's mark is a shade of the panel's color, and Capsule's rim takes on some of the color under 8 pixels. The eye mixes all pixels of such a tile, and white and dark marks made two panels as close as 3.3. Now no two mixed colors of a game are closer than 8. | `drawn/smallTiles.ts`, `tests/app/artLook.test.ts` |
+
+### Two looks
+
+On 24 December the owner asked for the familiar pieces back, with the new ones as an option: "I need my familiar colors to play correctly." The new signs were distracting too.
+
+| Question | Choice | Decided by |
+| --- | --- | --- |
+| What does everyone see at first? | The pieces from before this ticket: colors, eyes, signs, viruses and garbage | Owner |
+| What does the option change? | "Color-blind look" in Options switches all pieces to the drawings of this ticket. Frames, board tints and the logo stay in both. | Owner |
+| **The familiar look is close to the original games.** | This ticket had replaced Blob's eyes, Panel's signs and Tetra's colors for that reason too. They are the default again. **To weigh before a public release.** | Open |
+| Where is it saved? | In the player profile, so that export and import carry it. The screen follows the profile of "Player 1 and playing alone". | Provisional |
+| What about two players at one computer? | They share the screen and so the look | Provisional |
+| Tiny boards in the familiar look | Plain squares in single games and small signs of each game in Fusion, as before. Under 4 pixels the stack is an outline in both looks. | Owner: as before |
+| Marks over pieces, such as clearing, landing garbage and Panel's cursor | The same in both looks, as this ticket drew them | Provisional |
+
+## Issue 51: The final pass
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which plans does `step-10` repeat? | Every plan whose rounds are for the record: steps 1 to 9, `step-8-matches`, `swap`, `panel`, `capsule-levels` and `balance`. Trials are left out, and so are `step-8-settled` and `step-8-waiting`, because `step-8` has their cases. | `tools/playtest/step10.ts`, `EARLIER_PLANS` |
+| Fresh seeds | They start at 10,000,001, with 100,000 for each plan, so no round has been played before and none counts twice | `FIRST_SEED` |
+| Can only some of it be played again? | Yes, five shares are plans of their own, split by what can still change: `versus`, `balance`, `swap`, `fusion`, and `open` for every round with one of the four attacks whose percentages are provisional | `SHARES`, `shareOf` |
+| **Where do Fusion's rounds from steps 6 and 7 count?** | In `fusion`, not with their steps. A new value for Fusion changes them too. | `shareOf` |
+| Must all shares come from one commit? | No, but nothing may change in between that the older shares use. The tool can't see that. In the final run, `fusion` came later than the other four, so 507 of their rounds were played again on its commit. All were identical. | [report](reports/step-10/README.md#playtest-of-all-steps) |
+| **Which percentages are still provisional?** | Modern Tetra to Capsule (25%), Modern Blob to Blob (12%), Modern Blob to Capsule (33%) and Classic Capsule to Capsule (240%), until the owner has played. After a change, only `open` is played again. | `OPEN_PERCENTAGES` |
+| **What happens with Fusion's length?** (#46) | No value changed. 5 of 11 combinations miss the aim, and no value tried fixes that: a smaller chain bonus helps the short ones, but makes others too long. Open for the owner to judge by playing. | [Fusion tuning](reports/fusion-tuning/README.md) |
+
 ## Issue 68: Versus balance per rule preset
 
-Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**, and **the owner approves them before they are merged.** Only matchup percentages changed.
+Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**. They are in the game now, and four stay [provisional](#issue-51-the-final-pass) until the owner has played. Only matchup percentages changed.
 
 **The receiver's preset alone picks the table** (#67), so the tables below are for a Classic and for a Modern receiver, whatever the sender plays. They were tuned with both players on the same preset. Mixed presets are neither tuned nor judged.
 
@@ -1207,37 +1292,3 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
-
-## Issue 47: Profile files
-
-| Question | Choice | Where |
-| --- | --- | --- |
-| What is in a file? | A format name, version 1, and the profile's name and rebound actions, as JSON. Its id isn't, because it only counts on its own computer. | `shared/profileFile.ts` |
-| Do actions that were never rebound go along? | No. They follow the defaults of the app that imports, as in saved profiles. Two versions with different defaults can differ there. | `writeProfileFile` |
-| When does the version rise? | When an older app would misread the file. A new binding set or action doesn't raise it: an older app leaves out what it doesn't know. | `VERSION` |
-| Refuse or repair? | A wrong shape anywhere refuses the whole file. Inputs, actions and binding sets that the app doesn't know are left out. | `readProfileFile` |
-| An action whose inputs were all left out | It has none, as in saved profiles. Pausing follows the defaults instead, because it must keep one. | `shared/profiles.ts`, `readChanges` |
-| Ctrl, Left Alt and Meta | Now refused in files and saved profiles too. The keyboard never reports them, so they could not work. Right Alt stays, because some layouts report it as AltGr. | `isBindable` |
-| Largest file | 512 KiB, several times the largest profile | `MAX_PROFILE_FILE_BYTES` |
-| How is a file told from others? | By its content. Its name ends in `.json`, and the import dialog can also show all files. | `main/profileFiles.ts` |
-| Where are the commands? | Import is in the list of profiles, export in a profile's own menu. A message says how it went, and the new name if the old one was taken. | `ui/screens/profileFileScreens.ts` |
-| While the file dialog is open | The game ignores input, so a controller can't change anything behind it. An online match goes on. | `waitForFile` |
-| What if a match starts meanwhile? | How it went is shown on the first menu after the match, never during it | `ScreenStack.pushOutsidePlay` |
-| Which id does a new profile get? | Never that of the ready-made "Shared keyboard", even if that one was deleted. Otherwise, reading saved profiles could give it other targeting keys. | `createProfile` |
-| Who uses an imported profile? | Nobody, until a player picks it | `profileFileScreens.ts` |
-
-## Ticket 48: Finding rooms on the LAN
-
-| Question | Choice | Where |
-| --- | --- | --- |
-| **What is a room called?** | "Room" and three random digits, new for each room. The computer's, user's or profile's name could tell strangers who is playing. The lobby shows the name to the host, who can pass it on. Hosts can't choose one yet. | `main/roomBridge.ts`, `randomName` |
-| What does an announcement hold? | The game, a random id, the version, the name and the address. Never the code. | `net/discovery.ts` |
-| How do computers find each other? | The host sends to a multicast group every second, and guests listen. The number is 47600, as for rooms. Routers don't pass it on, and most VPNs don't carry it, so friends on a VPN still type the address. | `net/node/discovery.ts` |
-| When is a room gone? | After 4 seconds of silence. There is no goodbye, because anyone could fake one. | `MISSED_ANNOUNCEMENTS` |
-| Which rooms announce themselves? | Every room that listens for guests, also when it is full or playing. A guest is then told that it is full, as with a typed address. | `roomBridge.ts`, `updateAnnouncement` |
-| Where is the host's option? | In the lobby of a room that is open to others. It isn't part of the match setup, so changing it clears nobody's readiness. | `lobbyScreen.ts` |
-| Where does a guest search? | On a screen of its own, opened from the join screen. Only that screen searches. | `ui/screens/roomSearchScreen.ts` |
-| Rooms of another version | Listed with "Different version", and can't be picked | `roomSearchScreen.ts` |
-| A room heard over several networks | Listed once, with the address heard first | `searchRooms` |
-| Announcements that lie | An address must be the sender's own, so nobody can send guests to a third computer. Anyone on the network can still announce a false room. | `readAnnouncement` |
-| Floods | At most 50 rooms, 4 from one address. Rooms already listed stay. The list changes at most 4 times per second. | `MAX_ROOMS`, `MAX_ROOMS_PER_SENDER` |

@@ -1,6 +1,7 @@
 import { builtBoards } from "../../../core/board";
 import type { App } from "../../app";
 import { el } from "../dom";
+import { logo } from "../gameArt";
 import { Menu } from "../menu";
 import { boardName } from "../names";
 import type { Screen } from "../screen";
@@ -12,6 +13,7 @@ export function titleScreen(app: App, message = ""): Screen {
     // One row per game: Classic on the left, Modern on the right.
     ...builtBoards().map((board, i, all) => ({
       label: boardName(board),
+      games: () => [board.gameMode],
       beside: all[i - 1]?.gameMode === board.gameMode,
       ...(i === 0 ? { heading: "Play alone" } : {}),
       run: () => app.playAlone(board),
@@ -23,7 +25,7 @@ export function titleScreen(app: App, message = ""): Screen {
     element: el(
       "section",
       { class: "screen title", "data-screen": "title" },
-      el("h1", {}, el("span", {}, "Puzzle"), el("span", {}, "Mashup")),
+      logo(),
       el("p", { class: "warning", role: "status" }, message),
       menu.element,
       el("p", { class: "hint" }, "↑ ↓ ← → choose · Enter or Ⓐ select · F11 fullscreen"),

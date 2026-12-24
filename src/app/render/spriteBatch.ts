@@ -59,13 +59,21 @@ export class SpriteBatch {
     this.gl = gl;
     this.atlas.width = this.atlas.height = ATLAS_SIZE;
     this.painter = this.atlas.getContext("2d")!;
+    this.forget();
+    canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
+    canvas.addEventListener("webglcontextrestored", () => this.setUp());
+    this.setUp();
+  }
+
+  /** Forgets every painted picture, so that each is painted anew when it is next used. Not between `begin` and `end`. */
+  forget(): void {
+    this.sprites.clear();
+    this.shelf = { x: 0, y: 0, height: 0 };
+    this.painter.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
     this.white = this.sprite("white", 8, 8, (c) => {
       c.fillStyle = "#fff";
       c.fillRect(-PADDING, -PADDING, 8 + PADDING * 2, 8 + PADDING * 2);
     });
-    canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
-    canvas.addEventListener("webglcontextrestored", () => this.setUp());
-    this.setUp();
   }
 
   /** Starts a picture sized to the window. Returns its size in CSS pixels. */
@@ -90,9 +98,10 @@ export class SpriteBatch {
     this.push(this.white, x, y, width, height, color);
   }
 
-  /** `paint` draws into a `size` square and runs only the first time `key` is seen. */
-  picture(key: string, size: number, paint: Paint, x: number, y: number, width: number, height: number, tint: Color): void {
-    this.push(this.sprite(key, size, size, paint), x, y, width, height, tint);
+  /** `paint` draws into a square of this size, or a rectangle, and runs only the first time `key` is seen. */
+  picture(key: string, size: number | readonly [width: number, height: number], paint: Paint, x: number, y: number, width: number, height: number, tint: Color): void {
+    const [paintWidth, paintHeight] = typeof size === "number" ? [size, size] : size;
+    this.push(this.sprite(key, paintWidth, paintHeight, paint), x, y, width, height, tint);
   }
 
   /** One line with its top at y. Shrinks to fit `maxWidth`. */

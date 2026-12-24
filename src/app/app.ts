@@ -1,6 +1,6 @@
 import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
-import { drawnAssets } from "./assets/drawnAssets";
+import { colorBlindAssets, drawnAssets } from "./assets/drawnAssets";
 import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
@@ -13,11 +13,12 @@ import { LocalRoom } from "./room/localRoom";
 import { OnlineRoom } from "./room/onlineRoom";
 import { ROOM_LINK } from "./shared/bridge";
 import { readLocalPlayers, withLocalPlayer, type LocalPlayer } from "./shared/localPlayers";
-import { bindingsOf, type Profile } from "./shared/profiles";
+import { bindingsOf, usesColorBlindLook, withColorBlindLook, type Profile } from "./shared/profiles";
 import type { Settings } from "./shared/settings";
 import { SimClient } from "./sim/simClient";
 import { MusicPlayer } from "./sound/musicPlayer";
 import { SoundPlayer } from "./sound/soundPlayer";
+import { useIconsOf } from "./ui/gameArt";
 import { ScreenStack } from "./ui/screen";
 import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
 import type { LobbyFocus } from "./ui/screens/lobbyScreen";
@@ -51,6 +52,8 @@ export class App {
   /** Where the mouse was last seen. */
   pointer: Point = { x: -1, y: -1 };
   private onlineRoom: OnlineRoom | null = null;
+  private readonly renderer: BoardRenderer;
+  private look = drawnAssets;
 
   constructor(
     root: HTMLElement,
@@ -75,10 +78,11 @@ export class App {
     this.devices = [new Keyboard(window, handlers), ...controllers.all];
     this.screens = new ScreenStack(root, () => this.devices.forEach((device) => device.releaseAll()));
 
-    const renderer = new BoardRenderer(canvas, drawnAssets);
+    this.renderer = new BoardRenderer(canvas, this.look);
+    this.updateLook();
     const draw = () => {
       controllers.poll(performance.now());
-      renderer.draw(this.boards);
+      this.renderer.draw(this.boards);
       requestAnimationFrame(draw);
     };
     window.addEventListener("pointermove", ({ clientX: x, clientY: y }) => (this.pointer = { x, y }));
@@ -231,8 +235,26 @@ export class App {
     this.music.setVolume(musicVolume);
   }
 
+  /** Everyone here shares one screen, so it follows the profile of the first local player. */
+  get colorBlindLook(): boolean {
+    return usesColorBlindLook(this.profile(this.settings.localPlayers[0]!.profileId));
+  }
+
+  setColorBlindLook(isOn: boolean): void {
+    this.updateProfile(withColorBlindLook(this.profile(this.settings.localPlayers[0]!.profileId), isOn));
+  }
+
+  private updateLook(): void {
+    const look = this.colorBlindLook ? colorBlindAssets : drawnAssets;
+    if (look === this.look) return;
+    this.look = look;
+    this.renderer.use(look);
+    useIconsOf(look);
+  }
+
   saveSettings(changes: Partial<Settings>): void {
     Object.assign(this.settings, changes);
+    this.updateLook();
     void window.desktop.saveSettings(changes);
   }
 }

@@ -19,6 +19,8 @@ test("Fusion boards at every moment that matters, large and as opponents, and dr
   };
   const bundle = await build({ entryPoints: [resolve(import.meta.dirname, "../support/fusionScenes.ts")], bundle: true, write: false, format: "iife", target: "es2024", logLevel: "warning" });
   await app.page.evaluate(bundle.outputFiles[0]!.text);
+  // The familiar look is in artLook.test.ts.
+  await app.page.evaluate("fusionScenes.useColorBlindLook(true)");
   const names = await app.page.evaluate(`fusionScenes.names`) as string[];
   const draw = async (name: string, file: string, players?: number) => {
     for (const [width, height] of [[960, 600], [1280, 800]] as const) {
