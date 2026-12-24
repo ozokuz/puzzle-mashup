@@ -1,3 +1,4 @@
+import type { Handling } from "../../core/handling";
 import type { LobbySetup } from "../../core/room/lobby";
 import type { TargetingChoice } from "../../core/targeting";
 import type { LeaveReason, RoomAction, RoomState } from "../../net/room";
@@ -9,6 +10,8 @@ export type RoomCommand =
   /** A new connection, whose port is in the message's `ports`. */
   | { type: "link" }
   | { type: "act"; action: RoomAction }
+  /** Of the people at this computer. Also comes before there is a room. */
+  | { type: "handling"; handling: readonly Handling[] }
   /** What someone at this computer holds, by seat of the round, with one mask for each of their boards. */
   | { type: "buttons"; seat: number; held: readonly number[] }
   /** The seats whose other boards are on the screen in Swap. */

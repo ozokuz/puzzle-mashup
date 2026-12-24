@@ -1,8 +1,9 @@
 import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fall, fallsFirst, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
+import { moveSideways } from "../handling";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
@@ -197,12 +198,15 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
     context.emit({ type: "pieceRotated" });
   }
   const { falling } = state;
-  if (dx !== 0 && tryPlace(state, falling.x + dx, falling.y, falling.rotation)) {
+  const tryFall = () => tryPlace(state, falling.x, falling.y - 1, falling.rotation);
+  const fellFirst = fallsFirst(buttons, rules, context, !canFall(state));
+  if (fellFirst) fall(state, buttons, rules, context, tryFall);
+  if (moveSideways(context.handling, dx, (cells) => tryPlace(state, falling.x + cells, falling.y, falling.rotation))) {
     acted = true;
     context.emit({ type: "pieceMoved" });
   }
 
-  if (rules.ghostHardDrop && pressed & Button.HardDrop) {
+  if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     // The halves can land at different heights. The one that falls less far counts.
     const [pivot, satellite] = landing(state) as [PlacedTile, PlacedTile];
     const rows = Math.min(falling.y - pivot.y, falling.y + SATELLITE[falling.rotation]![1] - satellite.y);
@@ -212,15 +216,11 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
   }
 
   const grounded = !canFall(state);
-  const softDropping = (buttons & Button.SoftDrop) !== 0;
   if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, softDropping ? rules.softDrop : rules.gravity, context.speed)) {
-    falling.y--;
-    if (softDropping) context.emit({ type: "softDropped", rows: 1 });
-  }
+  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: lowestRow(state),
-    wasGrounded: startedGrounded || grounded,
+    wasGrounded: startedGrounded || (grounded && !fellFirst),
     acted,
     grounded: !canFall(state),
   });

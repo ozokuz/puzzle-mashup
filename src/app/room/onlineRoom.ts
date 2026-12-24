@@ -63,6 +63,7 @@ export class OnlineRoom implements Room {
       else if (data.type === "ended") this.onEnd(data.reason, this.state !== null);
       else console.error(`Room crashed: ${data.message}`);
     };
+    this.sendHandling();
     this.worker.onerror = (event) => console.error(`Room worker failed: ${event.message}`);
   }
 
@@ -100,6 +101,11 @@ export class OnlineRoom implements Room {
     void window.desktop.closeRoom();
     // The worker still has to tell the others.
     setTimeout(() => this.worker.terminate(), 1000);
+  }
+
+  /** Tells the room how the people here play, by their number on this computer. It counts from the next match on. */
+  sendHandling(): void {
+    this.send({ type: "handling", handling: this.app.settings.localPlayers.map((_, index) => this.app.localHandling(index)) });
   }
 
   private send(command: RoomCommand): void {

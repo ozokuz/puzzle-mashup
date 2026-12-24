@@ -1304,6 +1304,27 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
 
+## Issue 88: Piece handling
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Default ARR, DAS, DCD and SDF** | 2.0, 10.0, 0.0 and 20×. The first three are Modern's own times in every game. Soft drop was 2 frames per row everywhere, which no single factor gives: 20× makes 2.1 in Modern Tetra and 1.5 in Modern Blob, Capsule and Fusion. | `DEFAULT_HANDLING` |
+| **Do Classic's slower times stay?** | Not for people. Handling belongs to the player and is the same in every game, and Classic Tetra's interval of 6 frames is outside the ARR's range. A held piece now repeats faster in Classic (10 / 2 instead of 16 / 6 or 12 / 4). | `core/handling.ts` |
+| CPUs | Have no handling. They play by the times of section 2, as before, so their strength and all balance results stay. | `matchHandling` |
+| What does changing direction do while "Cancel DAS" is off? | The new direction takes over the DAS as far as it had come. If it was over, the piece goes on at the ARR after its first move. Letting go of both directions always ends it. | `FrameHandling` |
+| Fractions of a frame | A move counts on the first frame at which it is due, and what is left over carries on. With an ARR below 1.0 there are several on one frame. | `FrameHandling` |
+| What does DCD pause? | Automatic moves only, after a turn, and after a lock however it came about, because that is what lets the next piece slide off. A DAS that isn't over goes on. A new press moves at once. | `FrameHandling.notice` |
+| Soft drop above a row per frame | Falls several rows, also when speed has grown in long rounds. CPUs keep one row per frame. | `core/falling.ts`, `fall` |
+| Fast soft drop on Classic, where a failed step locks | The piece never locks on the frame it lands on. With infinity it locks on the next one if soft drop is still held. | `fall` |
+| When is speed "very high" for "Prefer soft drop"? | When soft drop is faster than a row per frame. Below that, a piece moves before it falls, as always. A piece on the ground moves first in any case, so it can go off a ledge. | `fallsFirst` |
+| Which 6 frames block hard drops? | Those after the one with the lock, also on the next board in Swap. In Blob, Capsule and Fusion the board still settles then, so it changes nothing there. A press in that time is lost. | `GUARD_FRAMES` |
+| **When does a change count?** | From the next match on. A match keeps what its players had at its start, through all rounds, so one setup describes it, also for a replay. Playing alone, every round is a match. | `LocalRoom`, `HostRoom` |
+| Does a change in the lobby take readiness away? | No. It is the player's own and changes nothing for the others. | `RoomState.handling` |
+| A player whose computer sent nothing yet | Has the defaults | `HostRoom.startMatch` |
+| Steps in the menu | Left and right change 0.1 frames or 1×, and selecting adds 1.0 frame or 5× and goes around, so that a mouse can reach the whole range | `handlingScreen.ts` |
+| Profile files | Carry the handling, still as version 1, because older versions just leave it out. A wrong value becomes its default. A wrong shape refuses the file. | `shared/profileFile.ts` |
+| Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
 ## Issue 83: 180° turns in Fusion
 
 | Question | Choice | Where |

@@ -1,7 +1,7 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  addSeat, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu,
-  setCpuCount, setReady, type CpuChanges, type Lobby, type PlayerChoice, type SetupChanges,
+  addSeat, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchHandling, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu,
+  setCpuCount, setReady, type CpuChanges, type Lobby, type PlayerChoice, type SeatHandling, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
 import type { App } from "../app";
@@ -22,6 +22,8 @@ export class LocalRoom implements Room {
   readonly watching = 0;
   readonly waitingForSeat = 0;
   private current: Lobby;
+  /** Of the latest match, from its start on. */
+  private handling: SeatHandling = [];
 
   constructor(private readonly app: App) {
     this.current = createLobby(app.settings.lobbySetup);
@@ -100,6 +102,7 @@ export class LocalRoom implements Room {
   }
 
   startMatch(): void {
+    this.handling = matchHandling(this.current, (_, localPlayer) => this.app.localHandling(localPlayer));
     this.playRound(createSeries(this.current.seats.length, scoringOf(this.current.setup), randomSeed()));
   }
 
@@ -108,7 +111,7 @@ export class LocalRoom implements Room {
     const { players, seed } = currentRound(series);
     const levels = cpuLevels(lobby.setup);
     const people = levels.flatMap((level, seat) => (level === null ? [seat] : []));
-    const setup = matchSetupOf(lobby, players);
+    const setup = matchSetupOf(lobby, players, this.handling);
     // Whoever isn't in a tiebreak round watches it, and can still pause.
     const { plan, controlsOn, watcherOn } = roundSeats(app, this, lobby, players, people);
     app.screens.show(

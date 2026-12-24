@@ -426,7 +426,7 @@ function dealt(setup: FusionBoardSetup, seed: number, count: number): Dealt[] {
   const state = module.create({ ...setup, start: { rows: [] } }, { pieces: seed, garbage: 0, other: 0 }) as unknown as {
     cells: number[]; falling: { piece: Dealt }; next: Dealt[];
   };
-  const context = { left: null, speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
+  const context = { left: null, handling: null, speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
   const pieces: Dealt[] = [];
   let last: Dealt | null = null;
   for (let frame = 0; pieces.length < count; frame++) {

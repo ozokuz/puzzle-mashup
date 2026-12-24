@@ -1,4 +1,5 @@
 import { ALL_BUTTONS } from "../core/buttons";
+import { isHandling, type Handling } from "../core/handling";
 import { MAX_SEATS } from "../core/match";
 import { MAX_LOCAL_PLAYERS } from "../core/room/lobby";
 import type { TargetingChoice } from "../core/targeting";
@@ -10,7 +11,7 @@ import { SWAP_BOARDS } from "../core/swap";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 37;
+export const PROTOCOL_VERSION = 38;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -86,6 +87,9 @@ const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SE
 /** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
 const token = text(64);
 
+/** Of everyone in the match, by seat of the lobby. Null for a CPU. The same in every round of it. */
+const seatHandling = list<Handling | null>((v): v is Handling | null => v === null || isHandling(v), 1, MAX_SEATS);
+
 /** Seats of the lobby whose players are out of the match for good. */
 const outOfMatch = list(seat, 0, MAX_SEATS);
 const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
@@ -120,6 +124,8 @@ const FROM_GUEST = {
   },
   /** `setup` is the checksum of the setup the guest saw. Agreeing to an older one doesn't count. */
   ready: { player, ready: flag, setup: checksum },
+  /** How the people at the guest's computer want to play, by their number there. Sent on entering and whenever it changes. Counts from the next match on. */
+  handling: { handling: list(isHandling, 0, MAX_LOCAL_PLAYERS) },
   /** Asks the host, who answers everyone with `paused`. */
   pause: { player, paused: flag },
   /**
@@ -148,7 +154,7 @@ const FROM_HOST = {
    * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
    * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
    */
-  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, outOfMatch, ...PAUSE },
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, handling: seatHandling, absent, outOfMatch, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */
@@ -158,7 +164,7 @@ const FROM_HOST = {
   /** The host has removed the last player of this guest. */
   removed: {},
   /** Play this round of the match with this seed. Number 1 begins a match. */
-  round: { round, matchSeed: checksum, number: integer(1, 1000) },
+  round: { round, matchSeed: checksum, number: integer(1, 1000), handling: seatHandling },
   /**
    * Everything that has happened since the last one, in one message for each guest. It counts in this order:
    * garbage as the host decided it, which takes effect at `frame` or at once if that has been played; what every

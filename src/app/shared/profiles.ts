@@ -1,4 +1,5 @@
 import { Button, type ButtonName } from "../../core/buttons";
+import { DEFAULT_HANDLING, HANDLING_KEYS, isHandlingValue, type Handling } from "../../core/handling";
 import { fields } from "../../core/plainData";
 import { BINDING_SETS, DEFAULT_BINDINGS, MOUSE_INPUTS, TARGETING_ACTIONS, type Action, type Bindings, type BindingSet } from "../input/bindings";
 import { CONTROLLER_INPUTS } from "../input/controllers";
@@ -14,6 +15,8 @@ export interface Profile {
   changes: Partial<Record<BindingSet, Partial<Record<DeviceKind, ActionInputs>>>>;
   /** Pieces in colors and with signs that color-blind people can tell apart. Missing while it is off. */
   colorBlindLook?: true;
+  /** How falling pieces answer the buttons, as far as it differs from the defaults. Missing while nothing does. */
+  handling?: Partial<Handling>;
 }
 
 /** GDD 6. */
@@ -121,12 +124,27 @@ export function withColorBlindLook({ colorBlindLook: _, ...profile }: Profile, i
   return isOn ? { ...profile, colorBlindLook: true } : profile;
 }
 
-/** Adds a profile at the end, with the default bindings unless it brings changes. */
-export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}, colorBlindLook = false): Profile[] {
+export const handlingOf = ({ handling }: Pick<Profile, "handling">): Handling => ({ ...DEFAULT_HANDLING, ...handling });
+
+export function withHandling({ handling, ...profile }: Profile, changes: Partial<Handling>): Profile {
+  const all = { ...handling, ...changes };
+  const own = Object.fromEntries(HANDLING_KEYS.filter((key) => all[key] !== undefined && all[key] !== DEFAULT_HANDLING[key]).map((key) => [key, all[key]]));
+  return Object.keys(own).length > 0 ? { ...profile, handling: own } : profile;
+}
+
+/** Reads handling from untrusted JSON. Anything missing or wrong falls back to its default. */
+export function readHandling(raw: unknown): Partial<Handling> {
+  const source = fields(raw);
+  return Object.fromEntries(HANDLING_KEYS.filter((key) => isHandlingValue(key, source[key])).map((key) => [key, source[key]]));
+}
+
+/** Adds a profile at the end, with the default bindings and handling unless it brings its own. */
+export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}, colorBlindLook = false, handling: Partial<Handling> = {}): Profile[] {
   let number = profiles.length + 1;
   // The id of the ready-made "Shared keyboard" stays free, so that reading saved profiles never takes a new one for it.
   while (profiles.some(({ id }) => id === `p${number}`) || `p${number}` === SHARED_KEYBOARD_ID) number++;
-  return [...profiles, withColorBlindLook({ id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes }, colorBlindLook)];
+  const profile: Profile = { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes };
+  return [...profiles, withHandling(withColorBlindLook(profile, colorBlindLook), handling)];
 }
 
 /** An empty name keeps the old one. */
@@ -161,10 +179,11 @@ function withSecondTargeting(id: string, changes: Profile["changes"]): Profile["
 export function readProfiles(raw: unknown): Profile[] {
   const profiles: Profile[] = [];
   for (const entry of Array.isArray(raw) ? raw : []) {
-    const { id, name, changes, colorBlindLook } = fields(entry);
+    const { id, name, changes, colorBlindLook, handling } = fields(entry);
     if (typeof id !== "string" || typeof name !== "string" || profiles.some((profile) => profile.id === id)) continue;
     const free = freeName(profiles, name);
-    if (free) profiles.push(withColorBlindLook({ id, name: free, changes: withSecondTargeting(id, readChanges(changes)) }, colorBlindLook === true));
+    const profile: Profile = { id, name: free, changes: withSecondTargeting(id, readChanges(changes)) };
+    if (free) profiles.push(withHandling(withColorBlindLook(profile, colorBlindLook === true), readHandling(handling)));
   }
   return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
 }

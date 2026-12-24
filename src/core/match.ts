@@ -3,6 +3,7 @@ import type { BoardView } from "./boardView";
 import { ALL_BUTTONS } from "./buttons";
 import type { MatchEvent, SeatEvent } from "./events";
 import type { GarbageDelivery } from "./garbage";
+import { isHandling, type Handling } from "./handling";
 import { checksumPlain, clonePlain } from "./plainData";
 import { refereeSeed, seedsForSeat } from "./random";
 import { comparableReferee, createReferee, finishingGroups, judgeFrame, type Elimination, type RefereeState } from "./referee";
@@ -25,6 +26,8 @@ export interface SeatSetup {
   board: BoardSetup;
   /** Only in Swap: the 1–3 boards after it, in the order they take turns. Each has another game. */
   otherBoards?: GameBoardSetup[];
+  /** How this player's falling pieces answer the buttons. Left out for CPUs, who play by the times of each game's rules. */
+  handling?: Handling;
 }
 
 /** Fixed for the whole match. */
@@ -73,6 +76,7 @@ export class Match {
     if (setup.seats.length < 1) throw new Error("A match needs at least one seat");
     if (setup.seats.length > MAX_SEATS) throw new Error(`A match has at most ${MAX_SEATS} seats, not ${setup.seats.length}`);
     checkBoards(setup);
+    for (const { handling } of setup.seats) if (handling && !isHandling(handling)) throw new Error(`Bad handling: ${JSON.stringify(handling)}`);
     const ownSetup = clonePlain(setup);
     const seats = ownSetup.seats.map((seat, i) => createSeat(seat, seedsForSeat(seed, 0, i)));
     const referee = createReferee(ownSetup, refereeSeed(seed, 0));

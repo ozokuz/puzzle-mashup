@@ -41,7 +41,7 @@ export function optionsScreen(app: App): Screen {
         run: toggleLook,
         adjust: toggleLook,
       },
-      { label: "Player profiles", detail: "Controls", run: () => app.screens.push(profilesScreen(app)) },
+      { label: "Player profiles", detail: "Controls and handling", run: () => app.screens.push(profilesScreen(app)) },
       { label: "Back", run: close },
     ],
     close,

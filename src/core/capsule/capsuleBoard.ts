@@ -1,9 +1,10 @@
 import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fall, fallsFirst, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
+import { moveSideways } from "../handling";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
@@ -231,12 +232,18 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     falling.colors.reverse();
     context.emit({ type: "pieceRotated" });
   }
-  if (dx !== 0 && fits(state, falling.x + dx, falling.y, falling.upright)) {
-    falling.x += dx;
-    context.emit({ type: "pieceMoved" });
-  }
+  const tryMove = (columns: number, rows: number) => {
+    if (!fits(state, falling.x + columns, falling.y + rows, falling.upright)) return false;
+    falling.x += columns;
+    falling.y += rows;
+    return true;
+  };
+  const tryFall = () => tryMove(0, -1);
+  const fellFirst = fallsFirst(buttons, rules, context, !canFall(state));
+  if (fellFirst) fall(state, buttons, rules, context, tryFall);
+  if (moveSideways(context.handling, dx, (cells) => tryMove(cells, 0))) context.emit({ type: "pieceMoved" });
 
-  if (rules.ghostHardDrop && pressed & Button.HardDrop) {
+  if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const { y } = landing(state);
     context.emit({ type: "hardDropped", rows: falling.y - y });
     falling.y = y;
@@ -245,23 +252,15 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
   }
 
   const grounded = !canFall(state);
-  const softDropping = (buttons & Button.SoftDrop) !== 0;
-  const framesPerRow = softDropping ? rules.softDrop : rules.gravity;
-  const fallOne = () => {
-    falling.y--;
-    if (softDropping) context.emit({ type: "softDropped", rows: 1 });
-  };
   if (!rules.lock) {
-    if (!fallDue(state, framesPerRow, context.speed)) return;
-    if (grounded) lock(state, context);
-    else fallOne();
+    if (!fellFirst && !fall(state, buttons, rules, context, tryFall)) lock(state, context);
     return;
   }
   if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, framesPerRow, context.speed)) fallOne();
+  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: falling.y,
-    wasGrounded: startedGrounded || grounded,
+    wasGrounded: startedGrounded || (grounded && !fellFirst),
     acted: false, // moving and turning buy no time
     grounded: !canFall(state),
   });

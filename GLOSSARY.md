@@ -146,7 +146,12 @@ _Avoid_: player, spectator
 
 **Kick**: the host's removal of a player from the match roster.
 
-**Player profile**: a named, locally stored set of bindings.
+**Player profile**: a named, locally stored set of bindings and handling.
+
+**Handling**: how a player's falling pieces answer the buttons: ARR, DAS, DCD, SDF and three choices. It belongs to the player, not to the match.
+_Avoid_: rule preset; controls, which are the bindings
+
+**ARR**, **DAS**, **DCD** and **SDF**: auto repeat rate, delayed auto shift, DAS cut delay and soft drop factor.
 
 ## Music
 

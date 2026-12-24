@@ -1,6 +1,7 @@
 // #89: what the HUD shows of a player's round. Expected numbers are worked out by hand from the ticket's formulas and the table in GDD 7.
 import { describe, expect, test } from "vitest";
 import type { GameBoardSetup } from "../../src/core/board";
+import { DEFAULT_HANDLING } from "../../src/core/handling";
 import { createMatch, restoreMatch, type Match } from "../../src/core/match";
 import { BlobDriver } from "../support/blob";
 import { Button, SoloDriver } from "../support/drive";
@@ -132,6 +133,14 @@ describe("score", () => {
     expect(d.match.stats(0).score).toBe(40);
     const soft = tetra([], "OOOO").lowerTo(10);
     expect(soft.match.stats(0).score).toBe(10);
+  });
+
+  test("an instant soft drop counts every row, and none again on the floor", () => {
+    const handling = { ...DEFAULT_HANDLING, sdf: "instant" as const };
+    const match = createMatch({ matchType: "versus", seats: [{ board: { gameMode: "tetra", rulePreset: "modern", start: { rows: [], pieces: "OOOO" } }, handling }] }, 1);
+    for (let i = 0; i < 5; i++) match.step([Button.SoftDrop]);
+    // The rows that a hard drop gives 40 for.
+    expect(match.stats(0).score).toBe(20);
   });
 
   test("Tetra: 300 for a double and 800 for a quad", () => {

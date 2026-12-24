@@ -1,5 +1,6 @@
 // Runs one online room, the host's or a guest's side of it, away from the UI thread.
 import { CpuThreads } from "../../core/cpu/cpuThreads";
+import type { Handling } from "../../core/handling";
 import { cpuLevels, HOST_COMPUTER, swapFramesOf } from "../../core/room/lobby";
 import { activeBoard } from "../../core/swap";
 import { GuestRoom } from "../../net/guestRoom";
@@ -15,6 +16,8 @@ import type { RoomCommand, RoomMessage } from "./roomProtocol";
 let room: OnlineRoom | null = null;
 /** How a guest wants to come in, until the connection is there. */
 let join = { code: "", watches: false };
+/** Of the people here. */
+let handling: readonly Handling[] = [];
 /** By seat of the round. */
 const held = new Map<number, SeatButtons>();
 /** Whose other boards are on the screen in Swap. Null until the screen has said so. */
@@ -90,6 +93,7 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
         const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
         const host = new HostRoom({ setup: data.setup, code: data.code, randomSeed, newToken, onState, cpuThreads });
         room = host;
+        room.setHandling(handling);
         onState(host.state);
         break;
       }
@@ -100,11 +104,18 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
         const link = portLink(ports[0]!);
         if (room instanceof HostRoom) room.accept(link);
         else if (room instanceof GuestRoom) room.reconnect(link);
-        else room = new GuestRoom({ link, ...join, onState, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
+        else {
+          room = new GuestRoom({ link, ...join, onState, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
+          room.setHandling(handling);
+        }
         break;
       }
       case "act":
         room?.act(data.action);
+        break;
+      case "handling":
+        handling = data.handling;
+        room?.setHandling(handling);
         break;
       case "buttons":
         if (!held.has(data.seat)) held.set(data.seat, new SeatButtons(data.held.length));
