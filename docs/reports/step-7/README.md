@@ -50,7 +50,7 @@ After every frame a checker of its own counts garbage and targets, so that each 
 
 ### Targeting strategies
 
-Equal level 3 CPUs with the same game, a quarter of them on each strategy, with 4, 8 and 99 players. **Provisional**, from 148 rounds:
+Equal level 3 CPUs, a quarter of them on each strategy, with 4, 8 and 99 players. With 4 and 8 everyone has the same game, and with 99 each strategy gets every game equally often. **Provisional**, from 148 rounds:
 
 | Strategy | Rounds won (95% range) | Chance | Mean position (95% range) |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Equal level 3 CPUs with the same game, a quarter of them on each strategy, with 
 | Even | 21% (15–28) | 25% | 43 (38–48) |
 | Random | 15% (10–22) | 25% | 41 (36–46) |
 
-100 is always first, 50 is chance and 0 is always last. **Eliminations is the best choice so far:** finishing off whoever is closest to the top gets rid of attackers.
+100 is always first, 50 is chance and 0 is always last. **Eliminations is the best choice so far:** probably because finishing off whoever is closest to the top gets rid of attackers.
 
 ### Games against each other
 
@@ -97,11 +97,11 @@ Part of it comes from Even, which every CPU uses. The matchup percentages give B
 | Modern | 12 (10–14) | 30 (25–34) |
 | Classic | 10 (9–12) | 28 (24–32) |
 
-Random targeting lifts Blob, but it still won none of these 80 rounds. So Even isn't the whole reason: the percentages were chosen for two players, and the CPUs' own strength matters too. Nothing was changed here.
+Random targeting lifts Blob, but it still won none of these 80 rounds. So Even isn't the whole reason: the percentages were chosen for two players, and the CPUs may not be equally strong in every game. Nothing was changed here.
 
 ### Matches and online play
 
-- **123 whole matches** with 351 rounds, the online ones included: First to 2 wins, and Placement with both point schedules, ended by rounds or by points, with a tiebreak or a shared win. Only one tiebreak came up. The record has about ten times as many matches.
+- **123 whole matches** with 351 rounds, the online ones included: First to 2 wins, and Placement with both point schedules, ended by rounds or by points, with a tiebreak or a shared win. Only one tiebreak came up. The record has about seven times as many matches.
 - **38 online matches** with 2 to 4 guests on simulated good, average and poor connections. In every round the plan tries to make everything happen: silence, a pause, a spectator, someone joining late, a short break, a pulled cable, a long break, a kick and a player leaving. Each happened 38 to 73 times, and all computers agreed on every board and result.
 
 ## Bandwidth
