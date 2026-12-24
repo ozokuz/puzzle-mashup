@@ -756,7 +756,7 @@ Choices marked **(provisional)** wait for the owner.
 | Does a change on the ground buy time? | Yes, like a turn, with the same limit | `fusionBoard.ts`, `step` |
 | While swapping panels | The frozen piece doesn't change | `fusionBoard.ts`, `step` |
 | In hold | It keeps the shape it showed, and can be changed again once it is back in play | `hold` |
-| How is it recognized? | A white outline, with its other shapes small beside it, the next one first. #44 decides the final look. | `boardRenderer.ts` |
+| How is it recognized? | A white outline, with its other shapes small beside it, the next one first. Ticket 44 has the final look. | `boardRenderer.ts` |
 | Sound | The one for turning | `matchSounds.ts` |
 | CPUs | At every level, all shapes are options like any other placement | `fusionPlanner.ts`, `Shapes` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 16, together with step 7 | `net/protocol.ts` |
@@ -776,7 +776,7 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. At 3 pixels, the size with 99 players in the smallest window, only colors and density are left. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
+| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
 | How do viruses differ from blobs? | On a Fusion board they stand on a dark plate with bolts, because they never fall and Tetra pieces land on them. Capsule's own boards stay as they are. | `drawSolidBase` |
 | How can sinking be followed? | The sinking piece carries arrows. What it crushes cracks and is pressed flat where it was, and waits in small above the board in the column where it will come back. Garbage cracks too, but doesn't wait there. | `BoardView.sinking`, the `piecesCrushed` event |
 | And rain? | The rules put crushed pieces back at once. They are drawn falling for 14 frames, within the 18 frames before anything clears, and then have a white frame that fades for half a second. | `piecesReturned`, `render/boardEffects.ts` |
@@ -784,4 +784,6 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 | When does the shared chain show? | From its first clear on, because the time to extend it counts from there. The bar is full until the clear has settled. When it is empty, the number turns pale: only a piece that is still settling can extend the chain. | `BoardView.sharedChain` |
 | How does the swap meter run low? | From a quarter on it is orange and says SWAP LOW, then SWAP EMPTY. It has a line at every second. While swapping it also stands above the frozen piece, and both meters and the cursor blink when it is low. | `drawMeter` in `render/boardRenderer.ts` |
 | How does a frozen piece look? | Under ice, with its colors showing through. Its ghost is hidden meanwhile, because it covered what can be swapped. | `drawFrozen` |
+| Do Fusion boards need a cue of their own among other boards? | No. A match is Fusion for everyone or for nobody, so they never stand beside boards of a single game. | `boardOf` in `core/room/lobby.ts` |
+| How is a shifter marked? | A badge with two circling arrows on each of its blocks, the white outline, and its other shapes small beside it, the next one first. The small shapes are hidden while it is frozen, because it can't change then. Blocks under 6 pixels have no outline, which would hide the piece. | `drawHelperMark`, `drawShapesBeside` |
 | How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |

@@ -15,6 +15,8 @@ const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBac
 const TILE_PIXELS = 64;
 /** Below this many pixels per cell, tiles are flat colors, or on a Fusion board small signs of their game. */
 const DETAIL_CELL = 10;
+/** Below this, the outline of a piece would hide the piece. */
+const OUTLINE_CELL = 6;
 /** A limit counts as low from this part on. */
 const LOW = 0.25;
 /** A row of crushed tiles that wait above a board is at most this large, in cells. */
@@ -226,7 +228,7 @@ export class BoardRenderer {
   }
 
   private markHelper(helper: HelperKind, cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
-    if (helper === "shifter") this.outline(cells, x, bottom, cell, tint);
+    if (helper === "shifter" && cell >= OUTLINE_CELL) this.outline(cells, x, bottom, cell, tint);
     if (cell < DETAIL_CELL) return;
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawHelperMark(context, helper, TILE_PIXELS);
     for (const c of cells) this.overlay(`helper ${helper}`, paint, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
