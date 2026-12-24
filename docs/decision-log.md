@@ -552,6 +552,7 @@ Results are in the [report](reports/spec-58/issue-63.md).
 | Where is the well? | Wherever the stack is lowest, with a small bonus at a wall. So the hole of a garbage row becomes the well as well. | `cpu/tetraRating.ts`, `rateForQuads` |
 | When is there danger? | When the stack and the waiting rows together are higher than 14 rows, or 8 while any garbage shows. Then every clear is welcome. **[Start]** | `TACTICS.safeHeight` |
 | Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit, 8 rows today, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
+| **A placement that loses, looked at further ahead** | At levels 4 and 5 it stays lost, and losing later is better, as in Capsule since #62. Before, the next piece's score hid the loss, and garbage that had no room was forgotten. Level 3 keeps its search: on 16,691 boards the same change made no difference. | `expandWithTactics`, `expectAnyPiece` |
 | How far do levels 4 and 5 look ahead? | One piece further than in other games, and along twice as many boards. They follow 3 or 4 boards per frame, so the first input doesn't come later. **[Start]** | `tetraPlanner.ts`, `WIDER`, `BOARDS_PER_FRAME` |
 | Looking past Classic's only next piece | The CPU averages over all seven pieces. It knows no more than a person, but doesn't count on the piece it needs. | `expectAnyPiece` |
 | Same numbers for both presets? | Yes. Both were tuned and ended close together. | `TACTICS` |

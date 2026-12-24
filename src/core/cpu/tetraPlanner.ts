@@ -97,7 +97,7 @@ function expectAnyPiece(node: Node, rules: TetraRules): TacticalCandidate[] {
   let total = 0;
   let plan: Placement | undefined;
   for (let piece = 0; piece < SHAPES.length; piece++) {
-    let best = LOST;
+    let best = node.gained + LOST;
     for (const candidate of expandWithTactics({ ...node, queue: [piece] }, rules)) {
       plan = candidate.plan;
       best = Math.max(best, candidate.score);
@@ -151,7 +151,10 @@ function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
       if (buildsFourWide) rating = rateForFourWide(waiting.length);
       rating = Math.max(rating, readyForT ? rateForSpins(waiting.length) : rateForQuads(waiting.length));
     }
-    const score = gained + (streaks.backToBack > 0 ? TACTICS.streak : 0) + rating;
+    // Counted again for every further piece, so a lost board stays lost and losing later is better.
+    const isLost = rating <= LOST / 2;
+    if (isLost) gained += LOST;
+    const score = gained + (streaks.backToBack > 0 ? TACTICS.streak : 0) + (isLost ? 0 : rating);
     found.push({
       plan,
       score,
