@@ -171,10 +171,10 @@ export function stepSeat(
   const report: SeatReport = { attacks: [], toppedOut: false, stack: { rows: 0, of: 1 } };
   if (seat.toppedOutFrame >= 0) return report;
   if (seat.scheduled.length > 0) {
-    const nobody = rules.soleOpponent === null ? {} : { from: rules.soleOpponent };
+    const defaultOrigin = rules.soleOpponent === null ? {} : { from: rules.soleOpponent };
     for (const due of seat.scheduled) {
       if (due.frame !== frame) continue;
-      acceptGarbage(seat.waiting, due.units, due.readyFrame, seat.garbageStream, { ...nobody, ...originOf(due) });
+      acceptGarbage(seat.waiting, due.units, due.readyFrame, seat.garbageStream, { ...defaultOrigin, ...originOf(due) });
     }
     seat.scheduled = seat.scheduled.filter((later) => later.frame > frame);
   }
