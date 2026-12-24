@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { DEFAULT_BINDINGS, type TargetingAction } from "../../src/app/input/bindings";
 import type { InputDevice } from "../../src/app/input/device";
-import { bothControls, sharedInputs, type SeatControls } from "../../src/app/input/seatControls";
+import { isPlayPress, sharedAmong, type SeatControls } from "../../src/app/input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point, type TargetingSituation } from "../../src/app/input/targetPicker";
 import { placeBoards } from "../../src/app/render/boardLayout";
 import { bindingsOf, DEFAULT_PROFILES } from "../../src/app/shared/profiles";
@@ -72,10 +72,21 @@ test("the mouse belongs to the first local player until that is changed", () => 
   for (const mousePlayer of [-1, 8, 1.5, "1", null]) expect(readSettings({ mousePlayer }).mousePlayer).toBe(0);
 });
 
-test("targeting counts when players' inputs are compared, but the mouse doesn't", () => {
-  const both = (profile: number) => bothControls({ bindings: bindingsOf(DEFAULT_PROFILES[profile]!, "tetra"), devices: [keyboard] }, targeting(keyboard, profile));
+test("the two default profiles share no input, because what one plays with doesn't choose targets for the other", () => {
+  const inputs = (name: string, profile: number) => ({ name, controls: { bindings: bindingsOf(DEFAULT_PROFILES[profile]!, "tetra"), devices: [keyboard] }, targeting: targeting(keyboard, profile) });
+  expect(sharedAmong([inputs("A", 0), inputs("B", 1)])).toEqual([]);
   // The GDD's own defaults for moving around the grid are what "Shared keyboard" plays with.
-  expect(sharedInputs(both(0), both(1)).sort()).toEqual(["KeyI", "KeyJ", "KeyK", "KeyL"]);
+  const second = inputs("B", 1).controls;
+  for (const input of ["KeyI", "KeyJ", "KeyK", "KeyL"]) expect(isPlayPress(second, { device: "keyboard", input })).toBe(true);
+  for (const input of ["Digit1", "Digit2", "Digit3", "Digit4"]) expect(isPlayPress(second, { device: "keyboard", input })).toBe(false);
+  expect(isPlayPress(second, { device: "controller", pad: 0, input: "KeyI" })).toBe(false);
+});
+
+test("players who choose targets with the same keys share them, but not the mouse", () => {
+  const same = (name: string, profile: number) => ({ name, controls: { bindings: { keyboard: {}, controller: {} }, devices: [keyboard] }, targeting: targeting(keyboard, profile) });
+  const [shared] = sharedAmong([same("A", 0), same("B", 0)]);
+  expect(shared!.names).toEqual(["A", "B"]);
+  expect([...shared!.inputs].sort()).toEqual(["Digit1", "Digit2", "Digit3", "Digit4", "KeyI", "KeyJ", "KeyK", "KeyL"]);
   expect(DEFAULT_BINDINGS.targeting!.keyboard.PickAtPointer).toEqual(["MouseLeft"]);
 });
 

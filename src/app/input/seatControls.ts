@@ -25,9 +25,9 @@ export function isPressOf(devices: readonly InputDevice[], press: Press): boolea
   return devices.some((device) => device.kind === press.device && device.pad === press.pad);
 }
 
-/** One player's controls for a game and for targeting together, to see what overlaps with someone else's. */
-export function bothControls({ bindings: game, devices }: SeatControls, { bindings: targeting }: SeatControls): SeatControls {
-  return { devices, bindings: { keyboard: { ...game.keyboard, ...targeting.keyboard }, controller: { ...game.controller, ...targeting.controller } } };
+/** Whether the game itself is played with this input. */
+export function isPlayPress({ bindings, devices }: SeatControls, press: Press): boolean {
+  return isPressOf(devices, press) && Object.values(bindings[press.device]).some((inputs) => inputs.includes(press.input));
 }
 
 /**
@@ -46,11 +46,24 @@ export interface SharedInputs {
   inputs: string[];
 }
 
-/** Every pair among these players for whom one press would act twice. */
-export function sharedAmong(players: readonly { name: string; controls: SeatControls }[]): SharedInputs[] {
+/** What a player of this computer uses. `targeting` is missing where there are no targets to choose. */
+export interface LocalInputs {
+  name: string;
+  controls: SeatControls;
+  targeting?: SeatControls;
+}
+
+/**
+ * Every pair among these players for whom one press would act twice. A key that one plays with and the other chooses
+ * targets with isn't among them, because it only plays.
+ */
+export function sharedAmong(players: readonly LocalInputs[]): SharedInputs[] {
   return players.flatMap((a, i) =>
     players.slice(i + 1).flatMap((b): SharedInputs[] => {
-      const inputs = sharedInputs(a.controls, b.controls);
+      const inputs = [...new Set([
+        ...sharedInputs(a.controls, b.controls),
+        ...(a.targeting && b.targeting ? sharedInputs(a.targeting, b.targeting) : []),
+      ])];
       return inputs.length > 0 ? [{ names: [a.name, b.name], inputs }] : [];
     }),
   );

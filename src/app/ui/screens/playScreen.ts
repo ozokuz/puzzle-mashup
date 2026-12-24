@@ -4,7 +4,7 @@ import { cssColor } from "../../assets/assets";
 import { drawnAssets } from "../../assets/drawnAssets";
 import type { TargetingAction } from "../../input/bindings";
 import type { Press } from "../../input/device";
-import { escapeMayPause, heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
+import { escapeMayPause, heldOn, isPausePress, isPlayPress, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
 import { placeBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
@@ -218,6 +218,8 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
       if (pauser) return play.pause(pauser.seat);
       if (!targeting) return;
       for (const seat of people) {
+        // What someone else here plays with doesn't choose for this player too.
+        if (people.some((other) => other !== seat && isPlayPress(controls(other), press))) continue;
         const actions = targetingActions(targeting.controls(seat), press);
         chooseTarget(seat, actions, seat === targeting.mouseSeat() ? app.pointer : null);
       }

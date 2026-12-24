@@ -47,9 +47,8 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   await app.screen("lobby");
   await app.choose("Add a player here");
   expect(await app.focusedDetail()).toBe("3 of 8 at this computer");
-  // The third person has only the keyboard left, like the first. With three players there are targets to choose too,
-  // and the GDD's keys for that are ones that "Shared keyboard" plays with.
-  expect(await warning()).toBe("⚠ Some players share inputs: Player 1 with Player 2, Player 1 with Player 3 and Player 2 with Player 3. Pick other profiles or devices.");
+  // The third person has only the keyboard left, like the first.
+  expect(await warning()).toMatch(/^⚠ Player 1 and Player 3 share A/);
   await app.focus("Add a CPU");
   await app.press("ArrowLeft", "ArrowLeft", "Enter");
   expect(await app.focusedDetail()).toBe("Level 1 · 4 of 99 players");
