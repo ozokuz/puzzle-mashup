@@ -34,7 +34,7 @@ GDD 11 leaves these open until all games are built. They are now, and the values
 
 ## Playtest
 
-6,860 rounds, 14,249 simulated minutes, on commit `78dc218`. Rounds and seeds, from 9000001, were fixed before the run, and it was the first and only one on them. It ran in 8 parts on a server. The [full results](playtest.md) have every case.
+6,860 rounds, 14,249 simulated minutes, on commit `78dc218`. Rounds and seeds, from 9000001, were fixed before the run, and it was the first and only one on them. It ran in 8 parts on a server. The only play code that changed since is Tetra's own planner, which Fusion doesn't use. The [full results](playtest.md) have every case.
 
 | Part | Rounds | Longest | Ended in 1st minute |
 | --- | --- | --- | --- |
@@ -161,7 +161,8 @@ All are in the [decision log](../../decision-log.md), under tickets 42 to 45. Th
 1. **A shifter starts with any of its shapes,** evenly, and changes in the order of the chosen games.
 2. **A changed shifter comes in unturned,** at the same height, and moves in from a wall if it has to.
 3. **The look** of sinking, rain, chains, meter, fillers and shifters.
-4. **How the CPUs play now:** they have preferences, and extend a running chain if they can get there in time.
+4. **CPUs extend a running chain** if they can get there in time.
+5. **Fusion's CPUs have preferences now. Please confirm this one.** You said they are fine without, as #58 had left them. This playtest showed only later that equal CPUs then mirror each other. Without preferences, rounds get longer again, and the levels, the lengths and #46 have to be measured anew.
 
 ## Missing or failing
 
