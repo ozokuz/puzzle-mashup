@@ -54,12 +54,12 @@ test("two players at one computer join a host, and the three play a match to its
   await Promise.all([top(host, "play"), top(guest, "play")]);
   await expect.poll(() => captions(guest)).toEqual(["Player 1", "Player 2 (you)", "Player 3 (you)"]);
   expect(await captions(host)).toEqual(["Player 1 (you)", "Player 2", "Player 3"]);
-  // The guest's first player turns on the second, who sits beside them.
-  await guest.press("Digit1");
-  const before = await target(guest, 1);
-  await guest.press("KeyL");
-  await expect.poll(() => target(guest, 1)).not.toBe(before);
-  expect(await target(guest, 1)).toContain("Player");
+  // The guest's first player has the mouse, and picks the host's board.
+  await guest.press("Digit2");
+  await expect.poll(() => target(guest, 1)).toContain(": ");
+  const box = (await guest.page.locator('[data-screen="play"] .caption').first().boundingBox())!;
+  await guest.page.mouse.click(box.x + box.width / 2, box.y + box.height + 60);
+  await expect.poll(() => target(guest, 1)).toBe("Player 1");
   for (let i = 0; i < 3; i++) {
     await guest.press("KeyA", "Space", "KeyJ", "Semicolon");
     await host.press("KeyD", "Space");
