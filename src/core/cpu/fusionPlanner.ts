@@ -1,4 +1,4 @@
-import type { BoardView, PlacedTile } from "../boardView";
+import type { BoardView, PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
 import { linkAttack } from "../fusion/fusionAttack";
@@ -18,6 +18,8 @@ type Plan =
       kind: "place";
       /** Raise the board or use hold before moving. */
       first: typeof Button.Raise | typeof Button.Hold | null;
+      /** For a shifter: the game whose shape it gets before moving. Null for other pieces. */
+      shape: GameMode | null;
       /** The piece's origin. */
       x: number;
       rotation: number;
@@ -25,12 +27,15 @@ type Plan =
   /** Trade the two cells at the cursor while the piece is frozen. */
   | { kind: "swap"; x: number; y: number };
 
+/** What one piece can be: a shifter has a shape of each game, the one it shows first, and other pieces only their own. */
+type Shapes = readonly FusionPiece[];
+
 interface Node {
   cells: Uint8Array;
   /** Earned by the clears so far. */
   gained: number;
   /** Pieces still to come, as far as they show. */
-  queue: readonly FusionPiece[];
+  queue: readonly Shapes[];
 }
 
 const LOST = -1e9;
@@ -64,6 +69,10 @@ function pieceOf(cells: readonly PlacedTile[]): FusionPiece {
   const tiles = cells.map(({ tile }, i) => (game === "capsule" && cells.length > 1 ? capsuleOf(COLOR[tile]!, i === 0 ? Form.Left : Form.Right) : tile));
   return { game: game!, tiles };
 }
+
+const shapesOf = ({ cells, becomes = [] }: Pick<PiecePreview, "cells" | "becomes">): Shapes => [cells, ...becomes.map((other) => other.cells)].map(pieceOf);
+
+const pieceInPlay = ({ falling, fallingBecomes }: BoardView): Shapes => shapesOf({ cells: falling, ...(fallingBecomes && { becomes: fallingBecomes }) });
 
 /** Where the piece in play is, in the terms of a plan. */
 function poseOf(cells: readonly PlacedTile[], piece: FusionPiece): { x: number; rotation: number } {
@@ -210,23 +219,26 @@ function canReach(tops: readonly number[], piece: FusionPiece, x: number): boole
 }
 
 function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null): Candidate<Plan, Node>[] {
-  const [piece, ...queue] = node.queue;
-  if (!piece) return [];
+  const [shapes, ...queue] = node.queue;
+  if (!shapes) return [];
   const found: Candidate<Plan, Node>[] = [];
   const tops = topsOf(node.cells);
   const high = isHigh(tops);
-  for (const rotation of usefulTurns(piece)) {
-    // An origin can be outside when the piece's own cells aren't.
-    for (let x = -2; x < FUSION_WIDTH; x++) {
-      if (!canReach(tops, piece, x)) continue;
-      const cells = node.cells.slice();
-      if (!drop(cells, piece, x, rotation, tops)) continue;
-      const gained = node.gained + runChain(cells, games, high);
-      found.push({
-        plan: { kind: "place", first, x, rotation },
-        score: middleBlocked(cells) ? LOST : gained + rate(cells),
-        open: () => ({ cells, gained, queue }),
-      });
+  for (const piece of shapes) {
+    const shape = shapes.length > 1 ? piece.game : null;
+    for (const rotation of usefulTurns(piece)) {
+      // An origin can be outside when the piece's own cells aren't.
+      for (let x = -2; x < FUSION_WIDTH; x++) {
+        if (!canReach(tops, piece, x)) continue;
+        const cells = node.cells.slice();
+        if (!drop(cells, piece, x, rotation, tops)) continue;
+        const gained = node.gained + runChain(cells, games, high);
+        found.push({
+          plan: { kind: "place", first, shape, x, rotation },
+          score: middleBlocked(cells) ? LOST : gained + rate(cells),
+          open: () => ({ cells, gained, queue }),
+        });
+      }
     }
   }
   return found;
@@ -234,10 +246,10 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
 
 /** The board as it is, with the piece in play and those after it, and the same pieces if hold is used. */
 function searchRoots(view: BoardView): { root: Node; afterHold: Node } {
-  const queue = [view.falling, ...view.next.map((next) => next.cells)].map(pieceOf);
+  const queue = [pieceInPlay(view), ...view.next.map(shapesOf)];
   const held = view.hold?.piece;
   const root: Node = { cells: view.cells.slice(), gained: 0, queue };
-  return { root, afterHold: { ...root, queue: held ? [pieceOf(held.cells), ...queue.slice(1)] : queue.slice(1) } };
+  return { root, afterHold: { ...root, queue: held ? [shapesOf(held), ...queue.slice(1)] : queue.slice(1) } };
 }
 
 /** A swap that clears something at once, and what it leads to. */
@@ -345,6 +357,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const piece = pieceOf(view.falling);
       const { x, rotation } = poseOf(view.falling, piece);
       if (presses >= STUCK_PRESSES) return tap(Button.HardDrop);
+      if (plan.shape !== null && piece.game !== plan.shape) return tap(Button.ChangeShifter);
       if (rotation !== plan.rotation) {
         const { turns } = kindOf(piece);
         const clockwise = (plan.rotation - rotation + turns) % turns;
@@ -355,8 +368,8 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     },
     describe(plan) {
       if (plan.kind === "swap") return { ...plan };
-      const { x, rotation } = plan;
-      return { kind: "place", first: plan.first === null ? null : plan.first === Button.Hold ? "hold" : "raise", x, rotation };
+      const { shape, x, rotation } = plan;
+      return { kind: "place", first: plan.first === null ? null : plan.first === Button.Hold ? "hold" : "raise", ...(shape && { shape }), x, rotation };
     },
     bestPlacements(view, skill) {
       const { root, afterHold } = searchRoots(view);

@@ -1,5 +1,5 @@
 import type { BoardContext, BoardModule, FusionBoardSetup } from "../board";
-import type { PlacedTile } from "../boardView";
+import type { BoardView, PlacedTile } from "../boardView";
 import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
@@ -12,7 +12,7 @@ import { TETRA_LETTERS } from "../tetra/tetraPieces";
 import { Tile } from "../tiles";
 import { linkAttack, type FusionScore } from "./fusionAttack";
 import { BLOCKED, capsuleOf, cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked } from "./fusionCells";
-import { dealPieces, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
+import { dealPieces, kindOf, placed, previewOf, shifted, type FusionPiece } from "./fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
 import { moveCursor, newSwapState, swapCells, type SwapState } from "./fusionSwap";
 import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./fusionViruses";
@@ -105,9 +105,19 @@ function parseFiller(word: string): FusionPiece {
   return { game, tiles: isCapsule ? tiles.map((tile, i) => capsuleOf(fusionTile(tile)!.color, i === 0 ? Form.Left : Form.Right)) : tiles, helper: "filler" };
 }
 
-/** Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels. A "+" makes it a filler of one or two blocks of one game. */
+function parseShifter(word: string): FusionPiece {
+  const shapes = parsePieces(word.replaceAll("/", " "));
+  if (shapes.length < 2 || shapes.some(({ helper }) => helper) || new Set(shapes.map(({ game }) => game)).size < shapes.length) throw new Error(`Unknown Fusion shifter "${word}"`);
+  return { ...shapes[0]!, helper: "shifter", shapes };
+}
+
+/**
+ * Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels.
+ * A "+" makes it a filler of one or two blocks of one game. A "*" starts a shifter, with its shapes in order and a "/" between them.
+ */
 function parsePieces(pieces: string): FusionPiece[] {
   return pieces.split(" ").filter(Boolean).map((word) => {
+    if (word.startsWith("*")) return parseShifter(word.slice(1));
     if (word.startsWith("+")) return parseFiller(word.slice(1));
     const tiles = [...word].map(tileOf);
     if (word.length === 1 && TETRA_LETTERS.includes(word)) return { game: "tetra", tiles: Array<number>(4).fill(tiles[0]!) };
@@ -193,11 +203,15 @@ function lowestRow(state: FusionState): number {
   return Math.min(...pieceCells(state.falling).map(({ y }) => y));
 }
 
-/** Whether the falling piece has room when moved by this much. Every filled cell is in its way. */
-function fits({ cells, falling }: FusionState, dx: number, dy: number, rotation = falling.rotation): boolean {
-  return placed(falling.piece, falling.x + dx, falling.y + dy, rotation).every(
-    ({ x, y }) => x >= 0 && x < FUSION_WIDTH && y >= 0 && y < FUSION_HEIGHT && cells[y * FUSION_WIDTH + x] === Tile.Empty,
-  );
+/** Every filled cell is in the piece's way. */
+function hasRoom({ cells }: FusionState, piece: FallingPiece): boolean {
+  return pieceCells(piece).every(({ x, y }) => x >= 0 && x < FUSION_WIDTH && y >= 0 && y < FUSION_HEIGHT && cells[y * FUSION_WIDTH + x] === Tile.Empty);
+}
+
+/** Whether the falling piece has room when moved by this much. */
+function fits(state: FusionState, dx: number, dy: number, rotation = state.falling.rotation): boolean {
+  const { piece, x, y } = state.falling;
+  return hasRoom(state, { piece, x: x + dx, y: y + dy, rotation });
 }
 
 function tryMove(state: FusionState, dx: number, dy: number, rotation = state.falling.rotation): boolean {
@@ -220,6 +234,24 @@ function tryTurn(state: FusionState, quarters: number): boolean {
   const turned = turnTo(state, (rotation + quarters + turns) % turns) || (upright && state.quickTurnReady && turnTo(state, (rotation + 2) & 3));
   state.quickTurnReady = !turned && upright;
   return turned;
+}
+
+/**
+ * Gives a shifter its next shape, as it was dealt: unturned, as far from where it would appear as the last shape is, and at
+ * the same height. A wider one moves in from the wall. False means it has no room there, or can't change.
+ */
+function tryShift(state: FusionState): boolean {
+  const { falling } = state;
+  const piece = shifted(falling.piece);
+  if (!piece) return false;
+  const x = falling.x + kindOf(piece).spawn(piece).x - kindOf(falling.piece).spawn(falling.piece).x;
+  const cells = placed(piece, x, 0, 0);
+  const inward = Math.max(0, -Math.min(...cells.map((cell) => cell.x))) - Math.max(0, Math.max(...cells.map((cell) => cell.x)) - (FUSION_WIDTH - 1));
+  const next: FallingPiece = { piece, x: x + inward, y: lowestRow(state) - Math.min(...cells.map((cell) => cell.y)), rotation: 0 };
+  if (!hasRoom(state, next)) return false;
+  state.falling = next;
+  state.quickTurnReady = false;
+  return true;
 }
 
 /** Swaps the falling piece with the held one, or with the next. False means the new piece has no room. */
@@ -286,6 +318,10 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
 
   const startedGrounded = !fits(state, 0, -1);
   let acted = false;
+  if (pressed & Button.ChangeShifter && tryShift(state)) {
+    acted = true;
+    context.emit({ type: "pieceShifted" });
+  }
   // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
   const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
   const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
@@ -504,6 +540,11 @@ function clearing({ settling, cells, games }: FusionState): PlacedTile[] {
 
 const hasPiece = ({ settling }: FusionState) => !settling || settling.afterSwap;
 
+function helperInPlay(piece: FusionPiece): Pick<BoardView, "fallingHelper" | "fallingBecomes"> {
+  const { helper, becomes } = previewOf(piece);
+  return { ...(helper && { fallingHelper: helper }), ...(becomes && { fallingBecomes: becomes }) };
+}
+
 export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
   create,
   step,
@@ -518,7 +559,7 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     visibleHeight: FUSION_VISIBLE_HEIGHT,
     cells: Uint8Array.from(state.cells),
     falling: !hasPiece(state) ? [] : pieceCells(state.falling),
-    ...(hasPiece(state) && state.falling.piece.helper ? { fallingHelper: state.falling.piece.helper } : {}),
+    ...(hasPiece(state) ? helperInPlay(state.falling.piece) : {}),
     ghost: !hasPiece(state) ? [] : landing(state),
     clearing: clearing(state),
     next: state.next.slice(0, FUSION_RULES.nextShown).map(previewOf),

@@ -376,26 +376,26 @@ describe("capsules and panels as pieces", () => {
   });
 });
 
-describe("fillers (GDD 4.3)", () => {
-  interface Dealt { game: GameMode; tiles: number[]; helper?: string }
+interface Dealt { game: GameMode; tiles: number[]; helper?: string; shapes?: { game: GameMode; tiles: number[] }[] }
 
-  /** The first pieces of a round, from boards whose player holds nothing and never loses: only the queue is read. */
-  function dealt(setup: FusionBoardSetup, seed: number, count: number): Dealt[] {
-    const module = boardModule(setup);
-    const state = module.create({ ...setup, start: { rows: [] } }, { pieces: seed, garbage: 0, other: 0 }) as unknown as {
-      cells: number[]; falling: { piece: Dealt }; next: Dealt[];
-    };
-    const context = { speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
-    const pieces: Dealt[] = [];
-    let last: Dealt | null = null;
-    for (let frame = 0; pieces.length < count; frame++) {
-      if (state.falling.piece !== last) pieces.push((last = state.falling.piece));
-      module.step(state, frame % 2 ? Button.HardDrop : 0, context);
-      state.cells.fill(Tile.Empty);
-    }
-    return pieces;
+/** The first pieces of a round, from boards whose player holds nothing and never loses: only the queue is read. */
+function dealt(setup: FusionBoardSetup, seed: number, count: number): Dealt[] {
+  const module = boardModule(setup);
+  const state = module.create({ ...setup, start: { rows: [] } }, { pieces: seed, garbage: 0, other: 0 }) as unknown as {
+    cells: number[]; falling: { piece: Dealt }; next: Dealt[];
+  };
+  const context = { speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
+  const pieces: Dealt[] = [];
+  let last: Dealt | null = null;
+  for (let frame = 0; pieces.length < count; frame++) {
+    if (state.falling.piece !== last) pieces.push((last = state.falling.piece));
+    module.step(state, frame % 2 ? Button.HardDrop : 0, context);
+    state.cells.fill(Tile.Empty);
   }
+  return pieces;
+}
 
+describe("fillers (GDD 4.3)", () => {
   test.each(fusionBoards())("1 in 10 pieces over a long run, evenly from the chosen games and in both sizes: $games", (setup) => {
     const pieces = dealt(setup, 1, 20_000);
     const fillers = pieces.filter(({ helper }) => helper === "filler");
@@ -492,6 +492,132 @@ describe("fillers (GDD 4.3)", () => {
     d.drop().tap(Button.Hold);
     expect(d.view(0).falling.map(({ tile }) => LETTERS[tile])).toEqual(["I", "I"]);
     expect(d.view(0).fallingHelper).toBe("filler");
+  });
+});
+
+describe("shifters (GDD 4.3)", () => {
+  const letters = (cells: readonly { tile: number }[]) => cells.map(({ tile }) => LETTERS[tile]).join("");
+  const falling = (d: FusionDriver) => letters(d.view(0).falling);
+  const shift = (d: FusionDriver, times = 1) => d.tap(Button.ChangeShifter, times);
+
+  test.each(fusionBoards())("1 in 10 pieces over a long run, with one shape of each chosen game in order: $games", (setup) => {
+    const pieces = dealt(setup, 2, 20_000);
+    const shifters = pieces.filter(({ helper }) => helper === "shifter");
+    // Four standard deviations are 0.85%.
+    expect(Math.abs(shifters.length / pieces.length - 0.1)).toBeLessThan(0.0085);
+    const looks = new Map(setup.games.map((game) => [game, new Set<string>()]));
+    for (const { game, tiles, shapes } of shifters) {
+      expect(shapes!.map((shape) => shape.game)).toEqual(setup.games);
+      expect(shapes!.find((shape) => shape.game === game)!.tiles).toEqual(tiles);
+      for (const shape of shapes!) looks.get(shape.game)!.add(shape.tiles.join());
+    }
+    // 7 tetrominoes, and every pick of colors for the others.
+    const all = { tetra: 7, blob: 16, capsule: 16, panel: 64 };
+    for (const game of setup.games) {
+      expect(looks.get(game)!.size, game).toBe(all[game]);
+      // Someone who never changes one still gets equal shares.
+      const share = shifters.filter((piece) => piece.game === game).length / shifters.length;
+      expect(Math.abs(share * setup.games.length - 1), game).toBeLessThan(0.2);
+    }
+    // Without the helpers, what is left is whole bags.
+    const bags = pieces.filter(({ helper }) => !helper);
+    const size = 7 * setup.games.length;
+    for (let start = 0; start + size <= bags.length; start += size) {
+      const bag = bags.slice(start, start + size);
+      for (const game of setup.games) expect(bag.filter((piece) => piece.game === game)).toHaveLength(7);
+    }
+  });
+
+  test("the button goes through the shapes in order, each with its own colors, and starts over", () => {
+    const d = all([], "*T/rg/uv/123 O O");
+    const seen = [falling(d)];
+    for (let i = 0; i < 8; i++) seen.push(falling(shift(d)));
+    expect(seen).toEqual(["TTTT", "rg", "uv", "123", "TTTT", "rg", "uv", "123", "TTTT"]);
+  });
+
+  test("other pieces don't change", () => {
+    for (const piece of ["T", "rg", "uv", "123", "+I", "+uv"]) {
+      const d = all([], `${piece} O O`);
+      const before = d.view(0).falling;
+      expect(shift(d).view(0).falling, piece).toEqual(before);
+    }
+  });
+
+  test("each shape comes in as dealt, at the height of the last one and as far to the side", () => {
+    const d = all([], "*T/rg/uv/123 O O").tap(Button.RotateCw).tap(Button.Left).frames(20, Button.SoftDrop);
+    const low = () => Math.min(...d.view(0).falling.map(({ y }) => y));
+    const before = low();
+    expect(shift(d).view(0).falling.map(({ x, y }) => [x, y])).toEqual([[2, before], [2, before + 1]]);
+    expect(shift(d).view(0).falling.map(({ x, y }) => [x, y])).toEqual([[2, before], [3, before]]);
+    expect(shift(d).view(0).falling.map(({ x, y }) => [x, y])).toEqual([[1, before], [2, before], [3, before]]);
+  });
+
+  test("a wider shape moves in from the wall", () => {
+    const left = shift(all([], "*rg/123 O O").tap(Button.Left, 8));
+    expect(left.view(0).falling.map(({ x }) => x)).toEqual([0, 1, 2]);
+    const right = shift(all([], "*rg/I O O").tap(Button.Right, 8));
+    expect(right.view(0).falling.map(({ x }) => x)).toEqual([4, 5, 6, 7]);
+  });
+
+  test("a change without room does nothing", () => {
+    // A shaft of one column, with the blobs down in it.
+    const d = all(Array.from({ length: 12 }, () => "TTT.TTTT"), "*rg/123/uv O O").frames(40, Button.SoftDrop);
+    const before = d.view(0).falling;
+    expect(before.map(({ x, y }) => [x, y < 11])).toEqual([[3, true], [3, true]]);
+    shift(d, 3);
+    expect(d.view(0).falling.map(({ x, tile }) => [x, tile])).toEqual(before.map(({ x, tile }) => [x, tile]));
+    expect(d.of("pieceShifted", 0)).toEqual([]);
+  });
+
+  test("while swapping, the frozen piece doesn't change", () => {
+    const d = all([], "*T/rg O O").frames(1, Button.FreezePiece).frames(1, Button.FreezePiece | Button.ChangeShifter);
+    expect(falling(d)).toBe("TTTT");
+  });
+
+  test("once locked, it is an ordinary piece of the game it shows", () => {
+    // Tetra sinks and crushes, the others stay on top.
+    expect(all(["...rg..."], "*O/uv O O").drop().rows).toEqual(["...rg...", "...OO...", "...OO..."]);
+    expect(shift(all(["...rg..."], "*O/uv O O")).drop().rows).toEqual(["...uv...", "...rg..."]);
+    // Full lines, and each color rule, with the attack of an ordinary piece.
+    for (const [row, shifter, presses, plain] of [
+      ["III..III", "*uv/O", 1, "O"],
+      ["rrr.....", "*O/rg", 1, "rg"],
+      ["uuu.....", "*O/rg/uv", 2, "uv"],
+      ["11......", "*O/rg/123/uv", 2, "123"],
+    ] as const) {
+      const d = shift(all([row], `${shifter} O O`), presses).drop();
+      const same = all([row], `${plain} O O`).drop();
+      expect(d.of("fusionCleared", 0), shifter).toHaveLength(1);
+      expect(d.of("fusionCleared", 0), shifter).toEqual(same.of("fusionCleared", 0));
+      expect(d.of("attack", 0), shifter).toEqual(same.of("attack", 0));
+      expect(d.rows, shifter).toEqual(same.rows);
+    }
+  });
+
+  test("changing on the ground buys time like a turn, but not forever", () => {
+    const d = all([], "*O/rg O O").frames(36, Button.SoftDrop);
+    for (let i = 0; i < 4; i++) d.frames(20).tap(Button.ChangeShifter);
+    expect(d.of("pieceLocked", 0)).toEqual([]);
+    for (let i = 0; i < 30; i++) d.frames(20).tap(Button.ChangeShifter);
+    expect(d.of("pieceLocked", 0).length).toBeGreaterThan(0);
+  });
+
+  test("it shows as a shifter with what it can become next, in play, in the next pieces and in hold", () => {
+    const d = all([], "*T/rg/uv O *123/rg O");
+    const becomes = () => d.view(0).fallingBecomes?.map(({ cells }) => letters(cells));
+    expect(d.view(0).fallingHelper).toBe("shifter");
+    expect(becomes()).toEqual(["rg", "uv"]);
+    shift(d);
+    expect(becomes()).toEqual(["uv", "TTTT"]);
+    expect(d.view(0).next[0]!.becomes).toBeUndefined();
+    expect(d.view(0).next[1]).toMatchObject({ helper: "shifter", width: 3, becomes: [{ width: 1, height: 2 }] });
+    d.tap(Button.Hold);
+    expect(d.view(0).hold!.piece).toMatchObject({ helper: "shifter", width: 1, height: 2 });
+    expect(d.view(0).hold!.piece!.becomes!.map(({ cells }) => letters(cells))).toEqual(["uv", "TTTT"]);
+    expect(d.view(0).fallingHelper).toBeUndefined();
+    expect(becomes()).toBeUndefined();
+    d.drop().tap(Button.Hold);
+    expect([falling(d), becomes()]).toEqual(["rg", ["uv", "TTTT"]]);
   });
 });
 
