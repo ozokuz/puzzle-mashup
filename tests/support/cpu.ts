@@ -5,6 +5,7 @@ import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
 import { createCpu, type CpuObserver, type CpuPlayer } from "../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import { TACTICS } from "../../src/core/cpu/tetraRating";
 import type { MatchEvent } from "../../src/core/events";
 import type { BoardGame, GameMode } from "../../src/core/gameModes";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
@@ -91,6 +92,17 @@ export class CpuAlone {
       if (events.some(({ type }) => type === "pieceLocked")) clears.push(events.find((event) => event.type === "linesCleared") ?? null);
     }
     return clears;
+  }
+}
+
+/** Whatever plays in here, no strong Tetra CPU opens its round with a 4-wide. For tests of how it plays otherwise. */
+export function withoutOpening<T>(play: () => T): T {
+  const { openerPercent } = TACTICS;
+  TACTICS.openerPercent = 0;
+  try {
+    return play();
+  } finally {
+    TACTICS.openerPercent = openerPercent;
   }
 }
 

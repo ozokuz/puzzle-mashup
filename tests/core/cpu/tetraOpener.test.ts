@@ -1,61 +1,140 @@
-// Strong Tetra CPUs can open some rounds with a 4-wide on Modern, before any garbage comes. It is off by default.
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { createCpu } from "../../../src/core/cpu/cpuPlayer";
+// #65: strong Tetra CPUs open a quarter of their Modern rounds with a 4-wide, before any garbage comes.
+import { beforeAll, describe, expect, test } from "vitest";
+import { createCpu, type CpuDecision } from "../../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
-import { TACTICS } from "../../../src/core/cpu/tetraRating";
 import type { RulePreset } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
+import { withoutOpening, type TetraClear } from "../../support/cpu";
+import { printStack } from "../../support/drive";
 
-const SEEDS = Array.from({ length: 16 }, (_, i) => i + 1);
-const { openerPercent } = TACTICS;
-beforeAll(() => void (TACTICS.openerPercent = 25));
-afterAll(() => void (TACTICS.openerPercent = openerPercent));
-
-/** Enough to build a 4-wide and use it up. */
-const OPENING = 35;
-
-/** The length of every combo of a CPU that plays alone, without garbage. `cpuSeat` is the seat it thinks it has. */
-function combos(level: CpuLevel, seed: number, { placements = OPENING, cpuSeat = 0, rulePreset = "modern" as RulePreset } = {}): number[] {
-  const board = { gameMode: "tetra" as const, rulePreset };
-  const match = createMatch({ matchType: "versus", seats: [{ board }] }, seed);
-  const cpu = createCpu(board, level, seed, cpuSeat);
-  const lengths: number[] = [];
-  let combo = 0;
-  for (let placed = 0; placed < placements && match.phase === "playing";) {
-    const events = match.step([cpu.buttons(match.view(0))]);
-    if (!events.some(({ type }) => type === "pieceLocked")) continue;
-    placed++;
-    const cleared = events.some(({ type }) => type === "linesCleared");
-    if (!cleared && combo > 0) lengths.push(combo);
-    combo = cleared ? combo + 1 : 0;
-  }
-  return combo > 0 ? [...lengths, combo] : lengths;
+interface Situation {
+  placements: number;
+  /** The seat the CPU thinks it has. */
+  seat?: number;
+  rulePreset?: RulePreset;
+  /** Garbage units that arrive after so many placements. */
+  garbage?: { after: number; units: number };
 }
 
-const isLong = (length: number) => length >= 6;
-const opens = (...args: Parameters<typeof combos>) => combos(...args).some(isLong);
+interface Turn {
+  clear: TetraClear | null;
+  /** How many rows lack only their four blocks at a wall, the same one for all, once the piece has locked. */
+  ready: number;
+  /** The stack and the garbage that waits, in rows, when the CPU decided. */
+  height: number;
+  /** Whether a CPU that never opens with a 4-wide would have placed the piece in the same way on this board. */
+  asUsual: boolean;
+}
+
+function readyRows(stack: string[]): number {
+  const count = (pattern: RegExp) => stack.filter((row) => pattern.test(row)).length;
+  return Math.max(count(/^\.{4}[^.]{6}$/), count(/^[^.]{6}\.{4}$/));
+}
+
+/** A CPU that plays alone, beside one that looks at the same boards and never opens with a 4-wide. */
+function play(level: CpuLevel, seed: number, { placements, seat = 0, rulePreset = "modern", garbage }: Situation): Turn[] {
+  const board = { gameMode: "tetra" as const, rulePreset };
+  const match = createMatch({ matchType: "versus", seats: [{ board }] }, seed);
+  const decisions: { own?: CpuDecision; usual?: CpuDecision } = {};
+  let height = 0;
+  const cpu = createCpu(board, level, seed, seat, (decision) => {
+    decisions.own = decision;
+    const { incoming } = match.view(0);
+    height = printStack(match.view(0)).length + incoming.reduce((rows, { shape }) => rows + shape.height, 0);
+  });
+  const usual = withoutOpening(() => createCpu(board, level, seed, seat, (decision) => (decisions.usual = decision)));
+  const best = (decision?: CpuDecision) => JSON.stringify(decision?.options[0]?.plan);
+  const turns: Turn[] = [];
+  let isSent = false;
+  while (turns.length < placements && match.phase === "playing") {
+    const view = match.view(0);
+    const buttons = cpu.buttons(view);
+    withoutOpening(() => usual.buttons(view));
+    const isDue = garbage !== undefined && !isSent && turns.length === garbage.after;
+    if (isDue) isSent = true;
+    const events = match.step([buttons], isDue ? [{ seat: 0, units: garbage.units, frame: match.roundFrame }] : []);
+    if (!events.some(({ type }) => type === "pieceLocked")) continue;
+    const clear = events.find((event) => event.type === "linesCleared") ?? null;
+    turns.push({ clear, ready: readyRows(printStack(match.view(0))), height, asUsual: best(decisions.own) === best(decisions.usual) });
+  }
+  return turns;
+}
+
+const ROUNDS = 100;
+const seeds = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+/** Enough pieces to tell a 4-wide from a stack for quads. */
+const BEGINNING = 4;
+const opens = (level: CpuLevel, seed: number, situation: Partial<Situation> = {}) =>
+  play(level, seed, { placements: BEGINNING, ...situation }).some(({ asUsual }) => !asUsual);
+
+/** The placement after which the first combo of 2 or more is over. */
+function endOfCombo(turns: Turn[]): number {
+  const begun = turns.findIndex(({ clear }) => (clear?.combo ?? 0) >= 2);
+  const over = turns.findIndex(({ clear }, i) => i > begun && clear === null);
+  return begun < 0 || over < 0 ? turns.length : over + 1;
+}
+const longestCombo = (turns: Turn[]) => Math.max(...turns.map(({ clear }) => clear?.combo ?? 0));
 
 describe.each([4, 5] as const)("a level %i Tetra CPU", (level) => {
-  test("opens some rounds with a 4-wide, but not most", () => {
-    const opened = SEEDS.filter((seed) => opens(level, seed)).length;
-    expect(opened).toBeGreaterThanOrEqual(2);
-    expect(opened).toBeLessThanOrEqual(SEEDS.length / 2);
+  let opened: number[] = [];
+  let someOpened: number[] = [];
+  beforeAll(() => {
+    opened = seeds(ROUNDS).filter((seed) => opens(level, seed));
+    someOpened = opened.slice(0, 5);
+  });
+
+  test("opens about a quarter of its rounds with a 4-wide", () => {
+    expect(opened.length).toBeGreaterThanOrEqual(ROUNDS * 0.15);
+    expect(opened.length).toBeLessThanOrEqual(ROUNDS * 0.35);
   });
 
   test("decides it for each seat", () => {
-    expect(SEEDS.some((seed) => opens(level, seed) !== opens(level, seed, { cpuSeat: 1 }))).toBe(true);
+    expect(seeds(16).some((seed) => opens(level, seed) !== opens(level, seed, { seat: 1 }))).toBe(true);
   });
 
-  test("builds no other one after it while no garbage comes", () => {
-    const opened = SEEDS.filter((seed) => opens(level, seed)).slice(0, 2);
-    for (const seed of opened) expect(combos(level, seed, { placements: 100 }).filter(isLong), `seed ${seed}`).toHaveLength(1);
+  test("builds many rows that lack only the 4-wide's blocks, and then clears them with a long combo", () => {
+    const wentThrough = someOpened.filter((seed) => {
+      const turns = play(level, seed, { placements: 60 });
+      const opening = turns.slice(0, endOfCombo(turns));
+      return Math.max(...opening.map(({ ready }) => ready)) >= 6 && longestCombo(opening) >= 6;
+    });
+    // An early perfect clear or a short combo may use up the others first.
+    expect(wentThrough.length).toBeGreaterThan(someOpened.length / 2);
+  });
+
+  test("plays as usual once its combo is over, and opens no other 4-wide", () => {
+    for (const seed of someOpened) {
+      const turns = play(level, seed, { placements: 75 });
+      const after = turns.slice(endOfCombo(turns));
+      expect(after.length, `seed ${seed}`).toBeGreaterThan(30);
+      expect(after.every(({ asUsual }) => asUsual), `seed ${seed}`).toBe(true);
+    }
+  });
+
+  test.each([
+    { danger: "much garbage waits", garbage: { after: 12, units: 60 } },
+    { danger: "some garbage pushes a high stack past the height limit", garbage: { after: 16, units: 36 } },
+  ])("gives it up for good when $danger", ({ garbage }) => {
+    let given = 0;
+    for (const seed of someOpened) {
+      const turns = play(level, seed, { placements: 45, garbage });
+      const tooHigh = turns.findIndex(({ height }) => height > 15);
+      // Its stack was low, because of an early perfect clear.
+      if (tooHigh < 0) continue;
+      given++;
+      expect(tooHigh, `seed ${seed}`).toBeLessThan(endOfCombo(turns));
+      expect(turns.slice(0, tooHigh).some(({ asUsual }) => !asUsual), `seed ${seed}`).toBe(true);
+      expect(turns.slice(tooHigh).every(({ asUsual }) => asUsual), `seed ${seed}`).toBe(true);
+    }
+    expect(given).toBeGreaterThanOrEqual(3);
   });
 
   test("never does it on Classic", () => {
-    expect(SEEDS.filter((seed) => opens(level, seed, { rulePreset: "classic" }))).toEqual([]);
+    expect(seeds(16).filter((seed) => opens(level, seed, { rulePreset: "classic" }))).toEqual([]);
   });
 });
 
 test("levels below 4 never do it", () => {
-  expect(SEEDS.filter((seed) => opens(3, seed))).toEqual([]);
+  expect(seeds(16).filter((seed) => opens(3, seed))).toEqual([]);
 });
