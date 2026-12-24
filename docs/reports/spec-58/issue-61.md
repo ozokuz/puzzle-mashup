@@ -56,6 +56,19 @@ The last fix came from a check of whole rounds: 14 of 5617 raises were pressed a
 
 The lowest end of a 95% range is 65.9%, for level 3 against 2 on Modern.
 
+## Levels 1 and 2 against the old ones
+
+`new-vs-old.mjs`, `65b03e2` against `24e5544`, 200 rounds each. Measured only, nothing was changed.
+
+| Preset | Level | New won | 95% interval | Seeds |
+| --- | --- | --- | --- | --- |
+| Classic | 1 | 122 (61.0%) | 54.1–67.5% | 5825800–5825999 |
+| Classic | 2 | 188 (94.0%) | 89.8–96.5% | 5826000–5826199 |
+| Modern | 1 | 167 (83.5%) | 77.7–88.0% | 5826200–5826399 |
+| Modern | 2 | 192 (96.0%) | 92.3–98.0% | 5826400–5826599 |
+
+**Level 2 is a much harder opponent than before.** Raising and flattening aren't tied to a level. Whether beginners should get that is for the owner to decide.
+
 ## Side effects
 
 - **Rounds take longer,** because CPUs survive more. In Panel vs Panel at level 5, seeds 6152001–6152040, 40 rounds took 194 instead of 58 minutes of play for both players together on Classic, and 188 instead of 61 on Modern: about 2.4 minutes per round instead of 0.7. Lower levels take longest: level 3 against 2 on Modern has a median of 5:21. #67 and #68 have to measure Panel's matchups again.

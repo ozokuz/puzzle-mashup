@@ -1,12 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { MatchEvent } from "../../../src/core/events";
 import type { BoardView } from "../../../src/core/boardView";
-import { createCpu } from "../../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
 import { RULE_PRESETS } from "../../../src/core/gameModes";
 import { createMatch, restoreMatch } from "../../../src/core/match";
 import { solo } from "../../support/drive";
-import { testCpu } from "../../support/cpu";
+import { CpuAlone, testCpu } from "../../support/cpu";
 
 testCpu("capsule");
 
@@ -26,19 +24,9 @@ function letPlay(rulePreset: "classic" | "modern", level: CpuLevel, situation: S
   const setup = solo("capsule", rulePreset, { rows, pieces });
   const saved = createMatch(setup, seed).save();
   (saved.state.round.seats[0]!.board as { rowDue: boolean }).rowDue = rowDue;
-  const match = restoreMatch(saved);
-  // One frame before the CPU looks, so that it sees the garbage from the start.
-  match.step([0], waiting > 0 ? [{ seat: 0, units: waiting, frame: match.roundFrame }] : []);
-  const cpu = createCpu(setup.seats[0]!.board, level, seed, 0);
-  const events: MatchEvent[] = [];
-  const locked = () => events.filter(({ type }) => type === "pieceLocked").length;
-  for (let frame = 0; frame < capsules * 1000; frame++) {
-    const view = match.view(0);
-    const ready = view.falling.length > 0 && (locked() >= capsules || done?.(view));
-    if (ready || !view.alive) break;
-    events.push(...match.step([cpu.buttons(view)]));
-  }
-  return { view: match.view(0), events, capsules: locked() };
+  const cpu = new CpuAlone(setup.seats[0]!.board, level, { seed, garbage: waiting, match: restoreMatch(saved) });
+  const isReady = () => cpu.view.falling.length > 0 && (cpu.of("pieceLocked").length >= capsules || done?.(cpu.view) === true);
+  return cpu.playUntil(isReady);
 }
 
 function heights({ cells, width, height }: BoardView): number[] {
@@ -71,11 +59,11 @@ describe.each(RULE_PRESETS)("a Capsule CPU at %s", (preset) => {
     "bb.rr.Y.",
   ];
 
-  test.each([3, 4, 5] as const)("level %i takes down a column that stands far above an almost empty board", (level) => {
+  test.each([{ level: 3, capsules: 40 }, { level: 4, capsules: 60 }, { level: 5, capsules: 40 }] as const)("level $level takes down a column that stands far above an almost empty board", ({ level, capsules }) => {
     const seeds = [1, 2, 3, 4, 5];
     const taken = seeds.filter((seed) => {
       // Luck with the colors decides how fast. In #55, such columns stood for up to 158 decisions.
-      const { view } = letPlay(preset, level, { rows: COLUMN, seed }, 60, (now) => standsOut(now) < 4);
+      const { view } = letPlay(preset, level, { rows: COLUMN, seed }, capsules, (now) => standsOut(now) < 4);
       return view.alive && standsOut(view) < 4;
     });
     expect(taken).toEqual(seeds);
@@ -97,11 +85,11 @@ describe.each(RULE_PRESETS)("a Capsule CPU at %s", (preset) => {
 
   test.each([3, 4, 5] as const)("level %i clears the viruses that a garbage row brings in", (level) => {
     for (const seed of [1, 2, 3]) {
-      const { view, events } = letPlay(preset, level, { rows: ["ry.by.rb"], seed, waiting: 8, rowDue: true }, 30);
-      const brought = events.reduce((sum, event) => sum + (event.type === "virusesRaised" && event.garbage ? event.viruses : 0), 0);
+      const cpu = letPlay(preset, level, { rows: ["ry.by.rb"], seed, waiting: 8, rowDue: true }, 30);
+      const brought = cpu.of("virusesRaised").reduce((sum, { garbage, viruses }) => sum + (garbage ? viruses : 0), 0);
       expect(brought).toBeGreaterThan(0);
-      const cleared = events.reduce((sum, event) => sum + (event.type === "capsulesCleared" ? event.viruses : 0), 0);
-      expect(view.alive).toBe(true);
+      const cleared = cpu.of("capsulesCleared").reduce((sum, { viruses }) => sum + viruses, 0);
+      expect(cpu.view.alive).toBe(true);
       expect(cleared, `seed ${seed}`).toBeGreaterThanOrEqual(brought);
     }
   });

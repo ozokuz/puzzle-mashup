@@ -1,30 +1,35 @@
 import type { BoardSetup, FusionBoardSetup } from "../board";
 import type { BoardView } from "../boardView";
 import type { GameMode } from "../gameModes";
-import { createStream, mixSeed, nextInt, type RandomStream } from "../random";
+import { createStream, mixSeed, nextInt, nextUint32, type RandomStream } from "../random";
 import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
 import { fusionPlanner } from "./fusionPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
-import type { BestPlacements, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
+import type { BestPlacements, CpuCharacter, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
 import { panelPlanner } from "./panelPlanner";
-import { tetraPlanner } from "./tetraPlanner";
+import { newTetraPlanner } from "./tetraPlanner";
 
 /** What a CPU needs to know about its board besides the view. In Fusion, that is the chosen games. */
 type CpuBoard = Pick<Exclude<BoardSetup, FusionBoardSetup>, "gameMode"> | Pick<FusionBoardSetup, "gameMode" | "games">;
 
-/** Add a game's planner here. */
-const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
-  tetra: tetraPlanner as CpuPlanner<unknown>,
-  blob: blobPlanner as CpuPlanner<unknown>,
-  capsule: capsulePlanner as CpuPlanner<unknown>,
-  panel: panelPlanner as CpuPlanner<unknown>,
+/** Add a game's planner here. Each CPU asks for its own, in case the planner remembers something. */
+const PLANNERS: Record<GameMode, () => CpuPlanner<unknown>> = {
+  tetra: () => newTetraPlanner() as CpuPlanner<unknown>,
+  blob: () => blobPlanner as CpuPlanner<unknown>,
+  capsule: () => capsulePlanner as CpuPlanner<unknown>,
+  panel: () => panelPlanner as CpuPlanner<unknown>,
 };
 
 /** A mistake takes one of this many options after the best one. */
 const MISTAKE_OPTIONS = 5;
 /** So a CPU only ever takes one of the first this many. */
 export const OPTIONS_IN_REACH = 1 + MISTAKE_OPTIONS;
+/**
+ * A CPU follows its own preference for this many decisions. By then its board differs from an equal opponent's, which
+ * is all that the preference is for. Going on would cost strong Tetra CPUs a few rounds in a hundred.
+ */
+const PREFERRED_DECISIONS = 200;
 /** Keeps a CPU's random choices apart from every stream of the match. */
 const CPU_STREAM = 0xc90;
 
@@ -50,6 +55,9 @@ export type CpuObserver = (decision: CpuDecision) => void;
  */
 export class CpuPlayer {
   private readonly random: RandomStream;
+  /** See `CpuCharacter`. */
+  private readonly preference: number;
+  private decisions = 0;
   private before: BoardView | null = null;
   private search: Generator<void, unknown[]> | null = null;
   private plan: { value: unknown } | null = null;
@@ -71,6 +79,8 @@ export class CpuPlayer {
     private readonly observer?: CpuObserver,
   ) {
     this.random = createStream(seed);
+    // From a copy, so that no other random choice changes. Panel, which has no use for it, plays as it would without.
+    this.preference = nextUint32([...this.random]);
   }
 
   /** The buttons to hold on the next frame. `view` is the board as it is before that frame. */
@@ -103,7 +113,8 @@ export class CpuPlayer {
   }
 
   private decide(view: BoardView, before: BoardView | null): void {
-    this.search = this.planner.search(view, this.skill, this.observer && this.watch(view, this.observer), before);
+    const character = { ...this.skill, preference: this.decisions++ < PREFERRED_DECISIONS ? this.preference : null };
+    this.search = this.planner.search(view, character, this.observer && this.watch(view, this.observer), before);
     this.plan = null;
     this.between = 0;
     this.thinking = this.unevenly(this.skill.thinkFrames);
@@ -126,8 +137,8 @@ export class CpuPlayer {
   }
 
   /**
-   * Up to a quarter less or more, as with people. Two CPUs of the same game are dealt the same pieces, so
-   * without this the best ones would play alike to the frame and cancel each other's attacks forever.
+   * Up to a quarter less or more, as with people. It keeps two CPUs from acting on the same frame. What makes
+   * them choose differently is `CpuCharacter.preference`.
    */
   private unevenly(frames: number): number {
     const quarter = Math.floor(frames / 4);
@@ -151,6 +162,7 @@ export class CpuPlayer {
 
 /** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
 export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver): CpuPlayer {
-  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode];
-  return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat), observer);
+  const seed = mixSeed(roundSeed, CPU_STREAM, seat);
+  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode]();
+  return new CpuPlayer(planner, CPU_SKILLS[level], seed, observer);
 }
