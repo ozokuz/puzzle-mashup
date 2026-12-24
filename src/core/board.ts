@@ -3,6 +3,7 @@ import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
+import type { StackHeight } from "./targeting";
 import { blobBoard } from "./blob/blobBoard";
 import { fusionBoard } from "./fusion/fusionBoard";
 import { fusionCombinations } from "./fusion/fusionRules";
@@ -67,6 +68,8 @@ export interface BoardModule<State = unknown, Setup extends BoardSetup = BoardSe
   /** One frame. `buttons` are held buttons. Emits toppedOut when the player loses. */
   step(state: State, buttons: number, context: BoardContext): void;
   view(state: State, setup: Setup): Omit<BoardView, "gameMode" | "rulePreset" | "waitingGarbage" | "incoming" | "alive">;
+  /** Up to the highest cell at rest. A piece in play and garbage on its way in don't count. */
+  stackHeight(state: State): StackHeight;
   /** How a piece of garbage looks while it waits. */
   garbageShape(garbage: WaitingGarbage): PiecePreview;
   /**

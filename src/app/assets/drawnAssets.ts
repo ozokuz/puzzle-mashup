@@ -405,11 +405,31 @@ function drawSolidBase(c: CanvasRenderingContext2D, size: number): void {
 }
 
 /** A badge in the corner, so that the block below stays readable. */
-function drawHelperMark(c: CanvasRenderingContext2D, _helper: HelperKind, size: number): void {
+function drawHelperMark(c: CanvasRenderingContext2D, helper: HelperKind, size: number): void {
   const [x, y, arm] = [size * 0.76, size * 0.76, size * 0.12];
   disc(c, x, y, size * 0.24, "#1c1538");
   disc(c, x, y, size * 0.2, "#ffffff");
   c.strokeStyle = "#1c1538";
+  if (helper === "shifter") {
+    // Two arrows chasing each other: it changes.
+    c.fillStyle = "#1c1538";
+    c.lineWidth = size * 0.055;
+    c.lineCap = "butt";
+    for (const start of [Math.PI, 0]) {
+      const end = start + Math.PI * 0.62;
+      c.beginPath();
+      c.arc(x, y, arm, start, end);
+      c.stroke();
+      const [tipX, tipY] = [x + arm * Math.cos(end), y + arm * Math.sin(end)];
+      const point = (along: number, across: number) => c.lineTo(tipX - Math.sin(end) * along + Math.cos(end) * across, tipY + Math.cos(end) * along + Math.sin(end) * across);
+      c.beginPath();
+      point(size * 0.09, 0);
+      point(-size * 0.01, size * 0.07);
+      point(-size * 0.01, -size * 0.07);
+      c.fill();
+    }
+    return;
+  }
   c.lineWidth = size * 0.085;
   c.lineCap = "butt";
   c.beginPath();
@@ -508,6 +528,9 @@ export const drawnAssets: AssetSet = {
     meter: hex("#2fc4b2"),
     meterLow: hex("#ff6a3d"),
     chain: hex("#ffc94a"),
+    // The first is for someone alone at this computer. None is near the attackers' red.
+    targets: ["#ffd93b", "#4fe3ff", "#7dff8a", "#ff9df2", "#ffffff", "#a9a4ff", "#ffb04a", "#5affd0"].map((color) => hex(color)),
+    attacker: hex("#ff4b5f"),
   },
   font: "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif",
   sounds: SYNTH_SOUNDS,

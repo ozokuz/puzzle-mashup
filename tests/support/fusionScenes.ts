@@ -1,6 +1,7 @@
 // Runs inside the app's window: plays prepared Fusion rounds to an exact frame and draws them with the game's renderer.
 import { drawnAssets } from "../../src/app/assets/drawnAssets";
 import { EffectTimeline, type BoardEffects } from "../../src/app/render/boardEffects";
+import { placeBoards } from "../../src/app/render/boardLayout";
 import { BoardRenderer } from "../../src/app/render/boardRenderer";
 import type { FusionBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
@@ -80,6 +81,12 @@ const swapping = (frames: number, ...moves: number[]) => {
 };
 const chain = (links: number, frames: number) => new Scene(["tetra", "blob"], ["r.......", "III..III", "TTT..LLL", "rg.OO.yy", "rrbOO.#b"], "O rg T by I J").play(1, Button.HardDrop).until("fusionCleared", links).play(frames).board;
 
+const shifter = (pieces: string, frames: number, ...taps: number[]) => {
+  const scene = new Scene(ALL, STACK, pieces).play(frames - 1);
+  for (const button of taps) scene.play(2).play(1, button);
+  return scene.board;
+};
+
 const SCENES: Record<string, () => Drawn[]> = {
   "two-games": () => cpuRound(["tetra", "blob"], 1500),
   "three-games": () => cpuRound(["blob", "capsule", "panel"], 1500),
@@ -91,34 +98,28 @@ const SCENES: Record<string, () => Drawn[]> = {
   "swap-empty": () => [swapping(181), swapping(140, Button.Right)],
   "chain": () => [new Scene(["tetra", "blob"], ["III..III", "TTT..LLL", "gb.OO.yy"], "O rg T by I J").play(1, Button.HardDrop).until("fusionCleared").play(38).board, chain(2, 45)],
   "helpers": () => [new Scene(ALL, STACK, "+uv +II +r +12 rg T").tap(Button.Hold).garbage(11).play(60).board, new Scene(ALL, STACK, "+rg +I +1 +u +II T").tap(Button.Hold).play(40).board],
+  "shifters": () => [shifter("*T/rg/uv/123 *rg/uv/123/I +uv *uv/123/L/by T", 60), shifter("*123/S/gg/ux +1 *uv/123/L/by *I/rg/uv/123 rg", 20)],
+  "shifter-changed": () => [shifter("*T/rg/uv/123 *rg/uv/123/I T", 60, Button.ChangeShifter), shifter("*T/rg/uv/123 *rg/uv/123/I T", 60, Button.Hold, Button.ChangeShifter)],
+  "shifter-frozen": () => [shifter("*T/rg/uv/123 rg T", 200, Button.FreezePiece), shifter("*123/S/gg/ux rg T", 400)],
 };
 
 let renderer: BoardRenderer | undefined;
 
-/** Draws a scene: two boards side by side, or in rows of small boards with cells of these sizes. Says whether drawing changed a round. */
-function draw(name: string, cells?: number[]): boolean {
+/** Draws a scene as the match screen would: its two boards side by side, or as a match of this many players, the first of them here. Says whether drawing changed a round. */
+function draw(name: string, players?: number): boolean {
   if (!renderer) {
     const canvas = document.createElement("canvas");
     Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", zIndex: "1000" });
     document.body.append(canvas);
     renderer = new BoardRenderer(canvas, drawnAssets);
   }
-  const boards = SCENES[name]!();
-  const before = boards.map(({ checksum }) => checksum());
-  renderer.drawFrame((width, height) => {
-    if (!cells) return renderer!.drawLocalBoards(boards.map(({ view }) => view), [], width, height, boards.map(({ effects }) => effects));
-    let y = 8;
-    for (const cell of cells) {
-      let x = 8;
-      for (let i = 0; x + 9 * cell < width; i++) {
-        const { view, effects } = boards[i % boards.length]!;
-        renderer!.drawBoard(view, x, y, cell, effects);
-        x += (view.width + 1) * cell + 4;
-      }
-      y += 19 * cell;
-    }
-  });
-  return boards.some(({ checksum }, i) => checksum() !== before[i]);
+  const drawn = SCENES[name]!();
+  const boards = Array.from({ length: players ?? drawn.length }, (_, i) => drawn[i % drawn.length]!);
+  const before = drawn.map(({ checksum }) => checksum());
+  const views = boards.map(({ view }) => view);
+  const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions: true });
+  renderer.draw({ views, notices: [], effects: boards.map(({ effects }) => effects), places });
+  return drawn.some(({ checksum }, i) => checksum() !== before[i]);
 }
 
 Object.assign(window, { fusionScenes: { names: Object.keys(SCENES), draw } });

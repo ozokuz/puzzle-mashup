@@ -2,7 +2,7 @@ import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import type { MatchSetup } from "../../src/core/match";
-import { DEFAULT_LOBBY_SETUP, type LobbySetup } from "../../src/core/room/lobby";
+import { DEFAULT_LOBBY_SETUP, type GameChoice, type LobbySetup } from "../../src/core/room/lobby";
 import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
 import type { Link } from "../../src/net/link";
@@ -86,15 +86,29 @@ export class OnlinePair {
   }
 }
 
+/** A setup, and for its two seats the games and the CPUs' levels. */
+export interface TableSetup extends Partial<Omit<LobbySetup, "seats">> {
+  boards?: [GameChoice, GameChoice];
+  cpus?: [CpuLevel | null, CpuLevel | null];
+}
+
+export function setupOf({ boards, cpus, ...changes }: TableSetup): LobbySetup {
+  const seats = DEFAULT_LOBBY_SETUP.seats.map(({ player, choices }, i) => {
+    const level = cpus?.[i] ?? null;
+    return { player: level === null ? player : { kind: "cpu" as const, level }, choices: { ...choices, versus: boards?.[i] ?? choices.versus } };
+  });
+  return { ...DEFAULT_LOBBY_SETUP, ...changes, seats };
+}
+
 /** A host and any number of guests, with a pretend connection each. */
 export class RoomTable {
   readonly host: HostRoom;
   private readonly links: SimulatedLink[] = [];
   private seeds = 100;
 
-  constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality = { delay: 0, jitter: 0 }) {
+  constructor(setup: TableSetup = {}, readonly quality: LinkQuality = { delay: 0, jitter: 0 }) {
     this.host = new HostRoom({
-      setup: { ...DEFAULT_LOBBY_SETUP, ...setup }, code: "ABCD", randomSeed: () => this.seeds++, onState: () => {},
+      setup: setupOf(setup), code: "ABCD", randomSeed: () => this.seeds++, onState: () => {},
     });
   }
 

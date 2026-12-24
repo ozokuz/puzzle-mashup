@@ -1,3 +1,4 @@
+import type { MouseInput } from "../input/bindings";
 import type { NavCommand, Press } from "../input/device";
 
 /** One screen or overlay. Only the top one receives input. */
@@ -6,6 +7,8 @@ export interface Screen {
   onNav(command: NavCommand): void;
   /** A raw press, for screens that need more than menu commands. Comes before its onNav, which is skipped if this returns true. */
   onPress?(press: Press, nav?: NavCommand): boolean | void;
+  /** A mouse button went down. Menus use clicks instead. */
+  onMouse?(input: MouseInput): void;
   /** What is held on some device changed. */
   onHeldChanged?(): void;
   onSettingsChanged?(): void;

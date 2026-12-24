@@ -2,6 +2,7 @@ import type { BoardView, HelperKind, PiecePreview, PlacedTile, Streak } from "..
 import type { Notice } from "../ui/notices";
 import type { AssetSet, Color } from "../assets/assets";
 import type { BoardEffects } from "./boardEffects";
+import type { BoardPlace } from "./boardLayout";
 import { SpriteBatch } from "./spriteBatch";
 
 const WHITE: Color = [1, 1, 1, 1];
@@ -12,7 +13,6 @@ const INCOMING_ROW: Color = [0.45, 0.45, 0.5, 1];
 const UNAVAILABLE: Color = [1, 1, 1, 0.35];
 const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK", chain: "CHAIN" };
 const TILE_PIXELS = 64;
-const SMALL_TILE_PIXELS = 16;
 /** Below this many pixels per cell, tiles are flat colors, or on a Fusion board small signs of their game. */
 const DETAIL_CELL = 10;
 /** A limit counts as low from this part on. */
@@ -20,13 +20,31 @@ const LOW = 0.25;
 /** A row of crushed tiles that wait above a board is at most this large, in cells. */
 const WAITING_TILE = 0.7;
 const FRAMES_PER_SECOND = 60;
-const MARGIN = 24;
 /** Thickness of the bridge between joined tiles, in cells. */
 const JOIN = 0.56;
 /** Width of waiting garbage, in cells. */
 const INCOMING_CELLS = 4;
-/** Width of the column beside a board, in cells. */
-const SIDE_CELLS = 5;
+/** Laid over a board whose player is out. */
+const OUT_SHADE = 0.6;
+
+/** What a board is to the people at this computer. */
+export interface BoardMark {
+  /** Who aims at it, counted among them. */
+  aimedAtBy: readonly number[];
+  /** Its garbage waits for one of them. */
+  isAttacker: boolean;
+}
+
+/** What the canvas shows. The lists have one entry per seat. */
+export interface BoardScene {
+  views: readonly BoardView[];
+  notices: readonly (Notice | null)[];
+  effects?: readonly BoardEffects[];
+  places: readonly BoardPlace[];
+  marks?: readonly BoardMark[];
+}
+
+export const EMPTY_SCENE: BoardScene = { views: [], notices: [], places: [] };
 
 /** What a shifter can become, in parts of the cells it is drawn with. */
 const OTHER_SHAPES = 0.4;
@@ -46,35 +64,54 @@ export class BoardRenderer {
     this.batch = new SpriteBatch(canvas);
   }
 
-  /** Local players' boards, side by side at the largest size that fits. */
-  draw(views: readonly BoardView[], notices: readonly (Notice | null)[], effects: readonly BoardEffects[]): void {
-    this.drawFrame((width, height) => this.drawLocalBoards(views, notices, width, height, effects));
-  }
-
-  /** One picture on the canvas. `paint` gets the canvas size and draws boards into it. */
-  drawFrame(paint: (width: number, height: number) => void): void {
-    const { width, height } = this.batch.begin(this.assets.colors.background);
-    paint(width, height);
+  /** Every board in its place. */
+  draw({ views, notices, effects, places, marks }: BoardScene): void {
+    this.batch.begin(this.assets.colors.background);
+    views.forEach((view, seat) => {
+      const place = places[seat];
+      if (place) this.drawPlayer(view, notices[seat] ?? null, effects?.[seat], place, views.length > 1);
+      if (place && marks?.[seat]) this.drawMark(marks[seat], view, place);
+    });
     this.batch.end();
   }
 
-  /** Fills an area at the canvas's top left. */
-  drawLocalBoards(views: readonly BoardView[], notices: readonly (Notice | null)[], width: number, height: number, effects: readonly BoardEffects[] = []): void {
-    const columnWidth = width / Math.max(1, views.length);
-    views.forEach((view, i) => {
-      const cell = Math.floor(
-        Math.min((height - MARGIN * 2) / view.height, (columnWidth - MARGIN * 2) / (view.width + SIDE_CELLS * 2)),
-      );
-      const x = Math.round(columnWidth * (i + 0.5) - (view.width * cell) / 2);
-      const y = Math.round((height - view.height * cell) / 2);
-      this.drawBoard(view, x, y, cell, effects[i]);
-      const top = y + (view.height - view.visibleHeight) * cell;
-      this.drawNext(view, x + view.width * cell + cell, top, cell);
+  /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
+  private drawPlayer(view: BoardView, notice: Notice | null, effects: BoardEffects | undefined, { x, y, cell, hasSides }: BoardPlace, marksOut: boolean): void {
+    this.drawBoard(view, x, y, cell, effects);
+    const width = view.width * cell;
+    const top = y + (view.height - view.visibleHeight) * cell;
+    if (hasSides) {
+      this.drawNext(view, x + width + cell, top, cell);
       const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
       this.drawIncoming(view, x - cell, used, y + view.height * cell, cell);
-      const notice = notices[i];
-      if (notice) this.drawNotice(notice, x + (view.width * cell) / 2, top + cell * 4, view.width * cell, cell);
-    });
+    }
+    if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
+    else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + cell * 4, width, cell);
+  }
+
+  /** A frame for each player who aims at it, one inside the other, and corners for an attacker, so that they differ in more than color. */
+  private drawMark({ aimedAtBy, isAttacker }: BoardMark, view: BoardView, { x, y, cell }: BoardPlace): void {
+    const { targets, attacker } = this.assets.colors;
+    const line = Math.max(2, Math.min(5, Math.round(cell / 4)));
+    const hidden = (view.height - view.visibleHeight) * cell;
+    const frame = (inset: number, length: number, thick: number, color: Color) => {
+      const [left, top] = [x - thick + inset, y + hidden - thick + inset];
+      const [right, bottom] = [x + view.width * cell + thick - inset, y + view.height * cell + thick - inset];
+      const [across, down] = [(right - left) * length, (bottom - top) * length];
+      for (const edge of [top, bottom - thick]) for (const from of [left, right - across]) this.batch.rect(from, edge, across, thick, color);
+      for (const edge of [left, right - thick]) for (const from of [top, bottom - down]) this.batch.rect(edge, from, thick, down, color);
+    };
+    aimedAtBy.forEach((player, i) => frame(i * line, 0.5, line, targets[player % targets.length]!));
+    if (isAttacker) frame(0, 0.25, line * 1.5, attacker);
+  }
+
+  private drawOut(view: BoardView, x: number, y: number, cell: number): void {
+    const { colors, font } = this.assets;
+    const [red, green, blue] = colors.background;
+    const [width, height] = [view.width * cell, view.height * cell];
+    this.batch.rect(x, y, width, height, [red, green, blue, OUT_SHADE]);
+    const size = width * 0.3;
+    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, colors.label, { font, align: "center", outline: true, maxWidth: width });
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
@@ -433,7 +470,9 @@ export class BoardRenderer {
   /** `isFusion` keeps the games apart where there is no room for details. */
   private tile(tile: number, x: number, y: number, cell: number, tint: Color, isFusion = false): void {
     if (cell < DETAIL_CELL && isFusion) {
-      this.batch.picture(`small ${tile}`, SMALL_TILE_PIXELS, (c) => this.assets.drawSmallTile(c, tile, SMALL_TILE_PIXELS), x, y, cell, cell, tint);
+      // Painted at the very size it is shown, because shrinking would blur away the few pixels there are.
+      const pixels = Math.max(1, Math.round(cell * window.devicePixelRatio));
+      this.batch.picture(`small ${tile} ${pixels}`, pixels, (c) => this.assets.drawSmallTile(c, tile, pixels), x, y, cell, cell, tint);
       return;
     }
     if (cell < DETAIL_CELL) {

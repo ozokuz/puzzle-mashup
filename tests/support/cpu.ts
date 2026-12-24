@@ -3,8 +3,10 @@ import { describe, expect, test } from "vitest";
 import { builtBoards, fusionBoards, type BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
-import { createCpu, type CpuPlayer } from "../../src/core/cpu/cpuPlayer";
+import { createCpu, type CpuObserver, type CpuPlayer } from "../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import { TACTICS } from "../../src/core/cpu/tetraRating";
+import type { MatchEvent } from "../../src/core/events";
 import type { BoardGame, GameMode } from "../../src/core/gameModes";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { playRound, type PlaytestCase } from "../../tools/playtest/playRound";
@@ -15,6 +17,94 @@ const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
 const duel = (board: BoardSetup, ...players: PlayerSpec[]): PlaytestCase => ({
   name: "duel", match: versus(...players.map(() => board)), players, rounds: 1, firstSeed: 1,
 });
+
+type EventOf<T extends MatchEvent["type"]> = Extract<MatchEvent, { type: T }>;
+export type TetraClear = EventOf<"linesCleared">;
+
+export interface AloneOptions {
+  seed?: number;
+  /** Garbage units that wait before the CPU first looks. */
+  garbage?: number;
+  /** Two rows' worth of garbage comes every so many frames. */
+  garbageEvery?: number;
+  observer?: CpuObserver;
+  /** To start from here instead of from the board and seed. */
+  match?: Match;
+}
+
+/** One CPU that plays alone, frame by frame. */
+export class CpuAlone {
+  readonly match: Match;
+  readonly events: MatchEvent[] = [];
+  /** Every frame with buttons held. */
+  readonly presses: { frame: number; buttons: number }[] = [];
+  private readonly cpu: CpuPlayer;
+  private readonly garbageEvery: number;
+
+  constructor(board: BoardSetup, level: CpuLevel, { seed = 1, garbage = 0, garbageEvery = 0, observer, match }: AloneOptions = {}) {
+    this.match = match ?? createMatch(versus(board), seed);
+    this.cpu = createCpu(board, level, seed, 0, observer);
+    this.garbageEvery = garbageEvery;
+    // A CPU decides when a piece appears, so the garbage has to be there one frame earlier.
+    if (garbage > 0) this.match.step([0], [{ seat: 0, units: garbage, frame: this.match.roundFrame }]);
+  }
+
+  get view(): BoardView {
+    return this.match.view(0);
+  }
+
+  of<T extends MatchEvent["type"]>(type: T): EventOf<T>[] {
+    return this.events.filter((event): event is EventOf<T> => event.type === type);
+  }
+
+  /** Plays one frame and returns what happened. */
+  frame(): MatchEvent[] {
+    const frame = this.match.roundFrame;
+    const buttons = this.cpu.buttons(this.view);
+    if (buttons) this.presses.push({ frame, buttons });
+    const isDue = this.garbageEvery > 0 && frame > 0 && frame % this.garbageEvery === 0;
+    const events = this.match.step([buttons], isDue ? [{ seat: 0, units: 12, frame }] : []);
+    this.events.push(...events);
+    return events;
+  }
+
+  /** Plays until this is so, or the round ends. */
+  playUntil(isDone: () => boolean): this {
+    while (this.match.phase === "playing" && !isDone()) this.frame();
+    return this;
+  }
+
+  playFrames(count: number): this {
+    const end = this.match.roundFrame + count;
+    return this.playUntil(() => this.match.roundFrame >= end);
+  }
+
+  /** Until this many pieces have locked and the next one is in play. */
+  playPieces(count: number): this {
+    return this.playUntil(() => this.of("pieceLocked").length >= count && this.view.falling.length > 0);
+  }
+
+  /** In Tetra: what each of the next placements clears. */
+  clears(placements: number): (TetraClear | null)[] {
+    const clears: (TetraClear | null)[] = [];
+    while (clears.length < placements && this.match.phase === "playing") {
+      const events = this.frame();
+      if (events.some(({ type }) => type === "pieceLocked")) clears.push(events.find((event) => event.type === "linesCleared") ?? null);
+    }
+    return clears;
+  }
+}
+
+/** Whatever plays in here, no strong Tetra CPU opens its round with a 4-wide. For tests of how it plays otherwise. */
+export function withoutOpening<T>(play: () => T): T {
+  const { openerPercent } = TACTICS;
+  TACTICS.openerPercent = 0;
+  try {
+    return play();
+  } finally {
+    TACTICS.openerPercent = openerPercent;
+  }
+}
 
 /** Buttons that do something in each game, from GDD 6.1. */
 const USED: Partial<Record<BoardGame, number>> = {
@@ -136,6 +226,21 @@ function cpuTests(board: BoardSetup): void {
     const masks: string[] = ["", ""];
     playOn(createMatch(versus(board, board), 1), cpus, 600, (_, buttons) => buttons.forEach((mask, i) => (masks[i] += `${mask} `)));
     expect(masks[0]).not.toBe(masks[1]);
+  });
+
+  // If they built the same boards, their attacks would be equal and cancel. Fusion's CPUs have no preference against that.
+  test.skipIf(board.gameMode === "fusion").each([3, 5] as const)("garbage gets through between two CPUs of level %i", (level) => {
+    for (const seed of [1, 2, 3]) {
+      const match = createMatch(versus(board, board), seed);
+      const cpus = [0, 1].map((seat) => createCpu(board, level, seed, seat));
+      let landed = false;
+      // Until 3:00, when attacks start to grow.
+      while (!landed && match.phase === "playing" && match.roundFrame < 3 * 3600) {
+        const views = match.views();
+        landed = match.step(cpus.map((own, seat) => own.buttons(views[seat]!))).some(({ type }) => type === "garbageLanded");
+      }
+      expect(landed, `seed ${seed}`).toBe(true);
+    }
   });
 
   test("the highest level beats the lowest", () => {

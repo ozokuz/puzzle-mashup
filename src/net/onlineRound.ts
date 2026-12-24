@@ -3,9 +3,9 @@ import type { MatchEvent, SeatEvent } from "../core/events";
 import type { GarbageDelivery } from "../core/garbage";
 import type { MatchSetup } from "../core/match";
 import { checksumPlain, clonePlain } from "../core/plainData";
-import { seedsForSeat } from "../core/random";
+import { refereeSeed, seedsForSeat } from "../core/random";
 import { createReferee, judgeFrame, type RefereeState } from "../core/referee";
-import { createSeat, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
+import { createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
 import type { RoundMessage } from "./protocol";
 
 /** How often a computer sends the checksum of its own board. */
@@ -88,7 +88,7 @@ export class OnlineRound {
     this.reports = setup.seats.map(() => []);
     this.bases = this.seats.map((state) => ({ frame: 0, state: clonePlain(state) }));
     this.history = setup.seats.map(() => []);
-    this.referee = isHost ? createReferee(setup) : null;
+    this.referee = isHost ? createReferee(setup, refereeSeed(seed, 0)) : null;
   }
 
   private get otherSeat(): number {
@@ -206,8 +206,8 @@ export class OnlineRound {
   }
 
   private advance(state: SeatState, seat: number, frame: number, { buttons, garbage }: PlayedFrame, emit: (event: SeatEvent) => void): SeatReport {
-    for (const { units, readyFrame = frame } of garbage) {
-      state.scheduled.push({ units, frame, readyFrame: Math.max(readyFrame, frame) });
+    for (const delivery of garbage) {
+      scheduleGarbage(state, { ...delivery, frame, readyFrame: Math.max(delivery.readyFrame ?? frame, frame) });
     }
     return stepSeat(state, this.rules[seat]!, frame, buttons, emit);
   }
@@ -287,7 +287,7 @@ export class OnlineRound {
 
   /** One seat's board as far as it has been played here. Comparable between computers at the same frame. */
   checksum(seat: number): number {
-    return checksumPlain({ ...this.seats[seat]!, scheduled: [] });
+    return seatChecksum(this.seats[seat]!, this.rules[seat]!);
   }
 
   view(seat: number): BoardView {

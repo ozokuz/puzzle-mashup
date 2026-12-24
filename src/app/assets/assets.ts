@@ -6,6 +6,8 @@ import type { HelperKind } from "../../core/boardView";
  */
 export type Color = readonly [red: number, green: number, blue: number, alpha: number];
 
+export const cssColor = ([red, green, blue, alpha]: Color): string => `rgb(${[red, green, blue].map((part) => Math.round(part * 255)).join(" ")} / ${alpha})`;
+
 /** Every sound the app can ask for. */
 export type SoundName =
   | "move"
@@ -71,6 +73,10 @@ export interface AssetSet {
     meterLow: Color;
     /** The time left to extend a chain. */
     chain: Color;
+    /** Around the board that a player here aims at, by the order of the players here. */
+    targets: readonly Color[];
+    /** Around the boards whose garbage waits for a player here. */
+    attacker: Color;
   };
   font: string;
   sounds: Record<SoundName, SoundSource>;

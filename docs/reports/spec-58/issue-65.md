@@ -2,7 +2,9 @@
 
 "Before" is the CPU of `3a76acf`, "after" is `0b6cd5c`. Final seeds and round counts were fixed before running.
 
-**This is the second final run.** After the first one, on `d445e64`, a prepared 4-wide showed that level 5 sometimes didn't start its combo. That was fixed, and everything was measured again on fresh seeds. The first run is at the end.
+**The CPU in use is newer.** Its results against `3a76acf` are under [A higher limit](#a-higher-limit): level 5 won 57.5% of 400 rounds. It also [opens 25% of its rounds with a 4-wide](four-wide-opener.md).
+
+**The tables up to the review are from the second final run.** After the first one, on `d445e64`, a prepared 4-wide showed that level 5 sometimes didn't start its combo. That was fixed, and everything was measured again on fresh seeds. The first run is at the end.
 
 ## New against old, Modern
 
@@ -78,10 +80,62 @@ Classic at every level, and levels 1 to 3 on Modern, press exactly the same butt
 
 `cpu-cost` ran twice for each, in turns, just before the fix. The longest frame at level 5 was 9.2 and 9.3 ms before, and 10.7 and 14.1 ms after.
 
+## After the review: every board counts
+
+The search for combos has a limit of 60 boards per frame. What a combo may send after the last visible piece was left out of that count. It now counts as seven boards, one for each piece that may come.
+
+| Boards in one frame, level 5 on Modern | Before | After |
+| --- | --- | --- |
+| Median | 14 | 16 |
+| 99% are at most | 84 | 66 |
+| Most | 396 | **68** |
+
+6 rounds, seeds 5820000–5820005. The most can still be a little over 60, because a board that was begun is finished.
+
+`new-vs-old.mjs` on Modern against `65b03e2`, 200 rounds each, seeds 5829000–5829199:
+
+| Level | With the count won | 95% interval | Median round |
+| --- | --- | --- | --- |
+| 5 | 90 (45.0%) | 38.3–51.9% | 3:54 |
+| 4 | 85 (42.5%) | 35.9–49.4% | 3:23 |
+
+Together that is 175 of 400 (43.8%), after 125 of 240 in tuning rounds. It looked as if keeping to the limit cost a little strength. **Most of that was chance:** the same two versions played 500 more rounds, and the one with the count won 250 of them (level 5: 148 of 300, seeds 5850300–5850599; level 4: 102 of 200, seeds 5850700–5850899).
+
+## A higher limit
+
+**The limit is now 90 boards per frame, and every board still counts.** With 60, the search for combos finished in 99.9% of decisions, but the one for perfect clears, which comes after it, in only 95%.
+
+| Same boards, 15,599 decisions | `65b03e2` | Count, limit 60 | **Limit 90** |
+| --- | --- | --- | --- |
+| Choices that differ from a search without a limit | 17 | 19 | **8** |
+| Planning per piece, level 5 | 1.35 ms | 1.45 ms | 1.33 ms |
+| Planning per piece, level 4 | 1.24 ms | 1.33 ms | 1.21 ms |
+| Most boards in one frame, level 5 | 551 | 68 | 102 |
+
+Seeds 5856570–5856589 for the first three rows, with the versions taking turns on the same boards, and 5856560–5856565 for the last.
+
+- **It costs no more time than `65b03e2`,** because each board that is rated is now measured once instead of up to three times. That changes no choice.
+- With a limit of 120, a few percent more time found hardly anything more.
+
+`new-vs-old.mjs`'s rounds on Modern, seeds fixed before running:
+
+| New CPU against | Level | Won | 95% interval | Median round | Seeds |
+| --- | --- | --- | --- | --- | --- |
+| **`3a76acf`,** with openings, as in use | **5** | **230 of 400 (57.5%)** | 52.6–62.3% | 4:11 | 5855000–5855399 |
+| | 4 | 108 of 200 (54.0%) | 47.1–60.8% | 4:03 | 5855400–5855599 |
+| `65b03e2`, without openings | 5 | 190 of 400 (47.5%) | 42.7–52.4% | 3:58 | 5855600–5855999 |
+| | 4 | 209 of 400 (52.3%) | 47.4–57.1% | 3:05 | 5856000–5856399 |
+
+- **Level 5 is stronger than the CPU before this ticket,** as the ticket asks. Level 4 is at least about as strong.
+- **Against `65b03e2` it is even:** 399 of 800 (49.9%, 46.4–53.3%).
+- **The first input isn't later:** 9.00 frames on average at level 5 and 17.97–17.99 at level 4, like the older CPUs in the same rounds.
+
+Levels and Classic were checked together with the openings, in [their report](four-wide-opener.md#in-use-checked-again). Tuning used seeds 5850000–5850899.
+
 ## Two older tests changed
 
 - **"Clears at once with much garbage waiting" (#63):** its board of two rows and an O is a perfect clear on Modern, which the CPU now has to take. The board got one more block, so that it isn't one. What the test asks for is the same, and the old CPU passes it too.
-- **"Tells its options" (`cpuDecisions.test.ts`):** a CPU that follows a perfect clear or combo no longer takes the option with the best look-ahead score. Such decisions now say so in `sequence` and are left out of that one comparison. Another test covers them.
+- **"Tells its options" (`cpuDecisions.test.ts`):** a CPU that follows a perfect clear or combo no longer takes the option with the best look-ahead score. Such decisions now say so in `sequence`. They were left out of that comparison at first. **Now they are in it:** the best score has to be among the first two options, because the CPU puts its own choice first. Prepared boards test a perfect clear and a combo.
 
 ## Tuning
 

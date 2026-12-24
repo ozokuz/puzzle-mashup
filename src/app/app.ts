@@ -1,23 +1,22 @@
-import type { BoardView } from "../core/boardView";
 import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
 import { drawnAssets } from "./assets/drawnAssets";
+import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
 import { Keyboard } from "./input/keyboard";
-import { controlsFor, type SeatControls } from "./input/seatControls";
-import type { BoardEffects } from "./render/boardEffects";
-import { BoardRenderer } from "./render/boardRenderer";
+import { controlsFor, isConnected, type SeatControls } from "./input/seatControls";
+import type { Point } from "./input/targetPicker";
+import { BoardRenderer, EMPTY_SCENE, type BoardScene } from "./render/boardRenderer";
 import type { LeaveReason } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
 import { OnlineRoom } from "./room/onlineRoom";
 import { ROOM_LINK } from "./shared/bridge";
-import { readLocalPlayers, type LocalPlayer } from "./shared/localPlayers";
+import { readLocalPlayers, withLocalPlayer, type LocalPlayer } from "./shared/localPlayers";
 import { bindingsOf, type Profile } from "./shared/profiles";
 import type { Settings } from "./shared/settings";
 import { SimClient } from "./sim/simClient";
 import { SoundPlayer } from "./sound/soundPlayer";
-import type { Notice } from "./ui/notices";
 import { ScreenStack } from "./ui/screen";
 import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
 import type { LobbyFocus } from "./ui/screens/lobbyScreen";
@@ -40,10 +39,10 @@ export class App {
   readonly sounds = new SoundPlayer(drawnAssets.sounds);
   readonly screens: ScreenStack;
   readonly devices: readonly InputDevice[];
-  /** What the canvas shows, one entry per board. */
-  views: readonly BoardView[] = [];
-  notices: readonly (Notice | null)[] = [];
-  effects: readonly BoardEffects[] = [];
+  /** What the canvas shows. */
+  boards: BoardScene = EMPTY_SCENE;
+  /** Where the mouse was last seen. */
+  pointer: Point = { x: -1, y: -1 };
   private onlineRoom: OnlineRoom | null = null;
 
   constructor(
@@ -71,9 +70,15 @@ export class App {
     const renderer = new BoardRenderer(canvas, drawnAssets);
     const draw = () => {
       controllers.poll(performance.now());
-      renderer.draw(this.views, this.notices, this.effects);
+      renderer.draw(this.boards);
       requestAnimationFrame(draw);
     };
+    window.addEventListener("pointermove", ({ clientX: x, clientY: y }) => (this.pointer = { x, y }));
+    window.addEventListener("pointerdown", ({ clientX: x, clientY: y, button }) => {
+      this.pointer = { x, y };
+      const input = MOUSE_INPUTS[button];
+      if (input) this.screens.top?.onMouse?.(input);
+    });
     window.addEventListener("message", ({ data, source, ports }) => {
       if (data !== ROOM_LINK || source !== window || !ports[0]) return;
       if (this.onlineRoom) this.onlineRoom.addConnection(ports[0]);
@@ -111,15 +116,34 @@ export class App {
     this.saveProfiles(this.settings.profiles.map((profile) => (profile.id === changed.id ? changed : profile)));
   }
 
-  setLocalPlayer(seat: number, changes: Partial<LocalPlayer>): void {
-    const localPlayers = this.settings.localPlayers.map((own, i) => (i === seat ? { ...own, ...changes } : own));
+  /** A local player's device and profile. They are chosen when the player first gets a seat, and then remembered. */
+  localPlayer(index: number): LocalPlayer {
+    const { localPlayers, profiles } = this.settings;
+    if (index >= localPlayers.length) this.saveSettings({ localPlayers: withLocalPlayer(localPlayers, index, profiles, isConnected) });
+    return this.settings.localPlayers[index]!;
+  }
+
+  setLocalPlayer(index: number, changes: Partial<LocalPlayer>): void {
+    const localPlayers = this.settings.localPlayers.map((own, i) => (i === index ? { ...own, ...changes } : own));
     this.saveSettings({ localPlayers });
   }
 
   /** What a local player holds, with their profile's bindings for this game as they are now. */
-  localControls(seat: number, gameMode: BoardGame): SeatControls {
-    const { device, profileId } = this.settings.localPlayers[seat]!;
+  localControls(index: number, gameMode: BoardGame): SeatControls {
+    const { device, profileId } = this.localPlayer(index);
     return controlsFor(device, bindingsOf(this.profile(profileId), gameMode), this.devices);
+  }
+
+  /** The same for choosing targets, which is bound alike in every game. */
+  localTargeting(index: number): SeatControls {
+    const { device, profileId } = this.localPlayer(index);
+    return controlsFor(device, bindingsOf(this.profile(profileId), "targeting"), this.devices);
+  }
+
+  /** Which of these local players has the mouse: its owner, or the first one if the owner isn't among them. */
+  mouseOwner(players: readonly number[]): number {
+    const { mousePlayer } = this.settings;
+    return players.includes(mousePlayer) ? mousePlayer : (players[0] ?? 0);
   }
 
   /** Someone playing alone can use every device, with the first player's profile. */

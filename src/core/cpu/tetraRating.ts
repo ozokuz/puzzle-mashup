@@ -1,23 +1,8 @@
 import { TETRA_HEIGHT, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH } from "../tetra/tetraRules";
+import {
+  BIT_COUNT, FULL_ROW, heights, holes, measureHeights, measureHoles, removeFullRows, rowChangesIn, scratch, spawnBlocked, withWalls,
+} from "./tetraBits";
 
-/** One orientation of a piece. */
-export interface Shape {
-  rotation: number;
-  /** For recognising it on the board. */
-  text: string;
-  isT: boolean;
-  width: number;
-  height: number;
-  /** Bit masks from its bottom row up, at column 0. */
-  rows: number[];
-  /** The lowest cell of each of its columns. */
-  bottoms: number[];
-}
-
-export const FULL_ROW = (1 << TETRA_WIDTH) - 1;
-/** Rows 21 and 22, columns 4 to 7: where pieces appear. */
-const SPAWN_ROW = TETRA_HEIGHT - 2;
-const SPAWN_MASK = 0b1111000;
 export const LOST = -1_000_000;
 
 /** The column left open for quads. */
@@ -83,6 +68,11 @@ export const TACTICS = {
   /** It builds one only up to the first height, waiting rows included, and starts the combo from the second. */
   fourWideHeight: 15,
   fourWideStart: 12,
+  /**
+   * In this share of rounds it opens with one, before garbage shows. The owner wants it for variety: it wins nothing,
+   * and costs quads and T-spins all round long. See docs/reports/spec-58/four-wide-opener.md.
+   */
+  openerPercent: 25,
   /** How many more clears a back-to-back streak would have counted for. */
   brokenStreak: 5,
   /** With the stack and the waiting rows above this height, it gives up on both. */
@@ -105,46 +95,12 @@ export const TACTICS = {
 };
 const MAX_COVER = 6;
 
-const BIT_COUNT = Uint8Array.from({ length: 1 << (TETRA_WIDTH + 2) }, (_, n) => {
-  let count = 0;
-  for (let rest = n; rest > 0; rest >>= 1) count += rest & 1;
-  return count;
-});
-
-/** Reused for every board that is rated, because CPUs rate very many. */
-export const scratch = new Uint16Array(TETRA_HEIGHT);
-export const heights = new Uint8Array(TETRA_WIDTH);
-
-export function measureHeights(rows: Uint16Array): void {
-  heights.fill(0);
-  let seen = 0;
-  for (let y = TETRA_HEIGHT - 1; y >= 0 && seen !== FULL_ROW; y--) {
-    const fresh = rows[y]! & ~seen;
-    if (fresh === 0) continue;
-    for (let x = 0; x < TETRA_WIDTH; x++) if (fresh & (1 << x)) heights[x] = y + 1;
-    seen |= fresh;
-  }
-}
-
-/** Puts the shape into `scratch` and removes full rows. Returns the lines cleared. */
-export function place(rows: Uint16Array, shape: Shape, column: number, row: number): number {
-  let to = 0;
-  for (let y = 0; y < TETRA_HEIGHT; y++) {
-    const part = y >= row && y < row + shape.height ? shape.rows[y - row]! << column : 0;
-    const filled = rows[y]! | part;
-    if (filled !== FULL_ROW) scratch[to++] = filled;
-  }
-  const lines = TETRA_HEIGHT - to;
-  while (to < TETRA_HEIGHT) scratch[to++] = 0;
-  return lines;
-}
-
 /** Rates `scratch`: tidy, low and without holes is good. */
 export function rate(safe: boolean): number {
-  if ((scratch[SPAWN_ROW]! | scratch[SPAWN_ROW + 1]!) & SPAWN_MASK) return LOST;
+  if (spawnBlocked()) return LOST;
   let rowChanges = 0;
   let columnChanges = 0;
-  let holes = 0;
+  let holeCount = 0;
   let wells = 0;
   let blocked = 0;
   let above = 0;
@@ -155,11 +111,11 @@ export function rate(safe: boolean): number {
     if ((row | covered) === 0) continue;
     // Walls are filled. A clean well counts as filled too while it is wanted.
     const wellOpen = safe && !((row | covered) & WELL_BIT);
-    const walled = ((wellOpen ? row | WELL_BIT : row) << 1) | 1 | (1 << (TETRA_WIDTH + 1));
-    rowChanges += BIT_COUNT[(walled ^ (walled >> 1)) & ((1 << (TETRA_WIDTH + 1)) - 1)]!;
+    const walled = withWalls(wellOpen ? row | WELL_BIT : row);
+    rowChanges += rowChangesIn(walled);
     columnChanges += BIT_COUNT[row ^ above]!;
     covered |= row;
-    holes += BIT_COUNT[covered & ~row]!;
+    holeCount += BIT_COUNT[covered & ~row]!;
     if (safe && row & WELL_BIT) blocked++;
     // Empty cells with both neighbors filled. A well costs more the deeper it is.
     let pits = ~walled & (walled << 1) & (walled >> 1) & (FULL_ROW << 1);
@@ -175,24 +131,14 @@ export function rate(safe: boolean): number {
   // The well has to end somewhere, but that isn't untidy.
   if (wellDepth > 0) columnChanges--;
   return (
-    WEIGHTS.rowChange * rowChanges + WEIGHTS.columnChange * columnChanges + WEIGHTS.hole * holes +
+    WEIGHTS.rowChange * rowChanges + WEIGHTS.columnChange * columnChanges + WEIGHTS.hole * holeCount +
     WEIGHTS.well * wells + WEIGHTS.blockedWell * blocked
   );
 }
 
-/** Raises `scratch` by these rows, the first one highest. False means blocks are pushed out at the top. */
-export function raise(rows: readonly number[]): boolean {
-  const count = rows.length;
-  for (let y = TETRA_HEIGHT - count; y < TETRA_HEIGHT; y++) if (scratch[y] !== 0) return false;
-  scratch.copyWithin(count, 0);
-  for (let i = 0; i < count; i++) scratch[count - 1 - i] = rows[i]!;
-  return true;
-}
-
-/** Rates `scratch` by how well it can clear quads. `waitingRows` will still raise it. */
+/** Rates `scratch` by how well it can clear quads. `waitingRows` will still push it up. Like the two below, it needs `heights` measured. */
 export function rateForQuads(waitingRows: number): number {
-  if ((scratch[SPAWN_ROW]! | scratch[SPAWN_ROW + 1]!) & SPAWN_MASK) return LOST;
-  measureHeights(scratch);
+  if (spawnBlocked()) return LOST;
   // The well is wherever the stack is lowest, so that the hole of a garbage row becomes one too.
   let well = 0;
   let highest = 0;
@@ -200,50 +146,44 @@ export function rateForQuads(waitingRows: number): number {
     if (heights[x]! <= heights[well]!) well = x;
     highest = Math.max(highest, heights[x]!);
   }
-  let covered = 0;
+  const holeCount = measureHoles(highest);
   /** Every column with a hole so far. */
   let holed = 0;
-  let holes = 0;
   let cover = 0;
   let rowChanges = 0;
   for (let y = highest - 1; y >= 0; y--) {
-    const row = scratch[y]!;
-    covered |= row;
-    const open = covered & ~row;
-    if (open !== 0) {
-      holes += BIT_COUNT[open]!;
-      for (let fresh = open & ~holed; fresh !== 0; fresh &= fresh - 1) {
-        const x = 31 - Math.clz32(fresh & -fresh);
-        cover += Math.min(MAX_COVER, heights[x]! - y - 1);
-      }
-      holed |= open;
+    for (let fresh = holes[y]! & ~holed; fresh !== 0; fresh &= fresh - 1) {
+      const x = 31 - Math.clz32(fresh & -fresh);
+      cover += Math.min(MAX_COVER, heights[x]! - y - 1);
     }
-    const walled = (row << 1) | 1 | (1 << (TETRA_WIDTH + 1));
-    rowChanges += BIT_COUNT[(walled ^ (walled >> 1)) & ((1 << (TETRA_WIDTH + 1)) - 1)]!;
-  }
-  let bumps = 0;
-  let bumpsSquared = 0;
-  let left = -1;
-  for (let x = 0; x < TETRA_WIDTH; x++) {
-    if (x === well) continue;
-    if (left >= 0) {
-      const step = Math.abs(heights[x]! - heights[left]!);
-      bumps += step;
-      bumpsSquared += step * step;
-    }
-    left = x;
+    holed |= holes[y]!;
+    rowChanges += rowChangesIn(withWalls(scratch[y]!));
   }
   let depth = 0;
   while (depth < TACTICS.wellDepth && (scratch[heights[well]! + depth]! | (1 << well)) === FULL_ROW) depth++;
   const atWall = well === 0 || well === TETRA_WIDTH - 1;
   const height = highest + waitingRows;
   return (
-    TACTICS.hole * holes + TACTICS.cover * cover + TACTICS.rowChange * rowChanges +
-    TACTICS.bump * bumps + TACTICS.bumpSquared * bumpsSquared +
+    TACTICS.hole * holeCount + TACTICS.cover * cover + TACTICS.rowChange * rowChanges + rateBumps(0, TETRA_WIDTH - 1, well) +
     TACTICS.wellRow * depth + (atWall ? TACTICS.wellAtWall : 0) + TACTICS.height * height +
     TACTICS.highRow * Math.max(0, height - TETRA_VISIBLE_HEIGHT / 2) +
     TACTICS.topRow * Math.max(0, height - (TETRA_VISIBLE_HEIGHT * 3) / 4)
   );
+}
+
+/** Points for the steps between neighboring columns from `first` to `last`, as if `skipped` weren't there. */
+function rateBumps(first: number, last: number, skipped = -1): number {
+  let points = 0;
+  let left = -1;
+  for (let x = first; x <= last; x++) {
+    if (x === skipped) continue;
+    if (left >= 0) {
+      const step = Math.abs(heights[x]! - heights[left]!);
+      points += TACTICS.bump * step + TACTICS.bumpSquared * step * step;
+    }
+    left = x;
+  }
+  return points;
 }
 
 /** Rates `scratch` for when a T will come: as if it already filled the best slot. */
@@ -251,7 +191,6 @@ export function rateForSpins(waitingRows: number): number {
   let bonus = 0;
   let best = -1;
   let center = 0;
-  measureHeights(scratch);
   for (let y = 1; y < TETRA_VISIBLE_HEIGHT; y++) {
     const middle = scratch[y]!;
     if (middle === 0) break;
@@ -274,9 +213,8 @@ export function rateForSpins(waitingRows: number): number {
   if (best >= 0) {
     scratch[best]! |= 0b111 << (center - 1);
     scratch[best - 1]! |= 1 << center;
-    let to = 0;
-    for (let y = 0; y < TETRA_HEIGHT; y++) if (scratch[y] !== FULL_ROW) scratch[to++] = scratch[y]!;
-    while (to < TETRA_HEIGHT) scratch[to++] = 0;
+    removeFullRows();
+    measureHeights(scratch);
   }
   return bonus + rateForQuads(waitingRows);
 }
@@ -299,8 +237,7 @@ export function readyForCombo(rows: Uint16Array): number {
 
 /** Rates `scratch` by how long a combo it can take in a well of four columns at a wall. */
 export function rateForFourWide(waitingRows: number): number {
-  if ((scratch[SPAWN_ROW]! | scratch[SPAWN_ROW + 1]!) & SPAWN_MASK) return LOST;
-  measureHeights(scratch);
+  if (spawnBlocked()) return LOST;
   return Math.max(rateWellAt(0, waitingRows), rateWellAt(TETRA_WIDTH - FOUR_WIDE, waitingRows));
 }
 
@@ -313,31 +250,18 @@ function rateWellAt(from: number, waitingRows: number): number {
   const first = from === 0 ? FOUR_WIDE : 0;
   const last = first + TETRA_WIDTH - FOUR_WIDE - 1;
   let highest = 0;
-  let bumps = 0;
-  let bumpsSquared = 0;
-  for (let x = first; x <= last; x++) {
-    highest = Math.max(highest, heights[x]!);
-    if (x === first) continue;
-    const step = Math.abs(heights[x]! - heights[x - 1]!);
-    bumps += step;
-    bumpsSquared += step * step;
-  }
-  let covered = 0;
-  let holes = 0;
+  for (let x = first; x <= last; x++) highest = Math.max(highest, heights[x]!);
+  const holeCount = measureHoles(highest);
   let ready = 0;
   let cover = 0;
-  for (let y = highest - 1; y >= 0; y--) {
-    const row = scratch[y]!;
-    covered |= row;
-    const open = covered & ~row;
-    holes += BIT_COUNT[open]!;
-    if (open !== 0) cover++;
-    if ((row | wellMask) === FULL_ROW) ready++;
+  for (let y = 0; y < highest; y++) {
+    if (holes[y] !== 0) cover++;
+    if ((scratch[y]! | wellMask) === FULL_ROW) ready++;
   }
   const height = highest + waitingRows;
   return (
     TACTICS.fourWideRow * ready + (seed === 0 ? 0 : seed === SEED ? TACTICS.fourWideSeed : -TACTICS.fourWideSeed) +
-    TACTICS.hole * holes + TACTICS.cover * cover + TACTICS.bump * bumps + TACTICS.bumpSquared * bumpsSquared +
+    TACTICS.hole * holeCount + TACTICS.cover * cover + rateBumps(first, last) +
     TACTICS.topRow * Math.max(0, height - TACTICS.fourWideHeight)
   );
 }

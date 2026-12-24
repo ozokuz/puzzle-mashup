@@ -6,13 +6,13 @@ import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { CAPSULE_COLORS, capsuleTile, clearLines, columnTop, countViruses, Form, linedUp, settle } from "./capsuleCells";
 import {
   CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack,
   GARBAGE_ROW_UNITS, LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
 } from "./capsuleRules";
-import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
+import { canShiftUp, placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
 
 /** Two colors: left and right, or bottom and top. */
 type Colors = [number, number];
@@ -278,10 +278,6 @@ function raise(state: CapsuleState, context: BoardContext): boolean {
   return true;
 }
 
-function canShiftUp(cells: number[]): boolean {
-  return cells.slice((CAPSULE_HEIGHT - 1) * CAPSULE_WIDTH).every((tile) => tile === Tile.Empty);
-}
-
 /** Moves the stack up over a new row of viruses. Returns how many there are. */
 function addVirusRow(cells: number[], stream: RandomStream): number {
   shiftUp(cells);
@@ -442,6 +438,7 @@ export const capsuleBoard: GameModule<CapsuleState> = {
   },
   garbageShape,
   incoming,
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, CAPSULE_WIDTH), of: CAPSULE_VISIBLE_HEIGHT }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling } = state;

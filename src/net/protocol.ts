@@ -6,7 +6,7 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 /** Longer messages are refused unread. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;

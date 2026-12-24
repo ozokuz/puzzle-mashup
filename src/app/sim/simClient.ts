@@ -25,6 +25,7 @@ export class SimClient {
         this.send({ type: "start", setup, seed, cpus });
       },
       setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
+      chooseTarget: (seat, choice) => this.send({ type: "target", seat, choice }),
       pause: (by) => {
         this.send({ type: "pause" });
         onPaused(by);

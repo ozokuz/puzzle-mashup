@@ -20,15 +20,15 @@ test("Fusion boards at every moment that matters, large and as opponents, and dr
   const bundle = await build({ entryPoints: [resolve(import.meta.dirname, "../support/fusionScenes.ts")], bundle: true, write: false, format: "iife", target: "es2024", logLevel: "warning" });
   await app.page.evaluate(bundle.outputFiles[0]!.text);
   const names = await app.page.evaluate(`fusionScenes.names`) as string[];
-  const draw = async (name: string, file: string, cells?: number[]) => {
+  const draw = async (name: string, file: string, players?: number) => {
     for (const [width, height] of [[960, 600], [1280, 800]] as const) {
       await app.page.setViewportSize({ width, height });
-      const changed = await app.page.evaluate(`fusionScenes.draw(${JSON.stringify(name)}, ${JSON.stringify(cells)})`);
+      const changed = await app.page.evaluate(`fusionScenes.draw(${JSON.stringify(name)}, ${JSON.stringify(players)})`);
       expect(changed, name).toBe(false);
       await app.screenshot(`${file}-${width}x${height}`);
     }
   };
   for (const name of names) await draw(name, `fusion-look-${name}`);
-  for (const name of ["two-games", "three-games", "four-games", "sinking"]) await draw(name, `fusion-look-${name}-small`, [9, 6, 4, 3]);
+  for (const name of ["two-games", "three-games", "four-games", "shifters"]) for (const players of [3, 8, 99]) await draw(name, `fusion-look-${name}-${players}-players`, players);
   expect(app.errors).toEqual([]);
 });
