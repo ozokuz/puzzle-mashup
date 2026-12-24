@@ -38,7 +38,7 @@ All earlier plans again, on seeds from 10,000,001 that were never played before:
 | Rounds with a provisional percentage | 26,716 | `ad08dd0` | passed |
 | Fusion | 10,640 | `6f28448` | passed |
 
-**Why two commits?** Fusion's CPUs were changed last. Between the two commits, only their planner, an option in the shared search and the handling of a key pressed right after a swap changed. **507 rounds of the four earlier shares, from 435 cases, were played again on `6f28448`, and all were identical to the last checksum.** The final code, `f986cf5`, only changes how the inspector explains a Fusion CPU's choice. No round was played again on it.
+**Why two commits?** Fusion's CPUs were changed last. Between the two commits, only their planner, an option in the shared search and the handling of a key pressed right after a swap changed. **507 rounds of the four earlier shares, from 435 cases, were played again on `6f28448`, and all were identical to the last checksum.** After it, only the inspector's explanation of a Fusion CPU's choice and the profile menus changed. No round was played again after that.
 
 **Three rounds went over 30 simulated minutes.** That is listed, but isn't a failure. In all three, a simple script plays Blob alone and gets no garbage. The step 2 report has two of the same kind.
 
@@ -82,7 +82,7 @@ Medians between equal CPUs, levels 3–5 together. The aim is 1–5 minutes.
 
 ## Speed
 
-**60 pictures a second with 99 boards, in every kind of match and at every CPU level.** All 20 runs met both targets. They were measured in the real app on the final code, `f986cf5`, for 12 seconds each:
+**60 pictures a second with 99 boards, in every kind of match and at every CPU level.** All 20 runs met both targets. They were measured in the real app on `f986cf5`, after which only the profile menus changed, for 12 seconds each:
 
 | 99 live CPUs | Rules of a frame, 99% within (target 4 ms) | Everything in a frame, mean / 99% within / longest | Frames missed |
 | --- | --- | --- | --- |
@@ -115,7 +115,7 @@ Each match type is played from the setup to the results by app tests, on one com
 
 All are in `tests/app/`. Two things are only tested without the app's window: a Fusion or Swap match online in which a connection breaks, and Fusion online with spectators. For Fusion, only the playtest does it.
 
-**Everything passed on `f986cf5`:** type checking, 2,868 headless tests and 93 app tests, none skipped.
+**Everything passed on `f986cf5`:** type checking, 2,868 headless tests and 93 app tests, none skipped. Two small fixes to profiles came later, each with a test. The numbers for the last commit are in pull request #81.
 
 ## Art
 

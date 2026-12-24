@@ -57,10 +57,12 @@ const SECOND_TARGETING: ActionInputs = {
   PickRight: ["KeyG"],
 };
 
+const SHARED_KEYBOARD_ID = "p2";
+
 /** What a new player starts with: the GDD's defaults, and an ordinary profile already rebound for a friend at the same keyboard. */
 export const DEFAULT_PROFILES: Profile[] = [
   { id: "p1", name: "Standard", changes: {} },
-  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: set === "targeting" ? SECOND_TARGETING : SECOND_KEYBOARD }])) },
+  { id: SHARED_KEYBOARD_ID, name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: set === "targeting" ? SECOND_TARGETING : SECOND_KEYBOARD }])) },
 ];
 
 /** The binding sets a player can change now. */
@@ -122,7 +124,8 @@ export function withColorBlindLook({ colorBlindLook: _, ...profile }: Profile, i
 /** Adds a profile at the end, with the default bindings unless it brings changes. */
 export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}, colorBlindLook = false): Profile[] {
   let number = profiles.length + 1;
-  while (profiles.some(({ id }) => id === `p${number}`)) number++;
+  // The id of the ready-made "Shared keyboard" stays free, so that reading saved profiles never takes a new one for it.
+  while (profiles.some(({ id }) => id === `p${number}`) || `p${number}` === SHARED_KEYBOARD_ID) number++;
   return [...profiles, withColorBlindLook({ id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes }, colorBlindLook)];
 }
 
@@ -150,7 +153,7 @@ export function freeName(profiles: readonly Profile[], wanted: string): string {
 
 /** "Shared keyboard" was saved without targeting keys before there was targeting. The defaults would clash with its own keys. */
 function withSecondTargeting(id: string, changes: Profile["changes"]): Profile["changes"] {
-  const isReadyMade = id === "p2" && changes.tetra?.keyboard?.Left?.join() === SECOND_KEYBOARD.Left!.join();
+  const isReadyMade = id === SHARED_KEYBOARD_ID && changes.tetra?.keyboard?.Left?.join() === SECOND_KEYBOARD.Left!.join();
   return isReadyMade && !changes.targeting ? { ...changes, targeting: { keyboard: SECOND_TARGETING } } : changes;
 }
 

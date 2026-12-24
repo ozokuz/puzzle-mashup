@@ -673,6 +673,8 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | How is a file told from others? | By its content. Its name ends in `.json`, and the import dialog can also show all files. | `main/profileFiles.ts` |
 | Where are the commands? | Import is in the list of profiles, export in a profile's own menu. A message says how it went, and the new name if the old one was taken. | `ui/screens/profileFileScreens.ts` |
 | While the file dialog is open | The game ignores input, so a controller can't change anything behind it. An online match goes on. | `waitForFile` |
+| What if a match starts meanwhile? | How it went is shown on the first menu after the match, never during it | `ScreenStack.pushOutsidePlay` |
+| Which id does a new profile get? | Never that of the ready-made "Shared keyboard", even if that one was deleted. Otherwise, reading saved profiles could give it other targeting keys. | `createProfile` |
 | Who uses an imported profile? | Nobody, until a player picks it | `profileFileScreens.ts` |
 
 ## Issue 49: Music
