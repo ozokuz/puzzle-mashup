@@ -1022,7 +1022,7 @@ These settle how the playtest judges Swap. They change no rule and no number of 
 | Question | Choice | Where |
 | --- | --- | --- |
 | What are a short and a long interval? | 10 and 120 seconds, the ends of the range in GDD 4.2, beside the default of 30 | `tools/playtest/step8.ts`, `INTERVALS` |
-| At which interval must a CPU level beat the one below? | At all three, for each of the 11 sets of games by itself. At 10 seconds most rounds between high levels get past a swap. At 120 most don't, so those steps mostly compare the first game of the set. | `step8.ts` |
+| At which interval must a CPU level beat the one below? | At all three, for each of the 11 sets of games by itself. Between equal CPUs, every round at 10 seconds gets past a swap. At 120 about two in three don't, so those steps mostly compare the first game of the set. | `step8.ts` |
 | Do both players of a level step have the same games? | Yes, in the same order and on the same presets, so that only the level differs. The set starts with another game at each interval. | `step8.ts` |
 | And equal CPUs? | Each has the set in another order, so that different games meet | `step8.ts` |
 | Which seeds? | From 8000001 for the record and from 8100001 for the trial, which has the same cases with fewer rounds. #40 used 4000001 onwards. | `RECORD_SEED`, `TRIAL_SEED` |
