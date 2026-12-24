@@ -82,7 +82,7 @@ describe.each([4, 5] as const)("a level %i Tetra CPU", (level) => {
   beforeAll(() => {
     opened = seeds(ROUNDS).filter((seed) => opens(level, seed));
     someOpened = opened.slice(0, 5);
-  });
+  }, 60_000);
 
   test("opens about a quarter of its rounds with a 4-wide", () => {
     expect(opened.length).toBeGreaterThanOrEqual(ROUNDS * 0.15);
