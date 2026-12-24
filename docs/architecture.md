@@ -123,7 +123,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 ## CPU players
 
-`createCpu(board, level, roundSeed, seat)` gives a `CpuPlayer`. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
+`createSeatCpu(seatSetup, level, roundSeed, seat)` gives the `Cpu` of a seat in any match type. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
 
 | File in `src/core/cpu/` | Holds |
 | --- | --- |
@@ -142,6 +142,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. If nothing clears, it prepares a clear, evens out its columns or raises. Garbage never counts as panels. Everything in a plan is relative to the cursor, which rises with the stack |
 
+- **In Swap, each board has its own `CpuPlayer`,** with its own planner and random stream, and only the active one is asked. After a swap it `lookAgain`s: whatever it had planned for the board is gone, and it thinks before the first input, as for a new piece. On the frame that a swap begins with, the CPU presses nothing, because the view still shows the old board. It looks at the other boards no more than that. Planners know nothing of Swap.
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
 - **What a planner expects of garbage comes from `DEFAULT_TUNING`,** so new defaults change CPU play too. A host's own tuning can't be seen on the board.
@@ -208,15 +209,17 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
+| `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
-| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
+| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves. `countSwap` adds Swap's: combos by the bonus they reached, clears on boards that were left, and placements, attacks, landed garbage and top-outs by game |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
+- `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
@@ -237,6 +240,7 @@ pnpm inspect --replay test-results/playtest/step-6/problems/<file>.json --frame 
 - **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. The file gets its name when every round is done; a run that was killed leaves a `.part` file. To see the board of a decision, inspect its `seed` and `frame`.
 - **A recording** has boards but no decisions, because it doesn't hold the CPU levels. To see those, inspect the case and seed it came from.
 - Online rounds and simulated links can't be inspected.
+- **In Swap,** a frame shows all of a seat's boards, the active one first, and a decision's `game` is the board it was for.
 
 A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats count from 1, as in case names; in a saved state they count from 0. Columns, rows and frames count from 0.
 
@@ -259,7 +263,7 @@ In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for
 
 ## Benchmark
 
-`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed|swap` (mixed takes turns over every built game and preset, swap over every set of games, with a swap every 10 seconds), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
 
 ## Adding a game mode
 

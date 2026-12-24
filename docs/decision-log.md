@@ -735,3 +735,14 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
 | Order in the score | Most round wins first, then by seat | `ui/score.ts` |
 | Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` is 15. | `net/protocol.ts` |
+
+## Issue 40: Swap against CPUs and online
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does a CPU move between its boards? | It plays each with its game's own planner, as if it were the only one. It doesn't prepare for a swap or play for swap combos. | `core/cpu/cpuPlayer.ts`, `SwapCpu` |
+| What does it do right after a swap? | It looks at the board anew and thinks for as long as over a new piece, at every level. What it had planned there before is forgotten. | `CpuPlayer.lookAgain` |
+| And on the frame that a swap begins with? | It lets go of everything, because that frame is played on a board it doesn't see as active yet | `SwapCpu` |
+| Mistakes and preferences | Each board has its own random stream, so a CPU chooses differently on each | `createSeatCpu` |
+| Which interval does the benchmark use? | The shortest, 10 seconds, because then most boards go on after they were left | `tools/benchmark/lineups.ts` |
+| Can an older version play along? | No. `PROTOCOL_VERSION` is 16, because #29 and #38 had both made it 15. The online part of #40 raises it again. | `net/protocol.ts` |
