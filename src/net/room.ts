@@ -1,7 +1,8 @@
 import type { BoardView } from "../core/boardView";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
-import { hostSeat, type CpuChanges, type Lobby, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
+import type { Handling } from "../core/handling";
+import { hostSeat, type CpuChanges, type Lobby, type PlayerChoice, type SeatHandling, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
@@ -47,6 +48,8 @@ export interface RoomState {
   lobby: Lobby;
   /** The latest match. Its last round counts from `roundOver` on. */
   series: MatchSeries | null;
+  /** How the players of the latest match play it, from its start to its end. Empty before the first. */
+  handling: SeatHandling;
   /** Counts every round played in the room. */
   round: number;
   /** The seat in the lobby that paused, `NO_SEAT` for a host without one, or null. */
@@ -117,6 +120,8 @@ export interface OnlineRoom {
   readonly state: RoomState | null;
   /** Does nothing if the action doesn't fit the moment, such as readiness after the match has started. */
   act(action: RoomAction): void;
+  /** What the profiles of the people here say, by their number on this computer. It counts from the next match on. */
+  setHandling(handling: readonly Handling[]): void;
   /** `buttons` is asked once per frame for each person here who plays, by seat of the round. Returns whether a frame was played. */
   tick(buttons: (seat: number) => number): boolean;
   /** For someone here, by seat of the round. */

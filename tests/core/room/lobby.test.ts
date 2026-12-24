@@ -5,6 +5,7 @@ import { DEFAULT_CPU_LEVEL } from "../../../src/core/cpu/levels";
 import { GAME_MODES } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
 import { DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES } from "../../../src/core/tuning";
+import { DEFAULT_HANDLING } from "../../../src/core/handling";
 import {
   addSeat, boardOf, canAddSeat, canStart, changeSetup, chooseBoard, cpuLevels, createLobby, hostSeat, matchSetupOf, mayPause, readLobbySetup,
   rememberedSetup, removeSeat, scoringOf, setCpu, setReady, type Lobby,
@@ -315,4 +316,12 @@ test("whether lost players are eliminated is remembered, clears guests' readines
   delete saved.eliminateAbsent;
   expect(readLobbySetup(saved)).toMatchObject({ eliminateAbsent: false });
   expect(readLobbySetup({ ...saved, eliminateAbsent: "yes" })).toMatchObject({ eliminateAbsent: false });
+});
+
+test("people play with the handling given for their seat, in their round's order, and a CPU never has one", () => {
+  const [first, second] = [{ ...DEFAULT_HANDLING, arr: 1 }, { ...DEFAULT_HANDLING, arr: 2 }];
+  const lobby = addSeat(createLobby(), 3);
+  const seats = (players?: number[]) => matchSetupOf(lobby, players, [first, second, first]).seats.map(({ handling }) => handling);
+  expect(seats()).toEqual([first, second, undefined]);
+  expect(seats([2, 1])).toEqual([undefined, second]);
 });

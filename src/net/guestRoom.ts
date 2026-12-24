@@ -1,7 +1,8 @@
 import type { BoardView } from "../core/boardView";
 import type { MatchEvent } from "../core/events";
+import type { Handling } from "../core/handling";
 import { checksumPlain } from "../core/plainData";
-import { computerOf, createLobby, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
+import { computerOf, createLobby, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby, type SeatHandling } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, readSeries, recordRound, type MatchSeries } from "../core/room/series";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
@@ -33,6 +34,8 @@ export class GuestRoom implements OnlineRoom {
   private token: string | null = null;
   /** Null while the connection is gone. */
   private link: Link | null = null;
+  /** Of the people here. Null until the app has said. */
+  private handling: readonly Handling[] | null = null;
   /** Whether the host has answered on this connection. */
   private isWelcome = false;
   private play: OnlineRound | null = null;
@@ -108,6 +111,7 @@ export class GuestRoom implements OnlineRoom {
       this.isWelcome = true;
       this.computer = message.computer;
       this.token = message.token;
+      this.sendHandling();
       return true;
     }
     const { state, computer } = this;
@@ -163,8 +167,8 @@ export class GuestRoom implements OnlineRoom {
     const lobby = withReady(createLobby(readLobbySetup(message.setup), computer), message.ready);
     if (!lobby) return false;
     this.play = null;
-    const { series = null, round = 0, absent = [], answered = 0 } = state ?? {};
-    this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, interruption: null, absent, outOfMatch: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered });
+    const { series = null, handling = [], round = 0, absent = [], answered = 0 } = state ?? {};
+    this.change({ computer, phase: "lobby", lobby, series, handling, round, pausedBy: null, interruption: null, absent, outOfMatch: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered });
     return true;
   }
 
@@ -172,19 +176,19 @@ export class GuestRoom implements OnlineRoom {
   private enter(message: Extract<HostMessage, { type: "match" }>, computer: number): boolean {
     const { state, play } = this;
     if (this.entering || (state && !state.cutOff)) return false;
-    const { round, absent, outOfMatch } = message;
+    const { round, handling, absent, outOfMatch } = message;
     const lobby = withReady(createLobby(readLobbySetup(message.setup), computer), message.ready);
     const series = lobby && readSeries(message.series, lobby.seats.length);
-    if (!series || series.winners.length > 0 || outOfMatch.some((seat) => seat >= lobby.seats.length)) return false;
+    if (!series || series.winners.length > 0 || handling.length !== lobby.seats.length || outOfMatch.some((seat) => seat >= lobby.seats.length)) return false;
     // In the same round, what was played here just before the break still counts.
     const isSame = play !== null && state?.round === round;
-    const entered = isSame ? play : this.newRound(lobby, series, round, computer);
+    const entered = isSame ? play : this.newRound(lobby, series, handling, round, computer);
     entered.awaitBoards();
     const hasSeat = lobby.seats.some(({ player }) => player.kind === "local");
     this.entering = {
       play: entered,
       state: {
-        computer, phase: "playing", lobby, series, round, ...pauseIn(message), absent, outOfMatch, cutOff: false, watching: 0,
+        computer, phase: "playing", lobby, series, handling, round, ...pauseIn(message), absent, outOfMatch, cutOff: false, watching: 0,
         waitingForSeat: state?.waitingForSeat ?? (hasSeat || this.options.watches ? 0 : 1), notice: null, answered: 0,
       },
     };
@@ -201,23 +205,23 @@ export class GuestRoom implements OnlineRoom {
     return true;
   }
 
-  private newRound(lobby: Lobby, series: MatchSeries, round: number, computer: number): OnlineRound {
+  private newRound(lobby: Lobby, series: MatchSeries, handling: SeatHandling, round: number, computer: number): OnlineRound {
     const { seed, players } = currentRound(series);
     const owners = players.map((seat) => computerOf(lobby.setup.seats[seat]!.player));
     return new OnlineRound({
-      setup: matchSetupOf(lobby, players), seed, round, owners, computer,
+      setup: matchSetupOf(lobby, players, handling), seed, round, owners, computer,
       send: (sent) => this.send(sent as GuestMessage), // only the host sends the other kinds
     });
   }
 
-  private startRound(state: RoomState, { round, matchSeed, number }: Extract<HostMessage, { type: "round" }>): boolean {
+  private startRound(state: RoomState, { round, matchSeed, number, handling }: Extract<HostMessage, { type: "round" }>): boolean {
     const { lobby, computer } = state;
     const series: MatchSeries | null = number === 1 ? createSeries(lobby.seats.length, scoringOf(lobby.setup), matchSeed) : state.series;
     if (state.phase === "playing" || round <= state.round || !series || series.winners.length > 0) return false;
     const { players, number: next } = currentRound(series);
-    if (next !== number || series.seed !== matchSeed || players.length === 0) return false;
-    this.play = this.newRound(lobby, series, round, computer);
-    this.change({ ...state, phase: "playing", series, round, outOfMatch: series.outOfMatch, pausedBy: null, interruption: null });
+    if (handling.length !== lobby.seats.length || next !== number || series.seed !== matchSeed || players.length === 0) return false;
+    this.play = this.newRound(lobby, series, handling, round, computer);
+    this.change({ ...state, phase: "playing", series, handling, round, outOfMatch: series.outOfMatch, pausedBy: null, interruption: null });
     return true;
   }
 
@@ -261,6 +265,15 @@ export class GuestRoom implements OnlineRoom {
     if (!paused) return;
     this.play.paused = true;
     this.change({ ...this.state!, pausedBy: seat });
+  }
+
+  setHandling(handling: readonly Handling[]): void {
+    this.handling = handling;
+    this.sendHandling();
+  }
+
+  private sendHandling(): void {
+    if (this.handling && this.isWelcome) this.send({ type: "handling", handling: [...this.handling] });
   }
 
   tick(buttons: (seat: number) => number): boolean {
