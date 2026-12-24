@@ -2,6 +2,7 @@ import type { BoardView, PiecePreview } from "./boardView";
 import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
+import type { FrameHandling } from "./handling";
 import type { BoardSeeds } from "./random";
 import type { SidewaysRepeat } from "./repeat";
 import type { StackHeight } from "./targeting";
@@ -55,6 +56,8 @@ export interface BoardContext {
    * touched falls and locks, an untouched one is gone once it lands, and no other piece, garbage or row comes in.
    */
   left: { touched: boolean } | null;
+  /** The player's own handling on this frame. Null if they have none, and on a board that was left. Panel has no use for it. */
+  handling: FrameHandling | null;
   emit(event: BoardEvent): void;
   /**
    * Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES.

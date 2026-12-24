@@ -3,8 +3,9 @@ import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { UNITS_PER_ROW } from "../garbage";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fall, fallsFirst, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
+import { moveSideways } from "../handling";
 import { createStream, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
@@ -220,13 +221,16 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
     context.emit({ type: "pieceRotated" });
   }
 
+  const tryFall = () => tryMove(state, 0, -1);
+  const fellFirst = fallsFirst(buttons, rules, context, !canMove(state, 0, -1));
+  if (fellFirst) fall(state, buttons, rules, context, tryFall);
   const dx = stepSideways(state.sideways, buttons, pressed, rules.repeatDelay, rules.repeatInterval);
-  if (dx !== 0 && tryMove(state, dx, 0)) {
+  if (moveSideways(context.handling, dx, (cells) => tryMove(state, cells, 0))) {
     acted = true;
     context.emit({ type: "pieceMoved" });
   }
 
-  if (rules.holdGhostHardDrop && pressed & Button.HardDrop) {
+  if (rules.holdGhostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const rows = dropDistance(state);
     if (rows > 0) tryMove(state, 0, -rows);
     context.emit({ type: "hardDropped" });
@@ -235,26 +239,19 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   }
 
   if (rules.lock === "failedGravityStep") {
-    if (gravityStep(state, buttons, context.speed) && !tryMove(state, 0, -1)) lock(state, context);
+    if (!fellFirst && !fall(state, buttons, rules, context, tryFall)) lock(state, context);
     return;
   }
   const grounded = !canMove(state, 0, -1);
   if (grounded) state.fallProgress = 0;
-  else if (gravityStep(state, buttons, context.speed)) tryMove(state, 0, -1);
+  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: lowestRow(state),
-    wasGrounded: startedGrounded || grounded,
+    wasGrounded: startedGrounded || (grounded && !fellFirst),
     acted,
     grounded: !canMove(state, 0, -1),
   });
   if (over) lock(state, context);
-}
-
-function gravityStep(state: TetraState, buttons: number, speed: number): boolean {
-  const rules = rulesOf(state);
-  const softDropping = (buttons & Button.SoftDrop) !== 0;
-  const framesPerRow = softDropping ? Math.min(rules.softDrop, rules.gravity) : rules.gravity;
-  return fallDue(state, framesPerRow, speed);
 }
 
 /** Judges the piece where it is about to lock, before any line disappears. */

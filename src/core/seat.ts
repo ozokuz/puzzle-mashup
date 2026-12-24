@@ -7,6 +7,7 @@ import {
   acceptGarbage, dropSpent, GARBAGE_SHAPES, inLandingOrder, originOf, piecesWaiting, takeGarbage, totalUnits, type GarbageDelivery,
   type GarbageOrigin, type SentAttack, type WaitingGarbage,
 } from "./garbage";
+import { FrameHandling, newHandlingState, type Handling, type HandlingState } from "./handling";
 import { speedAt, strengthAt } from "./longRounds";
 import type { MatchSetup, SeatSetup } from "./match";
 import { checksumPlain } from "./plainData";
@@ -25,6 +26,8 @@ export interface SeatState {
   board: unknown;
   /** Only in Swap. */
   swap?: SwapState;
+  /** Only for a player with their own handling. */
+  handling?: HandlingState;
   /** Delivered, but stamped for a frame that hasn't come yet. */
   scheduled: (Omit<GarbageDelivery, "seat"> & { readyFrame: number })[];
   waiting: WaitingGarbage[];
@@ -51,6 +54,8 @@ export interface SeatRules {
   swapFrames: number | undefined;
   /** The only opponent. Null with more of them, or alone. */
   soleOpponent: number | null;
+  /** The player's own. Null goes by the times of each game's rules. */
+  handling: Handling | null;
 }
 
 /** The same for one of the seat's boards. */
@@ -127,6 +132,7 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
     boards: boardsOf(setup.seats[seat]!).map(boardRules),
     swapFrames: setup.swapFrames,
     soleOpponent: opponents.length === 1 ? opponents[0]! : null,
+    handling: setup.seats[seat]!.handling ?? null,
   };
 }
 
@@ -135,6 +141,7 @@ export function createSeat(setup: SeatSetup, seeds: BoardSeeds): SeatState {
   return {
     board,
     ...(setup.otherBoards && { swap: { active: 0, left: [null, ...others.map((state) => ({ state, touched: false, busy: false }))], touched: false, ignored: 0, combo: noCombo(others.length + 1) } }),
+    ...(setup.handling && { handling: newHandlingState() }),
     scheduled: [],
     waiting: [],
     garbageStream: createStream(seeds.garbage),
@@ -179,8 +186,9 @@ export function stepSeat(
     seat.scheduled = seat.scheduled.filter((later) => later.frame > frame);
   }
   const { swap } = seat;
+  const handling = rules.handling && seat.handling ? new FrameHandling(rules.handling, seat.handling, buttons) : null;
   if (!swap) {
-    stepBoard(seat, seat.board, rules.boards, 0, frame, buttons, null, emit, report);
+    stepBoard(seat, seat.board, rules.boards, 0, frame, buttons, null, handling, emit, report);
     report.stack = boardModule(rules.boards[0]!.board).stackHeight(seat.board);
     return report;
   }
@@ -193,11 +201,11 @@ export function stepSeat(
   }
   if (isNew) measureGarbage(seat.waiting, rules.boards, next);
   swap.ignored &= buttons;
-  swap.touched = stepBoard(seat, seat.board, rules.boards, next, frame, buttons & ~swap.ignored, null, emit, report, swap.touched);
+  swap.touched = stepBoard(seat, seat.board, rules.boards, next, frame, buttons & ~swap.ignored, null, handling, emit, report, swap.touched);
   for (const [i, left] of swap.left.entries()) {
     if (!left?.busy) continue;
     const { board } = rules.boards[i]!;
-    left.touched = stepBoard(seat, left.state, rules.boards, i, frame, 0, left, emit, report);
+    left.touched = stepBoard(seat, left.state, rules.boards, i, frame, 0, left, null, emit, report);
     left.busy = boardModule(board).activity!(left.state) !== "rest";
   }
   // Only the active board says how close a player is to the end.
@@ -220,6 +228,7 @@ function stepBoard(
   frame: number,
   buttons: number,
   left: BoardContext["left"],
+  handling: FrameHandling | null,
   emitSeat: (event: SeatEvent) => void,
   report: SeatReport,
   touched = left?.touched ?? false,
@@ -234,8 +243,10 @@ function stepBoard(
   module.step(state, buttons, {
     speed: speedAt(frame),
     left,
+    handling,
     emit(event) {
       emit(event);
+      handling?.notice(event.type);
       if (event.type === (board.gameMode === "panel" ? "panelsSwapped" : "pieceLocked")) seat.placements += rules.openerShare;
       if (seat.swap && CLEARS.has(event.type)) countClear(seat.swap.combo, index, frame);
       if (event.type === "pieceMoved" || event.type === "pieceRotated" || event.type === "hardDropped") touched = true;

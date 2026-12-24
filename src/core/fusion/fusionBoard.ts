@@ -4,8 +4,9 @@ import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
 import { RAISE_WAIT } from "../capsule/capsuleRules";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fall, fallsFirst, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
 import type { GameMode } from "../gameModes";
+import { moveSideways } from "../handling";
 import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { TETRA_LETTERS } from "../tetra/tetraPieces";
@@ -292,6 +293,7 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   const dx = stepSideways(state.sideways, frozen ? 0 : buttons, frozen ? 0 : pressed, rules.repeatDelay, rules.repeatInterval);
   if (state.raiseWait > 0) state.raiseWait--;
   if (pressed & Button.Raise && state.games.includes("capsule")) state.raiseAsked = true;
+  if (frozen) context.handling?.release();
   state.swapping = frozen;
   if (frozen) swapStep(state, state.swap!, buttons, pressed, context);
   // The time starts once what the last clear set in motion is over.
@@ -329,12 +331,15 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
     acted = true;
     context.emit({ type: "pieceRotated" });
   }
-  if (dx !== 0 && tryMove(state, dx, 0)) {
+  const tryFall = () => tryMove(state, 0, -1);
+  const fellFirst = fallsFirst(buttons, rules, context, !fits(state, 0, -1));
+  if (fellFirst) fall(state, buttons, rules, context, tryFall);
+  if (moveSideways(context.handling, dx, (cells) => tryMove(state, cells, 0))) {
     acted = true;
     context.emit({ type: "pieceMoved" });
   }
 
-  if (pressed & Button.HardDrop && !aimsAtCursor) {
+  if (pressed & Button.HardDrop && !aimsAtCursor && !context.handling?.blocksHardDrop) {
     context.emit({ type: "hardDropped" });
     while (tryMove(state, 0, -1));
     lock(state, context, true);
@@ -343,10 +348,10 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
 
   const grounded = !fits(state, 0, -1);
   if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, buttons & Button.SoftDrop ? rules.softDrop : rules.gravity, context.speed)) tryMove(state, 0, -1);
+  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: lowestRow(state),
-    wasGrounded: startedGrounded || grounded,
+    wasGrounded: startedGrounded || (grounded && !fellFirst),
     acted,
     grounded: !fits(state, 0, -1),
   });

@@ -1,5 +1,6 @@
 /** Falling and locking, shared by the games whose pieces lock after some frames on the ground. */
 import type { BoardContext } from "./board";
+import { Button } from "./buttons";
 
 /** Progress towards the next row, in tenths of a frame. */
 export interface FallClock {
@@ -12,6 +13,38 @@ export function fallDue(clock: FallClock, framesPerRow: number, speed: number): 
   if (clock.fallProgress < framesPerRow * 10) return false;
   clock.fallProgress = Math.min(clock.fallProgress - framesPerRow * 10, speed - 1);
   return true;
+}
+
+/** Frames per row, from a game's rules. */
+export interface FallRules {
+  gravity: number;
+  /** For players without their own handling. */
+  softDrop: number;
+}
+
+/** One frame of falling, by `tryFall`, which moves the piece down a row if it can. False if it was due to fall and had no room. */
+export function fall(clock: FallClock, buttons: number, { gravity, softDrop }: FallRules, { speed, handling }: BoardContext, tryFall: () => boolean): boolean {
+  const softDropping = (buttons & Button.SoftDrop) !== 0;
+  if (!softDropping || !handling) return !fallDue(clock, softDropping ? softDrop : gravity, speed) || tryFall();
+  const factor = handling.softDropFactor;
+  const perRow = gravity * 10;
+  if (factor !== "instant") clock.fallProgress += speed * factor;
+  let rows = 0;
+  while (factor === "instant" || clock.fallProgress >= perRow) {
+    if (!tryFall()) {
+      clock.fallProgress = 0;
+      // A piece that has just landed gets at least one more frame.
+      return rows > 0;
+    }
+    rows++;
+    if (factor !== "instant") clock.fallProgress -= perRow;
+  }
+  return true;
+}
+
+/** Whether the piece falls before it moves on this frame. One on the ground can always move first. */
+export function fallsFirst(buttons: number, { gravity }: FallRules, { speed, handling }: BoardContext, grounded: boolean): boolean {
+  return !grounded && (buttons & Button.SoftDrop) !== 0 && (handling?.dropsFirst(gravity, speed) ?? false);
 }
 
 export interface LockLimits {
