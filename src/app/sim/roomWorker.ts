@@ -51,7 +51,7 @@ const clock = new FrameClock((due) =>
     if (views.length === 0) return clock.stop();
     const phase = room.state.phase === "playing" ? "playing" : "finished";
     const { targeting } = room;
-    send({ type: "frame", frame: room.frame, phase, views, events: room.takeEvents(), waiting: room.isWaiting, ...(targeting ? { targeting } : {}) });
+    send({ type: "frame", frame: room.frame, phase, views, stats: room.stats(), events: room.takeEvents(), waiting: room.isWaiting, ...(targeting ? { targeting } : {}) });
   }),
 );
 

@@ -418,6 +418,38 @@ dd {
   content: attr(data-wins);
 }
 
+/* A player's round in numbers, under their board. The layout sets the place and the size of the text. */
+.round-numbers {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.round-numbers[hidden] {
+  display: none;
+}
+
+.round-numbers div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+}
+
+/* Digits of one width, so that nothing shakes while they change. */
+.round-numbers dd {
+  font-size: 1em;
+  font-variant-numeric: tabular-nums;
+}
+
+.round-numbers dt {
+  font-size: 0.75em;
+  font-weight: 700;
+}
+
 .waiting {
   position: absolute;
   top: 45%;

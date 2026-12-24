@@ -10,6 +10,7 @@ import {
 import { createSeries, currentRound, dropPlayers, recordRound, together, type MatchSeries } from "../core/room/series";
 import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
+import type { RoundStats } from "../core/roundStats";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { applyLobbyAction, isLobbyAction, type LobbyAction } from "./lobbyActions";
@@ -474,6 +475,10 @@ export class HostRoom implements OnlineRoom {
 
   get targeting(): TargetingFrame | null {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
+  }
+
+  stats(): (RoundStats | null)[] {
+    return this.play?.statsFor((seat) => !this.cpus.has(seat)) ?? [];
   }
 
   views(withOthers?: (seat: number) => boolean): BoardView[] {

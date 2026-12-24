@@ -3,6 +3,7 @@ import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
 import { computerOf, createLobby, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, readSeries, recordRound, type MatchSeries } from "../core/room/series";
+import type { RoundStats } from "../core/roundStats";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
@@ -281,6 +282,10 @@ export class GuestRoom implements OnlineRoom {
 
   get targeting(): TargetingFrame | null {
     return this.play?.targetingFor(() => true) ?? null;
+  }
+
+  stats(): (RoundStats | null)[] {
+    return this.play?.statsFor(() => true) ?? [];
   }
 
   views(withOthers?: (seat: number) => boolean): BoardView[] {

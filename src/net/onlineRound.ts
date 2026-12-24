@@ -8,7 +8,8 @@ import { refereeSeed, seedsForSeat } from "../core/random";
 import { createReferee, finishingGroups, judgeFrame, type RefereeState } from "../core/referee";
 import { HOST_COMPUTER } from "../core/room/lobby";
 import { isFullFinish } from "../core/room/series";
-import { attackersOf, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
+import { attackersOf, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, seatStats, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
+import { newTally, type RoundStats, type RoundTally } from "../core/roundStats";
 import { boardsOf } from "../core/swap";
 import { isTargetingChoice, type TargetingChoice, type TargetingFrame } from "../core/targeting";
 import { InputWriter, readInputs, type InputFrame } from "./inputCode";
@@ -499,7 +500,7 @@ export class OnlineRound {
     for (const row of garbage) {
       const [seat, from, units] = row;
       this.pending[seat]!.push(fromRow(row));
-      this.events.push({ type: "garbageSent", seat: from, to: seat, units });
+      this.countSent({ seat: from, to: seat, units });
     }
     for (const [seat, ...code] of inputs) {
       const all = readInputs(code, Infinity);
@@ -525,6 +526,12 @@ export class OnlineRound {
       this.options.send({ type: "outOfStep", round: this.options.round, seat, frame }, HOST_COMPUTER);
     }
     return true;
+  }
+
+  /** Every computer hears of each attack once. */
+  private countSent(attack: { seat: number; to: number; units: number }): void {
+    this.seats[attack.seat]!.tally.sent += attack.units;
+    this.events.push({ type: "garbageSent", ...attack });
   }
 
   /** In Swap it must say which boards it is about, and otherwise it can't. */
@@ -577,6 +584,7 @@ export class OnlineRound {
         });
         checksumPlain(state);
         viewSeat(state, this.rules[seat]!, frame + again.length);
+        checkTally(state);
         arrived.push({ state, pending, again });
       });
     } catch {
@@ -724,6 +732,8 @@ export class OnlineRound {
       const unjudged = Math.max(this.judged, start);
       this.reports[seat]!.splice(unjudged - this.judged, Infinity, ...reports.slice(unjudged - start));
     }
+    // What others got isn't in the history.
+    state.tally.sent = this.seats[seat]!.tally.sent;
     this.seats[seat] = state;
     this.snapshots[seat] = [clonePlain(state)];
     this.forget(seat, this.played[seat]!);
@@ -743,6 +753,7 @@ export class OnlineRound {
       // A board that isn't one fails here, before it can do harm.
       checksumPlain(state);
       viewSeat(state, this.rules[seat]!, this.played[seat]!);
+      checkTally(state);
       this.seats[seat] = state;
       return true;
     } catch {
@@ -765,7 +776,7 @@ export class OnlineRound {
         this.pending[delivery.seat]!.push(pending);
         this.news.garbage.push(pending);
       }
-      for (const attack of ruling.sent) this.events.push({ type: "garbageSent", ...attack });
+      for (const attack of ruling.sent) this.countSent(attack);
       for (const seat of ruling.eliminated) {
         this.out[seat] = true;
         this.reports[seat] = [];
@@ -862,6 +873,16 @@ export class OnlineRound {
     return seatChecksum(this.seats[seat]!, this.rules[seat]!);
   }
 
+  /** The round of a seat in numbers, as far as it has been played here. */
+  stats(seat: number): RoundStats {
+    return seatStats(this.seats[seat]!, this.rules[seat]!);
+  }
+
+  /** The same for those of this computer's seats that a person plays, and null for all others. */
+  statsFor(isPerson: (seat: number) => boolean): (RoundStats | null)[] {
+    return this.seats.map((_, seat) => (this.isOwn(seat) && isPerson(seat) ? this.stats(seat) : null));
+  }
+
   view(seat: number, withOthers = true): BoardView {
     return viewSeat(this.seats[seat]!, this.rules[seat]!, this.played[seat]!, withOthers);
   }
@@ -876,6 +897,11 @@ export class OnlineRound {
     this.events = [];
     return events;
   }
+}
+
+/** Throws if a board from another computer has no proper tally. The checksum doesn't cover it. */
+function checkTally({ tally }: SeatState): void {
+  for (const key of Object.keys(newTally()) as (keyof RoundTally)[]) if (!Number.isSafeInteger(tally[key])) throw new Error(`Bad tally: ${key}`);
 }
 
 const copyGroups = (groups: readonly (readonly number[])[]) => groups.map((group) => [...group]);

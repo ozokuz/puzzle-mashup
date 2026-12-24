@@ -1,6 +1,7 @@
 import type { BoardView } from "../../core/boardView";
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchEvent } from "../../core/events";
+import type { RoundStats } from "../../core/roundStats";
 import type { TargetingChoice, TargetingFrame, TargetingInput } from "../../core/targeting";
 import type { MatchPhase, MatchSetup } from "../../core/match";
 
@@ -25,6 +26,8 @@ export interface SimFrame {
   frame: number;
   phase: MatchPhase;
   views: BoardView[];
+  /** Per seat, the round in numbers. Null for a CPU and for someone at another computer. */
+  stats: (RoundStats | null)[];
   events: MatchEvent[];
   /** Online: play has stopped because nothing arrives from another computer. */
   waiting?: boolean;

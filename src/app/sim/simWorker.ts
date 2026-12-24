@@ -32,7 +32,7 @@ function send(message: SimMessage): void {
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views, events, ...targetingOf(current) });
+  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views, stats: cpus.map((cpu, seat) => (cpu ? null : current.stats(seat))), events, ...targetingOf(current) });
 }
 
 /** Alone and between two players there is nothing to choose. */
