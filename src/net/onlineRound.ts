@@ -190,7 +190,7 @@ export class OnlineRound {
     this.isHost = computer === HOST_COMPUTER;
     this.own = owners.flatMap((owner, seat) => (owner === computer ? [seat] : []));
     this.peers = (this.isHost ? guests : [HOST_COMPUTER]).map((id) => new Peer(id));
-    this.seats = setup.seats.map(({ board }, seat) => createSeat(board, seedsForSeat(seed, 0, seat)));
+    this.seats = setup.seats.map((own, seat) => createSeat(own, seedsForSeat(seed, 0, seat)));
     this.rules = setup.seats.map((_, seat) => seatRules(setup, seat));
     this.played = perSeat(() => 0);
     this.out = perSeat(() => false);

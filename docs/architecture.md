@@ -34,8 +34,10 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | File | Holds |
 | --- | --- |
 | `match.ts` | `Match`, the main interface: `createMatch(setup, seed)`, `step(buttons, garbage)`, `view`, `checksum`, `save`, `restoreMatch` |
-| `seat.ts` | One player's board and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
+| `seat.ts` | One player's board, or in Swap all their boards, and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
 | `attack.ts` | Scaling. `AttackShare` is an attack on its way through waiting garbage from several games. `wholeUnits` rounds and keeps the fraction |
+| `swap.ts` | Swap: the clock (`activeBoard`), a seat's boards (`boardsOf`), what a match may ask for (`checkBoards`), leaving one board for another (`swapTo`), and the swap combo (`countClear`) |
+| `swapGarbage.ts` | Waiting garbage in Swap: how much of each attack is left, and what that is on the active board |
 | `referee.ts` | Everything between players. `judgeFrame` takes every living seat's report for one frame and returns garbage deliveries, who fell and the winners. `RefereeState.eliminations` lists who fell on which frame, together or not |
 | `targeting.ts` | GDD 5.2. `TargetingChoice` is a strategy or an opponent's seat, `TargetingInput` that choice with its seat and frame. `chooseTargets` works out who each player's next attack goes to, and `isTargetingChoice` checks untrusted data |
 | `tuning.ts` | `MatchTuning`, the five settings of GDD 3.5 with both 3.2 tables, by the receiver's rule preset. `matchupPercent` and `setMatchup` read and change a percentage, Fusion's single one included. Also the values a host can pick, and `readTuning` for untrusted data |
@@ -78,6 +80,18 @@ Rules to keep:
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
+### Swap
+
+`matchType: "swap"` gives each `SeatSetup` 1–3 `otherBoards` after its `board`, and the match its `swapFrames`.
+
+- **The active board follows from the round frame**, so nothing has to be sent and pauses hold it back. A swap happens at the start of a frame. What happened on the frame before it, such as a top-out, is already decided.
+- **`SeatState.board` is always the active board's state.** The others are in `SeatState.swap.left`. A seat stays one plain value, so saving, restoring, checksums and repair cover all its boards. Seats without Swap have no such field, and keep their checksums.
+- **A board knows that it was left by `context.left`.** It then finishes what it was doing and brings in no piece, garbage, row or raise. When `BoardModule.activity` says "rest", the seat stops playing it. The seat keeps track of whether the piece in play was touched, by the board's events and soft drop.
+- **Events carry `board`,** because a board that was left still clears and attacks. `BoardView` shows the active board, and `BoardView.swap` the clock and the others.
+- **Waiting garbage keeps its `attack` at original strength, its `fromBoard`, and what is `left` of it** in parts of a unit, measured by the board in `forBoard`. `units` is only what that comes to on the active board, and can be 0 while something is left. Boards still get plain pieces: `takeInSwap` offers them, and takes what they used off `left`. A delivery carries the same fields, and every copy of the receiver's board needs them.
+- **The swap combo is in `SwapState.combo`,** counted from the boards' clear events. Its bonus is part of the attack's `growth`, so it applies before cancelling. `BoardView.swap.combo` shows the bonus and the frames left.
+- **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys.
+
 ## Seats in the lobby
 
 - **`LobbySetup.seats` is a list of 0 to 99.** Each seat has a `player` and its own `choices`. It is what gets saved, sent and checksummed. `Lobby.seats` is a second list in the same order, with names, readiness and whether the player is here or elsewhere, as this computer sees it.
@@ -114,7 +128,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 ## CPU players
 
-`createCpu(board, level, roundSeed, seat)` gives a `CpuPlayer`. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
+`createSeatCpu(seatSetup, level, roundSeed, seat)` gives the `Cpu` of a seat in any match type. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
 
 | File in `src/core/cpu/` | Holds |
 | --- | --- |
@@ -133,6 +147,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. If nothing clears, it prepares a clear, evens out its columns, raises, looks for a clear over several swaps of any kind, or brings panels of a color closer together, in this order. With nothing useful left, it trades two panels only to keep moving. Garbage never counts as panels. Everything in a plan is relative to the cursor, which rises with the stack |
 
+- **In Swap, each board has its own `CpuPlayer`,** with its own planner and random stream, and only the active one is asked. After a swap it `lookAgain`s: whatever it had planned for the board is gone, and it thinks before the first input, as for a new piece. On the frame that a swap begins with, the CPU presses nothing, because the view still shows the old board. It looks at the other boards no more than that. Planners know nothing of Swap.
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
 - **What a planner expects of garbage comes from `DEFAULT_TUNING`,** so new defaults change CPU play too. A host's own tuning can't be seen on the board.
@@ -211,15 +226,17 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
+| `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
-| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
+| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves. `countSwap` adds Swap's: combos by the bonus they reached, clears on boards that were left, and placements, attacks, landed garbage and top-outs by game |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
+- `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
@@ -240,6 +257,7 @@ pnpm inspect --replay test-results/playtest/step-6/problems/<file>.json --frame 
 - **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. The file gets its name when every round is done; a run that was killed leaves a `.part` file. To see the board of a decision, inspect its `seed` and `frame`.
 - **A recording** has boards but no decisions, because it doesn't hold the CPU levels. To see those, inspect the case and seed it came from.
 - Online rounds and simulated links can't be inspected.
+- **In Swap,** a frame shows all of a seat's boards, the active one first, and a decision's `game` is the board it was for.
 
 A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats count from 1, as in case names; in a saved state they count from 0. Columns, rows and frames count from 0.
 
@@ -262,7 +280,7 @@ In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for
 
 ## Benchmark
 
-`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed|swap` (mixed takes turns over every built game and preset, swap over every set of games, with a swap every 10 seconds), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
 
 ## Adding a game mode
 
@@ -276,7 +294,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 
 ## Tests
 
-- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end.
+- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end. `SwapDriver` in `tests/support/swap.ts` plays Swap seats, and can swap on any frame. `tests/core/swapSets/` plays every set of games.
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. Capsule: `RYB` are viruses, `ryb` single halves, `123` left halves whose partner is the letter to the right, and `456` bottom halves whose partner is above; `CapsuleDriver` is in `tests/support/capsule.ts`. Without `start`, a Capsule board gets random viruses. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.

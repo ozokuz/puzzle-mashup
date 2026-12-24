@@ -83,4 +83,19 @@ export interface BoardView {
   /** The same garbage in the shapes it will land in, soonest first. Too little for any shape is left out. */
   incoming: IncomingGarbage[];
   alive: boolean;
+  /** Only in Swap. Everything above is about the active board. */
+  swap?: SwapView;
+}
+
+export interface SwapView {
+  /** The active board's place in the order the player chose, from 0. */
+  active: number;
+  /** Frames to play until everyone swaps. 0 when the next frame begins with it. */
+  framesLeft: number;
+  /** Frames from one swap to the next. */
+  interval: number;
+  /** The player's other boards. The first comes next. They show no garbage, because it waits for the active board. */
+  others: BoardView[];
+  /** The swap combo and the frames left to go on with it. Null without one. */
+  combo: { bonusPercent: number; framesLeft: number } | null;
 }

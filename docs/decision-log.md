@@ -660,6 +660,48 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 14, because a repaired board now says who sent its garbage | `net/protocol.ts` |
 
+## Issue 38: Swap
+
+A player rotates through 2–4 boards. What happens to garbage and clears across them is under [issue 39](#issue-39-garbage-and-combos-across-boards).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When exactly is a swap? | At the start of a round frame that is a multiple of the interval. The frame before it is judged first, so a top-out on it counts, and a blocked board loses on the first frame of its turn. | `core/swap.ts` |
+| Boards that haven't had their turn | They stand still, with their first piece in place | `LeftBoard.busy` |
+| When does an untouched piece vanish? | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
+| Does a move, turn or drop without effect touch the piece? | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
+| What about a piece that was moved and then held? | The piece that comes out is untouched | `stepBoard` |
+| When does the next piece appear? | On the first frame of the board's next turn, and buttons pressed on that frame already move it | `rest` in the boards' states |
+| **Raises in Capsule** | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
+| **Panel** | Neither the stack nor a raise moves, and a pause that a clear earned waits as well. Garbage that was already coming in lands. Time at the top goes on where it was. | `panelBoard.ts` |
+| Which board does garbage count for when it is sent? | The one the target plays on the frame of the attack | `core/referee.ts` |
+| By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
+| Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
+| A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |
+
+## Issue 39: Garbage and combos across boards
+
+Waiting garbage fits the active game after every swap, and clears on different boards make a swap combo. Only Swap has any of this. Versus and Fusion rounds play as before.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does waiting garbage keep? | The attack before any percentage, the sender's board at that time, and how much is left. A swap changes none of these, only how many units they come to. | `core/swapGarbage.ts` |
+| How exact is it? | To a hundred-millionth of a unit, rounded up. That is done only when something lands or is cancelled, never at a swap. | `leftOn`, `takeInSwap` |
+| **What about fractions of waiting garbage?** | They aren't shown and can't land, but they stay. Fractions of all waiting attacks add up, oldest first, so ten attacks of a quarter unit count for two. Another board can make whole units of the same fraction. | `measureGarbage` |
+| And fractions left by sending? | They go to the sender's next attack, as in every match type. They were never sent, so a swap by the target doesn't change them. | `judgeFrame` |
+| Garbage on its way, or sent on the last frame of a turn | It counts for the board that is active when it arrives, and again after each swap | `stepSeat` |
+| Same-game garbage | Decided by the sender's board then and the receiver's board now. A Panel combo that is several blocks on Panel is one attack on any other board, and several blocks again when Panel is back. | `piecesInSwap` |
+| Attacks sent in Swap | Each is one delivery and one `garbageSent`, also a Panel combo of several blocks | `judgeFrame` |
+| Garbage from nobody, in tests and playtests | The same number of units on every board | `leftOn` |
+| **Does the clear that starts a swap combo get a bonus? (provisional)** | Yes, 25%, and the most is reached with the fourth clear after the first. The GDD says each further clear sends 25% more, and in its example the Blob pop after the quad is one. #39 can also be read as giving the bonus only from the clear after that. | `core/swap.ts`, `countClear` |
+| When is a clear in time? | Up to and including 300 round frames after the last clear, whichever board that was on. Pauses don't count. | `comboFramesLeft` |
+| Clears on one board only | They never start a combo, but the last of them can be what a clear on another board follows | `countClear` |
+| Which bonus does an attack get that comes after its clears, as in Capsule and at the end of a Panel chain? | That of the last clear on its own board. A clear elsewhere in between doesn't add to it. | `SwapCombo.bonuses` |
+| Clears without an attack | They count like any others | `CLEARS` |
+| Opener protection | A placement on any board uses up 1/14 of it and a Panel swap 1/23, by default. It lasts until more than all of it is used. | `seatRules`, `openerRules` |
+| Chains that hold back their garbage | Nothing to do: #25 tried it and didn't adopt it, so garbage of a chain on a board that was left is sent with each link, as always | [Issue 24](#issue-24-versus-balance) |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
 ## Issue 29: Local matches with three or more players
 
 The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
@@ -797,6 +839,17 @@ Choices marked **(provisional)** wait for the owner.
 | A guest who floods the host with messages | Put out after about 1,200 more than play needs. That is 10 seconds of catching up after a gap. | `ServerLimits`, `messagesAhead` |
 | Message size | A guest's have at most 8 KB. A host's have at most 256 KB, because a full lobby and a whole board are long. | `protocol.ts` |
 
+## Issue 40: Swap against CPUs and online
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does a CPU move between its boards? | It plays each with its game's own planner, as if it were the only one. It doesn't prepare for a swap or play for swap combos. | `core/cpu/cpuPlayer.ts`, `SwapCpu` |
+| What does it do right after a swap? | It looks at the board anew and thinks for as long as over a new piece, at every level. What it had planned there before is forgotten. | `CpuPlayer.lookAgain` |
+| And on the frame that a swap begins with? | It lets go of everything, because that frame is played on a board it doesn't see as active yet | `SwapCpu` |
+| Mistakes and preferences | Each board has its own random stream, so a CPU chooses differently on each | `createSeatCpu` |
+| Which interval does the benchmark use? | The shortest, 10 seconds, because then most boards go on after they were left | `tools/benchmark/lineups.ts` |
+| Can an older version play along? | No. `PROTOCOL_VERSION` was raised. The online part of #40 raises it again. | `net/protocol.ts` |
+
 ## Ticket 42: Fillers in Fusion
 
 | Question | Choice | Where |
@@ -809,7 +862,7 @@ Choices marked **(provisional)** wait for the owner.
 | How do they turn? | Two Tetra blocks turn and kick like a capsule, and two panels trade places. Turning one block changes nothing, but counts as a turn for the lock delay, like turning an O. | `ONE_BLOCK`, `TWO_BLOCKS` |
 | Opener protection | A filler counts as a placement | `core/seat.ts` |
 | CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 19, together with step 7 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Ticket 43: Shifters in Fusion
 
@@ -824,7 +877,7 @@ Choices marked **(provisional)** wait for the owner.
 | How is it recognized? | A white outline, with its other shapes small beside it, the next one first. Ticket 44 has the final look. | `boardRenderer.ts` |
 | Sound | The one for turning | `matchSounds.ts` |
 | CPUs | At every level, all shapes are options like any other placement | `fusionPlanner.ts`, `Shapes` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 19, together with step 7 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ### Why CPUs lost to random buttons in Blob + Panel
 

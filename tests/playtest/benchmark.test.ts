@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { recordBenchmark } from "../../tools/benchmark/lineups";
+import { boardsOf } from "../../src/core/swap";
+import { LINEUPS, recordBenchmark } from "../../tools/benchmark/lineups";
+import { replay } from "../../tools/playtest/recording";
 import { screenVerdict, simulationVerdict, timing, type ScreenResult, type SimulationResult } from "../../tools/benchmark/results";
 
 // Rules for judging a benchmark. Timing itself is never checked here.
@@ -30,4 +32,15 @@ test("a benchmark round keeps all its boards playing", () => {
   expect(recording.setup.seats).toHaveLength(6);
   expect(recording.buttons).toHaveLength(1200);
   expect(recording.garbage.length).toBeGreaterThan(6);
+});
+
+test("a Swap benchmark has every number of boards, swaps at the shortest interval, and keeps players alive", () => {
+  const { seats, matchType, swapFrames } = LINEUPS.swap(99);
+  expect([matchType, swapFrames, seats.length]).toEqual(["swap", 600, 99]);
+  expect(new Set(seats.map((seat) => boardsOf(seat).length))).toEqual(new Set([2, 3, 4]));
+
+  const recording = recordBenchmark("swap", 11, 1, 1300);
+  expect(recording.buttons).toHaveLength(1300);
+  // After the second swap.
+  expect(replay(recording).views().filter((view) => view.alive).length).toBeGreaterThan(8);
 });

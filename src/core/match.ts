@@ -1,4 +1,4 @@
-import type { BoardSetup } from "./board";
+import type { BoardSetup, GameBoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import { ALL_BUTTONS } from "./buttons";
 import type { MatchEvent } from "./events";
@@ -7,19 +7,23 @@ import { checksumPlain, clonePlain } from "./plainData";
 import { refereeSeed, seedsForSeat } from "./random";
 import { comparableReferee, createReferee, finishingGroups, judgeFrame, type Elimination, type RefereeState } from "./referee";
 import { attackersOf, comparableSeat, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
+import { checkBoards } from "./swap";
 import { isTargetingChoice, type TargetingChoice, type TargetingInput } from "./targeting";
 import type { MatchTuning } from "./tuning";
 
-export const MATCH_TYPES = ["versus", "fusion"] as const;
-/** Versus gives each player one game mode, and Fusion a combination of them. */
+export const MATCH_TYPES = ["versus", "swap", "fusion"] as const;
+/** Versus gives each player one game mode, Swap several in turn, and Fusion a combination of them. */
 export type MatchType = (typeof MATCH_TYPES)[number];
 
-export const FRAMES_PER_SECOND = 60;
+export { FRAMES_PER_SECOND } from "./longRounds";
 /** GDD 5.1. */
 export const MAX_SEATS = 99;
 
 export interface SeatSetup {
+  /** In Swap, the board that comes first. */
   board: BoardSetup;
+  /** Only in Swap: the 1–3 boards after it, in the order they take turns. Each has another game. */
+  otherBoards?: GameBoardSetup[];
 }
 
 /** Fixed for the whole match. */
@@ -27,6 +31,8 @@ export interface MatchSetup {
   matchType: MatchType;
   /** 1 to `MAX_SEATS`. */
   seats: SeatSetup[];
+  /** Only in Swap, and always there: frames from one swap to the next, the same for everyone. */
+  swapFrames?: number;
   /** The host's garbage settings. Left out, they are the defaults. */
   tuning?: MatchTuning;
 }
@@ -64,8 +70,9 @@ export class Match {
   static create(setup: MatchSetup, seed: number): Match {
     if (setup.seats.length < 1) throw new Error("A match needs at least one seat");
     if (setup.seats.length > MAX_SEATS) throw new Error(`A match has at most ${MAX_SEATS} seats, not ${setup.seats.length}`);
+    checkBoards(setup);
     const ownSetup = clonePlain(setup);
-    const seats = ownSetup.seats.map((seat, i) => createSeat(seat.board, seedsForSeat(seed, 0, i)));
+    const seats = ownSetup.seats.map((seat, i) => createSeat(seat, seedsForSeat(seed, 0, i)));
     const referee = createReferee(ownSetup, refereeSeed(seed, 0));
     return new Match(ownSetup, seed >>> 0, { phase: "playing", round: { index: 0, frame: 0, seats, referee }, winners: [] });
   }

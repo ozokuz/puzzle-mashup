@@ -6,7 +6,7 @@ import { checkFrame, type FrameCheck } from "./invariants";
 import { playOnlineRound } from "./playOnline";
 import type { PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
-import { countEvent, type Counters } from "./stats";
+import { countEvent, countSwap, type Counters } from "./stats";
 
 /** The spec's limit: a round still going after 30 simulated minutes is reported. */
 export const ROUND_LIMIT_FRAMES = 30 * 60 * FRAMES_PER_SECOND;
@@ -89,7 +89,10 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
       const before = round.views;
       round.play(input);
       round.events.forEach((events, seat) => events.forEach((event) => countEvent(seats[seat]!, event)));
-      round.views.forEach((view, i) => check(before[i]!, view, round.events[i]!));
+      round.views.forEach((view, i) => {
+        check(before[i]!, view, round.events[i]!);
+        countSwap(seats[i]!, before[i]!, view, round.events[i]!);
+      });
       if (match.roundFrame % CHECKSUM_EVERY === 0) checksums.push(match.checksum());
     }
 

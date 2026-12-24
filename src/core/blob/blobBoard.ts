@@ -54,6 +54,8 @@ export interface BlobState {
   sparePoints: number;
   /** The next chain's first pop gets the all-clear bonus. */
   allClearBonus: boolean;
+  /** The board was left and has come to rest. The next piece appears when the player is back. */
+  rest?: true;
 }
 
 /** Where the satellite is from the pivot, by rotation. */
@@ -182,6 +184,14 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
     settleStep(state, state.settling, context);
     return;
   }
+  if (state.rest) {
+    delete state.rest;
+    if (!nextPair(state, context)) return;
+  }
+  if (context.left && !context.left.touched && !canFall(state)) {
+    state.rest = true;
+    return;
+  }
 
   const startedGrounded = !canFall(state);
   let acted = false;
@@ -240,8 +250,22 @@ function settleStep(state: BlobState, settling: Settling, context: BoardContext)
       }
     }
   }
-  if (spawnBlocked(state)) context.emit({ type: "toppedOut" });
-  else spawn(state);
+  nextPair(state, context);
+}
+
+/** False means that none came: a top-out, or the player is on another board. */
+function nextPair(state: BlobState, context: BoardContext): boolean {
+  if (context.left) {
+    state.settling = null;
+    state.rest = true;
+    return false;
+  }
+  if (spawnBlocked(state)) {
+    context.emit({ type: "toppedOut" });
+    return false;
+  }
+  spawn(state);
+  return true;
 }
 
 /** False means nothing popped: the chain is over. */
@@ -298,6 +322,7 @@ export const blobBoard: GameModule<BlobState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  activity: ({ settling, rest }) => (rest ? "rest" : settling ? "settling" : "piece"),
   garbageShape: ({ units }) => ({
     width: Math.min(units, BLOB_WIDTH),
     height: Math.ceil(units / BLOB_WIDTH),
@@ -310,18 +335,19 @@ export const blobBoard: GameModule<BlobState> = {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling, falling: f } = state;
     const [dx, dy] = SATELLITE[f.rotation]!;
+    const hasPair = !settling && !state.rest;
     return {
       width: BLOB_WIDTH,
       height: BLOB_HEIGHT,
       visibleHeight: BLOB_VISIBLE_HEIGHT,
       cells: Uint8Array.from(state.cells),
-      falling: settling
-        ? []
-        : [
+      falling: hasPair
+        ? [
             { x: f.x, y: f.y, tile: f.tiles[0] },
             { x: f.x + dx, y: f.y + dy, tile: f.tiles[1] },
-          ],
-      ghost: ghostHardDrop && !settling ? landing(state) : [],
+          ]
+        : [],
+      ghost: ghostHardDrop && hasPair ? landing(state) : [],
       clearing: clearing(state),
       next: state.next.slice(0, nextShown).map(([pivot, satellite]) => ({
         width: 1,

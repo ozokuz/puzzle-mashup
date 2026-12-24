@@ -41,7 +41,7 @@ const within = (value: number, [low, high]: readonly [number, number]) => value 
 function balanceCase({ match, players, link }: PlaytestCase): { level: CpuLevel; rulePreset: string } | null {
   const [a, b] = players;
   const [first, second] = match.seats.map(({ board }) => board);
-  if (a?.kind !== "cpu" || b?.kind !== "cpu" || a.level !== b.level || link || match.tuning) return null;
+  if (a?.kind !== "cpu" || b?.kind !== "cpu" || a.level !== b.level || link || match.tuning || match.matchType === "swap") return null;
   if (!first || !second || first.gameMode === "fusion" || second.gameMode === "fusion" || first.rulePreset !== second.rulePreset) return null;
   return { level: a.level, rulePreset: first.rulePreset };
 }
