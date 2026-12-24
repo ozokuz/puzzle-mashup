@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { DEFAULT_BINDINGS } from "../../src/app/input/bindings";
+import { DEFAULT_BINDINGS, type BindingSet } from "../../src/app/input/bindings";
 import { SettingsStore } from "../../src/app/main/settingsStore";
 import {
   addInput, bindingsOf, boundSets, createProfile, DEFAULT_PROFILES, deleteProfile, MAX_INPUTS, removeInput, renameProfile,
@@ -91,4 +91,29 @@ test("damaged saved profiles fall back without losing the good ones", () => {
 test("changes saved for a game that isn't built yet are kept", () => {
   const changes = { fusion: { keyboard: { ChangeShifter: ["KeyG"] } } };
   expect(readSettings({ profiles: [{ id: "x", name: "X", changes }] }).profiles[0]!.changes).toEqual(changes);
+});
+
+const keysOf = (profile: Profile, sets: readonly BindingSet[]) => sets.flatMap((set) => Object.values(bindingsOf(profile, set).keyboard).flat());
+
+test("the targeting keys of \"Shared keyboard\" clash with neither its own keys nor any default", () => {
+  const [standard, shared] = DEFAULT_PROFILES as [Profile, Profile];
+  const games = boundSets().filter((set) => set !== "targeting");
+  // There is one mouse, which belongs to one player.
+  const targeting = keysOf(shared, ["targeting"]).filter((key) => !key.startsWith("Mouse"));
+  expect(targeting).toHaveLength(8);
+  expect(new Set(targeting).size).toBe(8);
+  for (const key of targeting) {
+    expect(keysOf(shared, games), key).not.toContain(key);
+    expect(keysOf(standard, boundSets()), key).not.toContain(key);
+  }
+});
+
+test("a \"Shared keyboard\" saved before there was targeting gets its targeting keys, but nobody else does", () => {
+  const old = (profile: Profile) => ({ ...profile, changes: Object.fromEntries(Object.entries(profile.changes).filter(([set]) => set !== "targeting")) });
+  expect(readSettings({ profiles: DEFAULT_PROFILES.map(old) }).profiles).toEqual(DEFAULT_PROFILES);
+  // Defaults restored on purpose stay, and so does another profile that took its place.
+  const restored = restoreDefaults(DEFAULT_PROFILES[1]!, "targeting", "keyboard");
+  expect(readSettings({ profiles: [restored] }).profiles).toEqual([restored]);
+  const own = { id: "p2", name: "Ada", changes: {} };
+  expect(readSettings({ profiles: [own] }).profiles).toEqual([own]);
 });

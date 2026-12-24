@@ -133,7 +133,7 @@ These replace ticket 8's temporary input choices.
 | Question | Choice | Where |
 | --- | --- | --- |
 | How two people at one keyboard get going | There are two profiles at first. "Standard" has the GDD's defaults. "Shared keyboard" is an ordinary profile already rebound, and player 2 starts with it. It can be changed, renamed or deleted, and restoring its defaults gives the GDD's. | `shared/profiles.ts`, `DEFAULT_PROFILES` |
-| Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting in step 7. It has no Fusion keys yet. | `profiles.ts`, `SECOND_KEYBOARD` |
+| Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting. See [Issue 30](#issue-30-targeting) for its targeting keys. | `profiles.ts`, `SECOND_KEYBOARD` |
 | Device and profile | Chosen separately per player. Two players may choose the same device, and the lobby then warns if they share inputs. | `shared/localPlayers.ts` |
 | Playing alone | Uses player 1's profile, on every device at once | `app.ts`, `soloControls` |
 | What counts as an overlap | The same input on the same device for any two local players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
@@ -689,3 +689,41 @@ All of these are **provisional** until the owner has seen them.
 | How long do standings show between rounds? | 4 seconds with three or more players or with Placement, and 2.2 as before for First-to between two | `roundResultScreen.ts` |
 | First-to with three or more players | Uses the same table, with round wins as the total. Two players keep their row of circles. | `ui/score.ts` |
 | Names in long standings | With more than 10 players there are several columns, and a CPU's level is left out to fit. Everyone stays in view without scrolling, even 99 at 960×600. | `ui/standings.ts` |
+
+## Issue 30: Targeting
+
+Choices marked **(provisional)** wait for the owner.
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **From when does a choice count?** | From the next frame on. An attack on the frame of the press still hits the target that was shown. | `core/referee.ts`, `judgeFrame` |
+| How is a stack measured for Eliminations? | Rows up to the highest cell at rest, divided by the board's visible rows, at the end of every frame. The piece in play and garbage on its way in don't count. | `BoardModule.stackHeight` |
+| When does Random pick again? | After each attack that sends at least 1 unit, also if it is cancelled on the way, and when its target falls. The new target can be the same player. Choosing Random twice doesn't pick again. | `core/targeting.ts` |
+| **Who "attacked you last" for Payback? (provisional)** | The sender of the last garbage that was delivered to the player, cancelled later or not. If that player falls, there is nobody, so it is random until the next attack. Earlier attackers aren't remembered. | `rememberAttackers` |
+| Several attackers on one frame | One of them at random. If the last one before is among them, they stay. | `rememberAttackers` |
+| Picking an opponent who is out already | Means Random, as if they had fallen just after. The app doesn't offer it, but an online guest may be late. | `chooseTargets` |
+| Random numbers | Random picks from a stream of its own, so it never changes how ties are broken | `RefereeState.randomStream` |
+
+### Choosing
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does moving around the grid do? | It picks the living opponent beside the current target at once. There is no separate cursor. | `input/targetPicker.ts` |
+| Where does cycling go from a specific opponent? | To Even, the first strategy | `choiceFor` |
+| Can the click be rebound? | Yes, to other mouse buttons or keys. In the menus, mouse buttons stand among the keyboard's inputs. Only targeting takes them. | `input/bindings.ts` |
+| **Keys of "Shared keyboard"** | 7, 8, 9 and 0 for the strategies, and T F V G to move. A saved copy from before this gets them too. | `profiles.ts`, `SECOND_TARGETING` |
+| **"Standard" and "Shared keyboard" at one keyboard (provisional)** | With three or more players, I J K L play for one and move the other's target. Both are fixed: the first by GDD 6.3, the second by earlier choice. The lobby warns about it, and either can be rebound. | `lobbyScreen.ts` |
+| Who has the mouse at first? | Local player 1. It can be changed in the lobby and under "Player profiles". If its owner isn't playing, the first local player has it. | `app.mouseOwner` |
+| Two players | There is nothing to choose, so targets are neither shown nor taken | `simWorker.ts` |
+
+### Display
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Who counts as an attacker? (provisional)** | A living opponent whose garbage waits for the player, on the way or about to land. Not everyone who aims at them: with Even that is often everybody. | `Match.attackers` |
+| How do target and attacker differ? | A whole frame in the player's color, and red corners with a red name. The strategy and target stand with the player's name, in the same color. | `render/boardRenderer.ts`, `drawMark` |
+| How much larger? | Up to twice the space of the others in the grid, as long as every other opponent keeps at least 60% of their size and their name. Where the grid leaves no room to grow, the others shrink to 75% instead. No opponent's board gets larger than a local one. | `render/boardLayout.ts`, `enlarge` |
+| How often do sizes change? | At most twice a second, or at once when a player here chooses. The frames and corners always change at once. | `playScreen.ts`, `RESIZE_FRAMES` |
+| A target or attacker at the same computer | Marked, but not enlarged, because local boards are the largest already | `boardLayout.ts` |

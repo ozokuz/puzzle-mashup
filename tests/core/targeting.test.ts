@@ -3,8 +3,10 @@ import { describe, expect, test } from "vitest";
 import { UNIT } from "../../src/core/attack";
 import type { BoardSetup } from "../../src/core/board";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
+import { createStream, nextInt } from "../../src/core/random";
 import { createReferee, judgeFrame, type RefereeState } from "../../src/core/referee";
-import { isTargetingChoice, type StackHeight, type TargetingChoice, type TargetingInput } from "../../src/core/targeting";
+import { isTargetingChoice, TARGETING_STRATEGIES, type StackHeight, type TargetingChoice, type TargetingInput } from "../../src/core/targeting";
+import { createPlayer } from "../../tools/playtest/players";
 import { replay, type Recording } from "../../tools/playtest/recording";
 import { Button } from "../support/drive";
 import { panelSetup } from "../support/panel";
@@ -266,5 +268,37 @@ describe("in a match", () => {
     expect(end.choices).toEqual([4, "random", "payback", "even", "even"]);
     expect(end.checksum()).toBe(replay(recording).checksum());
     expect(replay({ ...recording, targeting: [] }).checksum()).not.toBe(end.checksum());
+  });
+
+  test.each([1, 2])("CPUs whose players keep choosing at random hit whoever was shown, and a replay is the same (seed %i)", (seed) => {
+    const setup = setupOf(...(["tetra", "blob", "capsule", "panel", "tetra", "blob"] as const).map((gameMode): BoardSetup => ({ gameMode, rulePreset: "modern" })));
+    const random = createStream(seed);
+    const players = setup.seats.map(({ board }, seat) => createPlayer({ kind: "cpu", level: 3 }, board, seed, seat));
+    const match = createMatch(setup, seed);
+    const recording: Recording = { setup, seed, buttons: [], garbage: [], targeting: [] };
+    const hits = new Set<string>();
+    let own = setup.seats.map((): ReturnType<Match["step"]> => []);
+    while (match.phase === "playing" && match.roundFrame < 5400) {
+      const { roundFrame: frame } = match;
+      const targeting = setup.seats.flatMap((_, seat): TargetingInput[] => {
+        if (nextInt(random, 120) > 0) return [];
+        const at = nextInt(random, 4 + setup.seats.length);
+        const choice = TARGETING_STRATEGIES[at] ?? at - 4;
+        return choice === seat ? [] : [{ seat, frame, choice }];
+      });
+      const buttons = players.map((player, seat) => player.buttons(match.view(seat), own[seat]!));
+      recording.buttons.push(buttons);
+      recording.targeting!.push(...targeting);
+      const [shown, choices] = [[...match.targets], [...match.choices]];
+      const events = match.step(buttons, [], targeting);
+      own = setup.seats.map((_, seat) => events.filter((event) => "seat" in event && event.seat === seat));
+      for (const event of events) {
+        if (event.type !== "garbageSent") continue;
+        expect(event.to, `frame ${frame}`).toBe(shown[event.seat]);
+        hits.add(typeof choices[event.seat] === "number" ? "opponent" : String(choices[event.seat]));
+      }
+    }
+    expect(hits).toEqual(new Set([...TARGETING_STRATEGIES, "opponent"]));
+    expect(replay(JSON.parse(JSON.stringify(recording))).checksum()).toBe(match.checksum());
   });
 });

@@ -8,7 +8,7 @@ import type { App } from "../app";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
-import { playScreen, type Pauser } from "../ui/screens/playScreen";
+import { playScreen, type Pauser, type TargetingControls } from "../ui/screens/playScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";
@@ -85,6 +85,15 @@ export class LocalRoom implements Room {
     const levels = cpuLevels(lobby.setup);
     const people = levels.flatMap((level, seat) => (level === null ? [seat] : []));
     const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
+    const targeting: TargetingControls = {
+      controls: (i) => app.localTargeting(this.localPlayer(players[i]!)!),
+      mouseSeat: () => {
+        const here = players.map((seat) => (people.includes(seat) ? this.localPlayer(seat) : null));
+        const owner = app.mouseOwner(here.filter((player) => player !== null));
+        return here.indexOf(owner);
+      },
+      names: players.map((seat) => lobby.seats[seat]!.player.name.split(" (")[0]!),
+    };
     // Whoever watches CPUs can pause with any device, as if from the first seat.
     const watcher = (): Pauser => ({ seat: 0, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: true });
     app.screens.show(
@@ -93,6 +102,7 @@ export class LocalRoom implements Room {
         // The round counts only those who play it. The others watch a tiebreak round, and can still pause.
         people: players.flatMap((seat, i) => (people.includes(seat) ? [i] : [])),
         controls: (i) => controls(players[i]!),
+        targeting,
         pausers: () => (people.length === 0 ? [watcher()] : people.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPause(lobby, seat) }))),
         captions: scoreCaptions(lobby, series),
         onOver: (finish) => {

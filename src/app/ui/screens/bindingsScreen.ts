@@ -1,5 +1,5 @@
 import type { App } from "../../app";
-import type { Action, BindingSet } from "../../input/bindings";
+import type { Action, BindingSet, MouseInput } from "../../input/bindings";
 import type { DeviceKind } from "../../input/device";
 import {
   actionsOf, addInput, boundSets, canRemoveInput, inputsOf, isBindable, MAX_INPUTS, removeInput, restoreDefaults,
@@ -50,11 +50,13 @@ export function bindingsScreen(app: App, id: string, set: BindingSet = boundSets
 function actionScreen(app: App, id: string, set: BindingSet, device: DeviceKind, action: Action): Screen {
   const close = () => app.screens.pop();
   const inputs = () => inputsOf(app.profile(id), set, device, action);
-  /** The other actions of this game that an input also does. */
+  /** The other actions that an input also does in this game. Targeting counts in every game. */
   const alsoFor = (input: string) =>
-    actionsOf(set, device)
-      .filter((other) => other !== action && inputsOf(app.profile(id), set, device, other).includes(input))
-      .map((other) => actionName(set, other));
+    (set === "targeting" ? boundSets() : [set, "targeting" as const]).flatMap((other) =>
+      actionsOf(other, device)
+        .filter((also) => (other !== set || also !== action) && inputsOf(app.profile(id), other, device, also).includes(input))
+        .map((also) => actionName(other, also).toLowerCase() + (other === set ? "" : ` (${BINDING_SET_NAMES[other]})`)),
+    );
   const canRemove = () => canRemoveInput(app.profile(id), set, device, action);
   const isFull = () => inputs().length >= MAX_INPUTS;
   const items = (): MenuItem[] => [
@@ -64,7 +66,7 @@ function actionScreen(app: App, id: string, set: BindingSet, device: DeviceKind,
       dimmed: isFull,
       run: () =>
         app.screens.push(
-          listenScreen(app, actionName(set, action), device, (input) =>
+          listenScreen(app, actionName(set, action), device, set === "targeting", (input) =>
             app.updateProfile(addInput(app.profile(id), set, device, action, input)),
           ),
         ),
@@ -73,7 +75,7 @@ function actionScreen(app: App, id: string, set: BindingSet, device: DeviceKind,
       label: inputName(input),
       detail: () => {
         const others = alsoFor(input);
-        const note = others.length > 0 ? `Also ${others.join(", ").toLowerCase()} · ` : "";
+        const note = others.length > 0 ? `Also ${others.join(", ")} · ` : "";
         return note + (canRemove() ? "Remove" : "Pausing needs one");
       },
       dimmed: () => !canRemove(),
@@ -89,8 +91,8 @@ function actionScreen(app: App, id: string, set: BindingSet, device: DeviceKind,
   return { ...menuCard("action", title, menu, "Select an input to remove it"), onReturn: () => menu.setItems(items()) };
 }
 
-/** Takes the next press on this kind of device. */
-function listenScreen(app: App, name: string, device: DeviceKind, onInput: (input: string) => void): Screen {
+/** Takes the next press on this kind of device. With `takesMouse`, the mouse counts as part of the keyboard. */
+function listenScreen(app: App, name: string, device: DeviceKind, takesMouse: boolean, onInput: (input: string) => void): Screen {
   let left = LISTEN_SECONDS;
   let timer: ReturnType<typeof setInterval> | undefined;
   const count = el("p", { class: "hint" });
@@ -102,7 +104,7 @@ function listenScreen(app: App, name: string, device: DeviceKind, onInput: (inpu
     element: el(
       "section",
       { class: "screen overlay", "data-screen": "listen" },
-      el("div", { class: "card" }, el("h2", {}, name), el("p", {}, `Press a ${device === "keyboard" ? "key" : "controller button"}`), count),
+      el("div", { class: "card" }, el("h2", {}, name), el("p", {}, device === "controller" ? "Press a controller button" : takesMouse ? "Press a key or click" : "Press a key"), count),
     ),
     onNav: () => {},
     onPress: (press) => {
@@ -112,6 +114,11 @@ function listenScreen(app: App, name: string, device: DeviceKind, onInput: (inpu
         app.screens.pop();
       }
       return true;
+    },
+    onMouse: (input: MouseInput) => {
+      if (device !== "keyboard" || !takesMouse) return;
+      onInput(input);
+      app.screens.pop();
     },
     onOpen: () => {
       timer = setInterval(() => {

@@ -1,5 +1,5 @@
 import type { DeviceChoice } from "../shared/localPlayers";
-import { type Bindings, heldButtons, isBoundTo } from "./bindings";
+import { type Bindings, heldButtons, isBoundTo, MOUSE_INPUTS } from "./bindings";
 import type { InputDevice, Press } from "./device";
 
 /** What one seat is played with. */
@@ -18,7 +18,16 @@ export function heldOn({ bindings, devices }: SeatControls): number {
 }
 
 export function isPausePress({ bindings, devices }: SeatControls, press: Press): boolean {
-  return devices.some((d) => d.kind === press.device && d.pad === press.pad) && isBoundTo(bindings, "Pause", press);
+  return isPressOf(devices, press) && isBoundTo(bindings, "Pause", press);
+}
+
+export function isPressOf(devices: readonly InputDevice[], press: Press): boolean {
+  return devices.some((device) => device.kind === press.device && device.pad === press.pad);
+}
+
+/** One player's controls for a game and for targeting together, to see what overlaps with someone else's. */
+export function bothControls({ bindings: game, devices }: SeatControls, { bindings: targeting }: SeatControls): SeatControls {
+  return { devices, bindings: { keyboard: { ...game.keyboard, ...targeting.keyboard }, controller: { ...game.controller, ...targeting.controller } } };
 }
 
 /**
@@ -47,12 +56,12 @@ export function sharedAmong(players: readonly { name: string; controls: SeatCont
   );
 }
 
-/** Inputs that act for both seats at once. */
+/** Inputs that act for both seats at once. The mouse never does, because one player has it. */
 export function sharedInputs(a: SeatControls, b: SeatControls): string[] {
   const shared = new Set<string>();
   for (const { kind } of a.devices.filter((device) => b.devices.includes(device))) {
     const others = new Set<string>(Object.values(b.bindings[kind]).flat());
-    for (const input of Object.values(a.bindings[kind]).flat()) if (others.has(input)) shared.add(input);
+    for (const input of Object.values(a.bindings[kind]).flat()) if (others.has(input) && !(MOUSE_INPUTS as readonly string[]).includes(input)) shared.add(input);
   }
   return [...shared];
 }
