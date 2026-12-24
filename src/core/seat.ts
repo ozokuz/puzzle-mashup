@@ -9,6 +9,7 @@ import { speedAt, strengthAt } from "./longRounds";
 import type { MatchSetup } from "./match";
 import { checksumPlain } from "./plainData";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
+import type { StackHeight } from "./targeting";
 import { DEFAULT_TUNING, openerActions } from "./tuning";
 
 /**
@@ -57,6 +58,8 @@ export interface SeatReport {
   /** What is left of each attack after cancelling its own waiting garbage. */
   attacks: AttackAmounts[];
   toppedOut: boolean;
+  /** At the end of the frame, for Eliminations. */
+  stack: StackHeight;
 }
 
 export function seatRules(setup: MatchSetup, seat: number): SeatRules {
@@ -92,6 +95,22 @@ export function createSeat(setup: BoardSetup, seeds: BoardSeeds): SeatState {
   };
 }
 
+/** Who falls without their board being full, because they were kicked, lost or left. Stamped with the frame on which they fall. */
+export interface OrderedElimination {
+  seat: number;
+  frame: number;
+}
+
+/** Takes the place of `stepSeat` on that frame, which the seat doesn't play. Someone who is out already stays so. */
+export function eliminateSeat(seat: SeatState, frame: number, emit: (event: SeatEvent) => void): SeatReport {
+  const toppedOut = seat.toppedOutFrame < 0;
+  if (toppedOut) {
+    seat.toppedOutFrame = frame;
+    emit({ type: "toppedOut" });
+  }
+  return { attacks: [], toppedOut, stack: { rows: 0, of: 1 } };
+}
+
 /** Plays round frame `frame`. A topped-out seat stays as it was. */
 export function stepSeat(
   seat: SeatState,
@@ -100,7 +119,7 @@ export function stepSeat(
   buttons: number,
   emit: (event: SeatEvent) => void,
 ): SeatReport {
-  const report: SeatReport = { attacks: [], toppedOut: false };
+  const report: SeatReport = { attacks: [], toppedOut: false, stack: { rows: 0, of: 1 } };
   if (seat.toppedOutFrame >= 0) return report;
   if (seat.scheduled.length > 0) {
     for (const due of seat.scheduled) {
@@ -126,6 +145,7 @@ export function stepSeat(
     takeGarbage: (exactly) => takeGarbage(seat.waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame, exactly, rules.isUnlimited),
     garbageWaiting: () => seat.waiting.length > 0,
   });
+  report.stack = boardModule(board).stackHeight(seat.board);
   return report;
 }
 
@@ -173,6 +193,11 @@ function mapTables(tables: Record<string, AttackTable>, amountsFor: (table: Atta
 /** Garbage takes effect on its stamped frame, which the seat hasn't played yet. */
 export function scheduleGarbage(seat: SeatState, { units, frame, readyFrame = frame, from }: Omit<GarbageDelivery, "seat">): void {
   seat.scheduled.push({ units, frame, readyFrame, ...(from === undefined ? {} : { from }) });
+}
+
+/** Whose garbage waits for this seat or will reach it, each once. */
+export function attackersOf({ waiting, scheduled }: SeatState): number[] {
+  return [...new Set([...waiting, ...scheduled].flatMap(({ from }) => (from === undefined ? [] : [from])))].sort((a, b) => a - b);
 }
 
 /**

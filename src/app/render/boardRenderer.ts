@@ -26,11 +26,20 @@ const INCOMING_CELLS = 4;
 /** Laid over a board whose player is out. */
 const OUT_SHADE = 0.6;
 
+/** What a board is to the people at this computer. */
+export interface BoardMark {
+  /** Who aims at it, counted among them. */
+  aimedAtBy: readonly number[];
+  /** Its garbage waits for one of them. */
+  isAttacker: boolean;
+}
+
 /** What the canvas shows. The lists have one entry per seat. */
 export interface BoardScene {
   views: readonly BoardView[];
   notices: readonly (Notice | null)[];
   places: readonly BoardPlace[];
+  marks?: readonly BoardMark[];
 }
 
 export const EMPTY_SCENE: BoardScene = { views: [], notices: [], places: [] };
@@ -47,11 +56,12 @@ export class BoardRenderer {
   }
 
   /** Every board in its place. */
-  draw({ views, notices, places }: BoardScene): void {
+  draw({ views, notices, places, marks }: BoardScene): void {
     this.batch.begin(this.assets.colors.background);
     views.forEach((view, seat) => {
       const place = places[seat];
       if (place) this.drawPlayer(view, notices[seat] ?? null, place, views.length > 1);
+      if (place && marks?.[seat]) this.drawMark(marks[seat], view, place);
     });
     this.batch.end();
   }
@@ -68,6 +78,22 @@ export class BoardRenderer {
     }
     if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
     else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + cell * 4, width, cell);
+  }
+
+  /** A frame for each player who aims at it, one inside the other, and corners for an attacker, so that they differ in more than color. */
+  private drawMark({ aimedAtBy, isAttacker }: BoardMark, view: BoardView, { x, y, cell }: BoardPlace): void {
+    const { targets, attacker } = this.assets.colors;
+    const line = Math.max(2, Math.min(5, Math.round(cell / 4)));
+    const hidden = (view.height - view.visibleHeight) * cell;
+    const frame = (inset: number, length: number, thick: number, color: Color) => {
+      const [left, top] = [x - thick + inset, y + hidden - thick + inset];
+      const [right, bottom] = [x + view.width * cell + thick - inset, y + view.height * cell + thick - inset];
+      const [across, down] = [(right - left) * length, (bottom - top) * length];
+      for (const edge of [top, bottom - thick]) for (const from of [left, right - across]) this.batch.rect(from, edge, across, thick, color);
+      for (const edge of [left, right - thick]) for (const from of [top, bottom - down]) this.batch.rect(edge, from, thick, down, color);
+    };
+    aimedAtBy.forEach((player, i) => frame(i * line, 0.5, line, targets[player % targets.length]!));
+    if (isAttacker) frame(0, 0.25, line * 1.5, attacker);
   }
 
   private drawOut(view: BoardView, x: number, y: number, cell: number): void {

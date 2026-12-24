@@ -2,18 +2,19 @@ import { builtBoards, fusionBoards } from "../../../core/board";
 import { MATCH_TYPES, MAX_SEATS } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
-  boardOf, canAddSeat, canStart, cpuLevels, MAX_LOCAL_PLAYERS, MAX_WINS, MIN_SEATS, sharedBoard, type BoardChoice,
+  boardOf, canAddSeat, canStart, cpuLevels, HOST_COMPUTER, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedBoard, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
 import type { App } from "../../app";
-import { isConnected, sharedAmong } from "../../input/seatControls";
+import { isConnected, sharedAmong, type LocalInputs } from "../../input/seatControls";
 import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
 import { boardName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES } from "../names";
 import { overlapText } from "../overlaps";
+import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
 import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
@@ -27,16 +28,18 @@ const OPEN_SEATS = 4;
 const PLAYERS = "Players";
 /** How many names stand beside "Start". */
 const WAITING_SHOWN = 3;
-/** The seat that can be opened to a friend, until #33 opens the whole room. */
-const ONLINE_SEAT = 1;
 
 /** Where to start in the list. */
 export interface LobbyFocus {
   label: string;
-  seat: number;
+  group: string;
 }
 
-const SEAT_CHOICES: Record<SeatChoice, string> = { person: "Person here", cpu: "CPU", online: "Online friend" };
+const SEAT_CHOICES: Record<SeatChoice, string> = { person: "Person here", cpu: "CPU" };
+const ABSENT = "Connection lost";
+/** The row that opens the room to guests or closes it. */
+const GUESTS_ITEM = "Guests";
+export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: PLAYERS };
 
 function isDefault(tuning: MatchTuning): boolean {
   return checksumPlain(tuning) === checksumPlain(DEFAULT_TUNING);
@@ -78,17 +81,13 @@ function seatRows(app: App, room: Room): SeatRows {
   };
 
   const playedBy = (seat: number): MenuItem => {
-    // Someone on another computer can only take a guest's seat, in a room for two.
-    const choices = (): SeatChoice[] => {
-      const canBeOnline = room.online ? seat !== room.hostSeat : seat === ONLINE_SEAT && room.lobby.seats.length === 2;
-      return ["person", "cpu", ...(canBeOnline ? ["online" as const] : [])];
-    };
+    const choices: SeatChoice[] = ["person", "cpu"];
     const kind = () => room.lobby.seats[seat]!.player.kind;
-    const now = (): SeatChoice => (kind() === "cpu" ? "cpu" : kind() === "local" ? "person" : "online");
-    const text = () => (kind() === "open" ? "Online friend (nobody yet)" : SEAT_CHOICES[now()]);
+    const now = (): SeatChoice => (kind() === "cpu" ? "cpu" : "person");
+    const text = () => (room.isAbsent(seat) ? ABSENT : kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
     const item = choice("Played by", text, (direction) => {
-      // Nobody is thrown out by a stray press. Closing the room does that.
-      if (kind() !== "remote") setPlayer(seat, cycle(choices(), choices().indexOf(now()), direction), levelFor(seat));
+      // Nobody is thrown out by a stray press. "Remove" does that.
+      if (kind() !== "remote") setPlayer(seat, cycle(choices, choices.indexOf(now()), direction), levelFor(seat));
     });
     return forHost({ ...item, dimmed: () => kind() === "remote" });
   };
@@ -146,7 +145,7 @@ function seatRows(app: App, room: Room): SeatRows {
           lastLevels.clear();
           onRemoved();
         },
-      }, () => room.canChangeSeats),
+      }, () => room.canRemove(seat)),
     ];
   };
   const summary = (seat: number): MenuItem => ({
@@ -155,7 +154,7 @@ function seatRows(app: App, room: Room): SeatRows {
       if (seat >= room.lobby.seats.length) return "";
       const game = isShared() ? [] : [boardName(boardOf(room.lobby, seat))];
       if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
-      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, readyText(seat)].join(" · ");
+      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
     },
     adjust: (direction) => {
       if (isCpu(seat)) {
@@ -170,8 +169,22 @@ function seatRows(app: App, room: Room): SeatRows {
 /** One seat of a long list. */
 function seatScreen(app: App, room: Room, seat: number, rows: SeatRows): Screen {
   const close = () => app.screens.pop();
+  /** Whose seat it is: a guest's player, or anyone of the host's. Null once it is gone. */
+  const owner = () => {
+    const player = room.lobby.setup.seats[seat]?.player;
+    if (!player) return null;
+    return player.kind === "person" && player.computer !== HOST_COMPUTER ? `${player.computer} ${player.localPlayer}` : "host";
+  };
+  const opened = owner();
+  /** Someone at another computer may have left, and someone else have moved up to this place. */
+  const onRoomChanged = () => {
+    if (owner() === opened) return menu.refresh();
+    app.screens.returnTo(screen);
+    close();
+  };
   const menu = new Menu(app.sounds, [...rows.items(seat, close), { label: "Back", run: close }], close);
-  return { ...menuCard("seat", `Player ${seat + 1}`, menu, "← → change · Select a profile to see and change its controls"), onReturn: () => menu.refresh(), onRoomChanged: () => menu.refresh() };
+  const screen: Screen = { ...menuCard("seat", `Player ${seat + 1}`, menu, "← → change · Select a profile to see and change its controls"), onReturn: () => menu.refresh(), onRoomChanged };
+  return screen;
 }
 
 /**
@@ -188,15 +201,22 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const tuning = el("p", { class: "hint tuning" });
   const invitation = el("p", { class: "invitation" });
   const hint = el("p", { class: "hint" });
+  /** Between two players there are no targets to choose. */
+  const hasTargets = () => room.lobby.seats.length > 2;
+  const inputsOf = (seat: number, player: number): LocalInputs => ({
+    name: room.lobby.seats[seat]!.player.name,
+    controls: app.localControls(player, boardOf(room.lobby, seat).gameMode),
+    ...(hasTargets() ? { targeting: app.localTargeting(player) } : {}),
+  });
   const refreshAround = () => {
     const here = seats().flatMap((seat) => {
       const player = room.localPlayer(seat);
-      return player === null ? [] : [{ name: room.lobby.seats[seat]!.player.name, controls: app.localControls(player, boardOf(room.lobby, seat).gameMode) }];
+      return player === null ? [] : [inputsOf(seat, player)];
     });
     tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().map((seat) => boardOf(room.lobby, seat)));
     warning.textContent = room.online?.warning || overlapText(sharedAmong(here));
-    // A guest has no use for it, and nor has the host while the seat is taken.
-    invitation.textContent = room.lobby.seats.some((seat) => seat.player.kind === "open") ? (room.online?.invitation ?? "") : "";
+    // Only the host has one.
+    invitation.textContent = room.online?.invitation ?? "";
     hint.textContent = isLong()
       ? "← → change, get ready or set a CPU's level · Select a player for the rest"
       : "← → change · Select a profile to see and change its controls";
@@ -204,23 +224,63 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
 
   let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;
   const here = () => seats().filter((seat) => room.localPlayer(seat) !== null).length;
+  const counted = (count: number, what: string) => (count === 0 ? "" : `${count} ${what}${count === 1 ? "" : "s"}`);
+  const isWatching = () => !room.isHost && here() === 0;
+  const guestsText = () => {
+    if (!room.online) return "Open the room to other computers";
+    const guests = room.lobby.setup.seats.filter(({ player }) => player.kind === "person" && player.computer !== room.computer).length;
+    const away = [counted(guests, "player"), counted(room.watching, "spectator")].filter(Boolean);
+    return away.length === 0 ? "Open · Select to close it" : `Open · Select to close it and send ${joinNames(away)} away`;
+  };
   const adding = (): MenuItem[] => [
     {
       heading: PLAYERS,
       label: "Add a player here",
-      detail: () => `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`,
-      dimmed: () => !canAddSeat(room.lobby, "person"),
+      detail: () => (isWatching() ? "You are watching · Select to play" : `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`),
+      dimmed: () => !canAddSeat(room.lobby, "person", room.computer),
       run: () => room.addSeat(null),
     },
     {
+      hidden: () => room.isHost || isWatching(),
+      label: "Only watch",
+      detail: "Gives up your seats",
+      run: () => {
+        // From the end, so that the others stay where they are.
+        for (const seat of seats().reverse()) if (room.localPlayer(seat) !== null) room.removeSeat(seat);
+        menu.focusItem("Add a player here", PLAYERS);
+      },
+    },
+    {
+      hidden: () => !room.isHost,
       label: "Add a CPU",
       detail: () => `Level ${newLevel} · ${room.lobby.seats.length} of ${MAX_SEATS} players`,
       dimmed: () => !canAddSeat(room.lobby, "cpu"),
       adjust: (direction) => (newLevel = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(newLevel), direction)),
       run: () => room.addSeat(newLevel),
     },
-    { label: "CPU players", detail: () => cpusText(room), run: () => app.screens.push(cpusScreen(app, room)) },
+    {
+      hidden: () => !room.isHost,
+      label: "CPU players",
+      detail: () => cpusText(room),
+      run: () => app.screens.push(cpusScreen(app, room)),
+    },
+    {
+      hidden: () => !room.isHost,
+      label: GUESTS_ITEM,
+      detail: guestsText,
+      run: () => (room.online ? app.hostHere(GUESTS_FOCUS) : app.hostOnline()),
+    },
   ];
+  /** Several people here share one mouse, for clicking on targets. */
+  const mouse = (): MenuItem => {
+    const players = () => seats().flatMap((seat) => room.localPlayer(seat) ?? []);
+    const owner = () => app.mouseOwner(players());
+    const item = choice("Mouse", () => {
+      const seat = seats().find((own) => room.localPlayer(own) === owner());
+      return seat === undefined ? "" : `${room.lobby.seats[seat]!.player.name} clicks on targets`;
+    }, (direction) => app.saveSettings({ mousePlayer: cycle(players(), players().indexOf(owner()), direction) }));
+    return { ...item, hidden: () => !hasTargets() || players().length < 2 };
+  };
   const isLong = () => room.lobby.seats.length > OPEN_SEATS;
   const waitingFor = () => joinNames(room.lobby.seats.filter((seat) => !seat.ready).map((seat) => seat.player.name), WAITING_SHOWN);
   const startText = () => {
@@ -258,8 +318,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     const own = seats().flatMap((seat): MenuItem[] =>
       isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
     );
-    if (room.canChangeSeats) return [...adding(), ...own];
-    return isLong() ? [{ ...own[0]!, heading: PLAYERS }, ...own.slice(1)] : own;
+    return [...adding(), mouse(), ...own];
   };
 
   const items = (): MenuItem[] => [
@@ -270,12 +329,16 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       room.changeSetup({ selection: isShared() ? "perPlayer" : "shared" }),
     )),
     { ...forHost(gameItem(room, "shared")), hidden: () => !isShared() },
-    forHost(choice("First to", () => `${room.lobby.setup.scoring.wins} ${room.lobby.setup.scoring.wins === 1 ? "win" : "wins"}`, (direction) =>
-      room.changeSetup({ scoring: { mode: "firstTo", wins: ((room.lobby.setup.scoring.wins - 1 + direction + MAX_WINS) % MAX_WINS) + 1 } }),
-    )),
+    ...scoringItems(room),
     forHost(choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
       room.changeSetup({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),
     )),
+    {
+      ...forHost(choice("Lost connection", () => (room.lobby.setup.eliminateAbsent ? "Eliminates the player" : "Pauses the round"), () =>
+        room.changeSetup({ eliminateAbsent: !room.lobby.setup.eliminateAbsent }),
+      )),
+      hidden: () => !room.online,
+    },
     {
       label: "Match tuning",
       detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
@@ -298,7 +361,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   };
   menu.onRefresh = update;
   update();
-  if (focus) menu.focusItem(focus.label, rows.heading(focus.seat));
+  if (focus) menu.focusItem(focus.label, focus.group);
   return {
     element: el(
       "section",

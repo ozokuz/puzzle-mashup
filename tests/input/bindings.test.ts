@@ -1,6 +1,7 @@
 // GDD 6.1 and 6.2, typed from the GDD.
 import { describe, expect, test } from "vitest";
 import { DEFAULT_BINDINGS, heldButtons, isBoundTo } from "../../src/app/input/bindings";
+import { Controller } from "../../src/app/input/controllers";
 import type { DeviceKind } from "../../src/app/input/device";
 import { Button, type ButtonName } from "../../src/core/buttons";
 
@@ -122,4 +123,32 @@ describe.each(GAMES)("%s", (gameMode, table) => {
     expect(bindings.controller.Pause).toEqual(["Start"]);
     expect(isBoundTo(bindings, "Pause", { device: "controller", input: "Start" })).toBe(true);
   });
+});
+
+test("targeting has the GDD's defaults (6.3), and none of them plays a game", () => {
+  const { keyboard, controller } = DEFAULT_BINDINGS.targeting!;
+  expect(keyboard).toEqual({
+    TargetEven: ["Digit1"], TargetEliminations: ["Digit2"], TargetRandom: ["Digit3"], TargetPayback: ["Digit4"], NextStrategy: [],
+    PickAtPointer: ["MouseLeft"], PickUp: ["KeyI"], PickLeft: ["KeyJ"], PickDown: ["KeyK"], PickRight: ["KeyL"],
+  });
+  expect(controller).toEqual({
+    TargetEven: [], TargetEliminations: [], TargetRandom: [], TargetPayback: [], NextStrategy: ["RT"],
+    PickUp: ["RightStickUp"], PickLeft: ["RightStickLeft"], PickDown: ["RightStickDown"], PickRight: ["RightStickRight"],
+  });
+  for (const kind of ["keyboard", "controller"] as const) {
+    const playing = (["tetra", "blob", "capsule", "panel", "fusion"] as const).flatMap((set) => Object.values(DEFAULT_BINDINGS[set]![kind]).flat());
+    for (const input of Object.values(DEFAULT_BINDINGS.targeting![kind]).flat()) expect(playing).not.toContain(input);
+  }
+});
+
+test("each stick of a controller has directions of its own", () => {
+  const presses: string[] = [];
+  const pad = new Controller(0, { onInput: (press) => void (press && presses.push(press.input)), onChange: () => {} });
+  const push = (...axes: number[]) => pad.poll({ connected: true, buttons: [], axes } as unknown as Gamepad, 0);
+  push(0, 0, 0.9, 0.3);
+  push(0, -0.8, 0.9, 0.3);
+  push(0, 0, 0, 0.7);
+  expect(presses).toEqual(["RightStickRight", "StickUp", "RightStickDown"]);
+  expect(pad.isDown("RightStickDown")).toBe(true);
+  expect(pad.isDown("RightStickRight")).toBe(false);
 });

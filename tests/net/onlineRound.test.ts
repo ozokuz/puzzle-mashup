@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { Button } from "../support/drive";
+import type { OnlineRound } from "../../src/net/onlineRound";
 import { OnlinePair, type Buttons } from "../support/online";
 import { DOUBLE, EMPTY_TETRA, QUAD } from "../support/versus";
 
@@ -32,7 +33,7 @@ test("the own board never waits for the network, however late the other one is",
   const online = new OnlinePair(setupOf(EMPTY_TETRA, EMPTY_TETRA), 1, { delay: 40, jitter: 0 });
   for (let i = 1; i <= 40; i++) {
     online.tick([nothing, nothing], [1]);
-    expect(online.rounds[1].ownFrame).toBe(i);
+    expect(online.rounds[1]!.frame).toBe(i);
   }
 });
 
@@ -41,13 +42,13 @@ test("garbage for a receiver who has played on arrives later and rewinds nothing
   let arrivedAt = -1;
   for (let i = 0; i < 200 && arrivedAt < 0; i++) {
     online.tick([quadAt(3), nothing]);
-    if (online.rounds[1].view(1).waitingGarbage > 0) arrivedAt = online.rounds[1].ownFrame - 1;
+    if (online.rounds[1]!.view(1).waitingGarbage > 0) arrivedAt = online.rounds[1]!.frame - 1;
   }
   // Frame 4's attack reaches the host's judge once the guest's frame 4 has, and then has to travel back.
   expect(arrivedAt).toBeGreaterThan(100);
-  expect(online.rounds[1].view(1).waitingGarbage).toBe(24);
+  expect(online.rounds[1]!.view(1).waitingGarbage).toBe(24);
   online.drain();
-  const taken = online.sent[1].filter((message) => message.type === "inputs").filter((message) => message.garbage[0]! > 0);
+  const taken = online.sent[1]!.filter((message) => message.type === "play" && "from" in message).filter((message) => message.inputs[0]![1]! < 0);
   expect(taken.map((message) => message.from)).toEqual([arrivedAt]);
 });
 
@@ -55,7 +56,7 @@ test("attacks sent on the same frame cancel out, though the computers play it at
   const play = (guest: Buttons) => {
     const online = new OnlinePair(setupOf(QUAD, QUAD), 1, { delay: 12, jitter: 5 });
     for (let i = 0; i < 150; i++) online.tick([quadAt(10), guest]);
-    return online.sent[0].filter((message) => message.type === "garbage").map(({ seat, units }) => ({ seat, units }));
+    return online.garbage().map(({ seat, units }) => ({ seat, units }));
   };
   expect(play(quadAt(10))).toEqual([]);
   expect(play(quadAt(11))).toEqual([{ seat: 1, units: 24 }, { seat: 0, units: 24 }]);
@@ -64,7 +65,7 @@ test("attacks sent on the same frame cancel out, though the computers play it at
 test("a smaller answer on the same frame weakens the attack", () => {
   const online = new OnlinePair(setupOf(QUAD, DOUBLE), 1, { delay: 9, jitter: 0 });
   for (let i = 0; i < 100; i++) online.tick([quadAt(10), dropAt(11)]);
-  expect(online.sent[0].filter((message) => message.type === "garbage")).toMatchObject([{ seat: 1, units: 18 }]);
+  expect(online.garbage()).toMatchObject([{ seat: 1, units: 18 }]);
 });
 
 test("topping out on the same frame is a true draw on both computers", () => {
@@ -86,9 +87,9 @@ test("a paused round freezes both boards, and both computers know at which frame
   const online = new OnlinePair(setupOf(tetra, blob), 3, { delay: 10, jitter: 4 });
   const cpus = online.cpus(3, 3);
   for (let i = 0; i < 300; i++) online.tick(cpus);
-  online.rounds[0].paused = true;
+  online.rounds[0]!.paused = true;
   for (let i = 0; i < 10; i++) online.tick(cpus);
-  online.rounds[1].paused = true;
+  online.rounds[1]!.paused = true;
   online.drain(cpus);
   const frozen = () => online.rounds.map((round) => [round.framesPlayed(0), round.framesPlayed(1)]);
   const at = frozen();
@@ -104,35 +105,44 @@ test("a paused round freezes both boards, and both computers know at which frame
 test("a computer that fell behind is caught up with, and one that hears nothing for 5 seconds waits", () => {
   const online = new OnlinePair(setupOf(EMPTY_TETRA, EMPTY_TETRA), 1, { delay: 3, jitter: 0 });
   for (let i = 0; i < 40; i++) online.tick([nothing, nothing], [0]);
-  expect(online.rounds[0].ownFrame - online.rounds[1].ownFrame).toBeGreaterThan(20);
+  expect(online.rounds[0]!.frame - online.rounds[1]!.frame).toBeGreaterThan(20);
   for (let i = 0; i < 700; i++) online.tick([nothing, nothing]);
-  expect(Math.abs(online.rounds[0].ownFrame - online.rounds[1].ownFrame)).toBeLessThanOrEqual(4);
-  for (let i = 0; i < 2000 && !online.rounds[0].isWaiting; i++) online.tick([nothing, nothing], [0]);
-  expect(online.rounds[0].isWaiting).toBe(true);
-  expect(online.rounds[0].ownFrame - online.rounds[0].framesPlayed(1)).toBe(300);
+  expect(Math.abs(online.rounds[0]!.frame - online.rounds[1]!.frame)).toBeLessThanOrEqual(4);
+  for (let i = 0; i < 2000 && !online.rounds[0]!.isWaiting; i++) online.tick([nothing, nothing], [0]);
+  expect(online.rounds[0]!.isWaiting).toBe(true);
+  expect(online.rounds[0]!.frame - online.rounds[0]!.framesPlayed(1)).toBe(300);
 });
 
 test("a round refuses inputs for the wrong seat, out of order, or taking garbage that wasn't sent", () => {
   const online = new OnlinePair(setupOf(tetra, tetra), 1, { delay: 1, jitter: 0 });
-  const [host, guest] = online.rounds;
-  const inputs = { type: "inputs", round: 1, seat: 1, from: 0, buttons: [0], garbage: [0], lead: 0 } as const;
-  const receive = (changes: object) => host.receive({ ...inputs, buttons: [0], garbage: [0], ...changes });
-  expect(receive({ seat: 0 })).toBe(false);
+  const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
+  const inputs = { type: "play", round: 1, from: 0, frames: 1, knows: 0, inputs: [[1, 0, 1]], targeting: [], checks: [] } as const;
+  const receive = (changes: object) => host.receive({ ...inputs, inputs: [[1, 0, 1]], targeting: [], checks: [], ...changes }, 1);
+  const play = { type: "play", round: 1, clock: 0, heard: 0, garbage: [], inputs: [], eliminate: [], out: [], targets: [], choices: [], checks: [] } as const;
+  const tell = (changes: object) => guest.receive({ ...play, garbage: [], inputs: [], eliminate: [], out: [], targets: [], choices: [], checks: [], ...changes });
+  expect(receive({ inputs: [[0, 0, 1]] })).toBe(false);
   expect(receive({ from: 1 })).toBe(false);
-  expect(receive({ garbage: [1] })).toBe(false);
-  expect(receive({ garbage: [0, 0] })).toBe(false);
-  expect(host.receive({ type: "roundOver", round: 1, winners: [1] })).toBe(false);
-  expect(host.receive({ type: "garbage", round: 1, seat: 0, units: 6, frame: 1, readyFrame: 1 })).toBe(false);
+  expect(receive({ inputs: [[1, -1, 0, 1]] })).toBe(false);
+  expect(receive({ inputs: [[1, 0, 2]] })).toBe(false);
+  expect(receive({ frames: 2 })).toBe(false);
+  expect(receive({ checks: [[1, 5]] }), "too early").toBe(false);
+  expect(host.receive({ type: "roundOver", round: 1, finish: [[1], [0]] }, 1)).toBe(false);
+  expect(host.receive({ ...play, garbage: [[0, 1, 6, 1, 1]], inputs: [], eliminate: [], out: [], targets: [], choices: [], checks: [] }, 1)).toBe(false);
   expect(receive({})).toBe(true);
-  expect(guest.receive({ type: "garbage", round: 1, seat: 5, units: 6, frame: 1, readyFrame: 1 })).toBe(false);
+  expect(tell({ garbage: [[5, 0, 6, 1, 1]] })).toBe(false);
+  expect(tell({ inputs: [[1, 0, 1]] }), "the guest's own seat").toBe(false);
+  // A result must name everyone once.
+  for (const finish of [[[0]], [[0], [0]], [[0], [1], [2]], [[0], []]]) expect(guest.receive({ type: "roundOver", round: 1, finish })).toBe(false);
 });
 
 test("a board that differs shows in its next checksum", () => {
   const online = new OnlinePair(setupOf(tetra, tetra), 1, { delay: 2, jitter: 0 });
   for (let i = 0; i < 59; i++) online.tick([nothing, nothing]);
-  online.drain();
-  const [host] = online.rounds;
-  const at = host.framesPlayed(1);
-  expect(host.receive({ type: "checksum", round: 1, seat: 1, frame: at, value: 12345 })).toBe(true);
-  expect(host.desyncs).toEqual([{ seat: 1, frame: at }]);
+  online.drain([nothing, nothing]);
+  const host = online.rounds[0]!;
+  const from = host.framesPlayed(1);
+  const end = (Math.floor(from / 60) + 1) * 60;
+  const message = { type: "play", round: 1, from, frames: end - from, knows: from, inputs: [[1, 0, end - from]], targeting: [], checks: [[1, 12345]] };
+  expect(host.receive(message as never, 1)).toBe(true);
+  expect(host.desyncs).toEqual([{ seat: 1, frame: end }]);
 });

@@ -1,10 +1,12 @@
 import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
 import { drawnAssets } from "./assets/drawnAssets";
+import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
 import { Keyboard } from "./input/keyboard";
 import { controlsFor, isConnected, type SeatControls } from "./input/seatControls";
+import type { Point } from "./input/targetPicker";
 import { BoardRenderer, EMPTY_SCENE, type BoardScene } from "./render/boardRenderer";
 import type { LeaveReason } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
@@ -23,13 +25,18 @@ import { playAlone } from "./ui/screens/soloResultsScreen";
 import { titleScreen } from "./ui/screens/titleScreen";
 
 const LEAVE_MESSAGES: Record<LeaveReason, string> = {
-  version: "The host has a different version of the game. You both need the same one.",
+  version: "The host has a different version of the game. Everyone needs the same one.",
   code: "That room code is wrong. Check it with the host.",
-  full: "The room is full.",
+  full: "The room is full. You may still get in as a spectator.",
+  token: "The room has no place for you any more. Join again to get a new one.",
+  removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",
   hostLost: "The connection to the host was lost.",
   hostBroke: "The connection to the host failed.",
 };
+
+/** Between two tries to get back into a room. The host's computer lets each address try twice per second. */
+const RETRY_MS = 700;
 
 /** Wires the parts together. Screens get this and nothing global. */
 export class App {
@@ -39,6 +46,8 @@ export class App {
   readonly devices: readonly InputDevice[];
   /** What the canvas shows. */
   boards: BoardScene = EMPTY_SCENE;
+  /** Where the mouse was last seen. */
+  pointer: Point = { x: -1, y: -1 };
   private onlineRoom: OnlineRoom | null = null;
 
   constructor(
@@ -69,6 +78,12 @@ export class App {
       renderer.draw(this.boards);
       requestAnimationFrame(draw);
     };
+    window.addEventListener("pointermove", ({ clientX: x, clientY: y }) => (this.pointer = { x, y }));
+    window.addEventListener("pointerdown", ({ clientX: x, clientY: y, button }) => {
+      this.pointer = { x, y };
+      const input = MOUSE_INPUTS[button];
+      if (input) this.screens.top?.onMouse?.(input);
+    });
     window.addEventListener("message", ({ data, source, ports }) => {
       if (data !== ROOM_LINK || source !== window || !ports[0]) return;
       if (this.onlineRoom) this.onlineRoom.addConnection(ports[0]);
@@ -124,6 +139,18 @@ export class App {
     return controlsFor(device, bindingsOf(this.profile(profileId), gameMode), this.devices);
   }
 
+  /** The same for choosing targets, which is bound alike in every game. */
+  localTargeting(index: number): SeatControls {
+    const { device, profileId } = this.localPlayer(index);
+    return controlsFor(device, bindingsOf(this.profile(profileId), "targeting"), this.devices);
+  }
+
+  /** Which of these local players has the mouse: its owner, or the first one if the owner isn't among them. */
+  mouseOwner(players: readonly number[]): number {
+    const { mousePlayer } = this.settings;
+    return players.includes(mousePlayer) ? mousePlayer : (players[0] ?? 0);
+  }
+
   /** Someone playing alone can use every device, with the first player's profile. */
   soloControls(gameMode: BoardGame): SeatControls {
     return { ...this.localControls(0, gameMode), devices: this.devices };
@@ -139,7 +166,7 @@ export class App {
     new LocalRoom(this).openLobby(focus);
   }
 
-  /** Opens the lobby to a friend at another computer. */
+  /** Opens the lobby with the last setup to guests at other computers. */
   hostOnline(): void {
     this.leaveOnlineRoom();
     this.onlineRoom = new OnlineRoom(this, true, () => {});
@@ -150,8 +177,28 @@ export class App {
     this.screens.show(joinScreen(this));
   }
 
+  /** The address of the room that this computer has joined. */
+  private roomAddress = "";
+
+  /** When the latest try to get back into it began. */
+  private triedAt = -Infinity;
+
+  /** Goes on trying until there is a connection to the same room again, or the room is left. The first try is at once. */
+  async reconnect(room: OnlineRoom): Promise<void> {
+    while (this.onlineRoom === room) {
+      // A connection can also break again as soon as it is made, which calls this anew.
+      const wait = this.triedAt + RETRY_MS - performance.now();
+      if (wait > 0) {
+        await new Promise((done) => setTimeout(done, wait));
+        continue;
+      }
+      this.triedAt = performance.now();
+      if ((await window.desktop.joinRoom(this.roomAddress, true)) === "connected") return;
+    }
+  }
+
   /** Tries to enter a room. The join screen stays until the lobby can be shown, and says what went wrong. */
-  async join(address: string, code: string): Promise<void> {
+  async join(address: string, code: string, watches: boolean): Promise<void> {
     const screen = this.screens.top as JoinScreen;
     const fail = (message: string) => {
       this.leaveOnlineRoom();
@@ -163,7 +210,8 @@ export class App {
       else fail(reason === "hostLeft" || reason === "hostLost" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
     });
     this.onlineRoom = room;
-    room.join(code);
+    this.roomAddress = address;
+    room.join(code, watches);
     const result = await window.desktop.joinRoom(address);
     if (this.onlineRoom !== room) return;
     if (result === "badAddress") fail("That isn't an address. It looks like 192.168.1.5 or 192.168.1.5:47600.");

@@ -1,12 +1,13 @@
 import type { BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import { ALL_BUTTONS } from "./buttons";
-import type { MatchEvent } from "./events";
+import type { MatchEvent, SeatEvent } from "./events";
 import type { GarbageDelivery } from "./garbage";
 import { checksumPlain, clonePlain } from "./plainData";
 import { refereeSeed, seedsForSeat } from "./random";
-import { comparableReferee, createReferee, judgeFrame, type Elimination, type RefereeState } from "./referee";
-import { comparableSeat, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
+import { comparableReferee, createReferee, finishingGroups, judgeFrame, type Elimination, type RefereeState } from "./referee";
+import { attackersOf, comparableSeat, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type OrderedElimination, type SeatRules, type SeatState } from "./seat";
+import { isTargetingChoice, type TargetingChoice, type TargetingInput } from "./targeting";
 import type { MatchTuning } from "./tuning";
 
 export const MATCH_TYPES = ["versus", "fusion"] as const;
@@ -92,6 +93,17 @@ export class Match {
     return this.state.round.referee.targets;
   }
 
+  /** Per seat, how its targets are chosen. Specific-player targeting turns into Random when that player falls. */
+  get choices(): readonly TargetingChoice[] {
+    return this.state.round.referee.choices;
+  }
+
+  /** The living opponents whose garbage waits for this seat. */
+  attackers(seat: number): number[] {
+    const { alive } = this.state.round.referee;
+    return alive[seat] ? attackersOf(this.seat(seat)).filter((from) => alive[from]) : [];
+  }
+
   /** Who fell on which frame, in order. The winner of a round isn't among them, unless the last players fell together. */
   get eliminations(): readonly Elimination[] {
     return this.state.round.referee.eliminations;
@@ -100,24 +112,33 @@ export class Match {
   /**
    * Plays one frame. `buttons` holds one mask per seat. `garbage` from outside the
    * match may be stamped for this frame or a later one, never for a frame already played.
+   * `targeting` has what players chose on this frame, at most once each. `eliminations` are
+   * those who fall on this frame by order. They don't play it.
    */
-  step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = []): MatchEvent[] {
+  step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = [], targeting: readonly TargetingInput[] = [], eliminations: readonly OrderedElimination[] = []): MatchEvent[] {
     if (this.state.phase !== "playing") return [];
     const { round } = this.state;
     const events: MatchEvent[] = [];
 
     this.accept(garbage);
-    const reports = round.seats.map((seat, i) =>
-      stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, (event) => events.push({ ...event, seat: i })),
-    );
-    const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports);
+    const choices = this.choicesOf(targeting);
+    for (const { seat, frame } of eliminations) {
+      if (frame !== round.frame) throw new Error(`An elimination for frame ${frame} came on frame ${round.frame}`);
+      this.seat(seat);
+    }
+    const reports = round.seats.map((seat, i) => {
+      const emit = (event: SeatEvent) => events.push({ ...event, seat: i });
+      if (eliminations.some((order) => order.seat === i)) return eliminateSeat(seat, round.frame, emit);
+      return stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, emit);
+    });
+    const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports, undefined, choices);
     round.frame++;
     this.accept(deliveries);
     for (const attack of sent) events.push({ type: "garbageSent", ...attack });
     if (winners) {
       this.state.winners = winners;
       this.state.phase = "finished";
-      events.push({ type: "roundOver", winners: [...winners] });
+      events.push({ type: "roundOver", winners: [...winners], finish: finishingGroups(winners, round.referee.eliminations) });
     }
     return events;
   }
@@ -131,6 +152,18 @@ export class Match {
       if (from !== undefined && !round.seats[from]) throw new Error(`Garbage from seat ${from}, which isn't there`);
       scheduleGarbage(this.seat(seat), delivery);
     }
+  }
+
+  private choicesOf(targeting: readonly TargetingInput[]): Map<number, TargetingChoice> {
+    const choices = new Map<number, TargetingChoice>();
+    for (const { seat, frame, choice } of targeting) {
+      if (frame !== this.roundFrame) throw new Error(`A targeting choice for frame ${frame} came on frame ${this.roundFrame}`);
+      this.seat(seat);
+      if (choices.has(seat)) throw new Error(`Seat ${seat} made two targeting choices on frame ${frame}`);
+      if (!isTargetingChoice(choice, seat, this.setup.seats.length)) throw new Error(`Seat ${seat} can't target ${choice}`);
+      choices.set(seat, choice);
+    }
+    return choices;
   }
 
   view(seat: number): BoardView {

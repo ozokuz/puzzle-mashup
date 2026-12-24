@@ -9,7 +9,7 @@ import type { GameMode } from "../gameModes";
 import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { TETRA_LETTERS } from "../tetra/tetraPieces";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { linkAttack, type FusionScore } from "./fusionAttack";
 import { BLOCKED, capsuleOf, cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked } from "./fusionCells";
 import { dealBag, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
@@ -499,6 +499,7 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     height: Math.ceil(units / FUSION_WIDTH),
     cells: Array.from({ length: units }, (_, i) => ({ x: i % FUSION_WIDTH, y: Math.floor(i / FUSION_WIDTH), tile: Tile.BlobGarbage })),
   }),
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, FUSION_WIDTH), of: FUSION_VISIBLE_HEIGHT }),
   view: (state) => ({
     width: FUSION_WIDTH,
     height: FUSION_HEIGHT,
