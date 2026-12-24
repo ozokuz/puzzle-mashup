@@ -51,13 +51,16 @@ interface SeatRows {
   summary(seat: number): MenuItem;
 }
 
+const gamesOf = (board: BoardChoice) => (board.gameMode === "fusion" ? board.games : [board.gameMode]);
+
 function gameItem(room: Room, seat: number | "shared"): MenuItem {
   const board = () => (seat === "shared" ? sharedBoard(room.lobby) : boardOf(room.lobby, seat));
-  return choice("Game", () => boardName(board()), (direction) => {
+  const item = choice("Game", () => boardName(board()), (direction) => {
     const built: BoardChoice[] = room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards();
     const at = built.findIndex((other) => boardName(other) === boardName(board()));
     room.chooseBoard(seat, cycle(built, at, direction));
   });
+  return { ...item, games: () => gamesOf(board()) };
 }
 
 function seatRows(app: App, room: Room): SeatRows {
@@ -126,6 +129,7 @@ function seatRows(app: App, room: Room): SeatRows {
       ...item,
       detail: () => (exists() ? ((typeof item.detail === "function" ? item.detail() : item.detail) ?? "") : ""),
       hidden: () => !exists() || !isShown(),
+      ...(item.games ? { games: () => (exists() ? item.games!() : []) } : {}),
       ...(item.dimmed ? { dimmed: () => exists() && item.dimmed!() } : {}),
     });
     return [
@@ -147,6 +151,7 @@ function seatRows(app: App, room: Room): SeatRows {
   };
   const summary = (seat: number): MenuItem => ({
     label: heading(seat),
+    games: () => (isShared() || seat >= room.lobby.seats.length ? [] : gamesOf(boardOf(room.lobby, seat))),
     detail: () => {
       if (seat >= room.lobby.seats.length) return "";
       const game = isShared() ? [] : [boardName(boardOf(room.lobby, seat))];

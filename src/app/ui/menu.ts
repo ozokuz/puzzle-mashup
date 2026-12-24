@@ -1,11 +1,15 @@
 import type { NavCommand } from "../input/device";
+import type { BoardGame } from "../../core/gameModes";
 import type { SoundPlayer } from "../sound/soundPlayer";
 import { el, onPointerMoved } from "./dom";
+import { gameIcon } from "./gameArt";
 
 export interface MenuItem {
   label: string;
   /** Smaller text beside the label. A function is read again after every change. */
   detail?: string | (() => string);
+  /** The games that the item is about, shown as icons. Read again after every change. */
+  games?(): readonly BoardGame[];
   run?(): void;
   /** A heading above this item. Items after it belong to the same group. */
   heading?: string;
@@ -45,7 +49,7 @@ export class Menu {
   /** Which side of a pair was focused last, so that moving up and down stays in one column. */
   private rightSide = false;
   private items: readonly MenuItem[] = [];
-  private rows: { row: HTMLElement; detail: HTMLElement }[] = [];
+  private rows: { row: HTMLElement; detail: HTMLElement; icons: HTMLElement | null }[] = [];
 
   constructor(
     private readonly sounds: SoundPlayer,
@@ -66,13 +70,14 @@ export class Menu {
     this.element.replaceChildren();
     this.rows = items.map((item, i) => {
       const detail = el("small");
-      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, detail);
+      const icons = item.games ? el("span", { class: "game-icons" }) : null;
+      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), detail);
       onPointerMoved(row, () => {
         if (this.partnerOf(i) !== null) this.rightSide = item.beside ?? false;
         this.focus(i);
       });
       row.addEventListener("click", () => this.select(item));
-      return { row, detail };
+      return { row, detail, icons };
     });
     let group = "";
     items.forEach(({ heading }, i) => {
@@ -114,9 +119,14 @@ export class Menu {
 
   /** Reads every detail again, and which items are shown. */
   refresh(): void {
-    this.items.forEach(({ detail, hidden, dimmed }, i) => {
-      const { row, detail: text } = this.rows[i]!;
+    this.items.forEach(({ detail, hidden, dimmed, games }, i) => {
+      const { row, detail: text, icons } = this.rows[i]!;
       text.textContent = (typeof detail === "function" ? detail() : detail) ?? "";
+      const shown = games?.() ?? [];
+      if (icons && icons.dataset.games !== shown.join(" ")) {
+        icons.dataset.games = shown.join(" ");
+        icons.replaceChildren(...shown.map((game) => gameIcon(game)));
+      }
       row.hidden = hidden?.() ?? false;
       row.classList.toggle("dimmed", dimmed?.() ?? false);
     });
