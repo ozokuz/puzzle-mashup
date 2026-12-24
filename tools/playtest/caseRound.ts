@@ -26,7 +26,7 @@ export class CaseRound {
   constructor(private readonly test: PlaytestCase, seed: number, observerFor?: (seat: number) => CpuObserver) {
     const { match: setup, players } = test;
     this.match = createMatch(setup, seed);
-    this.players = players.map((spec, i) => createPlayer(spec, setup.seats[i]!.board, seed, i, observerFor?.(i)));
+    this.players = players.map((spec, i) => createPlayer(spec, setup.seats[i]!, seed, i, observerFor?.(i)));
     this.views = this.match.views();
     this.events = players.map(() => []);
   }

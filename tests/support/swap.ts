@@ -1,14 +1,13 @@
-import { builtBoards, type GameBoardSetup } from "../../src/core/board";
+import type { GameBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
-import { GAME_MODES, type GameMode, type RulePreset } from "../../src/core/gameModes";
-import { createMatch, restoreMatch, type Match, type MatchSetup, type SeatSetup } from "../../src/core/match";
+import type { GameMode, RulePreset } from "../../src/core/gameModes";
+import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { DEFAULT_TUNING, type MatchTuning } from "../../src/core/tuning";
+import { boardsFor, gameSets, swapSeat } from "../../tools/playtest/swapSets";
 import { testDeterminism } from "./determinism";
 
-export function swapSeat([board, ...otherBoards]: readonly GameBoardSetup[]): SeatSetup {
-  return { board: board!, otherBoards };
-}
+export { boardsFor, gameSets, swapSeat };
 
 export const swapSetup = (seats: readonly (readonly GameBoardSetup[])[], swapFrames: number): MatchSetup => ({
   matchType: "swap", swapFrames, seats: seats.map(swapSeat),
@@ -17,21 +16,6 @@ export const swapSetup = (seats: readonly (readonly GameBoardSetup[])[], swapFra
 export const game = (gameMode: GameMode, rows?: string[], pieces = "", rulePreset: RulePreset = "modern"): GameBoardSetup => ({
   gameMode, rulePreset, ...(rows && { start: { rows, pieces } }),
 });
-
-/** Every set of 2 to 4 games, 11 in all. */
-export function gameSets(): GameMode[][] {
-  const sets = Array.from({ length: 2 ** GAME_MODES.length }, (_, bits) => GAME_MODES.filter((_, i) => bits & (1 << i)));
-  return sets.filter((games) => games.length >= 2);
-}
-
-/** The set in a given order, so that every game comes first and last somewhere. Presets alternate. */
-export function boardsFor(games: readonly GameMode[], turn: number): GameBoardSetup[] {
-  return games.map((_, i) => {
-    const gameMode = games[(i + turn) % games.length]!;
-    const presets = builtBoards().filter((board) => board.gameMode === gameMode);
-    return presets[(i + turn) % presets.length]!;
-  });
-}
 
 /** Seats with several boards, by frame. The first seat is the one tests look at. */
 export class SwapDriver {

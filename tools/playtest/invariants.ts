@@ -1,10 +1,11 @@
-import type { BoardView } from "../../src/core/boardView";
+import type { BoardView, SwapView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import { Form, formOf, isCapsuleTile, linedUp } from "../../src/core/capsule/capsuleCells";
 import { fusionTile, isLoose, isVirus, partnerOf } from "../../src/core/fusion/fusionCells";
 import type { BoardGame } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
 import { isPanel, isPanelGarbage, JOINED } from "../../src/core/panel/panelCells";
+import { SWAP_COMBO_FRAMES } from "../../src/core/swap";
 import { Tile } from "../../src/core/tiles";
 
 /** Rules every board must keep, whatever the game. */
@@ -257,8 +258,24 @@ export const checkFrame: FrameCheck = (before, after, events) => {
   const { active, others, framesLeft, interval } = after.swap;
   if (after.alive && now[active]!.gameMode === "tetra" && now[active]!.falling.length !== 4) throw new Error("The active board has no piece");
   if (framesLeft < 0 || framesLeft > interval) throw new Error(`${framesLeft} frames are left of ${interval}`);
+  checkSwap(before.swap!, after.swap, before.alive && after.alive);
+  now.forEach((view, i) => {
+    if (i !== active && old[i]!.falling.length === 0 && view.falling.length > 0) throw new Error("A piece came into play on a board that was left");
+  });
   if (others.some((other) => other.waitingGarbage > 0 || other.incoming.length > 0)) throw new Error("Garbage waits for a board that was left");
 };
+
+/** The clock and the combo. The clock stands still for a player who is out. */
+function checkSwap(before: SwapView, { active, framesLeft, interval, others, combo }: SwapView, isPlaying: boolean): void {
+  const isDue = before.framesLeft === 0;
+  const next = (before.active + (isDue ? 1 : 0)) % (others.length + 1);
+  if (isPlaying && (active !== next || framesLeft !== (isDue ? interval : before.framesLeft) - 1)) {
+    throw new Error(`A swap at the wrong time: board ${before.active} with ${before.framesLeft} frames left, then ${active} with ${framesLeft}`);
+  }
+  if (!combo) return;
+  const { bonusPercent, framesLeft: left } = combo;
+  if (![25, 50, 75, 100].includes(bonusPercent) || left < 1 || left > SWAP_COMBO_FRAMES) throw new Error(`A swap combo of ${bonusPercent}% with ${left} frames left`);
+}
 
 /** In the order the player chose. */
 function boardsInOrder(view: BoardView): BoardView[] {

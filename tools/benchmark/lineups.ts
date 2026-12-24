@@ -1,12 +1,21 @@
-import { builtBoards } from "../../src/core/board";
+import { builtBoards, type BoardSetup } from "../../src/core/board";
+import type { MatchSetup } from "../../src/core/match";
+import { boardsOf, SWAP_SECONDS } from "../../src/core/swap";
 import { hasScriptedPlayer } from "../playtest/players";
 import { playRound, type PlaytestCase, type RoundResult } from "../playtest/playRound";
 import type { Recording } from "../playtest/recording";
+import { swapCrowd, swapMatch } from "../playtest/swapSets";
 
-/** Which games share the 99 boards. They take turns, so every game and preset gets an equal share. */
+const taking = (pool: BoardSetup[]) => (boards: number): MatchSetup => ({
+  matchType: "versus", seats: Array.from({ length: boards }, (_, i) => ({ board: pool[i % pool.length]! })),
+});
+
+/** What the 99 players play. They take turns, so every game and preset gets an equal share. */
 export const LINEUPS = {
-  tetra: () => builtBoards().filter((b) => b.gameMode === "tetra"),
-  mixed: () => builtBoards(),
+  tetra: taking(builtBoards().filter((b) => b.gameMode === "tetra")),
+  mixed: taking(builtBoards()),
+  /** Every set of games, with 2 to 4 boards each. The shortest interval has the most boards that go on after they were left. */
+  swap: (boards: number): MatchSetup => swapMatch(swapCrowd(boards), SWAP_SECONDS.least),
 };
 export type LineupName = keyof typeof LINEUPS;
 
@@ -15,13 +24,12 @@ export type LineupName = keyof typeof LINEUPS;
  * scripted player a game gets random buttons, which top out early: the results show how many live.
  */
 export function benchmarkCase(lineup: LineupName, boards: number, seed: number): PlaytestCase {
-  const pool = LINEUPS[lineup]();
-  const seats = Array.from({ length: boards }, (_, i) => ({ board: pool[i % pool.length]! }));
+  const match = LINEUPS[lineup](boards);
   return {
     name: `${boards} ${lineup} boards`,
-    match: { matchType: "versus", seats },
-    players: seats.map(({ board }) =>
-      hasScriptedPlayer(board.gameMode) ? { kind: "scripted", mistakes: 0, thinkFrames: 8 } : { kind: "random" },
+    match,
+    players: match.seats.map((seat) =>
+      boardsOf(seat).every(({ gameMode }) => gameMode !== "fusion" && hasScriptedPlayer(gameMode)) ? { kind: "scripted", mistakes: 0, thinkFrames: 8 } : { kind: "random" },
     ),
     rounds: 1,
     firstSeed: seed,
