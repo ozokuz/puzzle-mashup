@@ -88,9 +88,9 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     const rounds = played.map(({ clears }) => clears.filter((clear) => clear !== null));
     const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
     expect(doubles.length / rounds.length).toBeGreaterThanOrEqual(3);
-    // 0 for a round without such a streak.
+    // 0 for a round without such a streak. The owner set level 4's number: it averages about 3 over many rounds.
     const mixed = rounds.map((clears) => Math.max(0, ...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
-    expect(average(mixed)).toBeGreaterThanOrEqual(4);
+    expect(average(mixed)).toBeGreaterThanOrEqual(level === 4 ? 2.5 : 4);
   });
 
   test("brings every piece to the planned place, with the planned spin", () => {

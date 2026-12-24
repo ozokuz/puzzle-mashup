@@ -5,7 +5,7 @@
 - **A small cost can't be ruled out.** Against the same CPU without a preference, Modern Blob and both Capsules won about 48%.
 - **The owner accepted that cost,** and decided how two unlucky Tetra tests are checked.
 - **Fusion has no preference,** because its CPUs are out of scope in #58. They press the same buttons as at `2b88c9c`.
-- **One test in `pnpm test` fails:** level 4's T-spin and quad streaks average 3.3 clears, and the test asks for 4. They miss it without a preference too. See [Two Tetra tests](#two-tetra-tests-that-now-use-averages).
+- **Level 4's T-spin and quad streaks** average about 3 clears, where a test asked for 4. They missed it without a preference too, so the owner set 2.5 for level 4. See [Two Tetra tests](#two-tetra-tests-that-now-use-averages).
 
 "Before" is `2b88c9c`, the tip of `feat/58-cpus`. "After" is the same with preferences. Final seeds and round counts were fixed before each run. How it works is in the [decision log](../../decision-log.md#cpu-preferences).
 
@@ -96,19 +96,19 @@ Both rested on a few fixed seeds, and failed on level 4 with a preference. The o
 | Test | Asks for, on average | Level 4 | Level 5 |
 | --- | --- | --- | --- |
 | `tetraSpins`: T-spin doubles per round | 3 | 3.2 | passes |
-| **`tetraSpins`: longest streak with both T-spins and quads** | 4 | **3.3, fails** | passes |
+| **`tetraSpins`: longest streak with both T-spins and quads** | 4, now 2.5 at level 4 | 3.3 | passes |
 | `tetraOpener`: placements after the combo | more than 30 | 46.8 | 48.4 |
 
 - **The streak isn't bad luck.** Over 80 rounds, seeds 1–80, level 4 averages 2.9 with a preference and 3.2 without (standard error 0.2 each). A round without such a streak counts as 0. More rounds won't make it pass. Before, 3 rounds passed without a preference because seeds 1–3 happened to be good ones.
 - The doubles average 3.3 with a preference and 3.4 without, over the same 80 rounds.
 - That the CPU plays as usual once its combo is over is still checked in every round, for all 10.
-- **For the owner:** keep the streak at 4 and make level 4 better at it, or choose another number.
+- **The owner decided** to ask 2.5 of level 4 and to keep 4 at level 5.
 
 `tests/app/capsuleVsPanel.test.ts` waits for a fixed CPU round, which now lasts too long. It got seed 44 instead of 2, as after earlier changes. The new round takes 86 seconds.
 
 ## Other checks
 
-- `pnpm typecheck` passes. `pnpm test`, in four parts: 1271 pass and 1 fails, level 4's streaks above. 22 are skipped, the check that garbage gets through in the 11 Fusion combinations.
+- `pnpm typecheck` passes. `pnpm test`, in four parts: 1271 passed and 1 failed, level 4's streaks above, before the owner's number. 22 are skipped, the check that garbage gets through in the 11 Fusion combinations.
 - `pnpm test:app`: 36 of 37 passed. The other was the test above, which passes with its new seed. It ran at `c639d57`, not again after Fusion was left out.
 
 ## Tuning seeds
