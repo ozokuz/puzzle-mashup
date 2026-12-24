@@ -180,12 +180,13 @@ Everything is in the [decision log](../../decision-log.md), with those that wait
 3. **Payback remembers only the last attacker.** Once that player is out, it picks at random until the next attack.
 4. **The default target score is 30 points.** GDD 5.3 gives none.
 5. **After a tiebreak, the other tied leaders share second place,** however long they lasted.
-6. **A lost connection pauses the round even if all players of that computer are already out,** as GDD 5.4 reads.
-7. **Two losses that overlap are one pause,** and its 5 seconds count from the first.
-8. **A kicked player who comes back watches** the rest of the match and plays in the next one.
-9. **Whoever joins during a match to play gets a seat when the lobby opens.** A rematch opens the lobby first if someone waits.
-10. **Guests hear about others 60 times a second with up to 8 players, and 15 times from 25 on.** This keeps the host's upload down.
-11. **With three or more players you hear only the players here,** and every top-out.
+6. **Three tiebreak rounds in a row that all tied players lose together end the match,** and they share the win. See [Bugs found](#bugs-found).
+7. **A lost connection pauses the round even if all players of that computer are already out,** as GDD 5.4 reads.
+8. **Two losses that overlap are one pause,** and its 5 seconds count from the first.
+9. **A kicked player who comes back watches** the rest of the match and plays in the next one.
+10. **Whoever joins during a match to play gets a seat when the lobby opens.** A rematch opens the lobby first if someone waits.
+11. **Guests hear about others 60 times a second with up to 8 players, and 15 times from 25 on.** This keeps the host's upload down.
+12. **With three or more players you hear only the players here,** and every top-out.
 
 ## Missing or failing
 
