@@ -181,14 +181,20 @@ export class App {
   /** The address of the room that this computer has joined. */
   private roomAddress = "";
 
-  /** Goes on trying until there is a connection to the same room again, or the room is left. */
+  /** When the latest try to get back into it began. */
+  private triedAt = -Infinity;
+
+  /** Goes on trying until there is a connection to the same room again, or the room is left. The first try is at once. */
   async reconnect(room: OnlineRoom): Promise<void> {
-    const isWanted = () => this.onlineRoom === room;
-    while (isWanted()) {
-      const started = performance.now();
+    while (this.onlineRoom === room) {
+      // A connection can also break again as soon as it is made, which calls this anew.
+      const wait = this.triedAt + RETRY_MS - performance.now();
+      if (wait > 0) {
+        await new Promise((done) => setTimeout(done, wait));
+        continue;
+      }
+      this.triedAt = performance.now();
       if ((await window.desktop.joinRoom(this.roomAddress, true)) === "connected") return;
-      // An attempt can fail at once.
-      await new Promise((done) => setTimeout(done, RETRY_MS - (performance.now() - started)));
     }
   }
 
