@@ -55,3 +55,17 @@ test("wrong points, a wrong winner and a round with the wrong players are notice
   expect(() => played.record([[2], [0], [3], [1]])).toThrow("after the match was over");
   expect(() => rules().record([[2], [0], [3]])).toThrow("had to play");
 });
+
+test("both end a tiebreak that three rounds in a row can't decide", () => {
+  const choices: ScoringChoices = { ...DEFAULT_SCORING, rounds: 1 };
+  const rules = new ScoringRules(choices, 4);
+  let series = createSeries(4, scoringFor(choices, 4), 1);
+  for (const finish of [[[1, 3], [0], [2]], [[1, 3]], [[1, 3]], [[1, 3]]]) {
+    expect(rules.isOver).toBe(false);
+    const { players } = currentRound(series);
+    series = recordRound(series, finish.map((group) => group.map((seat) => players.indexOf(seat))));
+    rules.record(finish);
+    rules.check(series);
+  }
+  expect(rules.isOver).toBe(true);
+});

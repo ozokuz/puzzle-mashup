@@ -47,7 +47,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `addSeat`, `removeSeat`, `setCpu`, `setReady`, `canStart`, `matchSetupOf`. See [Seats in the lobby](#seats-in-the-lobby) |
-| `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result, `dropPlayers` takes players out between rounds, `standings` gives the positions |
+| `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result and ends a tie that three tiebreak rounds can't decide, `dropPlayers` takes players out between rounds, `standings` gives the positions |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
@@ -285,14 +285,6 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 ```
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
-
-`step-7` can also be played in two halves, because #58 looks into CPUs of level 4 and 5 at Tetra last. `step-7-waiting` has the cases with one, and `step-7-settled` the rest, with the same seeds:
-
-```sh
-pnpm playtest step-7-settled --part 1/8 --out test-results/step-7-settled          # about 13 minutes each on 4 threads
-pnpm playtest step-7-waiting --part 1/1 --out test-results/step-7-waiting          # about 11 minutes
-pnpm playtest step-7 --join test-results/step-7-settled --join test-results/step-7-waiting
-```
 
 `step-8` can also be played in two halves, for when some percentages may still change. `step-8-waiting` has the cases where those count (`OPEN_PERCENTAGES`), and `step-8-settled` the rest, with the same seeds:
 

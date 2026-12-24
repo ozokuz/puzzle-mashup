@@ -332,8 +332,9 @@ class RoomMatch {
 
   private playRound(): void {
     const { host, test, plan } = this;
-    const { lobby, series } = this.state;
-    const { players, seed } = currentRound(series!);
+    const { lobby } = this.state;
+    // As it was when the round began: one whose players are all away is already over.
+    const { players, seed } = currentRound(host.room["playedSeries"]!);
     if (players.join() !== this.rules.players.join()) throw new Error(`Players ${players.join()} are in the round, not ${this.rules.players.join()}`);
     /** The round's seats that a computer's people have. */
     const seatsAt = (computer: number) => players.flatMap((seat, i) => {

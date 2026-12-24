@@ -1,6 +1,6 @@
 # Step 7 report: 3 to 99 players
 
-2026-12-24. Covers tickets #28 to #37. **This report is not finished.** Everything marked *provisional* comes from a trial run or an earlier measurement, on CPU players that were still being changed in #58. The record run follows on the finished CPUs.
+2026-12-24. Covers tickets #28 to #37. **Finished, except that four percentages may still change.** What depends on them is marked provisional.
 
 **Nobody has played this step yet, and online play was only tried on one computer.**
 
@@ -28,82 +28,96 @@ To try online play on one computer, start the game several times and join `127.0
 
 ## Playtest
 
-**Provisional.** These numbers come from a trial with a tenth of the rounds: 551 rounds and matches on seeds of their own, 2,647 simulated minutes. The CPU players were final, the Versus percentages were not. The record plays 3,886 on seeds that nobody has used.
-
-**The record is under way,** on commit `f59a69e`. Its 41 cases with a level 4 or 5 CPU at Tetra stay provisional until #58 has looked into a possible bug in those CPUs. They have 3, 4 or 8 players.
-
-**The trial passes.** No round crashed, broke a rule check or replayed differently, and none lasted 30 minutes. The longest took 17:12.
+**One match in 3,886 failed, and its bug is fixed.** The record has 3,886 rounds and matches on fixed seeds from 7,000,001, 15,281 simulated minutes. Nothing crashed, no replay differed, and no round lasted 30 minutes: the longest took 16:29. After the fix the failed match ends as it should. See [Bugs found](#bugs-found). The [full results](playtest.md) have every case.
 
 | | Players | Played | Median round | Longest |
 | --- | --- | --- | --- | --- |
-| Rounds between CPUs | 3 | 79 | 3:40 | 9:38 |
-| | 4 | 179 | 5:40 | 10:58 |
-| | 8 | 84 | 6:55 | 13:08 |
-| | 99 | 24 | 11:11 | 17:12 |
-| Whole matches on one computer | 3 to 99 | 85 | 0:14 | 5:13 |
-| Online matches | 3 to 8 | 36 | 1:34 | 13:00 |
-| | 99 | 2 | 8:31 | 8:31 |
-| Random buttons | 3 to 99 | 62 | 0:13 | 0:42 |
+| Rounds between CPUs | 3 | 326 | 3:59 | 11:03 |
+| | 4 | 1,526 | 5:28 | 11:55 |
+| | 8 | 554 | 6:21 | 12:12 |
+| | 99 | 30 | 11:13 | 16:29 |
+| Whole matches on one computer | 3 to 99 | 720 | 0:11 | 6:06 |
+| Online matches | 3 to 8 | 108 | 1:33 | 9:50 |
+| | 99 | 2 | 9:20 | 9:20 |
+| Random buttons | 3 to 99 | 620 | 0:11 | 1:01 |
 
 "Rounds between CPUs" includes those where everybody picks targets at random or attacks one opponent all the time. Whole matches are short because most of them press random buttons.
 
 After every frame a checker of its own counts garbage and targets, so that each attack lands once and at a player who is still in. After every round it counts places, points, standings and tiebreaks again. Every round is also replayed from its inputs.
 
+### Which part ran on which code
+
+| Part | Commit | Why |
+| --- | --- | --- |
+| 3,462 rounds without a level 4 or 5 CPU at Tetra | `f59a69e` | Final percentages |
+| 314 rounds with one | `2fa01e4` | Those CPUs were fixed in between |
+| All 110 online matches | `7e9c80e` | Played again after the bug was fixed |
+
+- **The Tetra fix changed nothing else.** I played one round of 49 other cases again on `2fa01e4`, of every size. All were identical.
+- **The bug fix changed only the match that had failed.** The other 109 online matches came out exactly as recorded before it, and no other recorded match has such a tie.
+- To repeat everything on one commit: `pnpm playtest step-7 --workers 4`.
+
+**Provisional:** the owner may still change four percentages after playing: Modern Tetra to Capsule, Modern Blob to Blob, Modern Blob to Capsule, and Classic Capsule to Capsule. That touches 131 of the 346 cases, among them most rounds with several Versus games. Modern and Classic results below are therefore provisional. Fusion isn't affected.
+
 ### Targeting strategies
 
-Equal level 3 CPUs, a quarter of them on each strategy, with 4, 8 and 99 players. With 4 and 8 everyone has the same game, and with 99 each strategy gets every game equally often. **Provisional**, from 148 rounds:
+Equal level 3 CPUs, a quarter of them on each strategy, with 4, 8 and 99 players. With 4 and 8 everyone has the same game, and with 99 each strategy gets every game equally often. 1,312 rounds:
 
 | Strategy | Rounds won (95% range) | Chance | Mean position (95% range) |
 | --- | --- | --- | --- |
-| Eliminations | 38% (30–46) | 25% | 64 (59–69) |
-| Payback | 26% (20–34) | 25% | 52 (47–57) |
-| Even | 21% (15–28) | 25% | 43 (38–48) |
-| Random | 15% (10–22) | 25% | 41 (36–46) |
+| Eliminations | 32% (30–35) | 25% | 61 (59–62) |
+| Payback | 28% (26–30) | 25% | 53 (52–55) |
+| Random | 19% (17–21) | 25% | 44 (42–45) |
+| Even | 21% (19–24) | 25% | 42 (40–44) |
 
-100 is always first, 50 is chance and 0 is always last. **Eliminations is the best choice so far:** probably because finishing off whoever is closest to the top gets rid of attackers.
+100 is always first, 50 is chance and 0 is always last.
+
+- **Eliminations is the best choice,** probably because finishing off whoever is closest to the top gets rid of attackers. Payback comes second.
+- **Even, the default, is among the weakest.** It spreads its garbage, so it finishes nobody off.
+- **More players make a larger difference.** With 8 players of one game, Even wins 8–15% of the rounds and Eliminations 33–43%. With 4 players it is 20–28% and 28–35%.
 
 ### Games against each other
 
-Equal CPUs at one level, each with another game, with 3 to 99 players. **Provisional**, from 47 rounds per preset in Versus and 41 in Fusion:
+Equal CPUs at one level, each with another game, with 3 to 99 players. 343 rounds per preset in Versus and 94 in Fusion:
 
-| Versus | Modern: won | Modern: position | Classic: won | Classic: position |
+| Versus, provisional | Modern: won | Modern: position | Classic: won | Classic: position |
 | --- | --- | --- | --- | --- |
-| Tetra | 49% (35–63) | 65 (55–75) | 4% (1–14) | 45 (38–52) |
-| Blob | 0% (0–8) | 11 (7–16) | 2% (0–11) | 13 (6–20) |
-| Capsule | 13% (6–25) | 46 (38–55) | 30% (19–44) | 66 (58–73) |
-| Panel | 49% (35–63) | 77 (70–84) | 74% (60–85) | 77 (67–86) |
+| Tetra | 47% (42–52) | 64 (60–68) | 29% (24–34) | 57 (54–61) |
+| Blob | 5% (3–7) | 14 (11–16) | 2% (1–4) | 13 (11–15) |
+| Capsule | 26% (21–31) | 55 (52–58) | 58% (53–63) | 76 (73–79) |
+| Panel | 30% (25–35) | 68 (65–70) | 19% (15–23) | 54 (51–57) |
 
-Chance is 28% rather than 25%, because the rounds with 3 players count too.
+Chance is 27% rather than 25%, because the rounds with 3 players count too.
 
 | Fusion | Won, chance 20% | Position |
 | --- | --- | --- |
-| Blob + Capsule + Panel | 54% (39–68) | 74 (64–84) |
-| Blob + Panel | 44% (30–59) | 71 (61–80) |
-| Tetra + Blob | 17% (8–31) | 69 (62–76) |
-| Tetra + Blob + Panel | 20% (10–34) | 63 (54–72) |
-| Capsule + Panel | 32% (20–47) | 61 (51–71) |
-| Tetra + Panel | 24% (14–39) | 60 (50–70) |
-| Blob + Capsule | 17% (8–31) | 45 (35–55) |
-| Tetra + Blob + Capsule + Panel | 10% (4–22) | 42 (33–51) |
-| Tetra + Capsule + Panel | 7% (2–19) | 31 (22–40) |
-| Tetra + Blob + Capsule | 0% (0–9) | 30 (22–37) |
-| Tetra + Capsule | 0% (0–9) | 5 (1–8) |
+| Blob + Panel | 49% (39–59) | 75 (69–81) |
+| Tetra + Blob | 17% (11–26) | 72 (68–77) |
+| Tetra + Panel | 32% (23–42) | 68 (61–74) |
+| Tetra + Blob + Panel | 26% (18–35) | 67 (61–72) |
+| Blob + Capsule + Panel | 33% (24–43) | 66 (60–72) |
+| Capsule + Panel | 27% (19–36) | 57 (50–63) |
+| Tetra + Blob + Capsule + Panel | 10% (5–17) | 43 (37–49) |
+| Blob + Capsule | 13% (8–21) | 40 (33–46) |
+| Tetra + Capsule + Panel | 7% (4–15) | 32 (26–38) |
+| Tetra + Blob + Capsule | 2% (1–7) | 26 (20–31) |
+| Tetra + Capsule | 0% (0–4) | 6 (3–9) |
 
-**Blob players almost never win among several,** and Tetra + Capsule does the same in Fusion. CPUs at equal levels aren't people, but a gap this wide needs a decision.
+**The winner depends on the level.** With 4 players, Capsule wins most rounds at levels 1 and 2, and Tetra at level 5: 78% on Classic and 73% on Modern. In Fusion, Tetra + Capsule won none of its 94 rounds.
 
-Part of it comes from Even, which every CPU uses. The matchup percentages give Blob less garbage for the same attack. Even counts garbage *after* the percentages, so it aims at Blob until Blob has received as much as everyone else. That undoes most of the discount. To check, I played 40 rounds with 8 players in each of these four settings, at level 3 on seeds outside the record:
+**Blob almost never wins among several, and Even is the main reason.** Every CPU aims by Even. The matchup percentages give Blob less garbage for the same attack, but Even counts garbage *after* the percentages. So it aims at Blob until Blob has received as much as everyone else, which undoes the discount. I checked that with 40 rounds in each of these settings, with 8 players at level 3 on seeds outside the record:
 
-| Mean position of Blob | Everyone on Even | Everyone on Random |
+| Blob players | Everyone on Even | Everyone on Random |
 | --- | --- | --- |
-| Modern | 12 (10–14) | 30 (25–34) |
-| Classic | 10 (9–12) | 28 (24–32) |
+| Modern: rounds won, position | 0 of 40, 14 (11–16) | 10 of 40, 44 (36–51) |
+| Classic: rounds won, position | 0 of 40, 13 (10–15) | 15 of 40, 52 (45–59) |
 
-Random targeting lifts Blob, but it still won none of these 80 rounds. So Even isn't the whole reason: the percentages were chosen for two players, and the CPUs may not be equally strong in every game. Nothing was changed here.
+**For you to decide:** if Even counted garbage *before* the percentages, the attacks would be shared out equally, and the percentages would work as they do between two players. GDD 5.2 says "has received the least garbage", which can be read either way. Nothing was changed.
 
 ### Matches and online play
 
-- **123 whole matches** with 351 rounds, the online ones included: First to 2 wins, and Placement with both point schedules, ended by rounds or by points, with a tiebreak or a shared win. Only one tiebreak came up. The record has about seven times as many matches.
-- **38 online matches** with 2 to 4 guests on simulated good, average and poor connections. In every round the plan tries to make everything happen: silence, a pause, a spectator, someone joining late, a short break, a pulled cable, a long break, a kick and a player leaving. Each happened 38 to 73 times, and all computers agreed on every board and result.
+- **830 whole matches,** the online ones included: First to 2 wins, and Placement with both point schedules, ended by rounds or by points, with a tiebreak or a shared win. Five of their 2,479 rounds were tiebreaks.
+- **110 online matches** with 2 to 4 guests on simulated good, average and poor connections. In every round the plan tries to make everything happen: silence, a pause, a spectator, someone joining late, a short break, a pulled cable, a long break, a kick and a player leaving. Each happened 96 to 212 times, and all computers agreed on every board and result.
 
 ## Bandwidth
 
@@ -111,18 +125,29 @@ Measured at one guest over the first 60 seconds of a round on simulated links, h
 
 | Room | A guest gets | In its worst second | A guest sends | The host sends to all |
 | --- | --- | --- | --- | --- |
-| 8 players | 9.4 kB/s, 60 messages/s | 9.7 kB | 6.4 kB/s | 65.7 kB/s (0.5 Mbit/s) |
-| 99 players | 24.9 kB/s, 15 messages/s | 30.9 kB | 0.8 kB/s | 2,436 kB/s (19.5 Mbit/s) |
+| 8 players | 9.5 kB/s, 60 messages/s | 9.9 kB | 7.4 kB/s | 66.4 kB/s (0.5 Mbit/s) |
+| 99 players | 25.1 kB/s, 15 messages/s | 29.4 kB | 1.2 kB/s | 2,464 kB/s (19.7 Mbit/s) |
 
 **A full room of 98 guests needs about 20 Mbit/s of upload from the host,** more than many home connections have. CPU players run on the host's computer, but guests still get their boards.
 
-At the end 6 of 8 and 75 of 99 players were still in. CPU players that press more or less often would change the numbers a little, so the record run measures them once more.
+At the end all 8 and 77 of 99 players were still in. Measured on commit `2fa01e4`.
 
 ## 99 live CPU players
 
-**Provisional: from #32, before the CPU players were finished.** On this computer, with CPUs of all games at level 5: 60 pictures a second with none of 720 missed. A frame of the game took 1.8 ms on average, 3.0 ms at the 99th percentile and 7.8 ms at the longest. All 99 in Fusion took 2.4, 3.8 and 8.5 ms. A frame has 16.7 ms.
+**60 pictures a second with 99 CPUs at every level, in Versus and in Fusion.** The rounds were measured in the real app at 1920 × 1080 on this computer, for 12 seconds each, with little else running:
 
-The final measurement is **not run yet**. It needs the finished CPUs and an otherwise idle computer.
+| 99 CPUs | Rules of a frame, 99% within | Everything in a frame, mean / 99% within / longest | Frames missed |
+| --- | --- | --- | --- |
+| All four games, level 1 | 0.5 ms | 2.2 / 3.5 / 4.1 ms | 0 of 720 |
+| All four games, level 3 | 0.3 ms | 2.0 / 3.2 / 3.6 ms | 0 of 720 |
+| All four games, level 5 | 0.6 ms | 2.6 / 4.8 / 5.7 ms | 0 of 720 |
+| Every Fusion combination, level 1 | 0.8 ms | 4.2 / 6.1 / 7.1 ms | 0 of 720 |
+| Every Fusion combination, level 3 | 1.3 ms | 4.0 / 6.4 / 7.5 ms | 0 of 720 |
+| Every Fusion combination, level 5 | 1.5 ms | 4.3 / 7.8 / 10.6 ms | 1 of 720 |
+
+The target for the rules is 4 ms, and a frame has 16.7 ms. Everything here includes the CPUs' part on the game's own thread. They think on other threads, and no search came too late. Level 4 in Fusion also missed one frame, so once in 12 seconds one picture can be shown twice there.
+
+Measured on commit `ef45db6`, which also has steps 8 and 9, and on which Tetra CPUs of level 4 and 5 still lacked their last fix. The fix changes what they choose at the edge of losing. It was not measured again.
 
 ## The real app
 
@@ -138,7 +163,13 @@ The app tests played this through the real windows, and I looked at the pictures
 
 ## Bugs found
 
-None in the game. The playtest's own mistakes were found in the trial and fixed: a comparison that depended on the order of data, strategies that weren't shared out equally, and online troubles that never happened because an earlier one ended the match.
+**A match could go on forever, now fixed.** It took three things at once: the host eliminates lost players instead of pausing, the match ends in a tie, and all tied players have lost their connection. Every tiebreak round then ended at once in the same tie. After 1,000 rounds the guests refused the next one, and everybody was put out of the room.
+
+Now three such rounds in a row end the match, and those players share the win. That leaves them time to come back. The rule is provisional, because the GDD doesn't cover it.
+
+**Reported to #58:** none from this playtest. The Tetra CPU bug at levels 4 and 5 was found there.
+
+The playtest had mistakes of its own, which are fixed too. One of them took garbage that nobody sent for an attack, another expected the wrong players in a round that is over as soon as it begins.
 
 ## Gaps settled
 
@@ -149,12 +180,13 @@ Everything is in the [decision log](../../decision-log.md), with those that wait
 3. **Payback remembers only the last attacker.** Once that player is out, it picks at random until the next attack.
 4. **The default target score is 30 points.** GDD 5.3 gives none.
 5. **After a tiebreak, the other tied leaders share second place,** however long they lasted.
-6. **A lost connection pauses the round even if all players of that computer are already out,** as GDD 5.4 reads.
-7. **Two losses that overlap are one pause,** and its 5 seconds count from the first.
-8. **A kicked player who comes back watches** the rest of the match and plays in the next one.
-9. **Whoever joins during a match to play gets a seat when the lobby opens.** A rematch opens the lobby first if someone waits.
-10. **Guests hear about others 60 times a second with up to 8 players, and 15 times from 25 on.** This keeps the host's upload down.
-11. **With three or more players you hear only the players here,** and every top-out.
+6. **Three tiebreak rounds in a row that all tied players lose together end the match,** and they share the win. See [Bugs found](#bugs-found).
+7. **A lost connection pauses the round even if all players of that computer are already out,** as GDD 5.4 reads.
+8. **Two losses that overlap are one pause,** and its 5 seconds count from the first.
+9. **A kicked player who comes back watches** the rest of the match and plays in the next one.
+10. **Whoever joins during a match to play gets a seat when the lobby opens.** A rematch opens the lobby first if someone waits.
+11. **Guests hear about others 60 times a second with up to 8 players, and 15 times from 25 on.** This keeps the host's upload down.
+12. **With three or more players you hear only the players here,** and every top-out.
 
 ## Missing or failing
 

@@ -765,6 +765,7 @@ All of these are **provisional** until the owner has seen them.
 | When does a target score end the match? | After the round in which someone reaches it. Whoever then has the most points wins, not whoever got there first. | `recordRound` |
 | Does a tiebreak round give points? | No. It only decides the lead, so totals stay as they were. | `recordRound` |
 | Who stays in after a tiebreak round? | Its winner has won the match. If several fall together as the last ones, those play another. | `recordRound` |
+| **Tiebreak rounds that decide nothing (provisional, #37)** | After three in a row that everyone tied loses together, they share the match. With lost connections eliminating, a tie between players who are all away would otherwise never end. Three leaves them time to come back. | `recordRound`, `UNDECIDED_TIEBREAKS` |
 | Positions after a tiebreak | The winner is first. The others who were tied for the lead share second place, however long they lasted. | `standings` |
 | Do tiebreak rounds count toward the round limit? | No, they come after it | `recordRound` |
 | What do people watching a tiebreak round see? | Only the boards of those who play, in the large area if they are at this computer. Anyone who may pause still can. | `localRoom.ts` |
@@ -996,9 +997,9 @@ These settle how the playtest judges more than two players. They change no rule 
 | Rounds won by several together | They count as nobody's win, and those who share a position get the middle of the places they take up | `crowds.ts`, `compareGroups` |
 | What goes wrong online, and when? | Everything in `TROUBLES` happens in every round, at random moments that follow from the seed: short and long breaks, silence, a pulled cable, a kick, leaving, a pause, a spectator and a late player | `tools/playtest/playRoom.ts` |
 | Does a difference in strength between games or strategies fail the playtest? | No. It is reported, and the owner judges it. | `tools/playtest/report.ts` |
-| **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. In the trial Even costs Blob about 18 places in 100, because it counts garbage after the matchup percentages. Blob wins no round with Random either. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
+| **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. Even counts garbage after the matchup percentages, which costs Blob 30 to 40 places in 100: at level 3 among 8 players it wins none of 80 rounds with Even and 25 with Random. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
 | Garbage from nobody in the target check | Doesn't count for Even, as in the game. The benchmark has such garbage. | `tools/playtest/crowdRules.ts` |
-| How can a part of the plan wait for changes that come last? | By cases, chosen from the finished plan so that no seed changes. A case waits if a CPU of level 4 or 5 plays Tetra in it, on either preset. Fusion doesn't wait, because it has a planner of its own. | `step7.ts`, `waitsForTetra` |
+| How is a record put together from runs on two commits? | By whole cases, with the plan's seeds. Only cases that the newer commit changes are played again, and a sample of the others is compared with their recordings. | `tools/playtest/combine.ts` |
 
 ## Issue 40: Swap against CPUs and online
 
@@ -1066,17 +1067,17 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Sender → receiver | Old | New | Reason |
 | --- | --- | --- | --- |
 | Tetra → Blob | 35% | 15% | Tetra won 77%, in 27 seconds |
-| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:32 now. Tetra wins 14 / 48 / 98%, and no pair tried met both levels 3 and 5. |
+| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:33 now. Tetra wins 14 / 51 / 98%, and no pair tried met both levels 3 and 5. |
 | Blob → Blob | 10% | 12% | Blob should send more. **This gives up the length: 0:50.** 10% meets it, exactly at the limit: 1:00. |
 | Capsule → Blob | 60% | 90% | Blob won 86%. Wins are even now, but **the length misses: 0:51.** It was 0:54 before. |
 | Blob → Panel | 10% | 25% | Blob should send more, and it won 1% |
 | Panel → Blob | 40% | 35% | Together with the last one: 56 / 46 / 35% in 1:20 |
-| Tetra → Capsule | 75% | 25% | Tetra won 99%. In the scan, 25% missed only level 5, with 63% together. **In the final run it misses more:** 20 / 82 / 99%, 67% together, in 4:59. It wasn't chosen again on the final seeds. At 20%, rounds took over 5 minutes in the scan, and at 30% Tetra won 74% together. |
+| Tetra → Capsule | 75% | 25% | Tetra won 99%. In the scan, 25% missed only level 5, with 63% together. **In the final run it misses more:** 20 / 83 / 99%, 67% together, in 4:59. It wasn't chosen again on the final seeds. At 20%, rounds took over 5 minutes in the scan, and at 30% Tetra won 74% together. |
 | Capsule → Capsule | 275% | 200% | Capsule should send less. 185% took 5 minutes, 200% takes 4:38. |
 | Capsule → Panel | 40% | 170% | Capsule won no round |
 | Panel → Capsule | 60% | 50% | Together with the last one: 66 / 46 / 40% in 3:41 |
-| Tetra → Panel | 25% | 40% | At 25% Tetra won 9% at level 3 and 33% together, in 6:06 |
-| Panel → Tetra | 100% | 120% | Balances the last one: 22 / 74 / 81% in 4:51. Level 5 misses by one round of 200. 170% against 65% had rounds of 0:45 at level 5. |
+| Tetra → Panel | 25% | 40% | At 25% Tetra won 9% at level 3 and 35% together, in 6:07 |
+| Panel → Tetra | 100% | 120% | Balances the last one: 22 / 75 / 84% in 4:51. Only level 5 misses. 170% against 65% had rounds of 0:45 at level 5. |
 | Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:39 / 3:57 / 3:09 |
 
 ### Choices
