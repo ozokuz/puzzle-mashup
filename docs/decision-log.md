@@ -663,6 +663,12 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | Volume | 0 (off) to 10, at first 6. While it is off, no track is made. | `shared/settings.ts` |
 | A file without a danger layer | Plays at 60% while calm and gets louder | `musicPlayer.ts` |
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
+| Swap's track | The active game of this computer's local player 1. At a swap the tracks cross over in about half a second. One that comes back goes on where it was left, not from its beginning. | `musicPlayer.ts` |
+| When Swap's tracks are made | From the start of the round, one after another, for every game that people here play | `musicMood.ts`, `tracksOf` |
+| **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicMood.ts` |
+| Sound of a swap (**provisional**) | A quick rise, once per computer, however many people play there. Opponents' swaps are silent, also for people who only watch. | `sound/matchSounds.ts`, `playSwapSounds` |
+| Sound of the warning (**provisional**) | One tick at 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. The alternative is a single tone at 3 seconds. | `playSwapSounds` |
+| Volume of these sounds | Like all sounds. Options has a volume for music only. | `synthSounds.ts` |
 
 ## Issue 28: Rounds with any number of seats
 
@@ -713,7 +719,7 @@ A player rotates through 2–4 boards. What happens to garbage and clears across
 | Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.swap` |
 | And the other opponents? | Their active board, with the combo along its top edge. Their other boards aren't even worked out. | `boardRenderer.ts`, `drawSmallCombo`, `RoundPlay.showOthers` |
 | Who only watches many small boards? | One clock at the top of the window | `placeBoards` |
-| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. No sound yet: #49 brings Swap's music. | `drawWarning` |
+| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. Its sound is under [issue 49](#issue-49-music). | `drawWarning` |
 | Clear notices | They go with their board. What a board that was left still clears isn't announced over the active one. | `ui/notices.ts` |
 | Shared inputs in the lobby | Any two games of two players are compared, though some never meet, because their turns can differ in number | `sharedAmong` |
 
