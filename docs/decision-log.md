@@ -631,3 +631,27 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | Opener protection | A filler counts as a placement | `core/seat.ts` |
 | CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |
+
+## Ticket 43: Shifters in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which shape does a shifter start with? | Any of the chosen games', evenly, so that someone who never changes it keeps equal shares. The order of the changes is that of the chosen games. **Provisional.** | `dealShifter` |
+| Which shapes? | One piece of each chosen game: any of the 7 tetrominoes, and any colors | `dealShifter` |
+| How does the new shape come in? | As it was dealt: unturned, at the same height, and as far from where it would appear as the last shape was. A wider one moves in from the wall, since a wall isn't what the GDD means by no room. **Provisional.** | `tryShift` |
+| Does a change on the ground buy time? | Yes, like a turn, with the same limit | `fusionBoard.ts`, `step` |
+| While swapping panels | The frozen piece doesn't change | `fusionBoard.ts`, `step` |
+| In hold | It keeps the shape it showed, and can be changed again once it is back in play | `hold` |
+| How is it recognized? | A white outline, with its other shapes small beside it, the next one first. #44 decides the final look. | `boardRenderer.ts` |
+| Sound | The one for turning | `matchSounds.ts` |
+| CPUs | At every level, all shapes are options like any other placement | `fusionPlanner.ts`, `Shapes` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 15 | `net/protocol.ts` |
+
+### Why CPUs lost to random buttons in Blob + Panel
+
+The test against random buttons failed for this combination at different levels with every new deal. It is the only combination of those tried where that happens.
+
+- **Random buttons aren't weak here.** They leave tiles lying, and with four colors and matches of three, chains of 4 or 5 happen by accident. In the lost rounds they sent about 100 to 500 units.
+- **The CPU had nothing to send back.** It spent every small match at once, for the room it made, even on a nearly empty board. About as many clears as its opponent's sent about a tenth of the garbage. Then 100 or more units landed on it.
+- **The fix:** below the high stack, and with at least 7 colored tiles on the board, a color match is worth its attack only (`CHAIN_TILES`). With fewer tiles, two links aren't possible and it clears as before. Full lines count as before.
+- **Tried without effect:** rewarding cleared garbage, punishing garbage on the board or on colors, and counting waiting garbage as height. Never counting the room on a low board helped most, but then CPUs leave the only useful clear on a nearly empty board, which the tests for fillers, shifters and swaps rule out.
