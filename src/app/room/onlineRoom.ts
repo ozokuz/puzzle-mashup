@@ -1,6 +1,7 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
 import { currentRound } from "../../core/room/series";
+import { LobbyForecast } from "../../net/lobbyForecast";
 import { absentSeats, mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
 import type { App } from "../app";
 import type { RoomCommand, RoomMessage } from "../sim/roomProtocol";
@@ -36,6 +37,7 @@ export class OnlineRoom implements Room {
   readonly online: { invitation: string | null; warning: string } = { invitation: null, warning: "" };
   private readonly worker = new Worker("roomWorker.js", { type: "module" });
   private state: RoomState | null = null;
+  private readonly forecast = new LobbyForecast();
   private onFrame: ((frame: SimFrame) => void) | null = null;
   private onPaused: ((pause: RoundPause | null) => void) | null = null;
   /** On show while this guest's own connection is gone. */
@@ -99,7 +101,7 @@ export class OnlineRoom implements Room {
   }
 
   private act(action: RoomAction): void {
-    this.send({ type: "act", action });
+    this.send({ type: "act", action: this.forecast.act(action, this.state) });
   }
 
   private show(state: RoomState): void {
@@ -211,8 +213,9 @@ export class OnlineRoom implements Room {
     return hostSeat(this.lobby.setup);
   }
 
+  /** With the presses here that the room hasn't answered yet, so that the next one goes on from them. */
   get lobby(): Lobby {
-    return this.state!.lobby;
+    return this.forecast.lobby(this.state!);
   }
 
   get leaveLabel(): string {
@@ -249,7 +252,7 @@ export class OnlineRoom implements Room {
   }
 
   isAbsent(seat: number): boolean {
-    return absentSeats(this.state!).includes(seat);
+    return absentSeats({ lobby: this.lobby, absent: this.state!.absent }).includes(seat);
   }
 
   /** A guest's last player goes by leaving the room. */

@@ -330,7 +330,14 @@ describe("a break between rounds", () => {
     first.guest.act({ type: "choose", seat: 2, board: modern("panel") });
     table.wait(40);
     table.ready();
+    // What was asked for and not answered yet, or while away, comes to nothing. Nobody goes on waiting for an answer.
+    const { answered } = first.guest.state!;
+    first.guest.act({ type: "choose", seat: 1, board: modern("blob") });
+    expect(first.guest.state!.answered).toBe(answered);
     first.cut();
+    expect(first.guest.state!.answered).toBe(answered + 1);
+    first.guest.act({ type: "choose", seat: 1, board: modern("blob") });
+    expect(first.guest.state!.answered).toBe(answered + 2);
     table.wait(40);
     expect(table.host.state).toMatchObject({ absent: [1], notice: null });
     expect(table.host.state.lobby.seats.map((seat) => seat.ready)).toEqual([true, false, false, true]);

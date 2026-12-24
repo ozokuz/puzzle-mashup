@@ -24,8 +24,12 @@ const SNAPSHOT_FRAMES = 2 * MAX_LEAD;
 const FRAMES_SENT_AGAIN = 30;
 /** Between two repairs, which can take a while. */
 const REPAIR_TICKS = 10;
-/** Being ahead counts only if it lasted this long. One late message says nothing. */
-const LEVEL_TICKS = 60;
+/** How far the computers are apart is measured over this many frames. */
+const LEVEL_FRAMES = 60;
+/** The shortest way there and back is taken from this many of those, because a connection can change. */
+const LEVEL_WINDOWS = 10;
+/** Whoever is this far behind plays an extra frame every 4 ticks, and otherwise, from 2 frames on, every 15. */
+const FAR_BEHIND = 30;
 /** The most numbers of inputs in one message, far below its longest length. */
 const MAX_CODE_NUMBERS = 20_000;
 
@@ -76,10 +80,12 @@ class Peer {
   /** How many of this computer's frames it had heard of when it played the last of those. */
   knows = 0;
   heardFrom = false;
-  /** How far this computer is ahead, over the last `LEVEL_TICKS`. */
-  ahead = 0;
-  private least = Infinity;
+  /** How many frames this computer is behind. */
+  behind = 0;
+  private best = -Infinity;
   private measured = 0;
+  /** The shortest ways there and back, in frames. The newest is first, and still being measured. */
+  private readonly shortest = [Infinity];
   /** What was last sent to it. */
   sent = { clock: 0, heard: 0 };
   /** For the host: per seat, when it last asked for a repair. */
@@ -90,21 +96,36 @@ class Peer {
   constructor(readonly computer: number) {}
 
   /**
-   * Both computers see the other one late by the same delay, so half the difference between their leads is how far
-   * this one is really ahead. A message that is held up makes it look like more for a while, so the least counts.
+   * Both computers see the other one late. If both ways take equally long, half the difference between their leads is how
+   * far this one is behind. A message that is held up makes the way there and back longer, and can make this computer
+   * look behind by up to half of that. So that much is taken off.
+   *
+   * A guess can still be a few frames too high. If host and guests all went by guesses, they would hurry each other on and
+   * on. So the host is behind only by what it knows for `certain`: the frames that it has heard of and not played yet.
    */
-  measure(clock: number): void {
+  measure(clock: number, certain: boolean): void {
     if (!this.heardFrom) return;
-    this.least = Math.min(this.least, (clock - this.clock - (this.clock - this.knows)) / 2);
-    if (++this.measured < LEVEL_TICKS) return;
-    this.ahead = this.least;
-    this.least = Infinity;
+    const way = clock - this.knows;
+    this.shortest[0] = Math.min(this.shortest[0]!, way);
+    const late = way - Math.min(...this.shortest);
+    this.best = Math.max(this.best, certain ? this.clock - clock : (this.clock - clock + (this.clock - this.knows) - late) / 2);
+    if (++this.measured < LEVEL_FRAMES) return;
+    this.behind = this.best;
+    this.best = -Infinity;
     this.measured = 0;
+    this.shortest.unshift(Infinity);
+    this.shortest.length = Math.min(this.shortest.length, LEVEL_WINDOWS);
+  }
+
+  /** This computer has played an extra frame. */
+  caughtUp(): void {
+    this.behind--;
+    this.best--;
   }
 }
 
 /**
- * One round on one computer. Its own seats play a frame per tick without waiting, all of them the same one. The other
+ * One round on one computer. Its own seats play a frame per tick without waiting for anyone, all of them the same one. The other
  * seats are reproduced from their owners' inputs, usually some frames behind. Guests are connected to the host alone,
  * which passes everything on in one message for each guest.
  *
@@ -134,7 +155,7 @@ export class OnlineRound {
   private clock = 0;
   /** Counts on through pauses. */
   private ticks = 0;
-  private sinceHeld = 0;
+  private sinceExtra = 0;
   /** Per seat, how many frames it has played here. */
   private readonly played: number[];
   /** Per seat, whether the referee has eliminated it. Until then its owner goes on sending, even after a top-out. */
@@ -230,10 +251,14 @@ export class OnlineRound {
     return this.own.filter((seat) => !this.out[seat]);
   }
 
-  /** One sixtieth of a second. `buttons` is asked for each seat that plays a frame here. Returns whether one was played. */
+  /**
+   * One sixtieth of a second. That is one frame, or two now and again to catch up. `buttons` is asked for each frame and
+   * each seat that plays it here. Returns whether anything was played.
+   */
   tick(buttons: (seat: number) => number): boolean {
     this.ticks++;
     const plays = this.playFrame(buttons);
+    if (plays && this.isExtraDue() && this.playFrame(buttons)) for (const peer of this.peers) peer.caughtUp();
     if (this.isHost) this.repairNext();
     if (this.ticks % ticksPerMessage(this.seats.length) === 0) this.flush();
     return plays;
@@ -241,7 +266,7 @@ export class OnlineRound {
 
   private playFrame(buttons: (seat: number) => number): boolean {
     const seats = this.playing();
-    if (this.winners || this.paused || (seats.length === 0 && !this.isHost) || this.isTooFarAhead() || this.holdsBack()) return false;
+    if (this.winners || this.paused || (seats.length === 0 && !this.isHost) || this.isTooFarAhead()) return false;
     const frame = this.clock;
     // Everyone sees the boards as they were before this frame.
     const masks = seats.map((seat) => buttons(seat) & ALL_BUTTONS);
@@ -261,18 +286,18 @@ export class OnlineRound {
     return true;
   }
 
-  /** Skips a frame now and again until the others have caught up. The host goes by the slowest guest, and guests by the host. */
-  private holdsBack(): boolean {
-    let ahead = 0;
-    for (const peer of this.peers) {
-      if (this.isHost && !this.stillPlays(peer)) continue;
-      peer.measure(this.clock);
-      ahead = Math.max(ahead, peer.ahead);
-    }
-    this.sinceHeld++;
-    const every = ahead >= 30 ? 3 : ahead >= 2 ? 15 : Infinity;
-    if (this.sinceHeld < every) return false;
-    this.sinceHeld = 0;
+  /**
+   * Nobody waits for a computer that has fallen behind, so it catches up by itself, a little faster than normal. A guest
+   * goes by the host. The host goes by the guests that play: it is behind if more than half of them are ahead of it.
+   * A single fast one doesn't hurry everybody.
+   */
+  private isExtraDue(): boolean {
+    const peers = this.isHost ? this.peers.filter((peer) => this.stillPlays(peer)) : this.peers;
+    for (const peer of peers) peer.measure(this.clock, this.isHost);
+    const behind = peers.map((peer) => peer.behind).sort((a, b) => a - b)[Math.floor((peers.length - 1) / 2)] ?? 0;
+    this.sinceExtra++;
+    if (this.sinceExtra < (behind >= FAR_BEHIND ? 4 : behind >= 2 ? 15 : Infinity)) return false;
+    this.sinceExtra = 0;
     return true;
   }
 
