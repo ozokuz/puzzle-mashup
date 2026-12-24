@@ -2,7 +2,7 @@ import type { BoardView } from "../boardView";
 import { Button, type ButtonName } from "../buttons";
 import { chainUnits, comboBlocks } from "../panel/panelAttack";
 import { isPanel, isPanelGarbage, matchedCells } from "../panel/panelCells";
-import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH } from "../panel/panelRules";
+import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH, RAISE_FRAMES } from "../panel/panelRules";
 import { UNITS_PER_ROW } from "../garbage";
 import { Tile } from "../tiles";
 import type { CpuSkill } from "./levels";
@@ -464,8 +464,14 @@ export const panelPlanner: CpuPlanner<Plan> = {
   steer(view, plan, presses) {
     if (presses >= plan.length) return null;
     // The stack may have risen, or garbage arrived, since the CPU decided.
-    if (plan[presses] === Button.Raise && heightAfterRaise(view) > RAISE_LIMIT) return null;
+    if (plan[presses] === Button.Raise) return heightAfterRaise(view) > RAISE_LIMIT ? null : { ...tap(Button.Raise), keeps: true };
     return tap(plan[presses]!);
+  },
+  /** The stack stops as soon as Raise is let go, so it stays down until the row is in. */
+  keepsHolding(view, frames) {
+    // It is less far up than the button has brought it, so the row is in, or something holds it up.
+    const isOver = (view.rising!.sixteenths * RAISE_FRAMES) / 16 < frames;
+    return !isOver && view.clearing.length === 0 && heightAfterRaise(view) <= RAISE_LIMIT;
   },
   // No button at all is waiting.
   describe: (plan) => ({ kind: "press", buttons: plan.filter((mask) => mask !== 0).map(nameOf) }),

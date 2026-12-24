@@ -17,6 +17,8 @@ export interface CpuInput {
   held: boolean;
   /** After a tap: what stays down until the next input. */
   between?: number;
+  /** The tapped button stays down while the CPU thinks and plays on, for as long as the planner's `keepsHolding` says. */
+  keeps?: boolean;
 }
 
 /** A plan in words and numbers, for tools. Columns and rows count from 0, and `buttons` are names of `Button`. */
@@ -99,6 +101,8 @@ export interface CpuPlanner<Plan> {
    * far, to notice being stuck. Null means the plan is done, and the CPU looks for another at once.
    */
   steer(view: BoardView, plan: Plan, presses: number): CpuInput | null;
+  /** Whether an input with `keeps` stays down for another frame, after `frames` of them. */
+  keepsHolding?(view: BoardView, frames: number): boolean;
   /** For tools. */
   describe(plan: Plan): PlanInfo;
   /** Only for tools, and never asked during ordinary play: placements that the search may have left out. */
