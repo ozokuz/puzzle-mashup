@@ -1,9 +1,10 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  addSeat, boardOf, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu, setReady,
+  addSeat, boardsOfSeat, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu, setReady,
   type PlayerChoice, type Lobby, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
+import { activeBoard } from "../../core/swap";
 import type { App } from "../app";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
@@ -88,17 +89,19 @@ export class LocalRoom implements Room {
     const { players, seed } = currentRound(series);
     const levels = cpuLevels(lobby.setup);
     const people = levels.flatMap((level, seat) => (level === null ? [seat] : []));
-    const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
+    const setup = matchSetupOf(lobby, players);
+    const controls = (seat: number) => boardsOfSeat(lobby, seat).map((board) => app.localControls(this.localPlayer(seat)!, board.gameMode));
+    const activeOn = (frame: number, seat: number) => activeBoard(setup.swapFrames, boardsOfSeat(lobby, seat).length, frame);
     // Whoever watches CPUs can pause with any device, as if from the first seat.
-    const watcher = (): Pauser => ({ seat: 0, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: true });
+    const watcher = (frame: number): Pauser => ({ seat: 0, controls: app.soloControls(boardsOfSeat(lobby, 0)[activeOn(frame, 0)]!.gameMode), mayPause: true });
     app.screens.show(
       playScreen(app, {
-        play: app.sim.round(matchSetupOf(lobby, players), seed, players.map((seat) => levels[seat] ?? null)),
+        play: app.sim.round(setup, seed, players.map((seat) => levels[seat] ?? null)),
         // The round counts only those who play it. The others watch a tiebreak round, and can still pause.
         people: players.flatMap((seat, i) => (people.includes(seat) ? [i] : [])),
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
-        pausers: () => (people.length === 0 ? [watcher()] : people.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPause(lobby, seat) }))),
+        pausers: (frame) => (people.length === 0 ? [watcher(frame)] : people.map((seat) => ({ seat, controls: controls(seat)[activeOn(frame, seat)]!, mayPause: mayPause(lobby, seat) }))),
         captions: scoreCaptions(lobby, series),
         onOver: (finish) => {
           const next = recordRound(series, finish);

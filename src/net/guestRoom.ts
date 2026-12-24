@@ -193,8 +193,8 @@ export class GuestRoom implements OnlineRoom {
     return this.play?.targetingFor(() => true) ?? null;
   }
 
-  views(): BoardView[] {
-    return this.play?.views() ?? [];
+  views(withOthers?: (seat: number) => boolean): BoardView[] {
+    return this.play?.views(withOthers) ?? [];
   }
 
   takeEvents(): MatchEvent[] {

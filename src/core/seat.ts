@@ -315,7 +315,8 @@ export function comparableSeat(seat: SeatState, { soleOpponent }: SeatRules): Se
 }
 
 /** `frame` is the next one to be played. */
-export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, frame: number): BoardView {
+/** `withOthers` false leaves out Swap's other boards, for those who don't look at them. */
+export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, frame: number, withOthers = true): BoardView {
   const { swap } = seat;
   const { board: setup, landingLimit } = boards[swap?.active ?? 0]!;
   const module = boardModule(setup);
@@ -335,7 +336,7 @@ export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, fra
         framesLeft: activeBoard(swapFrames, boards.length, frame) === swap.active ? swapFrames! - (frame % swapFrames!) : 0,
         interval: swapFrames!,
         combo: comboView(swap.combo, frame),
-        others: boards.slice(1).map((_, i) => {
+        others: (withOthers ? boards.slice(1) : []).map((_, i) => {
           const at = (swap.active + 1 + i) % boards.length;
           return viewBoard(boards[at]!.board, swap.left[at]!.state);
         }),

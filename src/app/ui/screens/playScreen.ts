@@ -1,3 +1,4 @@
+import type { BoardView } from "../../../core/boardView";
 import type { MatchEvent } from "../../../core/events";
 import type { App } from "../../app";
 import { cssColor } from "../../assets/assets";
@@ -6,7 +7,7 @@ import type { TargetingAction } from "../../input/bindings";
 import type { Press } from "../../input/device";
 import { escapeMayPause, heldOn, isPausePress, isPlayPress, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
-import { placeBoards } from "../../render/boardLayout";
+import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import type { RoundPlay, SimFrame, TargetingFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
@@ -41,10 +42,10 @@ export interface RoundPlan {
   play: RoundPlay;
   /** The seats that people at this computer play. */
   people: readonly number[];
-  /** What one of these people plays with. Asked again each time, because profiles can change while the round is paused. */
-  controls(seat: number): SeatControls;
-  /** Whose pause input counts here. That includes someone who only watches. */
-  pausers(): readonly Pauser[];
+  /** What one of these people plays each of their boards with. Asked again each time, because profiles can change while the round is paused. */
+  controls(seat: number): readonly SeatControls[];
+  /** Whose pause input counts here on a frame of the round. That includes someone who only watches. */
+  pausers(frame: number): readonly Pauser[];
   /** How people here choose whom to attack. Left out where they can't. */
   targeting?: TargetingControls;
   /** Shown above the boards, one per seat. */
@@ -75,6 +76,15 @@ export interface Pauser {
   mayPause: boolean;
 }
 
+/** The sizes of every seat's boards in the order they take turns, from views that include all of them. */
+function turnSizes(views: readonly BoardView[]): BoardSize[][] {
+  return views.map((view) => {
+    const { active, others } = view.swap ?? { active: 0, others: [] };
+    const fromActive = [view, ...others].map(({ width, height }) => ({ width, height }));
+    return fromActive.map((_, i) => fromActive[(i - active + fromActive.length) % fromActive.length]!);
+  });
+}
+
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
 export function playScreen(app: App, { play, people, pausers, controls, targeting, captions, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
@@ -84,11 +94,13 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
   let over = false;
 
   const sendButtons = () => {
-    for (const seat of people) play.setButtons(seat, heldOn(controls(seat)));
+    for (const seat of people) play.setButtons(seat, controls(seat).map(heldOn));
   };
+  /** What a seat plays with at the moment. */
+  const activeControls = (seat: number) => controls(seat)[app.boards.views[seat]?.swap?.active ?? 0]!;
   /** Who pauses with this press, if anyone may. */
   const pauserOf = (press: Press): Pauser | undefined => {
-    const all = pausers();
+    const all = pausers(summary.frames);
     if (press.input !== "Escape") return all.find((own) => own.mayPause && isPausePress(own.controls, press));
     return escapeMayPause(all.map((own) => own.controls), (i) => all[i]!.mayPause) ? all.find((own) => own.mayPause) : undefined;
   };
@@ -106,11 +118,23 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
   let enlarged: ReadonlySet<number> = new Set();
   let enlargedAt = 0;
 
-  /** The layout depends on the window, on the boards' sizes, which stay the same through a round, and on who is enlarged. */
+  let sizes: BoardSize[][] = [];
+  /** Which seats the simulation was last told to include the other boards of. Nothing yet. */
+  let shown: string | null = null;
+  /** The layout depends on the window, on the boards' sizes, which change only at a swap, and on who is enlarged. */
   const place = () => {
-    const { views } = app.boards;
-    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight, boards: views, local: people, captions: captions !== undefined, enlarged });
+    const boards = app.boards.views.map(({ swap }, seat): SeatBoards => {
+      const own = sizes[seat]!;
+      if (!swap) return own[0]!;
+      return { ...own[swap.active]!, others: own.slice(1).map((_, i) => own[(swap.active + 1 + i) % own.length]!) };
+    });
+    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight, boards, local: people, captions: captions !== undefined, enlarged });
     app.boards = { ...app.boards, places };
+    const withOthers = places.flatMap(({ swap }, seat) => (swap && swap.others.length > 0 ? [seat] : []));
+    if (boards.some(({ others }) => others) && shown !== withOthers.join()) {
+      shown = withOthers.join();
+      play.showOthers(withOthers);
+    }
     captions?.forEach((caption, seat) => {
       const box = places[seat]?.caption;
       caption.hidden = !box;
@@ -158,7 +182,7 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
       sendButtons();
       return;
     }
-    const resume = pausers().some((own) => own.mayPause) ? () => play.resume() : null;
+    const resume = pausers(summary.frames).some((own) => own.mayPause) ? () => play.resume() : null;
     app.screens.push(pauseScreen(app, { isPause, resume, title: pausedBy?.(by) ?? "Paused", ...(quitLabel ? { quitLabel } : {}) }));
   };
 
@@ -168,10 +192,12 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
 
   const onFrame = (frame: SimFrame) => {
     const isFirst = app.boards.views.length !== frame.views.length;
+    const hasSwapped = !isFirst && frame.views.some((view, seat) => view.swap?.active !== app.boards.views[seat]!.swap?.active);
     waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame);
     app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, frame.views.length) };
-    if (isFirst) place();
+    if (isFirst) sizes = turnSizes(frame.views);
+    if (isFirst || hasSwapped) place();
     const before = aims;
     aims = frame.targeting;
     showAims(frame.frame, isFirst || people.some((seat) => before?.choices[seat] !== aims?.choices[seat]));
@@ -219,7 +245,7 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
       if (!targeting) return;
       for (const seat of people) {
         // What someone else here plays with doesn't choose for this player too.
-        if (people.some((other) => other !== seat && isPlayPress(controls(other), press))) continue;
+        if (people.some((other) => other !== seat && isPlayPress(activeControls(other), press))) continue;
         const actions = targetingActions(targeting.controls(seat), press);
         chooseTarget(seat, actions, seat === targeting.mouseSeat() ? app.pointer : null);
       }

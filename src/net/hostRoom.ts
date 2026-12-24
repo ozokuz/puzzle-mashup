@@ -268,8 +268,8 @@ export class HostRoom implements OnlineRoom {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
   }
 
-  views(): BoardView[] {
-    return this.play?.views() ?? [];
+  views(withOthers?: (seat: number) => boolean): BoardView[] {
+    return this.play?.views(withOthers) ?? [];
   }
 
   takeEvents(): MatchEvent[] {

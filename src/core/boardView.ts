@@ -75,7 +75,7 @@ export interface SwapView {
   framesLeft: number;
   /** Frames from one swap to the next. */
   interval: number;
-  /** The player's other boards. The first comes next. They show no garbage, because it waits for the active board. */
+  /** The player's other boards. The first comes next. They show no garbage, because it waits for the active board. Empty if they were left out. */
   others: BoardView[];
   /** The swap combo and the frames left to go on with it. Null without one. */
   combo: { bonusPercent: number; framesLeft: number } | null;

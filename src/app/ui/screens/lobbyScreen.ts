@@ -12,7 +12,7 @@ import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, choiceName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
@@ -156,7 +156,7 @@ function seatRows(app: App, room: Room): SeatRows {
     label: heading(seat),
     detail: () => {
       if (seat >= room.lobby.seats.length) return "";
-      const game = isShared() ? [] : [choiceName(choiceOf(room.lobby, seat))];
+      const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];
       if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
       return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, readyText(seat)].join(" · ");
     },
@@ -221,9 +221,8 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     warning.textContent = room.online?.warning || overlapText(sharedAmong(here));
     // Only the host has one.
     invitation.textContent = room.online?.invitation ?? "";
-    hint.textContent = isLong()
-      ? "← → change, get ready or set a CPU's level · Select a player for the rest"
-      : "← → change · Select a profile to see and change its controls";
+    const forOne = room.lobby.setup.matchType === "swap" ? "Select a profile or games to see and change them" : "Select a profile to see and change its controls";
+    hint.textContent = isLong() ? "← → change, get ready or set a CPU's level · Select a player for the rest" : `← → change · ${forOne}`;
   };
 
   let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;

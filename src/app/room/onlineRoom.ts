@@ -1,5 +1,6 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import { boardOf, hostSeat, rememberedSetup, type PlayerChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
+import { boardsOfSeat, hostSeat, matchSetupOf, rememberedSetup, type PlayerChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
+import { activeBoard } from "../../core/swap";
 import { currentRound } from "../../core/room/series";
 import { LobbyForecast } from "../../net/lobbyForecast";
 import { mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
@@ -122,12 +123,14 @@ export class OnlineRoom implements Room {
     const { app, isHost } = this;
     const { players } = currentRound(series!);
     const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
-    const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
-    const pausers = (): Pauser[] => [
-      ...own.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPauseOnline(lobby, seat) })),
+    const { swapFrames } = matchSetupOf(lobby, players);
+    const controls = (seat: number) => boardsOfSeat(lobby, seat).map((board) => app.localControls(this.localPlayer(seat)!, board.gameMode));
+    const activeOn = (frame: number, seat: number) => activeBoard(swapFrames, boardsOfSeat(lobby, seat).length, frame);
+    const pausers = (frame: number): Pauser[] => [
+      ...own.map((seat) => ({ seat, controls: controls(seat)[activeOn(frame, seat)]!, mayPause: mayPauseOnline(lobby, seat) })),
       // A host without a seat still runs the match.
       ...(isHost && this.hostSeat === null
-        ? [{ seat: NO_SEAT, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: mayPauseOnline(lobby, NO_SEAT) }]
+        ? [{ seat: NO_SEAT, controls: app.soloControls(boardsOfSeat(lobby, 0)[activeOn(frame, 0)]!.gameMode), mayPause: mayPauseOnline(lobby, NO_SEAT) }]
         : []),
     ];
     const pausedBy = (seat: number) => {
@@ -141,10 +144,11 @@ export class OnlineRoom implements Room {
         this.onPaused = onPaused;
       },
       setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
+      showOthers: (seats) => this.send({ type: "showOthers", seats }),
       chooseTarget: (seat, choice) => this.send({ type: "target", seat, choice }),
       pause: (seat) => this.act({ type: "pause", seat, paused: true }),
       resume: () => {
-        const pauser = pausers().find(({ mayPause }) => mayPause);
+        const pauser = pausers(0).find(({ mayPause }) => mayPause);
         if (pauser) this.act({ type: "pause", seat: pauser.seat, paused: false });
       },
       stop: () => {

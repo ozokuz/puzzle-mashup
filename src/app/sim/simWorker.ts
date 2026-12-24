@@ -2,15 +2,18 @@
 import { createSeatCpu, type Cpu } from "../../core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
+import { activeBoard, boardsOf } from "../../core/swap";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
-import { HeldButtons } from "./heldButtons";
+import { SeatButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
 /** One per seat. People's seats have none. */
 let cpus: (Cpu | null)[] = [];
-let held: HeldButtons[] = [];
+let held: SeatButtons[] = [];
+/** Whose other boards are on the screen. Null until the screen has said so. */
+let othersShown: ReadonlySet<number> | null = null;
 let recorded: number[][] = [];
 /** What people chose since the last frame, by seat. The newest counts. */
 let chosen = new Map<number, TargetingChoice>();
@@ -21,7 +24,7 @@ function send(message: SimMessage): void {
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views(), events, ...targetingOf(current) });
+  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views((seat) => othersShown?.has(seat) ?? true), events, ...targetingOf(current) });
 }
 
 /** Alone and between two players there is nothing to choose. */
@@ -31,13 +34,18 @@ function targetingOf(current: Match): Pick<SimFrame, "targeting"> {
   return { targeting: { targets, choices, attackers: cpus.map((cpu, seat) => (cpu ? [] : current.attackers(seat))) } };
 }
 
+/** The board that a seat plays on the coming frame. */
+function activeOf({ setup, roundFrame }: Match, seat: number): number {
+  return activeBoard(setup.swapFrames, boardsOf(setup.seats[seat]!).length, roundFrame);
+}
+
 const clock = new FrameClock((due) => {
   if (!match) return;
   const current = match;
   const events: MatchEvent[] = [];
   try {
     for (let i = 0; i < due && current.phase === "playing"; i++) {
-      const buttons = held.map((own, seat) => cpus[seat]?.buttons(current.view(seat)) ?? own.next());
+      const buttons = held.map((own, seat) => cpus[seat]?.buttons(current.view(seat)) ?? own.next(activeOf(current, seat)));
       const targeting = [...chosen].map(([seat, choice]): TargetingInput => ({ seat, frame: current.roundFrame, choice }));
       chosen.clear();
       recorded.push(buttons);
@@ -63,7 +71,8 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
         const level = data.cpus[seat] ?? null;
         return level === null ? null : createSeatCpu(setup, level, data.seed, seat);
       });
-      held = data.setup.seats.map(() => new HeldButtons());
+      held = data.setup.seats.map((seat) => new SeatButtons(boardsOf(seat).length));
+      othersShown = null;
       recorded = [];
       chosen = new Map();
       recordedChoices = [];
@@ -72,6 +81,9 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       break;
     case "buttons":
       held[data.seat]?.set(data.held);
+      break;
+    case "showOthers":
+      othersShown = new Set(data.seats);
       break;
     case "target":
       if (match) chosen.set(data.seat, data.choice);

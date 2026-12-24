@@ -90,7 +90,9 @@ Rules to keep:
 - **Events carry `board`,** because a board that was left still clears and attacks. `BoardView` shows the active board, and `BoardView.swap` the clock and the others.
 - **Waiting garbage keeps its `attack` at original strength, its `fromBoard`, and what is `left` of it** in parts of a unit, measured by the board in `forBoard`. `units` is only what that comes to on the active board, and can be 0 while something is left. Boards still get plain pieces: `takeInSwap` offers them, and takes what they used off `left`. A delivery carries the same fields, and every copy of the receiver's board needs them.
 - **The swap combo is in `SwapState.combo`,** counted from the boards' clear events. Its bonus is part of the attack's `growth`, so it applies before cancelling. `BoardView.swap.combo` shows the bonus and the frames left.
-- **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys.
+- **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys. The screen sends all masks, and the worker takes the one for the exact frame.
+- **In the lobby,** a `SwapChoice` lists the games in order. `choiceOf` gives a seat's choice in any match type, and `boardsOfSeat` its boards. `boardOf` is only the first one. `LobbySetup.swapSeconds` is the interval.
+- **On the screen,** `placeBoards` gets the sizes of all of a seat's boards, so that no slot moves at a swap. `BoardPlace.swap` says where the clock, the combo and the other boards go, or null without room. `playScreen` tells the simulation through `showOthers` which seats those are, and the views of all others leave `swap.others` empty. Only the first frame of a round has everyone's.
 
 ## Seats in the lobby
 
@@ -102,7 +104,7 @@ Rules to keep:
 
 ## Fusion
 
-A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; each seat's `choices` keep Versus and Fusion apart, and `boardOf` gives the one that counts.
+A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; each seat's `choices` keep the match types apart, and `choiceOf` gives the one that counts.
 
 | File in `src/core/fusion/` | Holds |
 | --- | --- |
@@ -190,9 +192,9 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
-- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `HeldButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed, buttons and targeting choices.
+- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `SeatButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed, buttons and targeting choices.
 - **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices and places. Boards use flat colors when cells are tiny.
-- **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins and when the window changes, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves. `enlarged` gives opponents more of the grid without changing anyone's place or hiding anyone.
+- **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins when the window changes and when boards swap, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves. `enlarged` gives opponents more of the grid without changing anyone's place or hiding anyone.
 - **Targeting:** `SimFrame.targeting` has every seat's target and choice, and whose garbage waits for the people here. Without it, as between two players, nothing is shown or taken. `input/targetPicker.ts` turns a press or click into a choice, `RoundPlay.chooseTarget` hands it to the match, and `ui/targetDisplay.ts` works out the marks and words. `seatAt` and `seatBeside` in `boardLayout.ts` find boards on the screen.
 - **Menus** are HTML above the canvas.
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.

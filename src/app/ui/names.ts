@@ -29,6 +29,11 @@ export function choiceName(choice: PlayerChoice): string {
   return "boards" in choice ? choice.boards.map(boardName).join(" → ") : boardName(choice);
 }
 
+/** The same where there is little room. Four presets don't fit there. */
+export function shortChoiceName(choice: PlayerChoice): string {
+  return "boards" in choice ? choice.boards.map((board) => GAME_NAMES[board.gameMode]).join(" → ") : boardName(choice);
+}
+
 /** "A, B and C". From `most` names on, the rest are counted. */
 export function joinNames(names: readonly string[], most = Infinity): string {
   const shown = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;

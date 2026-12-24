@@ -44,12 +44,21 @@ function fusionWording({ chain, lines, viruses }: FusionClearDetails): string[] 
   return [...(chain >= 2 ? [`${chain}-chain`] : []), ...(lines > 0 ? [LINE_NAMES[lines] ?? `${lines} lines`] : chain === 1 ? ["Pop"] : []), ...(viruses > 0 ? [viruses === 1 ? "1 virus" : `${viruses} viruses`] : [])];
 }
 
-/** The newest clear notice of each board. Ages in match frames, so pausing holds it. */
+/**
+ * The newest clear notice of each seat's board. Ages in match frames, so pausing holds it. In Swap a notice goes with
+ * its board, and what the boards that were left still clear isn't announced over the active one.
+ */
 export class Notices {
   private readonly newest = new Map<number, { lines: string[]; frame: number }>();
+  private readonly active = new Map<number, number>();
 
   add(events: readonly MatchEvent[], frame: number): void {
     for (const event of events) {
+      if (event.type === "swapped") {
+        this.active.set(event.seat, event.board!);
+        this.newest.delete(event.seat);
+      }
+      if ("board" in event && event.board !== (this.active.get(event.seat) ?? 0)) continue;
       if (event.type === "linesCleared") this.newest.set(event.seat, { lines: wording(event), frame });
       if (event.type === "blobsPopped") this.newest.set(event.seat, { lines: popWording(event), frame });
       if (event.type === "fusionCleared") this.newest.set(event.seat, { lines: fusionWording(event), frame });

@@ -95,7 +95,8 @@ export interface OnlineRoom {
   readonly isWaiting: boolean;
   /** Null where nobody can choose. */
   readonly targeting: RoomTargeting | null;
-  views(): BoardView[];
+  /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */
+  views(withOthers?: (seat: number) => boolean): BoardView[];
   takeEvents(): MatchEvent[];
   leave(): void;
 }

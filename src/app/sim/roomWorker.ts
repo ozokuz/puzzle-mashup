@@ -1,18 +1,22 @@
 // Runs one online room, the host's or a guest's side of it, away from the UI thread.
+import { activeBoard } from "../../core/swap";
+import { FRAMES_PER_SECOND } from "../../core/longRounds";
 import { GuestRoom } from "../../net/guestRoom";
 import { HostRoom } from "../../net/hostRoom";
 import type { Link } from "../../net/link";
 import type { OnlineRoom, RoomState } from "../../net/room";
 import type { PortClosed } from "../shared/bridge";
 import { FrameClock } from "./frameClock";
-import { HeldButtons } from "./heldButtons";
+import { SeatButtons } from "./heldButtons";
 import type { RoomCommand, RoomMessage } from "./roomProtocol";
 
 let room: OnlineRoom | null = null;
 /** A guest's room code, until the connection is there. */
 let code = "";
 /** By seat of the round. */
-const held = new Map<number, HeldButtons>();
+const held = new Map<number, SeatButtons>();
+/** Whose other boards are on the screen in Swap. Null until the screen has said so. */
+let othersShown: ReadonlySet<number> | null = null;
 let round = 0;
 
 function send(message: RoomMessage): void {
@@ -28,12 +32,19 @@ function guarded(run: () => void): void {
   }
 }
 
+function buttonsOf(seat: number): number {
+  const { matchType, swapSeconds } = room!.state!.lobby.setup;
+  const swapFrames = matchType === "swap" ? swapSeconds * FRAMES_PER_SECOND : undefined;
+  const own = held.get(seat);
+  return own?.next(activeBoard(swapFrames, own.count, room!.frame)) ?? 0;
+}
+
 /** Keeps going through pauses and after the round, because the other board may still have frames to show. */
 const clock = new FrameClock((due) =>
   guarded(() => {
     if (!room?.state) return;
-    for (let i = 0; i < due; i++) room.tick((seat) => held.get(seat)?.next() ?? 0);
-    const views = room.views();
+    for (let i = 0; i < due; i++) room.tick(buttonsOf);
+    const views = room.views((seat) => othersShown?.has(seat) ?? true);
     if (views.length === 0) return clock.stop();
     const phase = room.state.phase === "playing" ? "playing" : "finished";
     const { targeting } = room;
@@ -46,6 +57,7 @@ function onState(state: RoomState): void {
   if (state.phase === "playing" && state.round !== round) {
     round = state.round;
     held.clear();
+    othersShown = null;
     clock.start();
   }
 }
@@ -86,8 +98,11 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
         room?.act(data.action);
         break;
       case "buttons":
-        if (!held.has(data.seat)) held.set(data.seat, new HeldButtons());
+        if (!held.has(data.seat)) held.set(data.seat, new SeatButtons(data.held.length));
         held.get(data.seat)!.set(data.held);
+        break;
+      case "showOthers":
+        othersShown = new Set(data.seats);
         break;
       case "target":
         room?.chooseTarget(data.seat, data.choice);
