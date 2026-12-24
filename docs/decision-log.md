@@ -1069,6 +1069,7 @@ Three flaws of the planner made rounds between equal CPUs much longer than they 
 | Question | Choice | Where |
 | --- | --- | --- |
 | Which seeds? | From 9000001 for the record and from 9100001 for the trial, which plays the same cases. Used up while looking for causes: 9150001–9160030. | `tools/playtest/step9.ts` |
+| How many rounds per level step? | 100, half of them in each seat, and 400 for level 3 vs 2 in Tetra + Capsule. There both levels mostly lose to their own stack, and level 3 gets there sooner because it is faster. It won 27 of 40 rounds before the trial, 27 of 40 without raising, and 21 of 40 without looking ahead, so the look-ahead helps. | `CLOSE_STEP_ROUNDS` |
 | What are "many players"? | Four with different combinations, 12 with all levels, and one round with 99 | `fullFusion` |
 | Which rounds count for the length? | Those of #46's aim: both players with the same combination at the same level, 3 to 5 together, on one computer | `compareLengths` |
 | When has a helper cleared something? | If any clear came before the next piece, including one that a swap made in between | `FusionUse` |
