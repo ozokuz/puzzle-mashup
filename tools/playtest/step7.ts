@@ -129,3 +129,14 @@ export function manyPlayers(seed: number, links: Record<"good" | "average" | "po
       }))),
   ];
 }
+
+/**
+ * Whether a CPU of level 1 to 3 plays Modern Tetra in it. #58 decided on those last, so the record plays these cases last.
+ * Filter the finished plan with it, so that the seeds stay the same.
+ */
+export function hasLowModernTetra({ match, players }: PlaytestCase): boolean {
+  return players.some((player, seat) => {
+    const { board } = match.seats[seat]!;
+    return player.kind === "cpu" && player.level <= 3 && board.gameMode === "tetra" && board.rulePreset === "modern";
+  });
+}

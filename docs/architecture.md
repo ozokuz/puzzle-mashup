@@ -240,6 +240,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `playRoom.ts` | A whole online match in a real `HostRoom` with `GuestRoom`s, for cases that also have a `room`. `TROUBLES` are the things that go wrong in it. After every round all computers must show the same room and boards |
 | `crowds.ts` | `compareGroups`: how often each game or targeting strategy wins, and its mean finishing position, for cases with `compared` |
 | `parts.ts` | `splitRounds` for `--part`, and `join`, which puts the files of all parts together |
+| `combine.ts` | `combine`, for `--join` with a plan: puts plans that share out its cases back together |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
@@ -261,6 +262,16 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 ```
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
+
+`step-7` can also be played in two halves, for when CPUs of level 1 to 3 at Modern Tetra are finished later. `step-7-settled` has the cases without one, and `step-7-modern-tetra` the rest, with the same seeds:
+
+```sh
+pnpm playtest step-7-settled --part 1/6 --out test-results/step-7-settled          # about 9 minutes each on 4 threads
+pnpm playtest step-7-modern-tetra --part 1/2 --out test-results/step-7-modern-tetra  # about 8 minutes each
+pnpm playtest step-7 --join test-results/step-7-settled --join test-results/step-7-modern-tetra
+```
+
+`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that only the planner did.
 
 ## Inspecting rounds
 

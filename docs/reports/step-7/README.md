@@ -20,8 +20,7 @@
 | Command | Does |
 | --- | --- |
 | `pnpm install`, then `pnpm start` | "Host", then add players and CPUs. "CPU players" adds many at once, and "Guests" opens the room |
-| `pnpm playtest step-7 --part 1/8 --out test-results/step-7` | One of eight parts of the playtest, to 8/8. Each takes about 10 minutes on 4 threads |
-| `pnpm playtest --join test-results/step-7` | Makes the report from the parts |
+| `pnpm playtest step-7 --workers 4` | Repeats the playtest: about 70 minutes on 4 threads. It can also be [played in parts](../../architecture.md#playing-a-plan-in-parts) |
 | `pnpm test:app` | Plays the real app, with several copies of it online |
 | `pnpm benchmark --cpus all --lineup mixed` | 99 live CPUs. Close other programs first |
 
