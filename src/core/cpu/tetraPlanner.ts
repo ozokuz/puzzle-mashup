@@ -5,6 +5,7 @@ import { backToBackUnits, scoreClear } from "../tetra/tetraAttack";
 import { TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
 import { Tile } from "../tiles";
+import { DEFAULT_TUNING } from "../tuning";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
 import { hold, newPieceInPlay, tap, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
@@ -40,7 +41,7 @@ interface Node extends Hand, Stack {
 const STUCK_PRESSES = 14;
 
 /** The most rows that land at once (GDD 3.3). A host can change it, but nobody can see that on the board. */
-const LANDING_ROWS = 8;
+const LANDING_ROWS = DEFAULT_TUNING.landingLimits.tetra / UNITS_PER_ROW;
 
 /** Levels 4 and 5 look one piece further than in other games, along this many times as many boards. */
 const WIDER = 2;

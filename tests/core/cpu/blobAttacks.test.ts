@@ -1,16 +1,16 @@
 // #66: which attack a strong Blob CPU goes for, on boards with one clearly best choice.
 import { describe, expect, test } from "vitest";
-import type { GameBoardSetup } from "../../src/core/board";
-import { createCpu } from "../../src/core/cpu/cpuPlayer";
-import type { CpuLevel } from "../../src/core/cpu/levels";
-import type { MatchEvent } from "../../src/core/events";
-import { RULE_PRESETS } from "../../src/core/gameModes";
-import { createMatch } from "../../src/core/match";
+import type { GameBoardSetup } from "../../../src/core/board";
+import { createCpu } from "../../../src/core/cpu/cpuPlayer";
+import type { CpuLevel } from "../../../src/core/cpu/levels";
+import type { MatchEvent } from "../../../src/core/events";
+import { RULE_PRESETS } from "../../../src/core/gameModes";
+import { createMatch } from "../../../src/core/match";
 
-import { BLOB_WIDTH } from "../../src/core/blob/blobRules";
-import { pop, poppingGroups } from "../../src/core/blob/blobCells";
-import { createStream, nextInt } from "../../src/core/random";
-import { Tile } from "../../src/core/tiles";
+import { BLOB_WIDTH } from "../../../src/core/blob/blobRules";
+import { pop, poppingGroups } from "../../../src/core/blob/blobCells";
+import { createStream, nextInt } from "../../../src/core/random";
+import { Tile } from "../../../src/core/tiles";
 
 type Event<T extends MatchEvent["type"]> = Extract<MatchEvent, { type: T }>;
 
@@ -52,6 +52,9 @@ const THREE_CHAIN_HIGH = [
   "GYGYRY",
 ];
 const PAIRS = "RYYBGYRB";
+/** A little lower, with pairs that can make the chain larger before they set it off. */
+const THREE_CHAIN_MIDDLE = [...THREE_CHAIN, "YGYRYR", "GYGYRY", "YGYGYR", "GYGYRY"];
+const PAIRS_TO_GROW = "RYGGRRRB";
 
 describe.each(setups)("a level $level CPU at Blob $rulePreset", ({ rulePreset, level }) => {
   const board = (rows: string[], pieces: string): GameBoardSetup => ({ gameMode: "blob", rulePreset, start: { rows, pieces } });
@@ -60,12 +63,17 @@ describe.each(setups)("a level $level CPU at Blob $rulePreset", ({ rulePreset, l
     expect(play(board(THREE_CHAIN, PAIRS), level, 1).chains).toEqual([]);
   });
 
-  test("when garbage would bury a large 3-chain, it sets it off", () => {
+  test("when garbage would bury a 3-chain, it sets it off, small or not", () => {
     expect(play(board(THREE_CHAIN, PAIRS), level, 1, 24)).toMatchObject({ chains: [3], blobs: 12 });
   });
 
   test("when its board is filling up, it sets the 3-chain off", () => {
     expect(play(board(THREE_CHAIN_HIGH, PAIRS), level, 1)).toMatchObject({ chains: [3], blobs: 12 });
+  });
+
+  // The CPU before the review of #66 set it off with the first red one, 12 blobs in all.
+  test("with a small and a large 3-chain within reach, it makes the large one", () => {
+    expect(play(board(THREE_CHAIN_MIDDLE, PAIRS_TO_GROW), level, 3)).toMatchObject({ chains: [3], blobs: 16 });
   });
 
   test("it pops a single group to hold back garbage it has no room for, but not as an attack", () => {
