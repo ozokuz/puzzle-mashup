@@ -49,6 +49,11 @@ canvas,
   background: rgb(14 12 34 / 0.6);
 }
 
+/* A long one, such as several players who lost the connection, takes two lines in a small window. */
+.overlay h2 {
+  text-align: center;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -198,6 +203,55 @@ dd {
   color: #1c173d;
   background: #ffb04a;
   border-radius: 0.6rem;
+}
+
+/* It must not cover the middle of the boards, where the pieces are. */
+.countdown {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.4rem 1.4rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--card);
+  border: 3px solid var(--focus);
+  border-radius: 0.8rem;
+  transform: translateX(-50%);
+}
+
+.countdown strong {
+  font-size: 3rem;
+  line-height: 1.1;
+  color: var(--focus);
+}
+
+.countdown[hidden] {
+  display: none;
+}
+
+/* Says it once, and then leaves the boards alone. */
+.watching {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  padding: 0.4rem 1.2rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--card);
+  border-radius: 0.8rem;
+  transform: translateX(-50%);
+  animation: fade-out 1s 6s forwards;
+}
+
+@keyframes fade-out {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
 }
 
 /* What the host reads out to a friend. */
