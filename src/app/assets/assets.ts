@@ -1,3 +1,4 @@
+import type { GameMode } from "../../core/gameModes";
 import type { HelperKind } from "../../core/boardView";
 
 /**
@@ -30,6 +31,16 @@ export type SoundName =
  * is 0 normally and counts up through a combo.
  */
 export type SoundSource = (context: BaseAudioContext, output: AudioNode, level: number) => void;
+
+/** One track, played over and over. */
+export interface MusicTrack {
+  calm: AudioBuffer;
+  /** Fades in over `calm` in danger, so it must be as long. Without it, `calm` gets louder instead. */
+  danger?: AudioBuffer;
+}
+
+/** Makes or loads a track. Asked once, when it is first needed. */
+export type MusicSource = (context: BaseAudioContext) => Promise<MusicTrack>;
 
 export interface AssetSet {
   /** Paints one tile into a size × size square at 0,0. */
@@ -80,4 +91,5 @@ export interface AssetSet {
   };
   font: string;
   sounds: Record<SoundName, SoundSource>;
+  music: Record<GameMode, MusicSource>;
 }

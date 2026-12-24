@@ -41,9 +41,11 @@ await Promise.all([
     ...shared,
     entryPoints: {
       app: `${app}/app.ts`, simWorker: `${app}/sim/simWorker.ts`, roomWorker: `${app}/sim/roomWorker.ts`,
-      cpuWorker: `${app}/sim/cpuWorker.ts`, styles: `${app}/ui/styles.css`,
+      cpuWorker: `${app}/sim/cpuWorker.ts`, musicWorker: `${app}/assets/musicWorker.ts`, styles: `${app}/ui/styles.css`,
     },
     outdir: `${dist}/renderer`,
+    // Importing an audio file copies it along and gives its address.
+    loader: { ".ogg": "file", ".wav": "file", ".flac": "file", ".mp3": "file" },
     platform: "browser",
     format: "esm",
   }),

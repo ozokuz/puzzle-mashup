@@ -13,6 +13,7 @@ import { placeBoards, type BoardSize, type SeatBoards } from "../../render/board
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
+import { musicMood } from "../../sound/musicMood";
 import { el } from "../dom";
 import { Notices } from "../notices";
 import { boardMarks, targetText } from "../targetDisplay";
@@ -167,10 +168,14 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     }
   };
 
+  let paused = false;
   let pauseShown: PauseScreen | null = null;
   /** Also when someone at another computer pauses or resumes, loses the connection or is kicked. */
   const onPaused = (pause: RoundPause | null) => {
     watching.hidden = !isWatching();
+    // It goes on after a countdown.
+    paused = pause !== null;
+    app.music.setPaused(paused);
     countdown.hidden = !pause?.countdown;
     secondsLeft.textContent = String(pause?.countdown ?? "");
     if (pause && !pause.countdown) {
@@ -182,6 +187,13 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     pauseShown = null;
     app.screens.returnTo(screen);
     sendButtons();
+  };
+
+  const playMusic = ({ views, waiting }: SimFrame) => {
+    const mood = over ? null : musicMood(views, people);
+    if (!mood) return app.music.stop();
+    app.music.play(mood);
+    app.music.setPaused(paused || waiting === true);
   };
 
   /** Beyond two players only those here are heard, and whoever goes out. */
@@ -224,6 +236,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
         overTimer = setTimeout(() => onOver(event.finish, summary), RESULTS_DELAY_MS);
       }
     }
+    playMusic(frame);
   };
 
   const screen: Screen = {
@@ -267,6 +280,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     onClose: () => {
       clearTimeout(overTimer);
       play.stop();
+      app.music.stop();
       window.removeEventListener("resize", place);
       app.boards = EMPTY_SCENE;
     },

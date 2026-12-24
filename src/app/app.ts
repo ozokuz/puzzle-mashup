@@ -16,6 +16,7 @@ import { readLocalPlayers, withLocalPlayer, type LocalPlayer } from "./shared/lo
 import { bindingsOf, type Profile } from "./shared/profiles";
 import type { Settings } from "./shared/settings";
 import { SimClient } from "./sim/simClient";
+import { MusicPlayer } from "./sound/musicPlayer";
 import { SoundPlayer } from "./sound/soundPlayer";
 import { ScreenStack } from "./ui/screen";
 import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
@@ -42,6 +43,7 @@ const RETRY_MS = 700;
 export class App {
   readonly sim = new SimClient();
   readonly sounds = new SoundPlayer(drawnAssets.sounds);
+  readonly music: MusicPlayer;
   readonly screens: ScreenStack;
   readonly devices: readonly InputDevice[];
   /** What the canvas shows. */
@@ -55,6 +57,7 @@ export class App {
     canvas: HTMLCanvasElement,
     readonly settings: Settings,
   ) {
+    this.music = new MusicPlayer(drawnAssets.music, settings.musicVolume);
     const handlers: DeviceHandlers = {
       onInput: (press, nav) => {
         if (press?.input === "F11") {
@@ -221,6 +224,11 @@ export class App {
   async toggleFullscreen(): Promise<void> {
     this.settings.fullscreen = await window.desktop.toggleFullscreen();
     this.screens.top?.onSettingsChanged?.();
+  }
+
+  setMusicVolume(musicVolume: number): void {
+    this.saveSettings({ musicVolume });
+    this.music.setVolume(musicVolume);
   }
 
   saveSettings(changes: Partial<Settings>): void {

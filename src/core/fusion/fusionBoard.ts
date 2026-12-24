@@ -567,6 +567,7 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
   }),
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, FUSION_WIDTH), of: FUSION_VISIBLE_HEIGHT }),
   view: (state) => ({
+    fusionGames: state.games,
     width: FUSION_WIDTH,
     height: FUSION_HEIGHT,
     visibleHeight: FUSION_VISIBLE_HEIGHT,
