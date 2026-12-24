@@ -73,7 +73,7 @@ describe("stats under the boards of the players here (#89)", () => {
           const board = boxOf(place, boards[seat]!);
           expect(stats!.y, what).toBeGreaterThanOrEqual(board.y + board.height + 3);
           // Close to its own board, not to the name in the row below.
-          expect(stats!.y, what).toBeLessThanOrEqual(board.y + board.height + 10);
+          expect(stats!.y, what).toBeLessThanOrEqual(board.y + board.height + Math.max(10, place.cell));
           expect(stats!.y + stats!.height, what).toBeLessThanOrEqual(slot.y + slot.height);
           expect(stats!.x, what).toBeGreaterThanOrEqual(slot.x);
           expect(stats!.x + stats!.width, what).toBeLessThanOrEqual(slot.x + slot.width);

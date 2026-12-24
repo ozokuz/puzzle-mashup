@@ -96,6 +96,8 @@ const CLOCK_HEIGHT = 30;
 
 /** Between the numbers under a board and the board, for its frame. */
 const STATS_GAP = 4;
+/** How far the studs at a board's corners reach under it, in cells. */
+const STUD_CELLS = 0.6;
 
 type SwapSide = "above" | "beside";
 
@@ -316,7 +318,7 @@ function inRoom(place: Omit<BoardPlace, "x" | "y" | "cell">, board: BoardSize, c
     y,
     cell,
     // Right under the board, or the numbers would seem to belong to the name in the row below.
-    stats: stats && { ...stats, y: Math.min(stats.y, y + board.height * cell + STATS_GAP * 2) },
+    stats: stats && { ...stats, y: Math.min(stats.y, y + board.height * cell + Math.max(STATS_GAP * 2, Math.round(cell * STUD_CELLS))) },
   };
 }
 
