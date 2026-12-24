@@ -1067,3 +1067,23 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 | Do Fusion boards need a cue of their own among other boards? | No. A match is Fusion for everyone or for nobody, so they never stand beside boards of a single game. | `boardOf` in `core/room/lobby.ts` |
 | How is a shifter marked? | A badge with two circling arrows on each of its blocks, the white outline, and its other shapes small beside it, the next one first. The small shapes are hidden while it is frozen, because it can't change then. Blocks under 6 pixels have no outline, which would hide the piece. | `drawHelperMark`, `drawShapesBeside` |
 | How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |
+
+## Issue 50: The art of the four games
+
+Only the display changed. All of this is **provisional** until the owner has seen it.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What sets the games apart? | Material and place. Tetra is cut stone on a blue ruled board, Blob is jelly on plum with drops, Capsule is white shells on green with plus signs, and Panel is enamel buttons on brown stripes. Fusion's violet board mixes all four. Each frame has studs of its own. | `assets/drawn/` |
+| How are colors told apart without seeing them? | Each has a sign: red a bolt, green a sprout, blue waves, yellow a sun, purple a moon. Light colors have dark signs and dark ones white signs. | `drawSign` in `drawn/shapes.ts` |
+| The same signs in every game? | Yes, and the same five colors. In Fusion, a red blob, half and panel match each other, and now they say so. | `MATCH_COLORS` |
+| Which colors? | Found by a search for the largest smallest difference (CIEDE2000) between any two, for normal sight and three kinds of color blindness. Before, blue and purple blobs differed by 2.3 for people without green cones, and two Tetra colors by 0.7 for people without red ones. Now nothing is under 13.5. | `drawn/palette.ts`, `tests/render/colors.test.ts` |
+| Panel's old signs | Replaced. Heart, triangle, diamond, star and circle are the signs of the game that inspired Panel. | `drawn/panelTiles.ts` |
+| Blob's old faces | Replaced. Round blobs with two large white eyes looked too much like those of the game that inspired Blob. Its garbage is a cracked pebble now. | `drawn/blobTiles.ts` |
+| Tetra's old colors | Replaced. They gave each piece the color it has in many well-known versions. No piece has that color any more, and each has an engraved mark. | `drawn/palette.ts` |
+| Viruses | Four creatures grown from the signs: a jagged one with bolts for horns, a ball of rays with three eyes, a one-eyed drifter with waving arms, and a sleepy bulb with leaves | `drawn/capsuleTiles.ts` |
+| Linked halves | Rim and shine run through both, and a white clasp holds the middle. On small boards one rim runs around both. | `drawHalf`, `drawSmallTile` |
+| Small boards of a single game | They now have the small signs of their game that Fusion's had, instead of flat colors | `tile` in `render/boardRenderer.ts` |
+| Garbage about to land | Has an arrow beside it, besides its color. The inside is dark, so that holes show. | `drawLanding` |
+| The ghost | A little brighter, because dark colors were hard to see on the tinted boards | `GHOST` |
+| Menus | The title is written on the games' own tiles, every card has a band of the four games' colors, and items about games show their icons | `drawn/logo.ts`, `ui/gameArt.ts` |
