@@ -42,7 +42,7 @@ _Avoid_: virus clear, win
 
 **Garbage unit**: the shared measure of garbage. Six units equal one Tetra row.
 
-**Matchup percentage**: the strength multiplier for one sending game mode against one receiving game mode.
+**Matchup percentage**: the strength multiplier for one sending game mode against one receiving game mode. Each of the receiver's rule presets has its own. Fusion has a single one.
 
 **Waiting garbage**: garbage sent to a player that hasn't landed. It can still be cancelled.
 
