@@ -7,6 +7,9 @@ const EMPTY: PreparedBoard = { rows: [] };
 /** Tops out within seconds, whoever plays it. */
 const DOOMED: PreparedBoard = { rows: Array.from({ length: 20 }, () => "ZZZZZZZZZ."), pieces: "OO" };
 
+/** A drop clears two lines. */
+const DOUBLE: PreparedBoard = { rows: ["####..####", "####..####", "....##...."], pieces: "OOOO" };
+
 let userData: ReturnType<typeof temporaryUserData>;
 let app: DesktopApp;
 
@@ -119,7 +122,7 @@ test("two players here choose targets by keyboard, mouse and controller, and the
   expect(app.errors).toEqual([]);
 });
 
-test("one player against seven sees the target larger, everyone else as well, and can rebind the click", async () => {
+test("one player against seven sees the target and attackers larger, everyone else as well, and can rebind the click", async () => {
   await app.choose("Host");
   await app.screen("lobby");
   await app.choose("Profile", "Player 1 (host)");
@@ -141,10 +144,14 @@ test("one player against seven sees the target larger, everyone else as well, an
   for (let i = 0; i < 7; i++) await app.press("Enter");
   await app.focus("Player 1 (host)");
   await app.press("ArrowRight");
-  await app.prepare(...Array<PreparedBoard>(8).fill(EMPTY));
-  await app.fixSeed(2);
+  // With this seed, a double reaches Player 1 at once and waits for as long as their first piece falls.
+  await app.prepare(EMPTY, ...Array<PreparedBoard>(7).fill(DOUBLE));
+  await app.fixSeed(3);
   await app.choose("Start");
   await app.screen("play");
+  await expect.poll(() => app.page.locator(".caption.attacker").count()).toBeGreaterThan(0);
+  await app.page.waitForTimeout(600);
+  await app.screenshotSizes("targeting-attackers");
   const box = await boxOf(5);
   await app.page.mouse.click(box.x + box.width / 2, box.y + box.height + 40, { button: "right" });
   await expectAim(0, /^CPU 6$/);

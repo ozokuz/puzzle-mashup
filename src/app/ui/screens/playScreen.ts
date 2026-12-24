@@ -94,7 +94,12 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
   };
   const isPause = (press: Press) => press.input !== "Escape" && pauserOf(press) !== undefined;
 
-  const targetLabels = people.map((_, i) => el("span", { class: "target", style: `color: ${cssColor(drawnAssets.colors.targets[i]!)}` }));
+  const targetLabels = people.map((_, i) => {
+    const label = el("span", { class: "target" });
+    // Not as an attribute, which the page's security policy refuses.
+    label.style.color = cssColor(drawnAssets.colors.targets[i]!);
+    return label;
+  });
   if (targeting) people.forEach((seat, i) => captions?.[seat]?.append(targetLabels[i]!));
   let aims: TargetingFrame | undefined;
   let marks: readonly BoardMark[] = [];
@@ -120,6 +125,7 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
     if (!aims || !targeting) return;
     marks = boardMarks(aims, people);
     app.boards = { ...app.boards, marks };
+    captions?.forEach((caption, seat) => caption.classList.toggle("attacker", marks[seat]?.isAttacker ?? false));
     people.forEach((seat, i) => {
       const text = targetText(aims!, seat, targeting.names);
       if (targetLabels[i]!.textContent !== text) targetLabels[i]!.textContent = text;

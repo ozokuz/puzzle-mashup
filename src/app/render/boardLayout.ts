@@ -42,6 +42,8 @@ export interface LayoutRequest {
 export const SIDE_CELLS = 5;
 /** Slots from this height on have the large caption and margin. */
 const TALL_SLOT = 480;
+/** And from this width on. In a narrower one, a large name would be cut off. */
+const WIDE_SLOT = 260;
 /** Slots under this height or width have no caption. */
 const CAPTION_SLOT = 70;
 /** The opponents' share of the width that they are never denied when they need it to be seen. */
@@ -57,6 +59,8 @@ const SHARE_STEP = 8;
 const ENLARGEMENTS = [2, 1.8, 1.6, 1.4, 1.2];
 /** What the other opponents keep of their size at least. Nobody goes under 1 pixel per cell. */
 const LEAST_KEPT = 0.6;
+/** And this much width in pixels, if they had it, so that their names aren't cut off. */
+const NAME_WIDTH = 90;
 /** Their size where the enlarged boards can't grow. */
 const SHRUNK = 0.75;
 
@@ -116,7 +120,7 @@ function enlarge(stand: (factor: number) => BoardPlace[], isEnlarged: readonly b
     const places = stand(factor).map((place, i) => (isEnlarged[i] || place.cell <= equal[i]!.cell ? place : inSlot(place, boards[i]!, equal[i]!.cell)));
     const isFine = places.every((place, i) => {
       const before = equal[i]!;
-      if (before.caption && !place.caption) return false;
+      if (before.caption && (!place.caption || place.slot.width < Math.min(before.slot.width, NAME_WIDTH))) return false;
       return isEnlarged[i] ? place.cell > before.cell : place.cell >= Math.max(1, Math.ceil(before.cell * LEAST_KEPT));
     });
     if (isFine) return places;
@@ -159,7 +163,7 @@ export function seatBeside(places: readonly BoardPlace[], from: number, directio
 
 function captionHeight(slot: { width: number; height: number }, captions: boolean): number {
   if (!captions || slot.height < CAPTION_SLOT || slot.width < CAPTION_SLOT) return 0;
-  return slot.height >= TALL_SLOT ? 48 : slot.height >= 200 ? 26 : 16;
+  return slot.height >= TALL_SLOT && slot.width >= WIDE_SLOT ? 48 : slot.height >= 200 ? 26 : 16;
 }
 
 function marginOf(slot: { height: number }, hasSides: boolean): number {

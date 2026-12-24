@@ -48,7 +48,11 @@ describe.each(WINDOWS)("in a window of %i × %i", (width, height) => {
         checkVisible(places, boards, width, height);
         const order = (all: readonly BoardPlace[]) => first(players).slice(1).sort((a, b) => Math.round(all[a]!.slot.y - all[b]!.slot.y) || all[a]!.slot.x - all[b]!.slot.x);
         expect(order(places)).toEqual(order(plain));
-        first(players).forEach((seat) => plain[seat]!.caption && expect(places[seat]!.caption).not.toBeNull());
+        first(players).forEach((seat) => {
+          const [before, after] = [plain[seat]!, places[seat]!];
+          // Names stay, with room to be read.
+          if (before.caption) expect(after.caption?.width).toBeGreaterThanOrEqual(Math.min(before.slot.width, 90));
+        });
       }
     }
   });

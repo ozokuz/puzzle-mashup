@@ -699,7 +699,7 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Question | Choice | Where |
 | --- | --- | --- |
 | **Who counts as an attacker?** | A living opponent whose garbage waits for the player, on the way or about to land. Not everyone who aims at them: with Even that is often everybody. | `Match.attackers` |
-| How do target and attacker differ? | A whole frame in the player's color, and red corners. The strategy and target stand beside the player's name in the same color. | `render/boardRenderer.ts`, `drawMark` |
+| How do target and attacker differ? | A whole frame in the player's color, and red corners with a red name. The strategy and target stand beside the player's name in the same color. | `render/boardRenderer.ts`, `drawMark` |
 | How much larger? | Up to twice the space of the others in the grid, as long as every other opponent keeps at least 60% of their size and their name. Where the grid leaves no room to grow, the others shrink to 75% instead. No opponent's board gets larger than a local one. | `render/boardLayout.ts`, `enlarge` |
 | How often do sizes change? | At most twice a second, or at once when a player here chooses. The frames and corners always change at once. | `playScreen.ts`, `RESIZE_FRAMES` |
 | A target or attacker at the same computer | Marked, but not enlarged, because local boards are the largest already | `boardLayout.ts` |
