@@ -100,8 +100,9 @@ function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[
 function replayFile(file: string): number {
   const recording = JSON.parse(readFileSync(file, "utf8")) as Recording | OnlineRecording | RoomRecording;
   if ("test" in recording) {
-    console.log(`Seed ${recording.seed}, ${recording.test.name}: ${replayRoom(recording, ROUND_LIMIT_FRAMES, checkFrame) ?? "nothing wrong"}`);
-    return 0;
+    const problem = replayRoom(recording, ROUND_LIMIT_FRAMES, checkFrame);
+    console.log(`Seed ${recording.seed}, ${recording.test.name}: ${problem ?? "nothing wrong"}`);
+    return problem === null ? 0 : 1;
   }
   if ("link" in recording) {
     const rounds = replayOnline(recording, checkFrame);

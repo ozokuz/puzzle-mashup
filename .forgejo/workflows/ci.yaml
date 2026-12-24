@@ -34,7 +34,8 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           pnpm typecheck
-          pnpm test
+          # Two runs share 18 threads. With a worker per thread in each, long tests ran into their time limit.
+          pnpm test --maxWorkers=8
 
       - name: Report result to GitHub
         if: always()
