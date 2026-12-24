@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "vitest";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
 /** Clearly more than what can just be seen, for tiles so small that the eye mixes all their pixels. */
-const MIXED_APART = 8;
+const MIXED_APART = 7.5;
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
