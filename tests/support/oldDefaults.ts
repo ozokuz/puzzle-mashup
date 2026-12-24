@@ -35,3 +35,6 @@ export const SAVED_SECOND_DEFAULTS = {
 export function forBothPresets({ matchups: { fusion, ...table }, ...rest }: typeof SAVED_FIRST_DEFAULTS): MatchTuning {
   return { ...rest, matchups: { classic: table, modern: table }, fusionPercent: fusion.fusion };
 }
+
+/** The percentages of #56, for tests whose numbers or recordings were made with them, so that no change of balance touches those. */
+export const RECORDED_TUNING: MatchTuning = forBothPresets(SAVED_SECOND_DEFAULTS);
