@@ -132,6 +132,8 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   await pick("Game choice");
   await go("Game");
   while ((await app.focusedDetail()) !== "Tetra Classic") await app.pressPad("DpadRight");
+  await go("Scoring");
+  await app.pressPad("DpadRight");
   await go("First to");
   await app.pressPad("DpadLeft", "DpadLeft");
   await go("Add a CPU");
