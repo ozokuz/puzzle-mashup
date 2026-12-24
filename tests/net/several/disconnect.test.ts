@@ -362,6 +362,24 @@ describe("a break between rounds", () => {
   });
 });
 
+test.each([0, 1, 4, 9])("a target chosen %i ticks before the break still counts", (ticks) => {
+  const { table, first, play } = playing(POOR);
+  const before = table.host.targeting!.choices[1];
+  expect(before).not.toBe(3);
+  first.guest.chooseTarget(1, 3);
+  play(ticks);
+  first.cut();
+  if (ticks < 2) expect(table.host.targeting!.choices[1], "the host can't know yet").toBe(before);
+  play(60);
+  first.back();
+  play(400);
+  for (const room of rooms(table)) expect(room.targeting!.choices[1]).toBe(3);
+  playRound(table, [3, 1, 2]);
+  run(table, 200);
+  expectSameRoom(table);
+  expectSameBoards(table);
+});
+
 describe("the boards alone are enough", () => {
   test("for a returning computer that has forgotten everything but its token", () => {
     const { table, first, play } = playing(POOR);
