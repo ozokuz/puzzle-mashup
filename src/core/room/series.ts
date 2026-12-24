@@ -39,6 +39,12 @@ export interface ScoringChoices {
   tie: Placement["tie"];
 }
 
+/**
+ * After this many tiebreak rounds in a row that everyone tied loses together, they share the match. Otherwise it would
+ * never end while they are all away and lost connections eliminate.
+ */
+const UNDECIDED_TIEBREAKS = 3;
+
 /** The GDD gives no target score of its own. */
 export const DEFAULT_SCORING: ScoringChoices = { mode: null, wins: 3, schedule: null, end: "rounds", rounds: 5, points: 30, tie: "tiebreak" };
 
@@ -205,7 +211,9 @@ export function recordRound(series: MatchSeries, finish: readonly (readonly numb
 
   const most = Math.max(...next.points);
   if (!isTiebreak && (scoring.end === "rounds" ? next.rounds.length : most) < scoring.count) return next;
-  return settle(next, scoring.tie, isTiebreak ? groups[0]!.filter((seat) => roster.includes(seat)) : []);
+  const latest = next.rounds.slice(-UNDECIDED_TIEBREAKS);
+  const isUndecided = latest.length === UNDECIDED_TIEBREAKS && latest.every((round) => round.isTiebreak && round.finish.length === 1);
+  return settle(next, isUndecided ? "shared" : scoring.tie, isTiebreak ? groups[0]!.filter((seat) => roster.includes(seat)) : []);
 }
 
 /** Between two rounds, takes players out of the match for good. Nothing changes once it is over. */

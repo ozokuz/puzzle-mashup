@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { boardsOf } from "../../src/core/swap";
-import { LINEUPS, recordBenchmark } from "../../tools/benchmark/lineups";
-import { LIVE_LEVELS, TimedLive } from "../../tools/benchmark/live";
+import { LINEUPS, recordBenchmark, type LineupName } from "../../tools/benchmark/lineups";
+import { LIVE_LEVELS, TimedLive, type LiveLevel } from "../../tools/benchmark/live";
 import { replay } from "../../tools/playtest/recording";
 import { screenVerdict, simulationVerdict, timing, type ScreenResult, type SimulationResult } from "../../tools/benchmark/results";
 
@@ -46,12 +46,12 @@ test("a Swap benchmark has every number of boards, swaps at the shortest interva
   expect(replay(recording).views().filter((view) => view.alive).length).toBeGreaterThan(8);
 });
 
-test.each([["mixed", LIVE_LEVELS], ["fusion", ["mixed"]], ["swap", ["mixed"]]] as const)("99 live CPUs play %s boards and send garbage", (lineup, levels) => {
-  for (const level of levels) {
-    const live = new TimedLive({ lineup, boards: 99, seed: 1, frames: 500, level });
-    while (!live.finished) live.frame();
-    const result = live.result();
-    expect(result.frames).toBe(500);
-    expect(result.live!.attacks, `level ${level}`).toBeGreaterThan(0);
-  }
+const LIVE: readonly (readonly [LineupName, readonly LiveLevel[]])[] = [["mixed", LIVE_LEVELS], ["fusion", ["mixed"]], ["swap", ["mixed"]]];
+// A test per level: together they would take over a minute on a busy machine.
+test.each(LIVE.flatMap(([lineup, levels]) => levels.map((level) => [lineup, level] as const)))("99 live CPUs play %s boards and send garbage, level %s", (lineup, level) => {
+  const live = new TimedLive({ lineup, boards: 99, seed: 1, frames: 500, level });
+  while (!live.finished) live.frame();
+  const result = live.result();
+  expect(result.frames).toBe(500);
+  expect(result.live!.attacks).toBeGreaterThan(0);
 });
