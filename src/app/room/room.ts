@@ -26,6 +26,12 @@ export interface Room {
   /** Adds a person here with null, or for the host a CPU of this level. */
   addSeat(level: CpuLevel | null): void;
   removeSeat(seat: number): void;
+  /** Whoever plays here has lost the connection, and can come back. */
+  isAbsent(seat: number): boolean;
+  /** For the host: how many computers are here without a seat. */
+  readonly watching: number;
+  /** How many of them get a seat when the match is over. A guest knows only of itself. */
+  readonly waitingForSeat: number;
   /** Whether this computer may take out whoever has this seat. */
   canRemove(seat: number): boolean;
   /** Also a rematch. */

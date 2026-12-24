@@ -23,8 +23,8 @@ export interface DesktopBridge {
   importProfile(): Promise<ImportResult>;
   /** Listens for guests. Each one arrives as a ROOM_LINK message. */
   hostRoom(): Promise<HostResult>;
-  /** Connects to a host. The connection arrives as a ROOM_LINK message. */
-  joinRoom(address: string): Promise<JoinResult>;
+  /** Connects to a host. The connection arrives as a ROOM_LINK message. A computer that returns gives up sooner, to try again. */
+  joinRoom(address: string, isReturn?: boolean): Promise<JoinResult>;
   /** Stops listening, or gives up connecting. */
   closeRoom(): Promise<void>;
   /** Looks for rooms on the local network until `stopSearch`, and reports every change. Null means that it can't. */

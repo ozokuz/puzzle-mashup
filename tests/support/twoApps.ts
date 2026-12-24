@@ -55,14 +55,16 @@ export async function typeInto(guest: DesktopApp, label: string, text: string): 
   await guest.press("Enter");
 }
 
-/** From the title screen into the lobby. */
-export async function joinRoom(guest: DesktopApp, { address, code }: Invitation): Promise<void> {
+/** From the title screen into the lobby, or during a match to its boards. */
+export async function joinRoom(guest: DesktopApp, { address, code }: Invitation, as: "Player" | "Spectator" = "Player", lands = "lobby"): Promise<void> {
   await guest.choose("Join");
   await guest.screen("join");
   await typeInto(guest, "Address", address);
   await typeInto(guest, "Room code", code);
+  if (as === "Spectator") await guest.choose("Join as");
+  await shows(guest, "Join as", undefined, as);
   await guest.choose("Join");
-  await top(guest, "lobby");
+  await top(guest, lands);
 }
 
 /** How many ports the app listens on. */

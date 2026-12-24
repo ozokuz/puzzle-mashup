@@ -180,8 +180,9 @@ describe("bad data during a match", () => {
     raw.send(typeof message === "string" ? message : JSON.stringify(message));
     expect(table.host.views()[0]).toEqual(board);
     table.wait(10);
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "broke", players: ["Player 2"] } });
+    expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [0] }, notice: { what: "broke", players: ["Player 2"] } });
     expect(guest.state!.phase).toBe("playing");
+    table.host.act({ type: "openLobby" });
     const next = table.join();
     table.wait(20);
     expect(next.guest.state!.phase).toBe("lobby");
@@ -205,7 +206,7 @@ describe("bad data during a match", () => {
         table.wait(4);
         table.host.tick(() => 0);
       }
-      expect(["playing", "lobby"]).toContain(table.host.state.phase);
+      expect(["playing", "matchOver"]).toContain(table.host.state.phase);
       expect(table.host.views().every((view) => view.cells.every(Number.isInteger))).toBe(true);
     }
   });
@@ -225,24 +226,11 @@ describe("bad data during a match", () => {
 });
 
 describe("leaving during a match", () => {
-  test("a guest whose connection breaks ends it, and somebody else can join", () => {
-    const { table, ended, cut } = playing();
-    cut();
-    expect(ended).toEqual(["hostLost"]);
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "lost" } });
-    expect(table.host.state.lobby.seats).toHaveLength(1);
-    expect(table.host.views()).toEqual([]);
-    const { guest } = table.join();
-    table.wait(20);
-    expect(guest.state!.phase).toBe("lobby");
-    expect(table.host.state.notice).toBeNull();
-  });
-
   test("a guest who leaves is reported as such", () => {
     const { table, guest } = playing();
     guest.leave();
     table.wait(10);
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "left" } });
+    expect(table.host.state).toMatchObject({ phase: "matchOver", interruption: null, notice: { what: "left" } });
   });
 
   test("a host who leaves closes the room for the guest", () => {

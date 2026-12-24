@@ -8,8 +8,9 @@ function columnsFor(players: number): number {
 }
 
 /** What a seat got from the latest round. A tiebreak round gives no points, only a way out of the tie. */
-function lastText({ scoring, rounds }: MatchSeries, seat: number, last: number): string {
+function lastText({ scoring, rounds, kicked }: MatchSeries, seat: number, last: number): string {
   const { finish, isTiebreak } = rounds.at(-1)!;
+  if (kicked.includes(seat) && !finish.flat().includes(seat)) return "Out";
   if (isTiebreak) {
     if (!finish.flat().includes(seat)) return "";
     return !finish[0]!.includes(seat) ? "Out" : finish[0]!.length > 1 ? "Tied" : "Won";

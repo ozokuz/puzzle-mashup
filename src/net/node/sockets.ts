@@ -1,11 +1,11 @@
 import { networkInterfaces } from "node:os";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_PORT, formatAddress, type Address } from "../address";
-import type { Link } from "../link";
+import { MAX_BACKLOG, SILENCE_MS, type Link } from "../link";
 import { MAX_GUEST_MESSAGE_LENGTH, MAX_GUESTS, MAX_MESSAGE_LENGTH } from "../protocol";
 
 const CONNECT_TIMEOUT_MS = 5000;
-const PING_MS = 1000;
+const PING_MS = 250;
 
 export interface ServerLimits {
   /** A computer that connects has this long to say who it is. */
@@ -22,11 +22,13 @@ export interface ServerLimits {
    */
   messagesPerSecond: number;
   messagesAhead: number;
+  /** Bytes that may wait for a guest whose connection is slow. */
+  backlog: number;
 }
 
 const CALLERS = 16;
 const SERVER_LIMITS: ServerLimits = {
-  introductionMs: 5000, retryMs: 500, connections: MAX_GUESTS + CALLERS, callers: CALLERS, messagesPerSecond: 120, messagesAhead: 1200,
+  introductionMs: 5000, retryMs: 500, connections: MAX_GUESTS + CALLERS, callers: CALLERS, messagesPerSecond: 120, messagesAhead: 1200, backlog: MAX_BACKLOG,
 };
 
 /** Says of each message whether it still fits. */
@@ -42,9 +44,9 @@ function floodGate({ messagesPerSecond, messagesAhead }: ServerLimits): () => bo
 }
 
 /** After this many pings without any sign of life the connection counts as lost. */
-export const MAX_MISSED_PINGS = 10;
+export const MAX_MISSED_PINGS = SILENCE_MS / PING_MS;
 
-function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = () => true): Link {
+function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = () => true, maxBacklog = MAX_BACKLOG): Link {
   let closedHere = false;
   // An unplugged cable closes nothing by itself. Pings are counted, not timed, so a computer that was
   // busy or asleep doesn't blame the other one.
@@ -60,7 +62,9 @@ function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = (
   socket.on("ping", alive);
   const link: Link = {
     send: (text) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(text);
+      if (socket.readyState !== WebSocket.OPEN) return;
+      if (socket.bufferedAmount > maxBacklog) socket.terminate();
+      else socket.send(text);
     },
     close: () => {
       closedHere = true;
@@ -79,8 +83,11 @@ function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = (
     // 1006 means that no goodbye came.
     if (!closedHere) link.onClose(code === 1006);
   });
-  // "close" always follows, and that is what counts.
-  socket.on("error", () => {});
+  // "close" always follows. A connection that breaks says no more than that, but a message that is too long, or isn't
+  // one, is refused like any other bad message.
+  socket.on("error", ({ code }: NodeJS.ErrnoException) => {
+    if (!closedHere && code?.startsWith("WS_ERR_")) link.onMessage("");
+  });
   return link;
 }
 
@@ -123,7 +130,7 @@ export async function openRoomServer(onLink: (link: Link) => void, preferredPort
     };
     socket.once("message", introduced);
     socket.once("close", introduced);
-    onLink(socketLink(socket, PING_MS, floodGate(limits)));
+    onLink(socketLink(socket, PING_MS, floodGate(limits), limits.backlog));
   });
   server.on("error", () => {});
   const { port } = server.address() as { port: number };

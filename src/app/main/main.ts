@@ -59,6 +59,8 @@ function openWindow(settings: SettingsStore): void {
   });
   ipcMain.handle("app:quit", () => app.quit());
   serveProfileFiles(ipcMain, window, settings);
+  window.on("close", rooms.leave);
+  app.on("before-quit", rooms.leave);
   void window.loadURL(PAGE);
 }
 
