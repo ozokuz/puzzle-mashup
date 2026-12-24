@@ -269,12 +269,12 @@ test("damaged seats become people here, and nobody sits twice", () => {
   expect(readLobbySetup({ seats: Array(500).fill({ player: { kind: "cpu", level: 1 } }) }).seats).toHaveLength(99);
 });
 
-test("a guest's seat is remembered as one for a person here", () => {
+test("guests are not remembered, because the next room starts without them", () => {
   const lobby = addSeat(addSeat(removeSeat(createLobby(), 1), null, 1), 3);
   expect(lobby.seats.map((seat) => seat.player.kind)).toEqual(["local", "remote", "cpu"]);
   // On the guest's own computer it is the other way round.
   expect(createLobby(lobby.setup, 1).seats.map((seat) => seat.player.kind)).toEqual(["remote", "local", "cpu"]);
-  expect(localPlayers(createLobby(rememberedSetup(lobby.setup)))).toEqual([0, 1, "cpu"]);
+  expect(localPlayers(createLobby(rememberedSetup(lobby.setup)))).toEqual([0, "cpu"]);
 });
 
 test("the scoring follows the number of players as seats come and go, until the host chooses", () => {

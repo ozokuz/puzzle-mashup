@@ -11,7 +11,8 @@ import type { RoomCommand, RoomMessage } from "./roomProtocol";
 let room: OnlineRoom | null = null;
 /** A guest's room code, until the connection is there. */
 let code = "";
-let held = new HeldButtons();
+/** By seat of the round. */
+const held = new Map<number, HeldButtons>();
 let round = 0;
 
 function send(message: RoomMessage): void {
@@ -31,11 +32,12 @@ function guarded(run: () => void): void {
 const clock = new FrameClock((due) =>
   guarded(() => {
     if (!room?.state) return;
-    for (let i = 0; i < due; i++) room.tick(() => held.next());
+    for (let i = 0; i < due; i++) room.tick((seat) => held.get(seat)?.next() ?? 0);
     const views = room.views();
     if (views.length === 0) return clock.stop();
     const phase = room.state.phase === "playing" ? "playing" : "finished";
-    send({ type: "frame", frame: room.frame, phase, views, events: room.takeEvents(), waiting: room.isWaiting });
+    const { targeting } = room;
+    send({ type: "frame", frame: room.frame, phase, views, events: room.takeEvents(), waiting: room.isWaiting, ...(targeting ? { targeting } : {}) });
   }),
 );
 
@@ -43,7 +45,7 @@ function onState(state: RoomState): void {
   send({ type: "state", state });
   if (state.phase === "playing" && state.round !== round) {
     round = state.round;
-    held = new HeldButtons();
+    held.clear();
     clock.start();
   }
 }
@@ -84,7 +86,11 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
         room?.act(data.action);
         break;
       case "buttons":
-        held.set(data.held);
+        if (!held.has(data.seat)) held.set(data.seat, new HeldButtons());
+        held.get(data.seat)!.set(data.held);
+        break;
+      case "target":
+        room?.chooseTarget(data.seat, data.choice);
         break;
       case "leave":
         room?.leave();

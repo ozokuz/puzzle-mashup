@@ -79,7 +79,7 @@ export interface Pauser {
 export function playScreen(app: App, { play, people, pausers, controls, targeting, captions, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
-  const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for the other computer…");
+  const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
@@ -90,7 +90,7 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
   const pauserOf = (press: Press): Pauser | undefined => {
     const all = pausers();
     if (press.input !== "Escape") return all.find((own) => own.mayPause && isPausePress(own.controls, press));
-    return escapeMayPause(all.map((own) => own.controls), (i) => all[i]!.mayPause) ? all[0] : undefined;
+    return escapeMayPause(all.map((own) => own.controls), (i) => all[i]!.mayPause) ? all.find((own) => own.mayPause) : undefined;
   };
   const isPause = (press: Press) => press.input !== "Escape" && pauserOf(press) !== undefined;
 

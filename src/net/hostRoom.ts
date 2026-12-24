@@ -187,8 +187,9 @@ export class HostRoom implements OnlineRoom {
     if (action.type === "pause") {
       if (mayPauseOnline(lobby, action.seat)) this.setPaused(action.paused, action.seat);
     } else if (phase === "lobby") {
-      if (action.type === "choose") this.setLobby(chooseBoard(lobby, action.seat, action.board));
-      else if (action.type === "ready") {
+      if (action.type === "choose") {
+        if (action.seat === "shared" || lobby.seats[action.seat]?.player.kind !== "remote") this.setLobby(chooseBoard(lobby, action.seat, action.board));
+      } else if (action.type === "ready") {
         if (lobby.seats[action.seat]?.player.kind === "local") this.setReady(action.seat, action.ready);
       } else if (action.type === "changeSetup") this.setLobby(changeSetup(lobby, action.changes));
       else if (action.type === "addSeat") this.setLobby(addSeat(lobby, action.level));
