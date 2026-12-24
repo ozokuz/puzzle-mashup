@@ -99,6 +99,15 @@ test("changes saved for a game that isn't built yet are kept", () => {
   expect(readSettings({ profiles: [{ id: "x", name: "X", changes }] }).profiles[0]!.changes).toEqual(changes);
 });
 
+test("a profile saved before Fusion had a 180° turn gets its defaults and keeps its own changes", () => {
+  const changes = { fusion: { keyboard: { Hold: ["KeyG"] }, controller: { Hold: ["RT"] } } };
+  const profile = readSettings({ profiles: [{ id: "x", name: "X", changes }] }).profiles[0]!;
+  expect(bindingsOf(profile, "fusion").keyboard).toMatchObject({ Rotate180: ["KeyQ"], Hold: ["KeyG"] });
+  expect(bindingsOf(profile, "fusion").controller).toMatchObject({ Rotate180: ["LT"], Hold: ["RT"] });
+  const rebound = addInput(removeInput(profile, "fusion", "keyboard", "Rotate180", "KeyQ"), "fusion", "keyboard", "Rotate180", "KeyW");
+  expect(bindingsOf(readSettings({ profiles: [rebound] }).profiles[0]!, "fusion").keyboard.Rotate180).toEqual(["KeyW"]);
+});
+
 const keysOf = (profile: Profile, sets: readonly BindingSet[]) => sets.flatMap((set) => Object.values(bindingsOf(profile, set).keyboard).flat());
 
 test("the targeting keys of \"Shared keyboard\" clash with neither its own keys nor any default", () => {
