@@ -25,6 +25,11 @@ const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
 const MISTAKE_OPTIONS = 5;
 /** So a CPU only ever takes one of the first this many. */
 export const OPTIONS_IN_REACH = 1 + MISTAKE_OPTIONS;
+/**
+ * A CPU follows its own preference for this many decisions. By then its board differs from an equal opponent's, which
+ * is all that the preference is for, and every choice among nearly equal options costs a little.
+ */
+const PREFERRED_DECISIONS = 100;
 /** Keeps a CPU's random choices apart from every stream of the match. */
 const CPU_STREAM = 0xc90;
 
@@ -50,7 +55,9 @@ export type CpuObserver = (decision: CpuDecision) => void;
  */
 export class CpuPlayer {
   private readonly random: RandomStream;
-  private readonly character: CpuCharacter;
+  /** See `CpuCharacter`. */
+  private readonly preference: number;
+  private decisions = 0;
   private before: BoardView | null = null;
   private search: Generator<void, unknown[]> | null = null;
   private plan: { value: unknown } | null = null;
@@ -73,7 +80,7 @@ export class CpuPlayer {
   ) {
     this.random = createStream(seed);
     // From a copy, so that no other random choice changes. Panel, which has no use for it, plays as it would without.
-    this.character = { ...skill, preference: nextUint32([...this.random]) };
+    this.preference = nextUint32([...this.random]);
   }
 
   /** The buttons to hold on the next frame. `view` is the board as it is before that frame. */
@@ -106,7 +113,8 @@ export class CpuPlayer {
   }
 
   private decide(view: BoardView, before: BoardView | null): void {
-    this.search = this.planner.search(view, this.character, this.observer && this.watch(view, this.observer), before);
+    const character = { ...this.skill, preference: this.decisions++ < PREFERRED_DECISIONS ? this.preference : null };
+    this.search = this.planner.search(view, character, this.observer && this.watch(view, this.observer), before);
     this.plan = null;
     this.between = 0;
     this.thinking = this.unevenly(this.skill.thinkFrames);

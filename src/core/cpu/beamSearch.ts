@@ -1,5 +1,4 @@
 import { mixSeed } from "../random";
-import type { CpuSkill } from "./levels";
 import type { CpuCharacter, ReportOptions } from "./planner";
 
 /** One way to place one piece. */
@@ -11,8 +10,8 @@ export interface Candidate<Plan, Node> {
   open(): Node;
 }
 
-/** How far a search looks, and what decides where that finds no real difference. Without a preference, the best score always wins. */
-export type Limits = Pick<CpuSkill, "lookAhead" | "breadth"> & { preference: CpuCharacter["preference"] | null };
+/** How far a search looks, and what decides where that finds no real difference. */
+export type Limits = Pick<CpuCharacter, "lookAhead" | "breadth" | "preference">;
 
 /**
  * Scores less than this apart are about equally good, and there a CPU's own preference may decide. It is little in every

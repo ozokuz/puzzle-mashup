@@ -4,11 +4,11 @@ import type { CpuSkill } from "./levels";
 /** How one CPU plays: its level, and what sets it apart from others of that level. */
 export interface CpuCharacter extends CpuSkill {
   /**
-   * Decides between options that are about equally good, the same way for the whole round. Any whole number:
-   * another one likes other options. Two equal CPUs are dealt the same pieces, so without it they would build the
+   * Decides between options that are about equally good. Any whole number, the same for the whole round: another one
+   * likes other options. Null once it has done its work, and then the best score always wins. Two equal CPUs are dealt the same pieces, so without it they would build the
    * same board, and equal attacks cancel each other.
    */
-  preference: number;
+  preference: number | null;
 }
 
 /** The next input of a plan. A held one stays down until the plan says otherwise; others are taps. */
