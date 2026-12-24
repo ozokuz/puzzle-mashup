@@ -1141,6 +1141,20 @@ Only the display changed. All of this is **provisional** until the owner has see
 | Outlined stacks under 4 pixels | In the color of the game's frame with a lighter edge, instead of the same gray in every game | `drawOutline`, `OUTLINE_LIGHT` |
 | Tiles of 4 to 9 pixels | Panel's mark is a shade of the panel's color, and Capsule's rim takes on some of the color under 8 pixels. The eye mixes all pixels of such a tile, and white and dark marks made two panels as close as 3.3. Now no two mixed colors of a game are closer than 8. | `drawn/smallTiles.ts`, `tests/app/artLook.test.ts` |
 
+### Two looks
+
+On 24 December the owner asked for the familiar pieces back, with the new ones as an option: "I need my familiar colors to play correctly." The new signs were distracting too.
+
+| Question | Choice | Decided by |
+| --- | --- | --- |
+| What does everyone see at first? | The pieces from before this ticket: colors, eyes, signs, viruses and garbage | Owner |
+| What does the option change? | "Color-blind look" in Options switches all pieces to the drawings of this ticket. Frames, board tints and the logo stay in both. | Owner |
+| **The familiar look is close to the original games.** | This ticket had replaced Blob's eyes, Panel's signs and Tetra's colors for that reason too. They are the default again. **To weigh before a public release.** | Open |
+| Where is it saved? | In the player profile, so that export and import carry it. The screen follows the profile of "Player 1 and playing alone". | Provisional |
+| What about two players at one computer? | They share the screen and so the look | Provisional |
+| Tiny boards in the familiar look | They keep small signs of their game, as Fusion's had before, instead of the flat colors of single games. Otherwise mixed matches would be harder to read. | Provisional |
+| Marks over pieces, such as clearing, landing garbage and Panel's cursor | The same in both looks, as this ticket drew them | Provisional |
+
 ## Issue 68: Versus balance per rule preset
 
 Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**, and **the owner approves them before they are merged.** Only matchup percentages changed.

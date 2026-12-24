@@ -1,6 +1,16 @@
 # Step 10: the art of the four games (#50)
 
-2026-12-24. All of it is drawn in code and **provisional until the owner has seen it**. The choices and their reasons are in the [decision log](../../decision-log.md) under "Issue 50". How to replace any of it is in [architecture.md](../../architecture.md).
+2026-12-24. All of it is drawn in code. The choices and their reasons are in the [decision log](../../decision-log.md) under "Issue 50". How to replace any of it is in [architecture.md](../../architecture.md).
+
+## Two looks
+
+The owner asked for the familiar pieces on 24 December. They are the default again, drawn by the same code as before #50. **"Color-blind look" in Options** switches all pieces to this ticket's drawings, at once and also during a round. Frames, board tints and the logo are the same in both.
+
+**[off-and-on.webp](off-and-on.webp)** shows both: off on the left, on on the right.
+
+**To weigh before a public release:** the default brings back drawings that this ticket had replaced for being close to the original games: Blob's round bodies with large eyes, Panel's heart, triangle, diamond, star and circle, and Tetra's well-known colors.
+
+Every other picture below shows the color-blind look.
 
 ## Look at these first
 
@@ -13,13 +23,13 @@ Then one by one: [title](title.webp), [Tetra](tetra.webp), [Blob](blob.webp), [C
 
 ## Colors, measured
 
-Smallest difference (CIEDE2000) between any two colors that must be told apart, for normal sight and three kinds of color blindness:
+Smallest difference (CIEDE2000) between any two colors that must be told apart, for normal sight and three kinds of color blindness. With normal sight alone, the familiar look is over 13.5 too.
 
-| What | Before | Now |
+| What | Familiar look | Color-blind look |
 | --- | --- | --- |
 | Tetra's pieces | 0.7 | over 13.5 |
 | What matches in the other games | 2.3 (Blob) | over 13.5 |
-| Frames of the games | all alike | over 17 |
+| Frames of the games, the same in both looks | over 17 | over 17 |
 | Tiles of 4 to 9 pixels, all pixels mixed | not measured | 8 or more |
 
 From 10 pixels on, signs also tell colors apart. There, mixing all pixels of a tile isn't what the eye does, and by that measure Blob and Panel come as close as 3 to 5.
