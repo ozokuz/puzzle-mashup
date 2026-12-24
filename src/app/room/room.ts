@@ -1,8 +1,8 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { BoardChoice, Lobby, SetupChanges } from "../../core/room/lobby";
 
-/** Who plays in a seat: someone here, a CPU, or someone on another computer. */
-export type SeatChoice = "person" | "cpu" | "online";
+/** Who plays in one of the host's seats: someone at their computer or a CPU. */
+export type SeatChoice = "person" | "cpu";
 
 /** What the lobby and results screens need, whether everyone is here or not. */
 export interface Room {
@@ -11,8 +11,8 @@ export interface Room {
   readonly isHost: boolean;
   /** The host's own seat, or null if they only run the match. */
   readonly hostSeat: number | null;
-  /** Whether seats can be added and removed here. */
-  readonly canChangeSeats: boolean;
+  /** The number of this computer in the room. */
+  readonly computer: number;
   /** What leaving for the title screen is called. */
   readonly leaveLabel: string;
   /** Which of this computer's players sits here, or null for a CPU or someone elsewhere. */
@@ -23,9 +23,11 @@ export interface Room {
   setReady(seat: number, ready: boolean): void;
   /** `level` counts for a CPU. */
   setPlayer(seat: number, choice: SeatChoice, level: CpuLevel): void;
-  /** Adds a CPU of this level, or with null a person here. */
+  /** Adds a person here with null, or for the host a CPU of this level. */
   addSeat(level: CpuLevel | null): void;
   removeSeat(seat: number): void;
+  /** Whether this computer may take out whoever has this seat. */
+  canRemove(seat: number): boolean;
   /** Also a rematch. */
   startMatch(): void;
   openLobby(): void;

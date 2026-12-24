@@ -7,8 +7,9 @@ import { createMatch } from "../../../src/core/match";
 import { DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES } from "../../../src/core/tuning";
 import {
   addSeat, boardOf, canAddSeat, canStart, changeSetup, chooseBoard, cpuLevels, createLobby, hostSeat, matchSetupOf, mayPause, readLobbySetup,
-  rememberedSetup, removeSeat, setCpu, setReady, type Lobby,
+  rememberedSetup, removeSeat, scoringOf, setCpu, setReady, type Lobby,
 } from "../../../src/core/room/lobby";
+import { DEFAULT_SCORING } from "../../../src/core/room/series";
 import { forBothPresets, SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS } from "../../support/oldDefaults";
 
 const CLASSIC: BoardSetup = { gameMode: "tetra", rulePreset: "classic" };
@@ -21,7 +22,7 @@ const readiness = (lobby: Lobby) => lobby.seats.map((seat) => seat.ready);
 test("a new match is Versus, First-to 3, and anyone can pause", () => {
   const { setup } = createLobby();
   expect(setup.matchType).toBe("versus");
-  expect(setup.scoring).toEqual({ mode: "firstTo", wins: 3 });
+  expect(scoringOf(setup)).toEqual({ mode: "firstTo", wins: 3 });
   expect(setup.hostOnlyPause).toBe(false);
 });
 
@@ -37,7 +38,7 @@ test("both seats must be ready to start", () => {
 test("changing the setup clears the guest's readiness and leaves the host's", () => {
   const changed: Lobby[] = [
     changeSetup(readied(), { selection: "shared" }),
-    changeSetup(readied(), { scoring: { mode: "firstTo", wins: 5 } }),
+    changeSetup(readied(), { scoring: { ...DEFAULT_SCORING, wins: 5 } }),
     changeSetup(readied(), { hostOnlyPause: true }),
     chooseBoard(changeSetup(readied(), { selection: "perPlayer" }), HOST, CLASSIC),
     chooseBoard(changeSetup(readied(), { selection: "perPlayer" }), GUEST, CLASSIC),
@@ -47,7 +48,7 @@ test("changing the setup clears the guest's readiness and leaves the host's", ()
 
 test("a change that changes nothing keeps everyone ready", () => {
   const lobby = readied();
-  expect(readiness(changeSetup(lobby, { scoring: { mode: "firstTo", wins: 3 } }))).toEqual([true, true]);
+  expect(readiness(changeSetup(lobby, { scoring: { ...DEFAULT_SCORING, wins: 3 } }))).toEqual([true, true]);
 });
 
 test("per-player selection gives each seat its own game and preset", () => {
@@ -131,7 +132,7 @@ test("the host can pick every default, the old ones too", () => {
 });
 
 test("the match setup survives being saved, and nobody is ready afterwards", () => {
-  let lobby = changeSetup(readied(), { selection: "perPlayer", scoring: { mode: "firstTo", wins: 5 }, hostOnlyPause: true });
+  let lobby = changeSetup(readied(), { selection: "perPlayer", scoring: { ...DEFAULT_SCORING, wins: 5 }, hostOnlyPause: true });
   lobby = chooseBoard(chooseBoard(lobby, HOST, CLASSIC), GUEST, MODERN);
   const loaded = createLobby(readLobbySetup(JSON.parse(JSON.stringify(lobby.setup))));
   expect(loaded.setup).toEqual(lobby.setup);
@@ -268,10 +269,39 @@ test("damaged seats become people here, and nobody sits twice", () => {
   expect(readLobbySetup({ seats: Array(500).fill({ player: { kind: "cpu", level: 1 } }) }).seats).toHaveLength(99);
 });
 
-test("a guest's seat is remembered as one for a person here", () => {
+test("guests are not remembered, because the next room starts without them", () => {
   const lobby = addSeat(addSeat(removeSeat(createLobby(), 1), null, 1), 3);
   expect(lobby.seats.map((seat) => seat.player.kind)).toEqual(["local", "remote", "cpu"]);
   // On the guest's own computer it is the other way round.
   expect(createLobby(lobby.setup, 1).seats.map((seat) => seat.player.kind)).toEqual(["remote", "local", "cpu"]);
-  expect(localPlayers(createLobby(rememberedSetup(lobby.setup)))).toEqual([0, 1, "cpu"]);
+  expect(localPlayers(createLobby(rememberedSetup(lobby.setup)))).toEqual([0, "cpu"]);
+});
+
+test("the scoring follows the number of players as seats come and go, until the host chooses", () => {
+  let lobby = createLobby();
+  const now = () => scoringOf(lobby.setup);
+  lobby = addSeat(lobby, 3);
+  expect(now()).toMatchObject({ mode: "placement", schedule: "playerCount", end: "rounds", count: 5, tie: "tiebreak" });
+  while (lobby.seats.length < 9) lobby = addSeat(lobby, 3);
+  expect(now()).toMatchObject({ mode: "placement", schedule: "curve15" });
+  lobby = changeSetup(lobby, { scoring: { ...lobby.setup.scoring, schedule: "playerCount" } });
+  expect(now()).toMatchObject({ schedule: "playerCount" });
+  lobby = changeSetup(lobby, { scoring: { ...lobby.setup.scoring, mode: "placement" } });
+  while (lobby.seats.length > 2) lobby = removeSeat(lobby, 2);
+  expect(now()).toMatchObject({ mode: "placement" });
+});
+
+test("all scoring choices are remembered, and wrong ones fall back to their defaults", () => {
+  const scoring = { mode: "firstTo", wins: 7, schedule: "curve15", end: "points", rounds: 12, points: 45, tie: "shared" } as const;
+  const lobby = changeSetup(readied(), { scoring });
+  expect(readiness(lobby)).toEqual([true, false]);
+  expect(readLobbySetup(saved(lobby.setup)).scoring).toEqual(scoring);
+  const wrong = { mode: "best", wins: 0, schedule: "x", end: 3, rounds: 21, points: 7, tie: null };
+  expect(readLobbySetup({ scoring: wrong }).scoring).toEqual(DEFAULT_SCORING);
+});
+
+test("a setup saved before there was Placement keeps its wins, and more players still get Placement", () => {
+  const { setup } = createLobby(readLobbySetup({ scoring: { mode: "firstTo", wins: 5 } }));
+  expect(scoringOf(setup)).toEqual({ mode: "firstTo", wins: 5 });
+  expect(scoringOf(addSeat(createLobby(setup), 3).setup).mode).toBe("placement");
 });

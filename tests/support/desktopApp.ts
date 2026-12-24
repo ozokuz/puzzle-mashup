@@ -71,7 +71,7 @@ export class DesktopApp {
     for (const key of keys) await this.page.keyboard.press(key, { delay: 40 });
   }
 
-  /** Starts the next rounds from these boards, one per seat. */
+  /** Starts the next rounds from these boards, one per seat of the round. Calling it again changes them. */
   async prepare(...starts: PreparedBoard[]): Promise<void> {
     await this.changeStart({ starts });
   }
@@ -84,11 +84,16 @@ export class DesktopApp {
   /** Changes the message that starts a round on its way to the simulation. */
   private async changeStart(changes: { starts?: PreparedBoard[]; seed?: number }): Promise<void> {
     await this.page.evaluate(({ starts, seed }) => {
+      const scope = window as unknown as { testStart?: { starts?: object[]; seed?: number } };
+      const isPatched = scope.testStart !== undefined;
+      scope.testStart = { ...scope.testStart, ...(starts ? { starts } : {}), ...(seed === undefined ? {} : { seed }) };
+      if (isPatched) return;
       const post = Worker.prototype.postMessage as (message: unknown) => void;
       Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object }[] } }) {
         if (message.type === "start") {
-          if (starts) message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: starts[i] }));
-          if (seed !== undefined) message.seed = seed;
+          const now = scope.testStart!;
+          if (now.starts) message.setup!.seats.forEach(({ board }, i) => Object.assign(board, { start: now.starts![i] }));
+          if (now.seed !== undefined) message.seed = now.seed;
         }
         post.call(this, message);
       };

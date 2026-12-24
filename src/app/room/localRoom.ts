@@ -1,6 +1,6 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  addSeat, boardOf, changeSetup, chooseBoard, cpuLevels, createLobby, hostSeat, matchSetupOf, mayPause, removeSeat, setCpu, setReady,
+  addSeat, boardOf, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu, setReady,
   type BoardChoice, type Lobby, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
@@ -8,15 +8,16 @@ import type { App } from "../app";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
-import { playScreen, type Pauser, type TargetingControls } from "../ui/screens/playScreen";
+import { playScreen, type Pauser } from "../ui/screens/playScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";
+import { roundTargeting } from "./roundTargeting";
 
 /** Takes players on this computer from the lobby through the rounds of a match to its results. */
 export class LocalRoom implements Room {
   readonly isHost = true;
-  readonly canChangeSeats = true;
+  readonly computer = HOST_COMPUTER;
   readonly leaveLabel = "Title screen";
   private current: Lobby;
 
@@ -56,8 +57,7 @@ export class LocalRoom implements Room {
   }
 
   setPlayer(seat: number, choice: SeatChoice, level: CpuLevel): void {
-    if (choice === "online") this.app.hostOnline();
-    else this.update(setCpu(this.current, seat, choice === "cpu" ? level : null));
+    this.update(setCpu(this.current, seat, choice === "cpu" ? level : null));
   }
 
   addSeat(level: CpuLevel | null): void {
@@ -68,6 +68,10 @@ export class LocalRoom implements Room {
     this.update(removeSeat(this.current, seat));
   }
 
+  canRemove(): boolean {
+    return true;
+  }
+
   /** Remembers the setup. */
   private update(lobby: Lobby): void {
     const changed = lobby.setup !== this.current.setup;
@@ -76,37 +80,31 @@ export class LocalRoom implements Room {
   }
 
   startMatch(): void {
-    this.playRound(createSeries(this.current.seats.length, this.current.setup.scoring, randomSeed()));
+    this.playRound(createSeries(this.current.seats.length, scoringOf(this.current.setup), randomSeed()));
   }
 
   private playRound(series: MatchSeries): void {
     const { app, current: lobby } = this;
-    const cpus = cpuLevels(lobby.setup);
-    // Local player 1 first, whichever seat they have: their game picks the music.
-    const people = cpus.flatMap((level, seat) => (level === null ? [seat] : [])).sort((a, b) => this.localPlayer(a)! - this.localPlayer(b)!);
+    const { players, seed } = currentRound(series);
+    const levels = cpuLevels(lobby.setup);
+    const people = levels.flatMap((level, seat) => (level === null ? [seat] : []));
     const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
-    const targeting: TargetingControls = {
-      controls: (seat) => app.localTargeting(this.localPlayer(seat)!),
-      mouseSeat: () => {
-        const owner = app.mouseOwner(people.map((seat) => this.localPlayer(seat)!));
-        return people.find((seat) => this.localPlayer(seat) === owner)!;
-      },
-      names: lobby.seats.map(({ player }) => player.name.split(" (")[0]!),
-    };
     // Whoever watches CPUs can pause with any device, as if from the first seat.
     const watcher = (): Pauser => ({ seat: 0, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: true });
     app.screens.show(
       playScreen(app, {
-        play: app.sim.round(matchSetupOf(lobby), currentRound(series).seed, cpus),
-        people,
-        controls,
-        targeting,
+        play: app.sim.round(matchSetupOf(lobby, players), seed, players.map((seat) => levels[seat] ?? null)),
+        // The round counts only those who play it. The others watch a tiebreak round, and can still pause.
+        // Local player 1 first, whichever seat they have: their game picks the music.
+        people: players.flatMap((seat, i) => (people.includes(seat) ? [i] : [])).sort((a, b) => this.localPlayer(players[a]!)! - this.localPlayer(players[b]!)!),
+        controls: (i) => controls(players[i]!),
+        targeting: roundTargeting(app, this, players),
         pausers: () => (people.length === 0 ? [watcher()] : people.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPause(lobby, seat) }))),
         captions: scoreCaptions(lobby, series),
-        onOver: (winners) => {
-          const next = recordRound(series, winners);
+        onOver: (finish) => {
+          const next = recordRound(series, finish);
           if (next.winners.length > 0) app.screens.push(matchResultsScreen(app, this, next));
-          else app.screens.push(roundResultScreen(lobby, next, () => this.playRound(next)));
+          else app.screens.push(roundResultScreen(lobby, next, people, () => this.playRound(next)));
         },
       }),
     );

@@ -21,7 +21,7 @@ export interface SimFrame {
   phase: MatchPhase;
   views: BoardView[];
   events: MatchEvent[];
-  /** Online: play has stopped because nothing arrives from the other computer. */
+  /** Online: play has stopped because nothing arrives from another computer. */
   waiting?: boolean;
   /** Left out where nobody can choose. */
   targeting?: TargetingFrame;

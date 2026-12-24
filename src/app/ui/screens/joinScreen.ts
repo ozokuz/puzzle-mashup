@@ -89,7 +89,7 @@ export function joinScreen(app: App): JoinScreen {
         el("h2", {}, "Join a friend"),
         warning,
         menu.element,
-        el("p", { class: "hint" }, "The host sees both in the lobby, with Player 2 played by an online friend"),
+        el("p", { class: "hint" }, "The host sees both in the lobby once the room is open to guests"),
       ),
     ),
     onNav: (command) => menu.onNav(command),
