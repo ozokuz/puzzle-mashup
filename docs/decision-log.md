@@ -638,19 +638,21 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 
 ## Issue 29: Local matches with three or more players
 
+The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
+
 ### Lobby
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Who is the host among several people here? | Local player 1. Without a seat for them, the host only runs the match. | `core/room/lobby.ts`, `hostSeat` |
+| Who is the host among several people here? (**provisional**) | Local player 1. Without a seat for them, the host only runs the match. | `core/room/lobby.ts`, `hostSeat` |
 | How does the host give up their seat? | By removing it or giving it to a CPU. The next person added here gets it back, at the end of the list. | `freeLocalPlayer` |
 | Fewest players for a match | 2. The lobby can have fewer meanwhile, but not start. | `MIN_SEATS` |
 | What does a new seat play? | Tetra Modern, or in Fusion the first combination | `DEFAULT_CHOICES` |
 | Does adding or removing a seat count as changing the setup? | Yes. It clears readiness, except the host's and CPUs'. | `withSetup` |
-| Names | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
+| Names (**provisional**) | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
 | What is shared when "Same for everyone" is turned on? | The last shared choice. In a setup saved before this, it is the first seat's. | `LobbySetup.shared` |
 | Device of a third or later local player | The first connected controller that nobody holds, or else the keyboard, with the first profile. Remembered from then on. | `shared/localPlayers.ts`, `withLocalPlayer` |
-| How does the list stay readable? | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
+| How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
 | Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
 | Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
 | When can a friend join online? | Only while the lobby has two seats, until #33 | `lobbyScreen.ts`, `playedBy` |
@@ -660,10 +662,10 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Question | Choice | Where |
 | --- | --- | --- |
 | Two players | Boards of equal size, as before | `render/boardLayout.ts` |
-| How large are opponents? | The local boards get as much room as they can use. Opponents keep at least half their height or 150 pixels, up to what 55% of the window allows. They are at most 80% as tall as a local board. | `boardLayout.ts` |
+| How large are opponents? (**provisional**) | The local boards get as much room as they can use. Opponents keep at least half their height or 150 pixels, up to what 55% of the window allows. They are at most 80% as tall as a local board. | `boardLayout.ts` |
 | Nobody plays here | All boards are in one grid | `boardLayout.ts` |
 | What is left out around small boards? | Next, hold, streaks and waiting garbage, where a board would have to shrink too much for them. Names go in slots under 70 pixels. | `boardLayout.ts` |
 | How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
-| Sounds with more than two players | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
+| Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
 | Order in the score | Most round wins first, then by seat | `ui/score.ts` |
 | Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` is 15. | `net/protocol.ts` |
