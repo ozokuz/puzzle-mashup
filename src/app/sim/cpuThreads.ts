@@ -1,7 +1,7 @@
 import type { CpuThreads, ThinkingMessage, ThreadLink } from "../../core/cpu/cpuThreads";
 
-/** Enough even when 99 CPUs at the highest level get their first pieces on the same frame. */
-const MOST_THREADS = 6;
+/** Enough even when 99 CPUs at the highest level begin to think on the same frame, as at every swap. `swapBurst.test.ts` counts with it. */
+export const MOST_THREADS = 8;
 
 /** The longest that a round waits for the threads of its CPUs to warm up. Later it starts without them. */
 const WARM_UP_MS = 1500;

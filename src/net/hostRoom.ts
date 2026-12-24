@@ -455,7 +455,7 @@ export class HostRoom implements OnlineRoom {
     this.updatePause(1);
     const { play, cpus } = this;
     if (!play) return false;
-    const played = play.tick((seat) => cpus.get(seat)?.buttons(play.view(seat)) ?? buttons(seat));
+    const played = play.tick((seat) => cpus.get(seat)?.buttons(play.view(seat, false)) ?? buttons(seat));
     this.checkOver();
     return played;
   }
