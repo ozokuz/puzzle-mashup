@@ -372,7 +372,7 @@ GDD 11 leaves these three open until all games are built. The values below come 
 | --- | --- | --- |
 | Does a virus count as Capsule's piece? | Yes. Three pieces of any game and a virus in a line clear by Capsule's rule. | `CLEAR_RULES` |
 | Panel's piece | It always stays a row. Turning clockwise moves the right end to the left. The panels fall apart when they land. | `fusionPieces.ts` |
-| Turning a capsule | As in Modern Capsule, without a half turn | `fusionPieces.ts` |
+| Turning a capsule | As in Modern Capsule. The half turn came with #83. | `fusionPieces.ts` |
 | A crushed capsule | Its halves come back as single ones, and a half that wasn't crushed is single too | `sinkRow` |
 | A virus above a line that clears | It stays, since viruses never fall, and holds up what is on it | `removeMatches` |
 | Raising | As in Capsule: 3–4 viruses, no ready-made match, 1 second between raises, and pushing the stack past the top loses. A press during the wait or while the piece is frozen is remembered. | `raise` |
@@ -1292,3 +1292,16 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
+
+## Issue 83: 180° turns in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What is a half turn of Panel's row of three? | The same as two turns in one direction, so 1 2 3 becomes 2 3 1. A row has only three places to turn to, and reversing it would add orders that turning can't reach. | `step` in `fusionBoard.ts` |
+| And of a filler of two panels? | They trade places, as with any turn. Two turns would change nothing. | `step` in `fusionBoard.ts` |
+| Rotate 180° together with another turn on the same frame | They add up, as in Modern Tetra and Blob | `step` in `fusionBoard.ts` |
+| Rotate 180° while Swap is held with an empty meter | Does nothing, like the other turns | `step` in `fusionBoard.ts` |
+| Rotate 180° on the ready-made "Shared keyboard" | O, which also swaps panels, just as U turns and swaps | `shared/profiles.ts` |
+| A saved profile that already uses Q or LT for something else in Fusion | It gets the default anyway, so one press does both. The bindings screen shows this, and either can be removed. | `shared/profiles.ts` |
+| Do CPUs use it? | Not yet. They still tap twice, so their strength stays as measured. | `fusionPlanner.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
