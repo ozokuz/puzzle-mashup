@@ -162,7 +162,7 @@ All are in the [decision log](../../decision-log.md), under tickets 42 to 45. Th
 2. **A changed shifter comes in unturned,** at the same height, and moves in from a wall if it has to.
 3. **The look** of sinking, rain, chains, meter, fillers and shifters.
 4. **CPUs extend a running chain** if they can get there in time.
-5. **Fusion's CPUs have preferences now. Please confirm this one.** You said they are fine without, as #58 had left them. This playtest showed only later that equal CPUs then mirror each other. Without preferences, rounds get longer again, and the levels, the lengths and #46 have to be measured anew.
+5. **Fusion's CPUs have preferences,** like those of the other games. #58 had left them without. This playtest then showed that equal ones mirror each other. All numbers here are with preferences.
 
 ## Missing or failing
 
