@@ -32,6 +32,18 @@ test("a profile rebound in every binding set arrives with the same name and bind
   expect(bindingsOf(arrived, "tetra").keyboard.Hold).toEqual(["ShiftRight", "F9"]);
 });
 
+test("rebound targeting keys and mouse buttons arrive, and the mouse works nowhere else", () => {
+  let profile = createProfile([], "Ada")[0]!;
+  profile = addInput(profile, "targeting", "keyboard", "PickAtPointer", "MouseRight");
+  profile = addInput(profile, "targeting", "keyboard", "TargetPayback", "KeyT");
+  const targeting = bindingsOf(imported(bytes(writeProfileFile(profile))).at(-1)!, "targeting");
+  expect(targeting.keyboard.PickAtPointer).toEqual(["MouseLeft", "MouseRight"]);
+  expect(targeting.keyboard.TargetPayback).toEqual(["Digit4", "KeyT"]);
+  const foreign = imported(bytes(JSON.stringify(file({ tetra: { keyboard: { Hold: ["MouseLeft", "KeyG"], Pause: ["MouseLeft"] } } })))).at(-1)!;
+  expect(bindingsOf(foreign, "tetra").keyboard.Hold).toEqual(["KeyG"]);
+  expect(bindingsOf(foreign, "tetra").keyboard.Pause).toEqual(DEFAULT_BINDINGS.tetra!.keyboard.Pause);
+});
+
 test("the file has a version and holds nothing but the profile", () => {
   const profile = addInput(createProfile(DEFAULT_PROFILES, "Ada").at(-1)!, "blob", "controller", "HardDrop", "LT");
   expect(JSON.parse(writeProfileFile(profile))).toEqual({
