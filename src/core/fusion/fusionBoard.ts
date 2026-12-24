@@ -335,15 +335,18 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   }
 
   if (pressed & Button.HardDrop && !aimsAtCursor) {
-    context.emit({ type: "hardDropped" });
-    while (tryMove(state, 0, -1));
+    let rows = 0;
+    while (tryMove(state, 0, -1)) rows++;
+    context.emit({ type: "hardDropped", rows });
     lock(state, context, true);
     return;
   }
 
   const grounded = !fits(state, 0, -1);
   if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, buttons & Button.SoftDrop ? rules.softDrop : rules.gravity, context.speed)) tryMove(state, 0, -1);
+  else if (fallDue(state, buttons & Button.SoftDrop ? rules.softDrop : rules.gravity, context.speed) && tryMove(state, 0, -1) && buttons & Button.SoftDrop) {
+    context.emit({ type: "softDropped", rows: 1 });
+  }
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: lowestRow(state),
     wasGrounded: startedGrounded || grounded,

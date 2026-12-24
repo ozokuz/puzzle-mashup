@@ -237,22 +237,28 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
   }
 
   if (rules.ghostHardDrop && pressed & Button.HardDrop) {
-    context.emit({ type: "hardDropped" });
-    falling.y = landing(state).y;
+    const { y } = landing(state);
+    context.emit({ type: "hardDropped", rows: falling.y - y });
+    falling.y = y;
     lock(state, context);
     return;
   }
 
   const grounded = !canFall(state);
-  const framesPerRow = buttons & Button.SoftDrop ? rules.softDrop : rules.gravity;
+  const softDropping = (buttons & Button.SoftDrop) !== 0;
+  const framesPerRow = softDropping ? rules.softDrop : rules.gravity;
+  const fallOne = () => {
+    falling.y--;
+    if (softDropping) context.emit({ type: "softDropped", rows: 1 });
+  };
   if (!rules.lock) {
     if (!fallDue(state, framesPerRow, context.speed)) return;
     if (grounded) lock(state, context);
-    else falling.y--;
+    else fallOne();
     return;
   }
   if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, framesPerRow, context.speed)) falling.y--;
+  else if (fallDue(state, framesPerRow, context.speed)) fallOne();
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: falling.y,
     wasGrounded: startedGrounded || grounded,

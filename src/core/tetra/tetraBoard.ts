@@ -229,18 +229,19 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   if (rules.holdGhostHardDrop && pressed & Button.HardDrop) {
     const rows = dropDistance(state);
     if (rows > 0) tryMove(state, 0, -rows);
-    context.emit({ type: "hardDropped" });
+    context.emit({ type: "hardDropped", rows });
     lock(state, context);
     return;
   }
 
   if (rules.lock === "failedGravityStep") {
-    if (gravityStep(state, buttons, context.speed) && !tryMove(state, 0, -1)) lock(state, context);
+    if (!gravityStep(state, buttons, context.speed)) return;
+    if (!fallOne(state, buttons, context)) lock(state, context);
     return;
   }
   const grounded = !canMove(state, 0, -1);
   if (grounded) state.fallProgress = 0;
-  else if (gravityStep(state, buttons, context.speed)) tryMove(state, 0, -1);
+  else if (gravityStep(state, buttons, context.speed)) fallOne(state, buttons, context);
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: lowestRow(state),
     wasGrounded: startedGrounded || grounded,
@@ -248,6 +249,13 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
     grounded: !canMove(state, 0, -1),
   });
   if (over) lock(state, context);
+}
+
+/** False means that something is in the way. */
+function fallOne(state: TetraState, buttons: number, context: BoardContext): boolean {
+  if (!tryMove(state, 0, -1)) return false;
+  if (buttons & Button.SoftDrop) context.emit({ type: "softDropped", rows: 1 });
+  return true;
 }
 
 function gravityStep(state: TetraState, buttons: number, speed: number): boolean {
@@ -279,11 +287,11 @@ function lock(state: TetraState, context: BoardContext): void {
   for (const [cx, cy] of rotations[f.rotation]!) state.cells[(f.y + cy) * TETRA_WIDTH + f.x + cx] = tile;
   context.emit({ type: "pieceLocked" });
 
-  const lines = clearLines(state);
+  const { lines, garbageLines } = clearLines(state);
   if (lines > 0) {
     const boardEmpty = state.cells.every((cell) => cell === Tile.Empty);
     const { details, units } = scoreClear(rulesOf(state), state.streaks, lines, spin, boardEmpty);
-    context.emit({ type: "linesCleared", ...details });
+    context.emit({ type: "linesCleared", ...details, garbageLines });
     if (units > 0) context.emit({ type: "attack", units });
   } else {
     state.streaks.combo = 0;
@@ -297,18 +305,22 @@ function lock(state: TetraState, context: BoardContext): void {
   else if (!spawn(state)) context.emit({ type: "toppedOut" });
 }
 
-function clearLines(state: TetraState): number {
+function clearLines(state: TetraState): { lines: number; garbageLines: number } {
   const kept: number[] = [];
   let lines = 0;
+  let garbageLines = 0;
   for (let y = 0; y < TETRA_HEIGHT; y++) {
     const row = state.cells.slice(y * TETRA_WIDTH, (y + 1) * TETRA_WIDTH);
     if (row.includes(Tile.Empty)) kept.push(...row);
-    else lines++;
+    else {
+      lines++;
+      if (row.includes(Tile.TetraGarbage)) garbageLines++;
+    }
   }
-  if (lines === 0) return 0;
+  if (lines === 0) return { lines, garbageLines };
   while (kept.length < state.cells.length) kept.push(Tile.Empty);
   state.cells = kept;
-  return lines;
+  return { lines, garbageLines };
 }
 
 /** Rows with one shared hole. */

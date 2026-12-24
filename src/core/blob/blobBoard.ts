@@ -203,7 +203,10 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
   }
 
   if (rules.ghostHardDrop && pressed & Button.HardDrop) {
-    context.emit({ type: "hardDropped" });
+    // The halves can land at different heights. The one that falls less far counts.
+    const [pivot, satellite] = landing(state) as [PlacedTile, PlacedTile];
+    const rows = Math.min(falling.y - pivot.y, falling.y + SATELLITE[falling.rotation]![1] - satellite.y);
+    context.emit({ type: "hardDropped", rows });
     lock(state, context);
     return;
   }
@@ -211,7 +214,10 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
   const grounded = !canFall(state);
   const softDropping = (buttons & Button.SoftDrop) !== 0;
   if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, softDropping ? rules.softDrop : rules.gravity, context.speed)) falling.y--;
+  else if (fallDue(state, softDropping ? rules.softDrop : rules.gravity, context.speed)) {
+    falling.y--;
+    if (softDropping) context.emit({ type: "softDropped", rows: 1 });
+  }
   const over = lockDelayOver(state.lockDelay, rules.lock, {
     row: lowestRow(state),
     wasGrounded: startedGrounded || grounded,

@@ -365,7 +365,7 @@ function clearMatches(state: PanelState, context: BoardContext): void {
     const frames = clearFrames(cells.length + turningCells);
     for (const block of blocks) block.turning = frames;
     for (const at of cells) setCell(state, at, tiles[at]!, Phase.Clearing, clearFrames(cells.length));
-    context.emit({ type: "panelsCleared", panels: cells.length, chain: continues ? state.chain : 1, blocks: blocks.length });
+    context.emit({ type: "panelsCleared", panels: cells.length, chain: continues ? state.chain : 1, blocks: blocks.length, garbage: turningCells });
     if (combo.length > 0) {
       context.emit({ type: "attack", units: combo.reduce((sum, width) => sum + width, 0), sameGame: [...combo] });
     }
