@@ -52,6 +52,11 @@ export const SYNTH_SOUNDS: Record<SoundName, SoundSource> = {
   ),
   lock: tones({ from: 210, to: 110, length: 0.07, volume: 0.3 }),
   swap: tones({ wave: "square", from: 300, to: 480, length: 0.045, volume: 0.1 }),
+  gameSwap: tones(
+    { from: 294, to: 1175, length: 0.2, volume: 0.24 },
+    { from: 1175, at: 0.14, length: 0.22, volume: 0.2 },
+  ),
+  swapWarning: tones({ from: 880, length: 0.09, volume: 0.24 }),
   clear: run([523, 659, 784], 0.045, 0.16, 0.25),
   bigClear: run([523, 659, 784, 1047, 1319], 0.05, 0.26, 0.28, "sawtooth"),
   perfectClear: run([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 0.4, 0.28),

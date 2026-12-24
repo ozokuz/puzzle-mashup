@@ -14,9 +14,17 @@ const SILENT_AFTER_MS = 200;
 /** How loud a track without a danger layer is while calm. */
 const CALM_FILE = 0.6;
 
-/** One track that has started this round. It keeps its place while another one is heard. */
+/** After this many times TRACK_CHANGE a track that fades out can't be heard any more. */
+const FADED_OUT = 5;
+
+/** One track that is heard, or still fades out. */
 interface Channel {
+  name: GameMode;
   sources: AudioBufferSourceNode[];
+  /** When it would have been at its beginning, on the context's clock. */
+  origin: number;
+  /** In seconds. */
+  length: number;
   output: GainNode;
   /** Follows the danger. */
   intensity: AudioParam;
@@ -31,7 +39,12 @@ export class MusicPlayer {
   private readonly context = new AudioContext({ latencyHint: "playback" });
   private readonly output = this.context.createGain();
   private readonly tracks = new Map<GameMode, Promise<MusicTrack | null>>();
-  private readonly channels = new Map<GameMode, Channel>();
+  private readonly channels = new Set<Channel>();
+  private current: Channel | null = null;
+  /** Where the tracks of this round were when the music changed to another one, in seconds. */
+  private readonly places = new Map<GameMode, number>();
+  /** What this round may need. */
+  private ahead: readonly GameMode[] = [];
   private mood: MusicMood | null = null;
   private paused = false;
   private resting: ReturnType<typeof setTimeout> | undefined;
@@ -45,12 +58,27 @@ export class MusicPlayer {
     void this.context.suspend();
   }
 
-  /** What to play from now on. Call it as often as you like: nothing starts over. */
+  /** Makes the tracks that a round may need, one after another, so that no change has to wait for one. */
+  prepare(tracks: readonly GameMode[]): void {
+    this.ahead = tracks;
+    void this.makeAhead();
+  }
+
+  private async makeAhead(): Promise<void> {
+    const { ahead } = this;
+    for (const track of ahead) {
+      // While the music is off, tracks aren't even made.
+      if (this.ahead !== ahead || this.volume === 0) return;
+      await this.load(track);
+    }
+  }
+
+  /** What to play from now on. Call it as often as you like: nothing starts over, and a track that comes back goes on where it was left. */
   play(mood: MusicMood): void {
     const before = this.mood;
     this.mood = mood;
     if (mood.track !== before?.track) this.changeTrack();
-    if (mood.danger !== before?.danger) for (const channel of this.channels.values()) this.setIntensity(channel);
+    if (mood.danger !== before?.danger && this.current) this.setIntensity(this.current);
     if (!before) this.update();
   }
 
@@ -63,19 +91,22 @@ export class MusicPlayer {
 
   /** Ends the music. The next round starts its track from the beginning. */
   stop(): void {
+    this.ahead = [];
     if (!this.mood) return;
     const heard = this.isAudible();
     this.mood = null;
     this.paused = false;
     this.update();
     const end = this.context.currentTime + SILENT_AFTER_MS / 1000;
-    for (const { sources, output } of this.channels.values()) {
+    for (const { sources, output } of this.channels) {
       // While time stands still, a fade would only be heard when the next round starts.
       if (!heard) output.disconnect();
       this.fade(output.gain, 0, SILENCE_CHANGE);
       for (const source of sources) source.stop(end);
     }
     this.channels.clear();
+    this.places.clear();
+    this.current = null;
   }
 
   /** From 0, off, to MAX_MUSIC_VOLUME. */
@@ -83,6 +114,7 @@ export class MusicPlayer {
     this.volume = volume;
     this.changeTrack();
     this.update();
+    void this.makeAhead();
   }
 
   private isAudible(): boolean {
@@ -102,13 +134,21 @@ export class MusicPlayer {
 
   private changeTrack(): void {
     const wanted = this.mood?.track;
-    // While the music is off, tracks aren't even made.
-    if (!wanted || this.volume === 0) return;
-    for (const [track, { output }] of this.channels) this.fade(output.gain, track === wanted ? 1 : 0, TRACK_CHANGE);
-    if (!this.channels.has(wanted)) void this.startTrack(wanted);
+    if (!wanted || this.volume === 0 || this.current?.name === wanted) return;
+    if (this.current) this.leave(this.current);
+    void this.startTrack(wanted);
   }
 
-  private async startTrack(name: GameMode): Promise<void> {
+  /** Fades a track out and remembers where it was. */
+  private leave(channel: Channel): void {
+    const now = this.context.currentTime;
+    this.places.set(channel.name, Math.max(0, now - channel.origin) % channel.length);
+    this.fade(channel.output.gain, 0, TRACK_CHANGE);
+    for (const source of channel.sources) source.stop(now + TRACK_CHANGE * FADED_OUT);
+    this.current = null;
+  }
+
+  private load(name: GameMode): Promise<MusicTrack | null> {
     let loading = this.tracks.get(name);
     if (!loading) {
       loading = this.music[name](this.context).catch((error: unknown) => {
@@ -117,9 +157,13 @@ export class MusicPlayer {
       });
       this.tracks.set(name, loading);
     }
-    const track = await loading;
+    return loading;
+  }
+
+  private async startTrack(name: GameMode): Promise<void> {
+    const track = await this.load(name);
     // The round may have ended or gone on to another game meanwhile.
-    if (!track || this.mood?.track !== name || this.channels.has(name)) return;
+    if (!track || this.mood?.track !== name || this.current) return;
     const { context } = this;
     const output = context.createGain();
     output.connect(this.output);
@@ -137,12 +181,17 @@ export class MusicPlayer {
       source.connect(i === 0 && track.danger ? output : intensity);
       return source;
     });
-    const channel: Channel = { sources, output, intensity: intensity.gain, calmLevel: track.danger ? 0 : CALM_FILE };
-    channel.intensity.value = this.intensityOf(channel);
+    const place = this.places.get(name) ?? 0;
     const start = context.currentTime + 0.05;
-    for (const source of sources) source.start(start);
-    sources[0]!.onended = () => output.disconnect();
-    this.channels.set(name, channel);
+    const channel: Channel = { name, origin: start - place, length: track.calm.duration, sources, output, intensity: intensity.gain, calmLevel: track.danger ? 0 : CALM_FILE };
+    channel.intensity.value = this.intensityOf(channel);
+    for (const source of sources) source.start(start, place);
+    sources[0]!.onended = () => {
+      output.disconnect();
+      this.channels.delete(channel);
+    };
+    this.channels.add(channel);
+    this.current = channel;
   }
 
   private intensityOf({ calmLevel }: Channel): number {

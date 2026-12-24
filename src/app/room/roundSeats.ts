@@ -18,7 +18,8 @@ export function roundSeats(app: App, room: Room, lobby: Lobby, players: readonly
     return boards[activeBoard(swapFrames, boards.length, frame)]!.gameMode;
   };
   const plan: Pick<RoundPlan, "people" | "controls" | "targeting"> = {
-    people: players.flatMap((seat, i) => (own.includes(seat) ? [i] : [])),
+    // Local player 1 first, whichever seat they have: their game picks the music.
+    people: players.flatMap((seat, i) => (own.includes(seat) ? [i] : [])).sort((a, b) => room.localPlayer(players[a]!)! - room.localPlayer(players[b]!)!),
     controls: (i) => boardsOfSeat(lobby, players[i]!).map((board) => app.localControls(room.localPlayer(players[i]!)!, board.gameMode)),
     targeting: roundTargeting(app, room, players),
   };
