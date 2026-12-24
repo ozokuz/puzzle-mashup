@@ -102,7 +102,7 @@ describe("the report on Swap", () => {
       { interval: 10, games: "blob + tetra", rounds: 2, medianSeconds: 60, endedBeforeSwap: 1, withCombo: 1, combosPerMinute: 1.82, combos: [4, 1, 0, 0], toppedOut: 2, toppedOutAtSwap: 1 },
       { interval: 10, games: "panel + tetra", rounds: 1, medianSeconds: 30, endedBeforeSwap: 0, withCombo: 0, combosPerMinute: 0, combos: [0, 0, 0, 0], toppedOut: 1, toppedOutAtSwap: 0 },
     ]);
-    const text = toMarkdown(buildReport("p", [], [], [], compareSwaps(cases, rounds)));
+    const text = toMarkdown(buildReport("p", [], [], [], [], compareSwaps(cases, rounds)));
     expect(text).toContain("| 3 | 10 s | 3 | 0:30 | 33% | 33% | 1.25 | 4 | 25% | 0% | 0% | 33% |");
   });
 

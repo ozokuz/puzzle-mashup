@@ -6,12 +6,14 @@ import { parseArgs } from "node:util";
 import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
 import { compareMatchups } from "./balance";
+import { compareGroups } from "./crowds";
 import { checkFrame } from "./invariants";
 import { join as joinParts, partOf, splitRounds, type PlayedPart } from "./parts";
 import { chooseCases, PLANS } from "./plans";
-import type { PlaytestCase } from "./playRound";
 import { playAll, serveRounds } from "./pool";
 import { replayOnline, type OnlineRecording } from "./playOnline";
+import { replayRoom, type RoomRecording } from "./playRoom";
+import { ROUND_LIMIT_FRAMES, type PlaytestCase } from "./playRound";
 import { replay, type Recording } from "./recording";
 import { buildReport, compareLevels, summarize, toMarkdown, type ReportedRound } from "./report";
 import { compareSwaps } from "./swapUse";
@@ -77,7 +79,7 @@ function joinFolder(folder: string): number {
 
 function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[][], out: string): boolean {
   const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
-  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds), compareSwaps(cases, rounds));
+  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds), compareGroups(cases, rounds), compareSwaps(cases, rounds));
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));
   console.log(toMarkdown(report));
@@ -86,7 +88,11 @@ function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[
 
 /** Runs the same checks, so a broken rule breaks again at the same frame, under a debugger if you like. */
 function replayFile(file: string): number {
-  const recording = JSON.parse(readFileSync(file, "utf8")) as Recording | OnlineRecording;
+  const recording = JSON.parse(readFileSync(file, "utf8")) as Recording | OnlineRecording | RoomRecording;
+  if ("test" in recording) {
+    console.log(`Seed ${recording.seed}, ${recording.test.name}: ${replayRoom(recording, ROUND_LIMIT_FRAMES, checkFrame) ?? "nothing wrong"}`);
+    return 0;
+  }
   if ("link" in recording) {
     const rounds = replayOnline(recording, checkFrame);
     rounds.forEach((round, i) => console.log(

@@ -8,6 +8,7 @@ import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
+import { manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
 import { everySwap, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
@@ -212,6 +213,10 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor })),
     ];
   },
+  /** Three to 99 players, on one computer and online. */
+  "step-7": () => manyPlayers(RECORD_SEED, LINKS),
+  /** The same cases with other seeds and one in ten rounds, to find mistakes before the record. */
+  "step-7-trial": () => manyPlayers(TRIAL_SEED, LINKS, 10),
   /** Swap: every set of games at a short, the default and a long interval, some of it online and with many players. */
   "step-8": () => everySwap(SWAP_RECORD_SEED, LINKS),
   /** The same cases on other seeds with fewer rounds, for choosing the rounds and finding mistakes. */

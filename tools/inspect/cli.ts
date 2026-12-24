@@ -12,7 +12,7 @@ import { runTasks, serveTasks } from "../workers";
 import { decisionsOf, type InspectedRound } from "./decisions";
 import { caseMoment, describeMoment, recordingMoment, type Ended, type Moment } from "./moment";
 
-const USAGE = `pnpm inspect <plan> --case <text> --seed <n> --frame <n>      both boards and each CPU's latest decision
+const USAGE = `pnpm inspect <plan> --case <text> --seed <n> --frame <n>      every board and each CPU's latest decision
 pnpm inspect <plan> --case <text> --seed <n> --rounds <n> --decisions <file>      one JSON line per CPU decision
 pnpm inspect --replay <file> --frame <n>      the boards of a saved playtest problem
   plans: ${Object.keys(PLANS).join(", ")}
@@ -124,6 +124,8 @@ async function saveDecisions(cases: PlaytestCase[], file: string, workers: numbe
   if (linked.length > 0) {
     throw new Error(`Rounds over a simulated link can't be inspected. Choose other cases than:\n${linked.map(({ name }) => `  ${name}\n`).join("")}`);
   }
+  const matches = cases.filter(({ scoring }) => scoring);
+  if (matches.length > 0) throw new Error(`Whole matches can't be inspected. Choose other cases than:\n${matches.map(({ name }) => `  ${name}\n`).join("")}`);
   const tasks = roundTasks(cases);
   const totals = cases.map(({ players }) => ({ decisions: 0, wins: players.map(() => 0), unfinished: 0 }));
   mkdirSync(dirname(file), { recursive: true });
