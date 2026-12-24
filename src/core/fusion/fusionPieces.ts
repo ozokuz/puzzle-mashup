@@ -64,6 +64,9 @@ const anyColor = (stream: RandomStream) => nextInt(stream, FUSION_RULES.colors);
 
 const tetraPiece = (piece: FusionPiece) => TETRA_PIECES[piece.tiles[0]! - Tile.TetraI]!;
 
+/** Where every piece without a Tetra shape appears. */
+const spawnSmall = () => ({ x: 3, y: FUSION_VISIBLE_HEIGHT });
+
 const KINDS: Record<GameMode, GamePieces> = {
   tetra: {
     turns: 4,
@@ -81,7 +84,7 @@ const KINDS: Record<GameMode, GamePieces> = {
     turns: 4,
     rigid: false,
     shape: (_, rotation) => [[0, 0], SATELLITE[rotation]!],
-    spawn: () => ({ x: 3, y: FUSION_VISIBLE_HEIGHT }),
+    spawn: spawnSmall,
     kicks: (_, __, to) => [[0, 0], [-SATELLITE[to]![0], -SATELLITE[to]![1]]],
     quickTurn: true,
     deal: (_, stream) => [Tile.BlobRed + anyColor(stream), Tile.BlobRed + anyColor(stream)],
@@ -91,7 +94,7 @@ const KINDS: Record<GameMode, GamePieces> = {
     rigid: true,
     shape: (_, rotation) => CAPSULE_SHAPES[rotation]!,
     turnedTile: (tile, index, rotation) => capsuleOf(fusionTile(tile)!.color, CAPSULE_FORMS[rotation]![index]!),
-    spawn: () => ({ x: 3, y: FUSION_VISIBLE_HEIGHT }),
+    spawn: spawnSmall,
     kicks: (_, __, to) => (to % 2 === 1 ? STAND_UP : LIE_DOWN),
     quickTurn: false,
     deal: (_, stream) => [capsuleOf(anyColor(stream), Form.Left), capsuleOf(anyColor(stream), Form.Right)],
@@ -101,15 +104,12 @@ const KINDS: Record<GameMode, GamePieces> = {
     turns: 3,
     rigid: false,
     shape: (_, rotation) => [0, 1, 2].map((i) => [((i + rotation) % 3) - 1, 0] as const),
-    spawn: () => ({ x: 3, y: FUSION_VISIBLE_HEIGHT }),
+    spawn: spawnSmall,
     kicks: () => [[0, 0]],
     quickTurn: false,
     deal: (_, stream) => Array.from({ length: 3 }, () => Tile.PanelRed + anyColor(stream)),
   },
 };
-
-/** Where small pieces appear, as blobs, capsules and panels do. */
-const spawnSmall = () => ({ x: 3, y: FUSION_VISIBLE_HEIGHT });
 
 /** A filler of one block, of any game. */
 const ONE_BLOCK: PieceKind = { turns: 1, rigid: false, shape: () => [[0, 0]], spawn: spawnSmall, kicks: () => [[0, 0]], quickTurn: false };
