@@ -25,6 +25,8 @@ export const FUSION_RULES = {
   unitsPerEarlierLink: 6,
   /** With Capsule: one virus of each color, somewhere in the bottom rows. */
   startingViruses: 4,
+  /** One in this many pieces is a helper of each kind. */
+  piecesPerHelper: 10,
   /** With Panel: how long swapping can freeze the falling piece, and what every link gives back. */
   swapMeterFrames: 180,
   swapRefillFrames: 45,

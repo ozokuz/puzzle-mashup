@@ -9,9 +9,15 @@ import type { HostResult, JoinResult, PortClosed } from "../shared/bridge";
 /** Says nothing about the computer or its owner. The lobby shows it, so the host can tell friends. */
 const randomName = () => `Room ${randomInt(100, 1000)}`;
 
+/** A try that began while the network was down can hang for long after it is back. */
+const RETURN_TIMEOUT_MS = 1500;
+
 /**
  * Sockets live here, and rooms live in the page's worker. Every connection gets its own port to the page.
  * On a port, text is a message. A `PortClosed` or null means that the link is closed.
+ *
+ * Call `leave` before the game quits. Then the others hear that this computer has left, instead of waiting
+ * for it to come back.
  */
 export function serveRooms(
   ipc: IpcMain,
@@ -19,7 +25,8 @@ export function serveRooms(
   /** Whether the host lets their room be found. Call `settingsChanged` when that may have changed. */
   isFindable: () => boolean,
   discovery: DiscoveryOptions = {},
-): { settingsChanged(): void } {
+): { settingsChanged(): void; leave(): void } {
+  const links = new Set<Link>();
   let server: (RoomServer & { name: string }) | null = null;
   let announcement: Discovery | null = null;
   let search: Discovery | null = null;
@@ -30,13 +37,21 @@ export function serveRooms(
 
   const handOver = (link: Link) => {
     const { port1, port2 } = new MessageChannelMain();
+    links.add(link);
+    const hangUp = () => {
+      links.delete(link);
+      link.close();
+    };
     link.onMessage = (text) => port1.postMessage(text);
-    link.onClose = (lost) => port1.postMessage({ lost } satisfies PortClosed);
+    link.onClose = (lost) => {
+      links.delete(link);
+      port1.postMessage({ lost } satisfies PortClosed);
+    };
     port1.on("message", ({ data }) => {
       if (typeof data === "string") link.send(data);
-      else link.close();
+      else hangUp();
     });
-    port1.on("close", () => link.close());
+    port1.on("close", hangUp);
     port1.start();
     page.postMessage("room:link", null, [port2]);
   };
@@ -72,13 +87,13 @@ export function serveRooms(
       return { ok: false };
     }
   });
-  ipc.handle("room:join", async (_event, typed: unknown): Promise<JoinResult> => {
+  ipc.handle("room:join", async (_event, typed: unknown, isReturn: unknown): Promise<JoinResult> => {
     const own = ++request;
     await close();
     const address = typeof typed === "string" ? parseAddress(typed) : null;
     if (!address) return "badAddress";
     try {
-      const link = await connectTo(address);
+      const link = await connectTo(address, isReturn === true ? RETURN_TIMEOUT_MS : undefined);
       if (own !== request) {
         link.close();
         return "cancelled";
@@ -105,5 +120,10 @@ export function serveRooms(
     }, discovery);
   });
   ipc.handle("search:stop", stopSearch);
-  return { settingsChanged: updateAnnouncement };
+  return {
+    settingsChanged: updateAnnouncement,
+    leave() {
+      for (const link of links) link.close();
+    },
+  };
 }

@@ -3,6 +3,8 @@ import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
+import type { SidewaysRepeat } from "./repeat";
+import type { StackHeight } from "./targeting";
 import { blobBoard } from "./blob/blobBoard";
 import { fusionBoard } from "./fusion/fusionBoard";
 import { fusionCombinations } from "./fusion/fusionRules";
@@ -48,6 +50,11 @@ export interface IncomingPiece {
 export interface BoardContext {
   /** Falling and rising speed in tenths of normal: 10 is normal, 40 is the cap (GDD 3.4). */
   speed: number;
+  /**
+   * Set when the player is on another board (GDD 4.2). The board then finishes what it was doing: a piece that was
+   * touched falls and locks, an untouched one is gone once it lands, and no other piece, garbage or row comes in.
+   */
+  left: { touched: boolean } | null;
   emit(event: BoardEvent): void;
   /**
    * Called when this game's rules allow garbage to land. Returns what lands, in this game's GARBAGE_SHAPES.
@@ -59,6 +66,12 @@ export interface BoardContext {
 }
 
 /**
+ * "piece" while the player has a piece in play, "settling" while something else goes on, and "rest" when nothing
+ * would change without the player. Only a board that was left comes to rest, except in Panel, which has no pieces.
+ */
+export type Activity = "piece" | "settling" | "rest";
+
+/**
  * The shared board interface: one module per game. State is plain integer data (see plainData.ts),
  * changed in place by `step`, and depends only on setup, seeds, buttons and the garbage taken.
  */
@@ -67,6 +80,10 @@ export interface BoardModule<State = unknown, Setup extends BoardSetup = BoardSe
   /** One frame. `buttons` are held buttons. Emits toppedOut when the player loses. */
   step(state: State, buttons: number, context: BoardContext): void;
   view(state: State, setup: Setup): Omit<BoardView, "gameMode" | "rulePreset" | "waitingGarbage" | "incoming" | "alive">;
+  /** For Swap. Fusion has none, because it is never one of several boards. */
+  activity?(state: State): Activity;
+  /** Up to the highest cell at rest. A piece in play and garbage on its way in don't count. */
+  stackHeight(state: State): StackHeight;
   /** How a piece of garbage looks while it waits. */
   garbageShape(garbage: WaitingGarbage): PiecePreview;
   /**
@@ -76,8 +93,17 @@ export interface BoardModule<State = unknown, Setup extends BoardSetup = BoardSe
   incoming?(state: State, waiting: WaitingGarbage[], landingLimit: number, frame: number): IncomingPiece[];
 }
 
-export interface GameModule<State = unknown> extends BoardModule<State, GameBoardSetup> {
+/** A swap reads and changes these, so that a direction still held goes on from one board to the next (`swapTo`). */
+export interface HeldInput {
+  /** The buttons of the frame before. */
+  heldBefore: number;
+  sideways: SidewaysRepeat;
+}
+
+/** Any game can be one of Swap's boards, so its state has to have `HeldInput`. */
+export interface GameModule<State extends HeldInput = HeldInput> extends BoardModule<State, GameBoardSetup> {
   readonly rulePresets: readonly RulePreset[];
+  activity(state: State): Activity;
 }
 
 const BOARDS: Partial<Record<GameMode, GameModule>> = {

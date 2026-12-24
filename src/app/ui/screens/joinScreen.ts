@@ -1,7 +1,7 @@
 import type { App } from "../../app";
 import { CODE_LENGTH } from "../../room/onlineRoom";
 import { el } from "../dom";
-import { Menu } from "../menu";
+import { choice, Menu } from "../menu";
 import type { Screen } from "../screen";
 import { roomSearchScreen } from "./roomSearchScreen";
 import { textEntryScreen } from "./textEntryScreen";
@@ -19,6 +19,7 @@ export interface JoinScreen extends Screen {
 export function joinScreen(app: App): JoinScreen {
   let address = "";
   let code = "";
+  let watches = false;
   let connecting = false;
   const warning = el("p", { class: "warning", role: "status" });
 
@@ -54,13 +55,16 @@ export function joinScreen(app: App): JoinScreen {
           ),
         ),
       },
+      { ...choice("Join as", () => (watches ? "Spectator" : "Player"), change(() => {
+        if (!connecting) watches = !watches;
+      })), dimmed: () => connecting },
       {
         label: "Join",
         detail: () => (connecting ? "Connecting…" : address && code ? "" : "Needs an address and a code"),
         dimmed: () => connecting || !address || !code,
         run: change(() => {
           connecting = true;
-          void app.join(address, code);
+          void app.join(address, code, watches);
         }),
       },
       {
@@ -89,7 +93,7 @@ export function joinScreen(app: App): JoinScreen {
         el("h2", {}, "Join a friend"),
         warning,
         menu.element,
-        el("p", { class: "hint" }, "The host sees both in the lobby, with Player 2 played by an online friend"),
+        el("p", { class: "hint" }, "The host sees both in the lobby once the room is open to guests"),
       ),
     ),
     onNav: (command) => menu.onNav(command),

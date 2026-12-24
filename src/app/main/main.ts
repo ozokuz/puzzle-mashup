@@ -57,6 +57,8 @@ function openWindow(settings: SettingsStore): void {
     return fullscreen;
   });
   ipcMain.handle("app:quit", () => app.quit());
+  window.on("close", rooms.leave);
+  app.on("before-quit", rooms.leave);
   void window.loadURL(PAGE);
 }
 

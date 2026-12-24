@@ -58,7 +58,13 @@ export function placeRaisedViruses(cells: number[], stream: RandomStream): numbe
   return placed;
 }
 
-/** Moves every row up and leaves the bottom one empty. The top row must be empty. */
+/** Whether moving the stack up pushes nothing past the top. */
+export function canShiftUp(cells: CapsuleCells): boolean {
+  for (let at = CAPSULE_WIDTH * (CAPSULE_HEIGHT - 1); at < CAPSULE_WIDTH * CAPSULE_HEIGHT; at++) if (cells[at] !== Tile.Empty) return false;
+  return true;
+}
+
+/** Moves every row up and leaves the bottom one empty. Only if `canShiftUp`. */
 export function shiftUp(cells: CapsuleCells): void {
   cells.copyWithin(CAPSULE_WIDTH, 0, CAPSULE_WIDTH * (CAPSULE_HEIGHT - 1));
   cells.fill(Tile.Empty, 0, CAPSULE_WIDTH);

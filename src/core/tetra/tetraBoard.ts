@@ -7,12 +7,12 @@ import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { scoreClear, type TetraStreaks } from "./tetraAttack";
-import { kicksFor, LAST_QUARTER_KICK } from "./tetraKicks";
+import { isLastKick, kicksFor } from "./tetraKicks";
 import { TETRA_LETTERS, TETRA_PIECES } from "./tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "./tetraRules";
-import { judgeTSpin } from "./tetraSpins";
+import { judgeSpin } from "./tetraSpins";
 
 interface FallingPiece {
   piece: number;
@@ -42,6 +42,8 @@ export interface TetraState {
   /** Whether the last thing the piece did was turn, and by which kick. */
   lastTurn: "none" | "turn" | "lastKick";
   streaks: TetraStreaks;
+  /** The board was left and has come to rest. The next piece appears when the player is back. */
+  rest?: true;
 }
 
 function rulesOf(state: TetraState): TetraRules {
@@ -159,7 +161,7 @@ function tryTurn(state: TetraState, quarters: number): boolean {
   f.rotation = rotation;
   f.x += tries[kick]![0];
   f.y += tries[kick]![1];
-  state.lastTurn = quarters !== 2 && kick === LAST_QUARTER_KICK ? "lastKick" : "turn";
+  state.lastTurn = isLastKick(quarters, kick) ? "lastKick" : "turn";
   return true;
 }
 
@@ -187,6 +189,19 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   const rules = rulesOf(state);
   const pressed = buttons & ~state.heldBefore;
   state.heldBefore = buttons;
+
+  if (state.rest) {
+    delete state.rest;
+    if (!spawn(state)) {
+      context.emit({ type: "toppedOut" });
+      return;
+    }
+  }
+  if (context.left && !context.left.touched && !canMove(state, 0, -1)) {
+    state.holdUsed = false;
+    state.rest = true;
+    return;
+  }
 
   if (rules.holdGhostHardDrop && pressed & Button.Hold && !state.holdUsed) {
     context.emit({ type: "pieceHeld" });
@@ -246,11 +261,9 @@ function gravityStep(state: TetraState, buttons: number, speed: number): boolean
 function spinOf(state: TetraState): ClearDetails["spin"] {
   if (state.lastTurn === "none" || !rulesOf(state).bonuses) return "none";
   const f = state.falling;
-  if (TETRA_LETTERS[f.piece] !== "T") {
-    const stuck = !canMove(state, -1, 0) && !canMove(state, 1, 0) && !canMove(state, 0, 1) && !canMove(state, 0, -1);
-    return stuck ? "other" : "none";
-  }
-  return judgeTSpin((x, y) => isSolid(state, x, y), f, state.lastTurn === "lastKick");
+  return judgeSpin(
+    TETRA_LETTERS[f.piece]!, f, state.lastTurn === "lastKick", (dx, dy) => canMove(state, dx, dy), (x, y) => isSolid(state, x, y),
+  );
 }
 
 /** Walls and the floor are solid. The space above the board isn't. */
@@ -280,7 +293,8 @@ function lock(state: TetraState, context: BoardContext): void {
     }
   }
   state.holdUsed = false;
-  if (!spawn(state)) context.emit({ type: "toppedOut" });
+  if (context.left) state.rest = true;
+  else if (!spawn(state)) context.emit({ type: "toppedOut" });
 }
 
 function clearLines(state: TetraState): number {
@@ -333,6 +347,7 @@ export const tetraBoard: GameModule<TetraState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  activity: (state) => (state.rest ? "rest" : "piece"),
   garbageShape: ({ units, roll }) => ({
     width: TETRA_WIDTH,
     height: units / UNITS_PER_ROW,
@@ -340,12 +355,13 @@ export const tetraBoard: GameModule<TetraState> = {
       tile === Tile.Empty ? [] : [{ x: i % TETRA_WIDTH, y: Math.floor(i / TETRA_WIDTH), tile }],
     ),
   }),
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, TETRA_WIDTH), of: TETRA_VISIBLE_HEIGHT }),
   view(state) {
     const f = state.falling;
     const { holdGhostHardDrop, nextShown } = rulesOf(state);
     const { tile, rotations } = TETRA_PIECES[f.piece]!;
-    const falling: PlacedTile[] = rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
-    const drop = holdGhostHardDrop ? dropDistance(state) : 0;
+    const falling: PlacedTile[] = state.rest ? [] : rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
+    const drop = holdGhostHardDrop && !state.rest ? dropDistance(state) : 0;
     const { combo, backToBack } = state.streaks;
     return {
       width: TETRA_WIDTH,

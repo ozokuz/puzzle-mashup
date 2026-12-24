@@ -25,6 +25,13 @@ test("players who top out on the same frame share the win", () => {
   expect(finish(versus(doomed, doomed)).winners).toEqual([0, 1]);
 });
 
+test("the end of a round tells everyone's position, best first", () => {
+  const match = createMatch(versus(doomed, board, doomed), 5);
+  const events = [];
+  while (match.phase === "playing") events.push(...match.step([]));
+  expect(events.at(-1)).toEqual({ type: "roundOver", winners: [1], finish: [[1], [0, 2]] });
+});
+
 test("a finished match stays as it ended", () => {
   const match = finish(versus(doomed, board));
   const before = match.checksum();

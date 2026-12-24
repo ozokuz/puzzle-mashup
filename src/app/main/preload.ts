@@ -7,7 +7,7 @@ const bridge: DesktopBridge = {
   toggleFullscreen: () => ipcRenderer.invoke("window:toggle-fullscreen"),
   quit: () => ipcRenderer.invoke("app:quit"),
   hostRoom: () => ipcRenderer.invoke("room:host"),
-  joinRoom: (address) => ipcRenderer.invoke("room:join", address),
+  joinRoom: (address, isReturn) => ipcRenderer.invoke("room:join", address, isReturn),
   closeRoom: () => ipcRenderer.invoke("room:close"),
   searchRooms: (onRooms) => {
     ipcRenderer.removeAllListeners("search:rooms");

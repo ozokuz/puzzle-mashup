@@ -244,27 +244,31 @@ describe("raising the stack by hand", () => {
     expect(d.frames(230).panels).toHaveLength(2);
   });
 
-  test("a raise that a clear interrupts goes on after it", () => {
+  test("a raise under way when a clear starts is dropped", () => {
     const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
     d.until(() => d.clears.length === 1);
     expect(d.panels).toHaveLength(1);
     d.until(() => d.view.clearing.length === 0);
-    expect(d.frames(15).panels).toHaveLength(2);
-    expect(d.frames(150).panels).toHaveLength(2);
+    // A raise takes 16 frames at most. This is the rest of a normal rise.
+    expect(d.until(() => d.panels.length === 2)).toBeGreaterThan(150);
   });
 
-  test("a raise under way when a combo clears goes on after it and ends the pause that the combo earned", () => {
+  test("a raise under way when a combo clears is dropped, and the combo's pause stays", () => {
     const d = new PanelDriver(["RRGRGG", "GBYBYG"]).swapAt(2, 2).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
     d.until(() => d.clears.length === 1);
     expect(d.clears).toMatchObject([{ panels: 6 }]);
-    expect(d.panels).toHaveLength(2);
     d.until(() => d.view.clearing.length === 0);
-    expect(d.panels).toHaveLength(1);
-    // It had begun before the clear, so it takes less than a whole raise. The pause alone would be 60 frames.
-    expect(d.until(() => d.panels.length === 2)).toBeLessThan(15);
-    // The pause is gone: the next row takes one normal rise.
-    expect(d.frames(239).panels).toHaveLength(2);
-    expect(d.frames(1).panels).toHaveLength(3);
+    const { rising } = d.view;
+    expect(d.frames(59).view.rising).toEqual(rising);
+    expect(d.until(() => d.panels.length === 2)).toBeGreaterThan(100);
+  });
+
+  test("a press during a clear still counts after an earlier raise was dropped", () => {
+    const d = new PanelDriver(["RRGR.Y"]).swapAt(2, 1).tap(Button.SoftDrop).tap(Button.Raise).frames(1, Button.Swap);
+    d.until(() => d.clears.length === 1);
+    d.tap(Button.Raise);
+    d.until(() => d.view.clearing.length === 0);
+    expect(d.frames(16).panels).toHaveLength(2);
   });
 
   test("a button still held when its own row clears doesn't count as another press", () => {
@@ -476,14 +480,15 @@ describe("garbage between Panel and other games (GDD 3)", () => {
   test("another Panel player gets the combo's own blocks, others its units at their percentage", () => {
     const full = percentages({ panel: { panel: 100 } });
     expect(new VersusDriver(EIGHT, EMPTY_PANEL, full).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3, 4]);
-    // At today's 50%, less than 3 units wait for more, so the two blocks become one of 3.
-    expect(new VersusDriver(EIGHT, EMPTY_PANEL).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3]);
-    expect(new VersusDriver(EIGHT, EMPTY_TETRA).frames(1).waiting).toEqual([0, 7]);
-    expect(new VersusDriver(SIX, EMPTY_BLOB).frames(1).waiting).toEqual([0, 2]); // 40% of 5
+    const less = percentages({ panel: { panel: 50, tetra: 100, blob: 40 } });
+    // At 50%, less than 3 units wait for more, so the two blocks become one of 3.
+    expect(new VersusDriver(EIGHT, EMPTY_PANEL, less).frames(60).of("garbageLanded", 1).map((e) => e.units)).toEqual([3]);
+    expect(new VersusDriver(EIGHT, EMPTY_TETRA, less).frames(1).waiting).toEqual([0, 7]);
+    expect(new VersusDriver(SIX, EMPTY_BLOB, less).frames(1).waiting).toEqual([0, 2]); // 40% of 5
   });
 
   test("its attack cancels waiting garbage first", () => {
-    const d = new VersusDriver(SIX, EMPTY_PANEL, { openerPlacements: 0 });
+    const d = new VersusDriver(SIX, EMPTY_PANEL, { ...percentages({ panel: { panel: 50 } }), openerPlacements: 0 });
     d.give(0, 12);
     expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 2 }]); // 50% of 5
     expect(d.waiting).toEqual([10, 0]);

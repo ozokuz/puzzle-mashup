@@ -1,11 +1,11 @@
 import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { columnHeight, garbageBeside, pop, poppingGroups, settle } from "./blobCells";
 import {
   BLOB_HEIGHT, BLOB_RULES, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDTH, LINK_FRAMES, SETTLE_FRAMES,
@@ -54,6 +54,8 @@ export interface BlobState {
   sparePoints: number;
   /** The next chain's first pop gets the all-clear bonus. */
   allClearBonus: boolean;
+  /** The board was left and has come to rest. The next piece appears when the player is back. */
+  rest?: true;
 }
 
 /** Where the satellite is from the pivot, by rotation. */
@@ -173,6 +175,8 @@ function landing(state: BlobState): PlacedTile[] {
   ];
 }
 
+const PAIR = { spawnBlocked, spawn, canFall };
+
 function step(state: BlobState, buttons: number, context: BoardContext): void {
   const rules = rulesOf(state);
   const pressed = buttons & ~state.heldBefore;
@@ -182,6 +186,7 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
     settleStep(state, state.settling, context);
     return;
   }
+  if (isAtRest(state, context, PAIR)) return;
 
   const startedGrounded = !canFall(state);
   let acted = false;
@@ -240,8 +245,7 @@ function settleStep(state: BlobState, settling: Settling, context: BoardContext)
       }
     }
   }
-  if (spawnBlocked(state)) context.emit({ type: "toppedOut" });
-  else spawn(state);
+  nextPiece(state, context, PAIR);
 }
 
 /** False means nothing popped: the chain is over. */
@@ -298,6 +302,7 @@ export const blobBoard: GameModule<BlobState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  activity: ({ settling, rest }) => (rest ? "rest" : settling ? "settling" : "piece"),
   garbageShape: ({ units }) => ({
     width: Math.min(units, BLOB_WIDTH),
     height: Math.ceil(units / BLOB_WIDTH),
@@ -305,22 +310,24 @@ export const blobBoard: GameModule<BlobState> = {
       x: i % BLOB_WIDTH, y: Math.floor(i / BLOB_WIDTH), tile: Tile.BlobGarbage,
     })),
   }),
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, BLOB_WIDTH), of: BLOB_VISIBLE_HEIGHT }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling, falling: f } = state;
     const [dx, dy] = SATELLITE[f.rotation]!;
+    const hasPair = !settling && !state.rest;
     return {
       width: BLOB_WIDTH,
       height: BLOB_HEIGHT,
       visibleHeight: BLOB_VISIBLE_HEIGHT,
       cells: Uint8Array.from(state.cells),
-      falling: settling
-        ? []
-        : [
+      falling: hasPair
+        ? [
             { x: f.x, y: f.y, tile: f.tiles[0] },
             { x: f.x + dx, y: f.y + dy, tile: f.tiles[1] },
-          ],
-      ghost: ghostHardDrop && !settling ? landing(state) : [],
+          ]
+        : [],
+      ghost: ghostHardDrop && hasPair ? landing(state) : [],
       clearing: clearing(state),
       next: state.next.slice(0, nextShown).map(([pivot, satellite]) => ({
         width: 1,

@@ -5,7 +5,7 @@ import type { RulePreset } from "../gameModes";
 import { UNITS_PER_ROW } from "../garbage";
 import { createStream, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { chainUnits, comboBlocks } from "./panelAttack";
 import { garbageTile, isPanel, isPanelGarbage, matchedCells } from "./panelCells";
 import {
@@ -202,9 +202,16 @@ function step(state: PanelState, buttons: number, context: BoardContext): void {
   fall(state, context);
   clearMatches(state, context);
   endChain(state, context);
-  rise(state, buttons, pressed, context.speed);
+  if (!context.left) rise(state, buttons, pressed, context.speed);
   bringInGarbage(state, context);
-  watchTop(state, context);
+  if (!context.left) watchTop(state, context);
+}
+
+/** Nothing moves, clears or hangs in the air. Rising and time at the top don't count. */
+function isAtRest(state: PanelState): boolean {
+  if (state.chain > 0 || state.phases.some((phase) => phase !== Phase.Still)) return false;
+  return state.blocks.every(({ x, y, width, turning, entering }) =>
+    turning === 0 && !entering && Array.from({ length: width }, (_, i) => isSolid(state, x + i, y - 1)).includes(true));
 }
 
 /** The sideways repeat, turned: up is right. */
@@ -348,6 +355,8 @@ function clearMatches(state: PanelState, context: BoardContext): void {
   const cells = matchedCells((at) => (phases[at] === Phase.Still && isPanel(tiles[at]!) ? tiles[at]! : 0));
   if (cells.length > 0) {
     const combo = comboBlocks(cells.length);
+    // A raise under way ends here. One pressed during this clear or its chain is remembered.
+    if (state.chain === 0) state.raising = false;
     const continues = state.chain > 0 && cells.some((at) => chaining[at] === 1);
     if (continues || state.chain === 0) state.chain++;
     if (continues || combo.length > 0) state.pause = Math.min(MAX_PAUSE_FRAMES, state.pause + PAUSE_FRAMES);
@@ -494,6 +503,7 @@ export const panelBoard: GameModule<PanelState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
+  activity: (state) => (isAtRest(state) ? "rest" : "settling"),
   garbageShape(garbage) {
     let y = 0;
     const cells = blocksOf(garbage).flatMap((block) => {
@@ -503,6 +513,11 @@ export const panelBoard: GameModule<PanelState> = {
     });
     return { width: PANEL_WIDTH, height: y, cells };
   },
+  // A block at rest can reach higher than the cells do.
+  stackHeight: ({ tiles, blocks }) => ({
+    rows: Math.max(rowsUsed(tiles.map((tile) => (isPanel(tile) ? tile : Tile.Empty)), PANEL_WIDTH), ...blocks.map(({ y, height, entering }) => (entering ? 0 : y + height))),
+    of: PANEL_VISIBLE_HEIGHT,
+  }),
   view(state) {
     const cells = Uint8Array.from(state.tiles);
     const clearing: PlacedTile[] = [];

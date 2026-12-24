@@ -1,18 +1,18 @@
 import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { CAPSULE_COLORS, capsuleTile, clearLines, columnTop, countViruses, Form, linedUp, settle } from "./capsuleCells";
 import {
   CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack,
   GARBAGE_ROW_UNITS, LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
 } from "./capsuleRules";
-import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
+import { canShiftUp, placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
 
 /** Two colors: left and right, or bottom and top. */
 type Colors = [number, number];
@@ -61,6 +61,8 @@ export interface CapsuleState {
   raiseAsked: boolean;
   /** Frames without a virus on the board. */
   virusFreeFrames: number;
+  /** The board was left and has come to rest. The next piece appears when the player is back. */
+  rest?: true;
 }
 
 const LETTERS = "RYB";
@@ -198,6 +200,8 @@ function landing(state: CapsuleState): FallingCapsule {
   return { ...falling, y };
 }
 
+const CAPSULE = { spawnBlocked, spawn, canFall };
+
 function step(state: CapsuleState, buttons: number, context: BoardContext): void {
   const rules = rulesOf(state);
   const pressed = buttons & ~state.heldBefore;
@@ -210,8 +214,9 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     settleStep(state, state.settling, context);
     return;
   }
+  if (isAtRest(state, context, CAPSULE)) return;
 
-  if (state.raiseWait === 0 && (buttons & Button.Raise || state.raiseAsked || hasStalled(state, context))) {
+  if (state.raiseWait === 0 && !context.left && (buttons & Button.Raise || state.raiseAsked || hasStalled(state, context))) {
     if (!raise(state, context)) {
       context.emit({ type: "toppedOut" });
       return;
@@ -278,10 +283,6 @@ function raise(state: CapsuleState, context: BoardContext): boolean {
   return true;
 }
 
-function canShiftUp(cells: number[]): boolean {
-  return cells.slice((CAPSULE_HEIGHT - 1) * CAPSULE_WIDTH).every((tile) => tile === Tile.Empty);
-}
-
 /** Moves the stack up over a new row of viruses. Returns how many there are. */
 function addVirusRow(cells: number[], stream: RandomStream): number {
   shiftUp(cells);
@@ -329,8 +330,7 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
       return;
     }
   }
-  if (spawnBlocked(state)) context.emit({ type: "toppedOut" });
-  else spawn(state);
+  nextPiece(state, context, CAPSULE);
 }
 
 /** The colors of an attack's halves repeat after this many, so they look the same after some have landed. */
@@ -438,20 +438,23 @@ export const capsuleBoard: GameModule<CapsuleState> = {
   step(state, buttons, context) {
     step(state, buttons, context);
     // However the last of it went, the next garbage starts with pieces.
-    if (!context.garbageWaiting()) state.rowDue = false;
+    if (!context.left && !context.garbageWaiting()) state.rowDue = false;
   },
+  activity: ({ settling, rest }) => (rest ? "rest" : settling ? "settling" : "piece"),
   garbageShape,
   incoming,
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, CAPSULE_WIDTH), of: CAPSULE_VISIBLE_HEIGHT }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling } = state;
+    const hasCapsule = !settling && !state.rest;
     return {
       width: CAPSULE_WIDTH,
       height: CAPSULE_HEIGHT,
       visibleHeight: CAPSULE_VISIBLE_HEIGHT,
       cells: Uint8Array.from(state.cells),
-      falling: settling ? [] : tilesOf(state.falling),
-      ghost: ghostHardDrop && !settling ? tilesOf(landing(state)) : [],
+      falling: hasCapsule ? tilesOf(state.falling) : [],
+      ghost: ghostHardDrop && hasCapsule ? tilesOf(landing(state)) : [],
       clearing: clearing(state),
       next: state.next.slice(0, nextShown).map((colors) => ({
         width: 2, height: 1, cells: tilesOf({ colors, x: 0, y: 0, upright: false }),

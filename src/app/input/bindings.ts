@@ -3,12 +3,23 @@ import { GAME_MODES, type BoardGame } from "../../core/gameModes";
 import type { ControllerInput } from "./controllers";
 import type { DeviceKind, InputDevice, Press } from "./device";
 
-/** What a player can bind: every button of a board, plus pausing. */
-export type Action = ButtonName | "Pause";
+/** GDD 6.3. Moving goes from the current target to the opponent beside it. */
+export const TARGETING_ACTIONS = [
+  "TargetEven", "TargetEliminations", "TargetRandom", "TargetPayback", "NextStrategy",
+  "PickAtPointer", "PickUp", "PickLeft", "PickDown", "PickRight",
+] as const;
+export type TargetingAction = (typeof TARGETING_ACTIONS)[number];
 
-/** What has bindings of its own: each game mode, and Fusion. */
-export const BINDING_SETS = [...GAME_MODES, "fusion"] as const;
-export type BindingSet = BoardGame;
+/** What a player can bind: every button of a board, pausing, and choosing a target. */
+export type Action = ButtonName | "Pause" | TargetingAction;
+
+/** What has bindings of its own: each game mode, Fusion, and targeting, which counts in every game. */
+export const BINDING_SETS = [...GAME_MODES, "fusion", "targeting"] as const;
+export type BindingSet = BoardGame | "targeting";
+
+/** The mouse has no bindings of its own. As in GDD 6.3, its buttons stand beside the keys, and only targeting has a use for them. */
+export const MOUSE_INPUTS = ["MouseLeft", "MouseMiddle", "MouseRight"] as const;
+export type MouseInput = (typeof MOUSE_INPUTS)[number];
 
 /** One binding set, as plain data. Keys are KeyboardEvent.code values, so they name places on the keyboard whatever its layout. */
 export interface Bindings {
@@ -16,7 +27,7 @@ export interface Bindings {
   controller: Partial<Record<Action, readonly ControllerInput[]>>;
 }
 
-/** GDD 6.1 and 6.2. Each built game mode has a row. Players change copies of these, in shared/profiles.ts. */
+/** GDD 6.1 to 6.3. Each built game mode has a row. Players change copies of these, in shared/profiles.ts. */
 export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
   tetra: {
     keyboard: {
@@ -139,6 +150,31 @@ export const DEFAULT_BINDINGS: Partial<Record<BindingSet, Bindings>> = {
       Raise: ["RB"],
       ChangeShifter: ["Y"],
       Pause: ["Start"],
+    },
+  },
+  targeting: {
+    keyboard: {
+      TargetEven: ["Digit1"],
+      TargetEliminations: ["Digit2"],
+      TargetRandom: ["Digit3"],
+      TargetPayback: ["Digit4"],
+      NextStrategy: [],
+      PickAtPointer: ["MouseLeft"],
+      PickUp: ["KeyI"],
+      PickLeft: ["KeyJ"],
+      PickDown: ["KeyK"],
+      PickRight: ["KeyL"],
+    },
+    controller: {
+      TargetEven: [],
+      TargetEliminations: [],
+      TargetRandom: [],
+      TargetPayback: [],
+      NextStrategy: ["RT"],
+      PickUp: ["RightStickUp"],
+      PickLeft: ["RightStickLeft"],
+      PickDown: ["RightStickDown"],
+      PickRight: ["RightStickRight"],
     },
   },
 };

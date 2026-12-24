@@ -1,4 +1,6 @@
+import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
+import { FRAMES_PER_SECOND } from "../../src/core/match";
 
 /**
  * What one seat did in one round. Counters are named freely, so a new game adds its own in
@@ -70,6 +72,39 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
     case "garbageLanded":
       return add(counters, "garbage landed", event.units);
   }
+}
+
+const CLEARS: ReadonlySet<MatchEvent["type"]> = new Set<MatchEvent["type"]>(["linesCleared", "blobsPopped", "capsulesCleared", "panelsCleared"]);
+/** What each further clear adds to a swap combo, in percent. */
+const COMBO_STEP = 25;
+
+/**
+ * What a seat did on one frame in Swap, by the game of the board where that helps. Counts nothing in other match types.
+ * `countEvent` still counts everything over all of its boards.
+ */
+export function countSwap(counters: Counters, before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
+  const { swap } = after;
+  if (!swap || !before.swap) return;
+  const views = [after, ...swap.others];
+  for (const event of events) {
+    if (!("board" in event) || event.board === undefined) continue;
+    const { gameMode } = views[(event.board - swap.active + views.length) % views.length]!;
+    if (event.type === "swapped") add(counters, "board swaps");
+    if (event.type === "pieceLocked" || event.type === "panelsSwapped") add(counters, `placements: ${gameMode}`);
+    if (event.type === "attack") add(counters, `attack: ${gameMode}`, event.units);
+    if (event.type === "garbageLanded") add(counters, `garbage landed: ${gameMode}`, event.units);
+    if (CLEARS.has(event.type) && event.board !== swap.active) add(counters, "clears on a board that was left");
+    if (event.type === "toppedOut") {
+      add(counters, `topped out: ${gameMode}`);
+      // Mostly a board that was already blocked.
+      if (swap.interval - swap.framesLeft < FRAMES_PER_SECOND) add(counters, "topped out within a second of a swap");
+    }
+  }
+  const [had, has] = [before.swap.combo?.bonusPercent ?? 0, swap.combo?.bonusPercent ?? 0];
+  if (has === had || has === 0) return;
+  // A lower bonus is that of a new combo.
+  for (let bonus = (has > had ? had : 0) + COMBO_STEP; bonus <= has; bonus += COMBO_STEP) add(counters, `swap combos: ${bonus}%`);
+  raise(counters, "longest swap combo", has);
 }
 
 /** Adds up rounds, keeping the maximum of "longest" counters. */
