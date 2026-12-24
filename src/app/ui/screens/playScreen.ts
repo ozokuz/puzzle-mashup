@@ -226,6 +226,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
   };
 
   const screen: Screen = {
+    isPlay: true,
     element: el(
       "section",
       { class: "screen play", "data-screen": "play" },

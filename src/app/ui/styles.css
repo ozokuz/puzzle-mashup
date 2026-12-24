@@ -273,6 +273,11 @@ dd {
   border-radius: 0.6rem;
 }
 
+.message {
+  max-width: 28rem;
+  text-align: center;
+}
+
 .invitation:empty,
 .warning:empty {
   display: none;
