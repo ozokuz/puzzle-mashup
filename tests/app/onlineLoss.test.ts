@@ -51,6 +51,15 @@ async function boards(app: DesktopApp): Promise<string> {
 const play = async (app: DesktopApp) => {
   for (let i = 0; i < 3; i++) await app.press("ArrowLeft", "Space");
 };
+/** After a countdown, play really goes on for both. */
+async function expectPlay(): Promise<void> {
+  for (const app of [host, guest]) await expect.poll(() => countdown(app).isVisible(), { timeout: 3000 }).toBe(false);
+  for (const app of [host, guest]) {
+    const before = await boards(app);
+    await play(app);
+    expect(await boards(app)).not.toBe(before);
+  }
+}
 
 test("a short break pauses both, and play goes on by itself once the guest is back", async () => {
   const line = await join();
@@ -65,14 +74,7 @@ test("a short break pauses both, and play goes on by itself once the guest is ba
   line.mend();
   await expect.poll(() => secondsLeft(host), { timeout: 4000, interval: 50 }).toBe("1");
   await Promise.all([top(host, "play"), top(guest, "play")]);
-  await expect.poll(() => countdown(host).isVisible()).toBe(false);
-  await expect.poll(() => countdown(guest).isVisible()).toBe(false);
-  // Play really goes on, for both.
-  for (const app of [host, guest]) {
-    const before = await boards(app);
-    await play(app);
-    expect(await boards(app)).not.toBe(before);
-  }
+  await expectPlay();
   expect([await host.topScreen(), await guest.topScreen()]).toEqual(["play", "play"]);
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
@@ -136,8 +138,9 @@ test.skipIf(process.platform === "win32")("a guest whose computer stands still c
   expect(await heading(host)).toBe(LOST);
   guest.electron.process().kill("SIGCONT");
   halted = [];
-  await expect.poll(() => heading(host).catch(() => ""), { timeout: 10_000 }).not.toBe(LOST);
-  expect(host.errors).toEqual([]);
+  await Promise.all([top(host, "play", 10_000), top(guest, "play", 10_000)]);
+  await expectPlay();
+  expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
 test("a host who closes the game has left, and nobody waits for them", async () => {
