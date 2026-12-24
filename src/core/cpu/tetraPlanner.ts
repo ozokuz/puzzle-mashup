@@ -62,7 +62,9 @@ const stackOf = ({ heights: columns, waiting }: Node) => Math.max(...columns) + 
 /** For levels 1 to 3: keeps the board tidy. */
 function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
-  const safe = stackOf(node) <= SAFE_HEIGHT;
+  // Garbage has its holes elsewhere than in the well, so on Modern the CPU digs instead of saving up for a quad.
+  const saves = rules.bonuses === null || !node.attacked;
+  const safe = saves && stackOf(node) <= SAFE_HEIGHT;
   for (const { plan, after } of straightDrops(node)) {
     const { shape, column, row } = plan;
     const lines = place(node.rows, shape, column, row);
