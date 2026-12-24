@@ -25,7 +25,12 @@ async function launch(): Promise<DesktopApp> {
 
 async function chooseGame(app: DesktopApp, group: string, game: string): Promise<void> {
   await app.focus("Game", group);
-  for (let i = 0; i < 10 && (await app.focusedDetail()) !== game; i++) await app.press("ArrowRight");
+  for (let i = 0; i < 10 && (await app.focusedDetail()) !== game; i++) {
+    const before = await app.focusedDetail();
+    await app.press("ArrowRight");
+    // A guest sees the change once the host has answered.
+    await expect.poll(() => app.focusedDetail()).not.toBe(before);
+  }
   expect(await app.focusedDetail()).toBe(game);
 }
 
