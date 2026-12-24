@@ -382,6 +382,9 @@ export const drawnAssets: AssetSet = {
     notice: hex("#ffffff"),
     garbageOnTheWay: hex("#2f7fd6"),
     garbageReady: hex("#e8412f"),
+    // The first is for someone alone at this computer. None is near the attackers' red.
+    targets: ["#ffd93b", "#4fe3ff", "#7dff8a", "#ff9df2", "#ffffff", "#a9a4ff", "#ffb04a", "#5affd0"].map((color) => hex(color)),
+    attacker: hex("#ff4b5f"),
   },
   font: "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif",
   sounds: SYNTH_SOUNDS,

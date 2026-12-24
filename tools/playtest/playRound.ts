@@ -1,4 +1,5 @@
 import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
+import type { TargetingChoice } from "../../src/core/targeting";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { CaseRound } from "./caseRound";
 import { checkFrame, type FrameCheck } from "./invariants";
@@ -30,6 +31,8 @@ export interface PlaytestCase {
   /** Rounds use this seed and the ones after it. */
   firstSeed: number;
   pressure?: Pressure;
+  /** What each seat targets from the start. Left out, Even, which is all that CPUs use in play. */
+  targeting?: TargetingChoice[];
   /** Plays online: seat 1 is the host's computer, seat 2 the guest's, over this connection. */
   link?: LinkQuality;
 }
@@ -64,7 +67,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   const { match: setup } = test;
   if (test.players.length !== setup.seats.length) throw new Error(`${test.name}: one player per seat, please`);
   if (test.link) return playOnlineRound(test, test.link, seed, frameLimit, check);
-  const recording: Recording = { setup, seed, buttons: [], garbage: [] };
+  const recording: Recording = { setup, seed, buttons: [], garbage: [], targeting: [] };
   const seats: Counters[] = setup.seats.map(() => ({}));
   const checksums: number[] = [];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string) => ({
@@ -81,6 +84,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
       const input = round.choose();
       recording.buttons.push(input.buttons);
       recording.garbage.push(...input.garbage);
+      recording.targeting!.push(...input.targeting);
 
       const before = round.views;
       round.play(input);

@@ -1,6 +1,6 @@
 import { Button, type ButtonName } from "../../core/buttons";
 import { fields } from "../../core/plainData";
-import { BINDING_SETS, DEFAULT_BINDINGS, type Action, type Bindings, type BindingSet } from "../input/bindings";
+import { BINDING_SETS, DEFAULT_BINDINGS, TARGETING_ACTIONS, type Action, type Bindings, type BindingSet } from "../input/bindings";
 import { CONTROLLER_INPUTS } from "../input/controllers";
 import type { DeviceKind } from "../input/device";
 
@@ -22,10 +22,10 @@ const RESERVED_KEYS = ["Escape", "F11"];
 /** Left to the system, so `Keyboard` never reports them. Right Alt is missing here, because as AltGr it is reported. */
 const UNREPORTED_KEYS = ["ControlLeft", "ControlRight", "AltLeft", "MetaLeft", "MetaRight"];
 
-const ACTIONS: readonly Action[] = [...(Object.keys(Button) as ButtonName[]), "Pause"];
+const ACTIONS: readonly Action[] = [...(Object.keys(Button) as ButtonName[]), "Pause", ...TARGETING_ACTIONS];
 const DEVICE_KINDS: readonly DeviceKind[] = ["keyboard", "controller"];
 
-/** Keys for a second player at the same keyboard. No GDD default for any game uses them. */
+/** Keys for a second player at the same keyboard. No GDD default for playing any game uses them. */
 const SECOND_KEYBOARD: ActionInputs = {
   Left: ["KeyJ"],
   Right: ["KeyL"],
@@ -43,10 +43,22 @@ const SECOND_KEYBOARD: ActionInputs = {
   Pause: ["Backspace"],
 };
 
+/** Free of the keys above and of every GDD default, targeting's included. T, F, V and G lie like arrows. */
+const SECOND_TARGETING: ActionInputs = {
+  TargetEven: ["Digit7"],
+  TargetEliminations: ["Digit8"],
+  TargetRandom: ["Digit9"],
+  TargetPayback: ["Digit0"],
+  PickUp: ["KeyT"],
+  PickLeft: ["KeyF"],
+  PickDown: ["KeyV"],
+  PickRight: ["KeyG"],
+};
+
 /** What a new player starts with: the GDD's defaults, and an ordinary profile already rebound for a friend at the same keyboard. */
 export const DEFAULT_PROFILES: Profile[] = [
   { id: "p1", name: "Standard", changes: {} },
-  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: SECOND_KEYBOARD }])) },
+  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: set === "targeting" ? SECOND_TARGETING : SECOND_KEYBOARD }])) },
 ];
 
 /** The binding sets a player can change now. */
@@ -128,6 +140,12 @@ export function freeName(profiles: readonly Profile[], wanted: string): string {
   return free;
 }
 
+/** "Shared keyboard" was saved without targeting keys before there was targeting. The defaults would clash with its own keys. */
+function withSecondTargeting(id: string, changes: Profile["changes"]): Profile["changes"] {
+  const isReadyMade = id === "p2" && changes.tetra?.keyboard?.Left?.join() === SECOND_KEYBOARD.Left!.join();
+  return isReadyMade && !changes.targeting ? { ...changes, targeting: { keyboard: SECOND_TARGETING } } : changes;
+}
+
 /** Reads saved profiles from untrusted JSON, leaving out what is damaged. */
 export function readProfiles(raw: unknown): Profile[] {
   const profiles: Profile[] = [];
@@ -135,7 +153,7 @@ export function readProfiles(raw: unknown): Profile[] {
     const { id, name, changes } = fields(entry);
     if (typeof id !== "string" || typeof name !== "string" || profiles.some((profile) => profile.id === id)) continue;
     const free = freeName(profiles, name);
-    if (free) profiles.push({ id, name: free, changes: readChanges(changes) });
+    if (free) profiles.push({ id, name: free, changes: withSecondTargeting(id, readChanges(changes)) });
   }
   return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
 }

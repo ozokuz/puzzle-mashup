@@ -1,5 +1,5 @@
 import { fields } from "../../core/plainData";
-import { DEFAULT_LOBBY_SETUP, readLobbySetup, type LobbySetup } from "../../core/room/lobby";
+import { DEFAULT_LOBBY_SETUP, MAX_LOCAL_PLAYERS, readLobbySetup, type LobbySetup } from "../../core/room/lobby";
 import { DEFAULTS_VERSION, renewTuning } from "../../core/tuning";
 import { readLocalPlayers, type LocalPlayer } from "./localPlayers";
 import { DEFAULT_PROFILES, readProfiles, type Profile } from "./profiles";
@@ -20,6 +20,8 @@ export interface Settings {
   localPlayers: LocalPlayer[];
   /** Whether this computer's open rooms announce themselves on the local network (GDD 9.1). */
   findableOnLan: boolean;
+  /** The local player who has the mouse, counted from 0 (GDD 6.3). */
+  mousePlayer: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,12 +32,13 @@ export const DEFAULT_SETTINGS: Settings = {
   profiles: DEFAULT_PROFILES,
   localPlayers: readLocalPlayers(null, DEFAULT_PROFILES),
   findableOnLan: false,
+  mousePlayer: 0,
 };
 
 /** Reads settings from untrusted JSON. Anything missing or wrong falls back to its default. */
 export function readSettings(raw: unknown): Settings {
   const source = fields(raw);
-  const { fullscreen, musicVolume } = source;
+  const { fullscreen, musicVolume, mousePlayer } = source;
   const profiles = readProfiles(source.profiles);
   const lobbySetup = readLobbySetup(source.lobbySetup);
   return {
@@ -46,6 +49,7 @@ export function readSettings(raw: unknown): Settings {
     profiles,
     localPlayers: readLocalPlayers(source.localPlayers, profiles),
     findableOnLan: source.findableOnLan === true,
+    mousePlayer: Number.isInteger(mousePlayer) && (mousePlayer as number) >= 0 && (mousePlayer as number) < MAX_LOCAL_PLAYERS ? (mousePlayer as number) : 0,
   };
 }
 
