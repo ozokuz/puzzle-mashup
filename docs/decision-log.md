@@ -941,7 +941,7 @@ These settle how the playtest judges more than two players. They change no rule 
 | Does a difference in strength between games or strategies fail the playtest? | No. It is reported, and the owner judges it. | `tools/playtest/report.ts` |
 | **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. Even counts garbage after the matchup percentages, which costs Blob 30 to 40 places in 100: at level 3 among 8 players it wins none of 80 rounds with Even and 25 with Random. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
 | Garbage from nobody in the target check | Doesn't count for Even, as in the game. The benchmark has such garbage. | `tools/playtest/crowdRules.ts` |
-| How can a part of the plan wait for changes that come last? | By cases, chosen from the finished plan so that no seed changes. A case waits if a CPU of level 4 or 5 plays Tetra in it, on either preset. Fusion doesn't wait, because it has a planner of its own. | `step7.ts`, `waitsForTetra` |
+| How is a record put together from runs on two commits? | By whole cases, with the plan's seeds. Only cases that the newer commit changes are played again, and a sample of the others is compared with their recordings. | `tools/playtest/combine.ts` |
 
 ## Issue 68: Versus balance per rule preset
 

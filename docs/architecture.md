@@ -263,15 +263,7 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
 
-`step-7` can also be played in two halves, because #58 looks into CPUs of level 4 and 5 at Tetra last. `step-7-waiting` has the cases with one, and `step-7-settled` the rest, with the same seeds:
-
-```sh
-pnpm playtest step-7-settled --part 1/8 --out test-results/step-7-settled          # about 13 minutes each on 4 threads
-pnpm playtest step-7-waiting --part 1/1 --out test-results/step-7-waiting          # about 11 minutes
-pnpm playtest step-7 --join test-results/step-7-settled --join test-results/step-7-waiting
-```
-
-`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that nothing else did.
+Cases of a plan can also be played as plans of their own, such as those that wait for a CPU to be finished. `pnpm playtest step-7 --join <folder> --join <folder>` puts them together. It refuses cases that are missing, there twice or not the plan's. It can't see whether they were played on the same code.
 
 ## Inspecting rounds
 

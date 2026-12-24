@@ -101,31 +101,16 @@ describe("parts", () => {
   });
 });
 
-describe("the plan in two halves, for CPUs that aren't final yet", () => {
-  const settled = PLANS["step-7-settled"]!();
-  const waiting = PLANS["step-7-waiting"]!();
+describe("a plan whose cases are shared out", () => {
+  const [settled, waiting] = [0, 1].map((share) => plan.filter((_, i) => i % 2 === share)) as [typeof plan, typeof plan];
   const played = (name: string, cases: typeof plan) => ({
     plan: name, cases,
     rounds: cases.map((c) => Array.from({ length: c.rounds }, (_, i): ReportedRound => ({ seed: c.firstSeed + i, outcome: "finished", winners: [0], frames: i, checksum: c.firstSeed + i, seats: [] }))),
   });
 
-  test("has the whole plan's cases once, with the same seeds", () => {
-    const own = [...settled, ...waiting];
-    expect(own).toHaveLength(plan.length);
-    for (const test of plan) expect(own).toContainEqual(test);
-  });
-
-  test("keeps every CPU of level 4 or 5 at Tetra for the second half, on either preset, and nothing else", () => {
-    const strongTetra = (test: (typeof plan)[number]) =>
-      test.players.some((player, seat) => player.kind === "cpu" && player.level > 3 && /^tetra (classic|modern)$/.test(describeBoard(test.match.seats[seat]!.board)));
-    expect(settled.filter(strongTetra).map(({ name }) => name)).toEqual([]);
-    expect(waiting.filter((test) => !strongTetra(test)).map(({ name }) => name)).toEqual([]);
-    expect(new Set(waiting.map(({ players }) => players.length))).toEqual(new Set([3, 4, 8]));
-  });
-
   test("gives the report of a single run, whichever half comes first", () => {
     const whole = played("step-7", plan);
-    const halves = [played("step-7-waiting", waiting), played("step-7-settled", settled)];
+    const halves = [played("b", waiting), played("a", settled)];
     expect(combine("step-7", plan, halves)).toEqual(whole);
     expect(combine("step-7", plan, halves.reverse())).toEqual(whole);
   });
