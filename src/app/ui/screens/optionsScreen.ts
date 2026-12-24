@@ -9,6 +9,7 @@ import { profilesScreen } from "./profilesScreen";
 export function optionsScreen(app: App): Screen {
   const close = () => app.screens.pop();
   const toggleFullscreen = () => void app.toggleFullscreen();
+  const toggleLook = () => app.setColorBlindLook(!app.colorBlindLook);
   const menu = new Menu(
     app.sounds,
     [
@@ -24,6 +25,12 @@ export function optionsScreen(app: App): Screen {
         // Goes around, so that a mouse can reach every volume.
         run: () => app.setMusicVolume((app.settings.musicVolume + 1) % (MAX_MUSIC_VOLUME + 1)),
         adjust: (direction) => app.setMusicVolume(Math.min(MAX_MUSIC_VOLUME, Math.max(0, app.settings.musicVolume + direction))),
+      },
+      {
+        label: "Color-blind look",
+        detail: () => (app.colorBlindLook ? "On" : "Off"),
+        run: toggleLook,
+        adjust: toggleLook,
       },
       { label: "Player profiles", detail: "Controls", run: () => app.screens.push(profilesScreen(app)) },
       { label: "Back", run: close },

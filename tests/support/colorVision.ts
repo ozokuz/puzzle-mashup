@@ -45,3 +45,13 @@ export function difference(one: Triple, other: Triple, vision: Vision = "normal"
   const rT = -2 * Math.sqrt(c ** 7 / (c ** 7 + 25 ** 7)) * Math.sin(60 * Math.exp(-(((h - 275) / 25) ** 2)) * rad);
   return Math.sqrt((dL / sL) ** 2 + (dC / sC) ** 2 + (dH / sH) ** 2 + rT * (dC / sC) * (dH / sH));
 }
+
+const rgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255) as [number, number, number];
+
+/** The smallest difference between any two of these, for people with any of these kinds of color vision. */
+export function closest(colors: readonly string[], visions: readonly Vision[] = EVERY_VISION): { by: number; what: string } {
+  const all = visions.flatMap((vision) =>
+    colors.flatMap((one, i) => colors.slice(i + 1).map((other) => ({ by: difference(rgb(one), rgb(other), vision), what: `${one} and ${other}, ${vision}` }))),
+  );
+  return all.reduce((least, one) => (one.by < least.by ? one : least));
+}

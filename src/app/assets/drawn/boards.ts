@@ -1,12 +1,8 @@
 import { GAME_MODES, type BoardGame, type GameMode } from "../../../core/gameModes";
-import { Form } from "../../../core/capsule/capsuleCells";
+import { capsuleTile, Form } from "../../../core/capsule/capsuleCells";
 import { Tile } from "../../../core/tiles";
-import { drawBlob } from "./blobTiles";
-import { drawHalf } from "./capsuleTiles";
 import { GAME_COLORS } from "./palette";
-import { drawPanel } from "./panelTiles";
 import { disc, inUnits, polygon, rounded, type Context } from "./shapes";
-import { drawTetraTile } from "./tetraTiles";
 
 /** What an empty cell of each game looks like: ruled lines, drops, plus signs, and stripes. */
 const EMPTY: Record<GameMode, (c: Context, column: number) => void> = {
@@ -79,24 +75,25 @@ export function drawCorner(c: Context, game: BoardGame, size: number): void {
   });
 }
 
-/** What stands for a game in menus. */
-export function drawIcon(c: Context, game: BoardGame, size: number): void {
-  const at = (x: number, y: number, part: number, draw: (tile: number) => void) => {
+/** What stands for a game in menus: pieces of it, painted by `drawTile`. */
+export function drawIcon(c: Context, game: BoardGame, size: number, drawTile: (c: Context, tile: number, size: number) => void): void {
+  const at = (x: number, y: number, part: number, tile: number) => {
     c.save();
     c.translate(x * size, y * size);
-    draw(part * size);
+    drawTile(c, tile, part * size);
     c.restore();
   };
-  if (game === "tetra") at(0, 0, 1, (tile) => drawTetraTile(c, Tile.TetraO, tile));
-  else if (game === "blob") at(0, 0, 1, (tile) => drawBlob(c, "green", tile));
-  else if (game === "panel") at(0, 0, 1, (tile) => drawPanel(c, "yellow", tile));
+  const [red, yellow] = [0, 1];
+  if (game === "tetra") at(0, 0, 1, Tile.TetraO);
+  else if (game === "blob") at(0, 0, 1, Tile.BlobGreen);
+  else if (game === "panel") at(0, 0, 1, Tile.PanelYellow);
   else if (game === "capsule") {
-    at(0, 0.25, 0.5, (tile) => drawHalf(c, Form.Left, "red", tile));
-    at(0.5, 0.25, 0.5, (tile) => drawHalf(c, Form.Right, "yellow", tile));
+    at(0, 0.25, 0.5, capsuleTile(red, Form.Left));
+    at(0.5, 0.25, 0.5, capsuleTile(yellow, Form.Right));
   } else {
-    at(0, 0, 0.5, (tile) => drawTetraTile(c, Tile.TetraO, tile));
-    at(0.5, 0, 0.5, (tile) => drawBlob(c, "green", tile));
-    at(0, 0.5, 0.5, (tile) => drawHalf(c, Form.Single, "red", tile));
-    at(0.5, 0.5, 0.5, (tile) => drawPanel(c, "yellow", tile));
+    at(0, 0, 0.5, Tile.TetraO);
+    at(0.5, 0, 0.5, Tile.BlobGreen);
+    at(0, 0.5, 0.5, capsuleTile(red, Form.Single));
+    at(0.5, 0.5, 0.5, Tile.PanelYellow);
   }
 }

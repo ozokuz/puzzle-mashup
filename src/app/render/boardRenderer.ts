@@ -10,7 +10,6 @@ import { SpriteBatch } from "./spriteBatch";
 import { columnTops } from "./stackOutline";
 
 const WHITE: Color = [1, 1, 1, 1];
-const GHOST: Color = [1, 1, 1, 0.42];
 /** A row that can't be used until it has come in whole. */
 const INCOMING_ROW: Color = [0.45, 0.45, 0.5, 1];
 /** A held piece that can't be used again yet. */
@@ -35,8 +34,6 @@ const OUTLINE_CELL = 4;
 const STACK_SHADE = 0.45;
 /** How far towards white the edge of an outlined stack is. */
 const OUTLINE_LIGHT = 0.4;
-/** Thickness of the bridge between joined tiles, in cells. */
-const JOIN = 0.72;
 /** Width of waiting garbage, in cells. */
 const INCOMING_CELLS = 4;
 /** Laid over a board whose player is out. */
@@ -79,9 +76,15 @@ export class BoardRenderer {
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly assets: AssetSet,
+    private assets: AssetSet,
   ) {
     this.batch = new SpriteBatch(canvas);
+  }
+
+  /** From the next picture on, everything looks like this. */
+  use(assets: AssetSet): void {
+    this.assets = assets;
+    this.batch.forget();
   }
 
   /** Every board in its place. */
@@ -253,7 +256,7 @@ export class BoardRenderer {
     if (view.alive) {
       // With a cursor over a falling piece, the piece is frozen, and its ghost would only cover what can be swapped.
       const isFrozen = view.cursor !== undefined && view.falling.length > 0;
-      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, GHOST);
+      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, [1, 1, 1, this.assets.ghost]);
       this.tiles(view.falling, x, bottom, cell, WHITE);
       if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
       // A frozen shifter can't change.
@@ -463,7 +466,8 @@ export class BoardRenderer {
   private joins(view: BoardView, x: number, bottom: number, cell: number): void {
     const { width, cells } = view;
     const visible = width * view.visibleHeight;
-    const thick = cell * JOIN;
+    const { thickness, fillsSquares } = this.assets.joint;
+    const thick = cell * thickness;
     const inset = (cell - thick) / 2;
     for (let i = 0; i < visible; i++) {
       const tile = cells[i]!;
@@ -474,8 +478,8 @@ export class BoardRenderer {
       if (i % width < width - 1 && cells[i + 1] === tile) this.batch.rect(left + cell / 2, top + inset, cell, thick, color);
       if (i + width >= visible || cells[i + width] !== tile) continue;
       this.batch.rect(left + inset, top - cell / 2, thick, cell, color);
-      // Four in a square have no hole in the middle.
-      if (i % width < width - 1 && cells[i + 1] === tile && cells[i + width + 1] === tile) this.batch.rect(left + cell / 2, top - cell / 2, cell, cell, color);
+      // Without this, four in a square have a hole in the middle.
+      if (fillsSquares && i % width < width - 1 && cells[i + 1] === tile && cells[i + width + 1] === tile) this.batch.rect(left + cell / 2, top - cell / 2, cell, cell, color);
     }
   }
 

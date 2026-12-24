@@ -59,13 +59,21 @@ export class SpriteBatch {
     this.gl = gl;
     this.atlas.width = this.atlas.height = ATLAS_SIZE;
     this.painter = this.atlas.getContext("2d")!;
+    this.forget();
+    canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
+    canvas.addEventListener("webglcontextrestored", () => this.setUp());
+    this.setUp();
+  }
+
+  /** Forgets every painted picture, so that each is painted anew when it is next used. Not between `begin` and `end`. */
+  forget(): void {
+    this.sprites.clear();
+    this.shelf = { x: 0, y: 0, height: 0 };
+    this.painter.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
     this.white = this.sprite("white", 8, 8, (c) => {
       c.fillStyle = "#fff";
       c.fillRect(-PADDING, -PADDING, 8 + PADDING * 2, 8 + PADDING * 2);
     });
-    canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
-    canvas.addEventListener("webglcontextrestored", () => this.setUp());
-    this.setUp();
   }
 
   /** Starts a picture sized to the window. Returns its size in CSS pixels. */

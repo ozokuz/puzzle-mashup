@@ -83,8 +83,12 @@ export interface AssetSet {
   drawLanding(context: CanvasRenderingContext2D, size: number): void;
   /** Whether equal tiles side by side are drawn joined, as blobs are. */
   joins(tile: number): boolean;
+  /** The bridge between joined tiles: how thick, in cells, and whether four in a square are filled in the middle. */
+  joint: { thickness: number; fillsSquares: boolean };
   /** A flat color per tile, for boards too small to show shapes. */
   tileColor(tile: number): Color;
+  /** How clear a ghost is, from 0 to 1. */
+  ghost: number;
   /** Each game's place, recognizable by its frame and fill from the largest board to the smallest. */
   boards: Record<BoardGame, BoardLook>;
   colors: {

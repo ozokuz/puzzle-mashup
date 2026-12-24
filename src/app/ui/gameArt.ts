@@ -15,8 +15,20 @@ function picture(name: string, width: number, height: number, draw: (context: Ca
   return canvas;
 }
 
+let iconAssets: AssetSet = drawnAssets;
+
 /** What stands for a game in a menu. The name is always beside it. */
-export const gameIcon = (game: BoardGame, assets: AssetSet = drawnAssets): HTMLCanvasElement => picture("game-icon", 24, 24, (context) => assets.drawIcon(context, game, 24));
+export function gameIcon(game: BoardGame): HTMLCanvasElement {
+  const icon = picture("game-icon", 24, 24, (context) => iconAssets.drawIcon(context, game, 24));
+  icon.dataset.game = game;
+  return icon;
+}
+
+/** Changes the look of every icon, on open screens too. */
+export function useIconsOf(assets: AssetSet): void {
+  iconAssets = assets;
+  for (const icon of document.querySelectorAll<HTMLCanvasElement>("canvas.game-icon")) icon.replaceWith(gameIcon(icon.dataset.game as BoardGame));
+}
 
 const LOGO_HEIGHT = 160;
 

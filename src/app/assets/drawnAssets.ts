@@ -8,8 +8,10 @@ import { drawHalf, drawVirus } from "./drawn/capsuleTiles";
 import { drawLogo, LOGO_RATIO } from "./drawn/logo";
 import { drawClearing, drawCrushed, drawFrozen, drawHelperMark, drawLanding, drawSinking, drawSolidBase } from "./drawn/marks";
 import { BLOBS, CAPSULE_ORDER, GAME_COLORS, hex, PANEL_GREY, PANELS, TILE_COLORS } from "./drawn/palette";
+import { drawFamiliarSmallTile, drawFamiliarTile, familiarTileColor } from "./drawn/familiarTiles";
 import { drawCursor, drawPanel, drawSlab } from "./drawn/panelTiles";
 import { drawSmallTile } from "./drawn/smallTiles";
+import type { Context } from "./drawn/shapes";
 import { drawTetraTile } from "./drawn/tetraTiles";
 import { SYNTH_MUSIC } from "./music";
 import { SYNTH_SOUNDS } from "./synthSounds";
@@ -17,23 +19,44 @@ import { SYNTH_SOUNDS } from "./synthSounds";
 /** Shapes drawn in code: bright and flat (GDD 8). Each game's are in a file of their own in `drawn/`. */
 const FONT = "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif";
 
-export const drawnAssets: AssetSet = {
-  drawTile(context, tile, size) {
-    if (tile === Tile.BlobGarbage) drawPebble(context, size);
-    else if (isPanelGarbage(tile)) drawSlab(context, tile - Tile.PanelGarbage, size);
-    else if (tile in PANELS) drawPanel(context, PANELS[tile]!, size);
-    else if (tile in BLOBS) drawBlob(context, BLOBS[tile]!, size);
-    else if (!isCapsuleTile(tile)) drawTetraTile(context, tile, size);
-    else if (formOf(tile) === Form.Virus) drawVirus(context, CAPSULE_ORDER[colorOf(tile)]!, size);
-    else drawHalf(context, formOf(tile), CAPSULE_ORDER[colorOf(tile)]!, size);
-  },
+/** How pieces look. Everything around them is alike in both looks. */
+type Pieces = Pick<AssetSet, "drawTile" | "drawSmallTile" | "tileColor" | "ghost" | "joint">;
+
+function drawTile(context: Context, tile: number, size: number): void {
+  if (tile === Tile.BlobGarbage) drawPebble(context, size);
+  else if (isPanelGarbage(tile)) drawSlab(context, tile - Tile.PanelGarbage, size);
+  else if (tile in PANELS) drawPanel(context, PANELS[tile]!, size);
+  else if (tile in BLOBS) drawBlob(context, BLOBS[tile]!, size);
+  else if (!isCapsuleTile(tile)) drawTetraTile(context, tile, size);
+  else if (formOf(tile) === Form.Virus) drawVirus(context, CAPSULE_ORDER[colorOf(tile)]!, size);
+  else drawHalf(context, formOf(tile), CAPSULE_ORDER[colorOf(tile)]!, size);
+}
+
+/** Colors that color-blind people can tell apart as well, and a sign for each. */
+const COLOR_BLIND: Pieces = {
+  drawTile,
+  drawSmallTile,
+  tileColor: (tile) => hex(isPanelGarbage(tile) ? PANEL_GREY : (TILE_COLORS[tile] ?? "#ffffff")),
+  ghost: 0.42,
+  joint: { thickness: 0.72, fillsSquares: true },
+};
+
+const FAMILIAR: Pieces = {
+  drawTile: drawFamiliarTile,
+  drawSmallTile: drawFamiliarSmallTile,
+  tileColor: (tile) => hex(familiarTileColor(tile)),
+  ghost: 0.3,
+  joint: { thickness: 0.56, fillsSquares: false },
+};
+
+const withPieces = (pieces: Pieces): AssetSet => ({
+  ...pieces,
+  drawIcon: (context, game, size) => drawIcon(context, game, size, pieces.drawTile),
   drawRow,
   drawCorner,
-  drawIcon,
   logo: { ratio: LOGO_RATIO, draw: (context, height) => drawLogo(context, height, FONT) },
   drawClearing,
   drawCursor,
-  drawSmallTile,
   isSolid: (tile) => isCapsuleTile(tile) && formOf(tile) === Form.Virus,
   drawSolidBase,
   drawHelperMark,
@@ -42,7 +65,6 @@ export const drawnAssets: AssetSet = {
   drawFrozen,
   drawLanding,
   joins: (tile) => tile in BLOBS,
-  tileColor: (tile) => hex(isPanelGarbage(tile) ? PANEL_GREY : (TILE_COLORS[tile] ?? "#ffffff")),
   boards: {
     tetra: look("tetra"),
     blob: look("blob"),
@@ -68,7 +90,12 @@ export const drawnAssets: AssetSet = {
   font: FONT,
   sounds: SYNTH_SOUNDS,
   music: SYNTH_MUSIC,
-};
+});
+
+/** What everyone sees who doesn't ask for something else. */
+export const drawnAssets = withPieces(FAMILIAR);
+/** For players who turned on the color-blind look. */
+export const colorBlindAssets = withPieces(COLOR_BLIND);
 
 function look(game: keyof typeof GAME_COLORS) {
   const { frame, fill } = GAME_COLORS[game];

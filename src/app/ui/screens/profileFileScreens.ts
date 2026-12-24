@@ -27,8 +27,8 @@ export async function importProfile(app: App, onAdded: (name: string) => void): 
   const say = waitForFile(app, "Import a profile");
   const result = await window.desktop.importProfile().catch((): ImportResult => ({ ok: false, problem: "unreadable" }));
   if (result.ok) {
-    const { name, changes } = result.profile;
-    app.saveProfiles(createProfile(app.settings.profiles, name, changes));
+    const { name, changes, colorBlindLook } = result.profile;
+    app.saveProfiles(createProfile(app.settings.profiles, name, changes, colorBlindLook));
     const added = app.settings.profiles.at(-1)!.name;
     say("Profile imported", added === name.trim() ? `${added} is ready to use.` : `The name ${name.trim()} is taken, so it is now called ${added}.`);
     onAdded(added);

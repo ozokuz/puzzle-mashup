@@ -1,5 +1,5 @@
 // Runs inside the app's window: draws prepared boards with the game's own renderer.
-import { drawnAssets } from "../../src/app/assets/drawnAssets";
+import { colorBlindAssets, drawnAssets } from "../../src/app/assets/drawnAssets";
 import type { BoardEffects } from "../../src/app/render/boardEffects";
 import { placeBoards } from "../../src/app/render/boardLayout";
 import { BoardRenderer, type BoardMark } from "../../src/app/render/boardRenderer";
@@ -30,6 +30,9 @@ export function cpuRound(boards: readonly BoardSetup[], from: number, isMoment: 
   return match.views().map((view) => ({ view, effects: { crushed: [], returned: [] }, checksum: () => match.checksum() }));
 }
 
+/** What everything here is drawn with now. */
+export let assets = drawnAssets;
+
 let canvas: HTMLCanvasElement | undefined;
 let renderer: BoardRenderer | undefined;
 
@@ -39,7 +42,7 @@ function draw(drawn: readonly Drawn[], players: number, captions: boolean): bool
     canvas = document.createElement("canvas");
     Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", zIndex: "1000" });
     document.body.append(canvas);
-    renderer = new BoardRenderer(canvas, drawnAssets);
+    renderer = new BoardRenderer(canvas, assets);
   }
   const boards = Array.from({ length: players }, (_, i) => drawn[i % drawn.length]!);
   const before = drawn.map(({ checksum }) => checksum());
@@ -56,6 +59,11 @@ export function offerScenes(name: string, scenes: Record<string, () => Drawn[]>,
   Object.assign(window, {
     [name]: {
       names: Object.keys(scenes),
+      /** Draws with the color-blind look from now on, or without. */
+      useColorBlindLook: (isOn: boolean) => {
+        assets = isOn ? colorBlindAssets : drawnAssets;
+        renderer?.use(assets);
+      },
       draw: (scene: string, players?: number) => {
         if (!played.has(scene)) played.set(scene, scenes[scene]!());
         const drawn = played.get(scene)!;

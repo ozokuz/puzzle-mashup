@@ -13,24 +13,42 @@ afterEach(async () => {
   close = undefined;
 });
 
-test("every game at every size, also with a kind of color blindness, and drawing changes no round", async () => {
+/** Starts the app and turns the color-blind look on, or leaves it off. */
+async function launch(isOn: boolean): Promise<DesktopApp> {
   const userData = temporaryUserData();
   const app = await DesktopApp.launch(userData.folder);
   close = async () => {
     await app.close();
     userData.remove();
   };
-  await app.screenshotSizes("art-title");
-  const bundle = await build({ entryPoints: [resolve(import.meta.dirname, "../support/artScenes.ts")], bundle: true, write: false, format: "iife", target: "es2024", logLevel: "warning" });
+  if (isOn) {
+    await app.choose("Options");
+    await app.choose("Color-blind look");
+    await app.press("Escape");
+    await app.focus("Host");
+  }
+  return app;
+}
+
+/** Offers the scenes, and returns what draws one of them at both sizes. */
+async function offerScenes(app: DesktopApp, scenes: "artScenes" | "fusionScenes", isOn: boolean) {
+  const bundle = await build({ entryPoints: [resolve(import.meta.dirname, `../support/${scenes}.ts`)], bundle: true, write: false, format: "iife", target: "es2024", logLevel: "warning" });
   await app.page.evaluate(bundle.outputFiles[0]!.text);
-  const names = await app.page.evaluate(`artScenes.names`) as string[];
-  const draw = async (name: string, file: string, players?: number) => {
+  await app.page.evaluate(`${scenes}.useColorBlindLook(${isOn})`);
+  return async (name: string, file: string, players?: number) => {
     for (const [width, height] of [[960, 600], [1280, 800]] as const) {
       await app.page.setViewportSize({ width, height });
-      expect(await app.page.evaluate(`artScenes.draw(${JSON.stringify(name)}, ${JSON.stringify(players)})`), name).toBe(false);
+      expect(await app.page.evaluate(`${scenes}.draw(${JSON.stringify(name)}, ${JSON.stringify(players)})`), name).toBe(false);
       await app.screenshot(`${file}-${width}x${height}`);
     }
   };
+}
+
+test("the color-blind look: every game at every size, also with a kind of color blindness, and drawing changes no round", async () => {
+  const app = await launch(true);
+  await app.screenshotSizes("art-title");
+  const draw = await offerScenes(app, "artScenes", true);
+  const names = await app.page.evaluate(`artScenes.names`) as string[];
   for (const name of names) await draw(name, `art-${name}`);
   for (const players of [3, 24, 99]) await draw("mixed", `art-mixed-${players}-players`, players);
   const vision = await app.page.context().newCDPSession(app.page);
@@ -47,5 +65,20 @@ test("every game at every size, also with a kind of color blindness, and drawing
     await vision.send("Emulation.setEmulatedVisionDeficiency", { type });
     await app.screenshot(`art-sheet${type === "none" ? "" : `-${type}`}`);
   }
+  expect(app.errors).toEqual([]);
+});
+
+test("the familiar look, which is the default: every game and Fusion, large and tiny", async () => {
+  const app = await launch(false);
+  await app.screenshotSizes("familiar-title");
+  const draw = await offerScenes(app, "artScenes", false);
+  for (const name of await app.page.evaluate("artScenes.names") as string[]) await draw(name, `familiar-${name}`);
+  for (const players of [3, 24, 99]) await draw("mixed", `familiar-mixed-${players}-players`, players);
+  await app.page.evaluate("drawSheet()");
+  await app.screenshot("familiar-sheet");
+  const fusion = await offerScenes(app, "fusionScenes", false);
+  await app.page.evaluate(`document.querySelector("#sheet").remove()`);
+  for (const players of [2, 24, 99]) await fusion("four-games", `familiar-fusion-${players}-players`, players);
+  await fusion("shifters", "familiar-fusion-shifters");
   expect(app.errors).toEqual([]);
 });

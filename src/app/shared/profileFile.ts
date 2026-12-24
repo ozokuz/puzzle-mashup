@@ -2,7 +2,7 @@ import { fields } from "../../core/plainData";
 import { readChanges, type Profile } from "./profiles";
 
 /** What a file holds of a profile. Its id counts only on its own computer. */
-export type ProfileContent = Pick<Profile, "name" | "changes">;
+export type ProfileContent = Pick<Profile, "name" | "changes" | "colorBlindLook">;
 export type ProfileFileProblem = "tooLarge" | "damaged" | "notAProfile" | "newer";
 export type ProfileFileResult = { ok: true; profile: ProfileContent } | { ok: false; problem: ProfileFileProblem };
 
@@ -12,8 +12,8 @@ const VERSION = 1;
 /** Several times the largest profile. */
 export const MAX_PROFILE_FILE_BYTES = 512 * 1024;
 
-export function writeProfileFile({ name, changes }: Profile): string {
-  return `${JSON.stringify({ format: FORMAT, version: VERSION, profile: { name, changes } }, null, 2)}\n`;
+export function writeProfileFile({ name, changes, colorBlindLook }: Profile): string {
+  return `${JSON.stringify({ format: FORMAT, version: VERSION, profile: { name, changes, colorBlindLook } }, null, 2)}\n`;
 }
 
 /** Reads an untrusted file. A wrong shape refuses the whole file. Inputs and actions that this app can't bind are left out. */
@@ -30,9 +30,9 @@ export function readProfileFile(bytes: Uint8Array): ProfileFileResult {
   if (format !== FORMAT) return refuse("notAProfile");
   if (!Number.isInteger(version) || (version as number) < 1) return refuse("damaged");
   if ((version as number) > VERSION) return refuse("newer");
-  const { name, changes } = fields(profile);
+  const { name, changes, colorBlindLook } = fields(profile);
   if (typeof name !== "string" || !name.trim() || !hasShapeOfChanges(changes)) return refuse("damaged");
-  return { ok: true, profile: { name, changes: readChanges(changes) } };
+  return { ok: true, profile: { name, changes: readChanges(changes), ...(colorBlindLook === true ? { colorBlindLook } : {}) } };
 }
 
 /** Lists of inputs, by binding set, device and action, whichever those are. */
