@@ -141,10 +141,10 @@ export class CpuPlayer implements Cpu {
     const character = { ...this.skill, preference: this.decisions++ < PREFERRED_DECISIONS ? this.preference : null };
     // Begun even if a helper does the work: planners may remember their decisions.
     const search = this.planner.search(view, character, this.observer && this.watch(view, this.observer), before);
-    this.thought = new Thought(search, this.observer ? undefined : this.helper?.ask(view, character, before));
+    this.thinking = this.unevenly(this.skill.thinkFrames);
+    this.thought = new Thought(search, this.observer ? undefined : this.helper?.ask(view, character, before, this.thinking));
     this.plan = null;
     this.between = 0;
-    this.thinking = this.unevenly(this.skill.thinkFrames);
     this.presses = 0;
   }
 
@@ -220,8 +220,8 @@ class SwapCpu implements Cpu {
 
 /** The CPU for a whole seat, in every match type. `helperFor` is asked once for each of its boards. */
 export function createSeatCpu(
-  setup: SeatSetup, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, helperFor?: (board: CpuBoard) => ThinkingHelper | undefined,
+  setup: SeatSetup, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, helperFor?: (board: CpuBoard, turn: number) => ThinkingHelper | undefined,
 ): Cpu {
-  const players = boardsOf(setup).map((board, i) => createCpu(board, level, i === 0 ? roundSeed : mixSeed(roundSeed, i), seat, observer, helperFor?.(board)));
+  const players = boardsOf(setup).map((board, i) => createCpu(board, level, i === 0 ? roundSeed : mixSeed(roundSeed, i), seat, observer, helperFor?.(board, i)));
   return players.length === 1 ? players[0]! : new SwapCpu(players);
 }

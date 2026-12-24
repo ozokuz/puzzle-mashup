@@ -3,6 +3,7 @@ import type { BoardView } from "../boardView";
 import { builtBoards, fusionBoards, type BoardSetup } from "../board";
 import { createMatch, type MatchSetup } from "../match";
 import { createCpu, createSeatCpu, newPlanner, OPTIONS_IN_REACH, type Cpu, type CpuBoard } from "./cpuPlayer";
+import type { GameMode } from "../gameModes";
 import type { CpuLevel } from "./levels";
 import type { CpuCharacter, CpuPlanner } from "./planner";
 import { SHAPES } from "./tetraReach";
@@ -15,8 +16,13 @@ export type ThinkingTask =
   /** A new round. Planners from before are no longer needed. */
   | { type: "round"; round: number }
   | { type: "planner"; planner: number; board: CpuBoard }
-  /** Goes to the thread that has the planner. A planner gets all its decisions, because it may remember them. */
-  | { type: "search"; planner: number; search: number; view: BoardView; character: CpuCharacter; before: BoardView | null };
+  /**
+   * Goes to the thread that has the planner. A planner gets all its decisions, because it may remember them. `due` is
+   * the round frame on which the CPU wants to act.
+   */
+  | { type: "search"; planner: number; search: number; due: number; view: BoardView; character: CpuCharacter; before: BoardView | null }
+  /** Nobody needs this search's answer any more. */
+  | { type: "forget"; search: number };
 
 export type ThinkingMessage = { type: "ready" } | ThinkingAnswer;
 
@@ -38,12 +44,17 @@ export interface ThreadLink {
 /** Frames that each board is played for a warm-up. */
 const WARM_UP_FRAMES = 240;
 
-/** The thread's side. */
+/** The thread's side. It does the search first that is due first: on a swap, 99 CPUs ask on the same frame. */
 export class ThinkingThread {
   private round = 0;
   private readonly planners = new Map<number, CpuPlanner<unknown>>();
+  private readonly waiting = new Map<number, { due: number; steps: Generator<void, unknown[]> }>();
 
-  constructor(private readonly send: (message: ThinkingMessage) => void) {}
+  constructor(
+    private readonly send: (message: ThinkingMessage) => void,
+    /** Runs this once the messages that are there already have been received. Without it, every search runs at once. */
+    private readonly soon: (run: () => void) => void = (run) => run(),
+  ) {}
 
   receive(task: ThinkingTask): void {
     if (task.type === "warmUp") {
@@ -52,16 +63,29 @@ export class ThinkingThread {
     } else if (task.type === "round") {
       this.round = task.round;
       this.planners.clear();
+      this.waiting.clear();
     } else if (task.type === "planner") {
       this.planners.set(task.planner, newPlanner(task.board));
+    } else if (task.type === "forget") {
+      this.waiting.delete(task.search);
     } else {
-      const { view, character, before } = task;
-      const search = this.planners.get(task.planner)!.search(view, character, undefined, before);
-      let steps = 1;
-      let step = search.next();
-      for (; !step.done; step = search.next()) steps++;
-      this.send({ type: "answer", round: this.round, search: task.search, steps, plans: step.value.slice(0, OPTIONS_IN_REACH) });
+      const { view, character, before, due } = task;
+      // Begun in the order of the planner's decisions, even if another one runs first or this one never does.
+      this.waiting.set(task.search, { due, steps: this.planners.get(task.planner)!.search(view, character, undefined, before) });
+      this.soon(() => this.runNext());
     }
+  }
+
+  private runNext(): void {
+    let next: number | null = null;
+    for (const [search, { due }] of this.waiting) if (next === null || due < this.waiting.get(next)!.due) next = search;
+    if (next === null) return;
+    const search = this.waiting.get(next)!.steps;
+    this.waiting.delete(next);
+    let steps = 1;
+    let step = search.next();
+    for (; !step.done; step = search.next()) steps++;
+    this.send({ type: "answer", round: this.round, search: next, steps, plans: step.value.slice(0, OPTIONS_IN_REACH) });
   }
 }
 
@@ -87,6 +111,8 @@ export class CpuThreads {
   readonly ready: Promise<void>;
   private round = 0;
   private planners = 0;
+  /** What each thread has to do when the seats' first boards are played, their second ones, and so on. */
+  private loads: number[][] = [];
   /** Searches without an answer, by their number. */
   private readonly open = new Map<number, (answer: Answer) => void>();
 
@@ -108,25 +134,35 @@ export class CpuThreads {
   newRound(): void {
     this.round++;
     this.planners = 0;
+    this.loads = [];
     this.open.clear();
     for (const thread of this.threads) thread.post({ type: "round", round: this.round });
   }
 
-  /** For one planner of one CPU. The planners take turns over the threads, and each turn starts one thread later: seats often repeat the same games. */
-  helper(board: CpuBoard): ThinkingHelper | undefined {
+  /**
+   * For one planner of one CPU, which plays its seat's board number `turn`. `frame` is the round frame. In Swap all seats
+   * begin their boards of the same turn at once, so each turn is shared out evenly by itself.
+   */
+  helper(board: CpuBoard, turn: number, frame: () => number): ThinkingHelper | undefined {
+    if (this.threads.length === 0) return undefined;
     const planner = this.planners++;
-    const count = this.threads.length;
-    const thread = this.threads[(planner + Math.floor(planner / count)) % count];
-    if (!thread) return undefined;
+    const loads = (this.loads[turn] ??= this.threads.map(() => 0));
+    const least = loads.indexOf(Math.min(...loads));
+    loads[least]! += effortOf(board);
+    const thread = this.threads[least]!;
     thread.post({ type: "planner", planner, board });
     return {
-      ask: (view, character, before) => {
+      ask: (view, character, before, framesLeft) => {
         const search = this.counts.asked++;
         let found: Answer | null = null;
         const onLate = () => this.counts.late++;
+        const forget = () => {
+          this.open.delete(search);
+          thread.post({ type: "forget", search });
+        };
         this.open.set(search, ({ plans, steps }) => (found = { plans: board.gameMode === "tetra" ? plans.map(withOwnShape) : plans, steps }));
-        thread.post({ type: "search", planner, search, view, character, before });
-        return { answer: () => found, onLate };
+        thread.post({ type: "search", planner, search, due: frame() + framesLeft, view, character, before });
+        return { answer: () => found, onLate, forget };
       },
     };
   }
@@ -137,6 +173,12 @@ export class CpuThreads {
     this.open.delete(search);
   }
 }
+
+/** About how long the first search on such a board takes, compared with the others. It only decides who thinks where. */
+function effortOf(board: CpuBoard): number {
+  return board.gameMode === "fusion" ? board.games.reduce((sum, game) => sum + EFFORT[game], 0) : EFFORT[board.gameMode];
+}
+const EFFORT: Record<GameMode, number> = { tetra: 5, blob: 5, capsule: 2.5, panel: 1 };
 
 const shapesByText = new Map(SHAPES.flat().map((shape) => [shape.text, shape]));
 
@@ -151,6 +193,15 @@ export function createCpus(setup: MatchSetup, levels: readonly (CpuLevel | null)
   threads?.newRound();
   return setup.seats.map((own, seat) => {
     const level = levels[seat] ?? null;
-    return level === null ? null : createSeatCpu(own, level, roundSeed, seat, undefined, (board) => threads?.helper(board));
+    if (level === null) return null;
+    if (!threads) return createSeatCpu(own, level, roundSeed, seat);
+    let frame = 0;
+    const cpu = createSeatCpu(own, level, roundSeed, seat, undefined, (board, turn) => threads.helper(board, turn, () => frame));
+    return {
+      buttons(view) {
+        frame++;
+        return cpu.buttons(view);
+      },
+    };
   });
 }
