@@ -181,6 +181,21 @@ test("a tie for the lead goes to a tiebreak round between the leaders alone, aga
   expect(standings(series).map(({ seat, place }) => [seat, place])).toEqual([[4, 1], [1, 2], [3, 2], [0, 4], [2, 5]]);
 });
 
+test("three tiebreak rounds in a row that everyone tied loses together make them share the match", () => {
+  const tied = finish(createSeries(4, placement({ count: 1 }), 7), [1, 2, 3], 0);
+  // Seats 1, 2 and 3 have the round's seats 0, 1 and 2.
+  let series = finish(finish(tied, [0, 1, 2]), [0, 1, 2]);
+  expect(series).toMatchObject({ tied: [1, 2, 3], winners: [] });
+  expect(finish(series, [0, 1, 2])).toMatchObject({ tied: [], winners: [1, 2, 3], points: [0, 4, 4, 4] });
+  // A round that decides something starts the count again.
+  series = finish(series, [1, 2], 0);
+  expect(series).toMatchObject({ tied: [2, 3], winners: [] });
+  series = finish(finish(series, [0, 1]), [0, 1]);
+  expect(series.winners).toEqual([]);
+  expect(finish(series, 1, 0).winners).toEqual([3]);
+  expect(finish(series, [0, 1]).winners).toEqual([2, 3]);
+});
+
 test("with a shared victory every tied leader wins at once", () => {
   const series = finish(createSeries(4, placement({ count: 1, tie: "shared" }), 7), [2, 0], 1, 3);
   expect(series.winners).toEqual([0, 2]);
