@@ -224,7 +224,7 @@ These replace ticket 8's temporary input choices.
 | Names | By place in the list, as offline, with "(you)" for the own seats. Profile names aren't sent. | `core/room/lobby.ts` |
 | Device and profile online | Each local player's own, as offline | `app.localPlayer` |
 | Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
-| Removing a guest | "Remove" in the lobby, since [Issue 33](#issue-33-online-with-several-guests) | `net/hostRoom.ts`, `removeSeat` |
+| Removing a guest | "Remove" in the lobby, since [Issue 33](#issue-33-online-with-several-guests) | `net/lobbyActions.ts` |
 | Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
 | Resuming | Anyone who may pause may also resume. It closes any Options screen that is open on the other computer. | `ui/screens/playScreen.ts`, `onPaused` |
 | "Only the host pauses" when the host has no seat | Online the host can still pause, so the guests can't | `net/room.ts`, `mayPauseOnline` |
@@ -764,9 +764,12 @@ Choices marked **(provisional)** wait for the owner.
 | Which seat does a guest get? | A new one at the end. Nobody has to free one first, but whoever sat here to wait for a friend has to be removed. | `net/hostRoom.ts`, `greet` |
 | **Can somebody join during a match? (provisional)** | No. They hear that a match is on. #36 lets them in as spectators. | `greet`, reason `playing` |
 | **What if a guest removes their last player? (provisional)** | It isn't offered. They leave the room instead, until there are spectators. | `app/room/onlineRoom.ts`, `canRemove` |
-| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. | `hostRoom.ts`, `removeSeat` |
+| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. | `hostRoom.ts`, `dismiss` |
 | **Are guests' seats remembered? (provisional)** | No, only the host's players and CPUs. Before, a guest's seat became one for a person at the host's computer, which made up to 8 players that nobody had asked for. | `core/room/lobby.ts`, `rememberedSetup` |
-| Can the host choose or get ready for a guest? | No. They can only remove them. | `hostRoom.ts`, `act` |
+| Can the host choose or get ready for a guest? | No. They can only remove them. | `net/lobbyActions.ts` |
+| Do quick presses in the lobby all count? | Yes. The screen shows each press at once, and the next one goes on from there. Before, a press made before the last one's answer repeated it: two on "First to" took off only one. | `net/lobbyForecast.ts` |
+| What if the host refuses, or somebody else changed something meanwhile? | The host's answer counts, and the screen shows it. Changes to different things all stay. For the same thing the last one to reach the host wins. | `lobbyForecast.ts`, `RoomState.answered` |
+| What if seats move up while a press is on its way? | It is for the person who sat there, never for the one who does now | `lobbyActions.ts`, `seatNow` |
 | Who paused? | Everyone reads the player's name, or "the host" | `onlineRoom.ts`, `pausedBy` |
 | A guest who is lost during a match | Ends it for everyone, as before. #34 and #35 change that. | `hostRoom.ts`, `loseGuest` |
 
@@ -783,7 +786,7 @@ Choices marked **(provisional)** wait for the owner.
 | A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
-| Do older versions play along? | No. The messages of a round are new, so `PROTOCOL_VERSION` is 17. | `net/protocol.ts` |
+| Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` is 18. | `net/protocol.ts` |
 
 ### Limits
 
