@@ -57,9 +57,8 @@ export interface LobbySeat {
   player:
     | { kind: "local"; name: string }
     | { kind: "cpu"; level: CpuLevel; name: string }
-    /** Someone on another computer, or the free seat that waits for them. */
-    | { kind: "remote"; name: string }
-    | { kind: "open"; name: string };
+    /** Someone on another computer. */
+    | { kind: "remote"; name: string };
   /** CPUs always are. */
   ready: boolean;
 }
@@ -181,11 +180,6 @@ export function setCpu(lobby: Lobby, seat: number, level: CpuLevel | null): Lobb
   );
 }
 
-/** Shows the seat of someone on another computer as free, or as taken by whoever joined. Nobody new is ready. */
-export function setOnlineSeat(lobby: Lobby, seat: number, kind: "open" | "remote"): Lobby {
-  return { ...lobby, seats: lobby.seats.map((own, i) => (i === seat ? named({ player: { kind, name: "" }, ready: false }, i) : own)) };
-}
-
 /** What everyone plays under shared selection. */
 export function sharedBoard({ setup }: Lobby): BoardChoice {
   return setup.shared[setup.matchType];
@@ -224,10 +218,9 @@ export function scoringOf({ scoring, seats }: LobbySetup): Scoring {
   return scoringFor(scoring, seats.length);
 }
 
-/** The setup to remember. A guest's seat becomes one for a person here, because the next room starts without guests. */
+/** The setup to remember. The next room starts without guests. */
 export function rememberedSetup(setup: LobbySetup): LobbySetup {
-  const isGuest = (player: SeatPlayer) => player.kind === "person" && player.computer !== HOST_COMPUTER;
-  return { ...setup, seats: fillSeats(setup.seats.map((own) => (isGuest(own.player) ? { ...own, player: null } : own))) };
+  return { ...setup, seats: setup.seats.filter(({ player }) => player.kind === "cpu" || player.computer === HOST_COMPUTER) };
 }
 
 /** Gives each seat without a player to another person at the host's computer, and leaves out those who don't fit there. */

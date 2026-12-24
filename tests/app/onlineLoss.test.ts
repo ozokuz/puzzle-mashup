@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { DesktopApp } from "../support/desktopApp";
-import { HOST_SEAT, launchTwo, openRoom, shows, top, warning } from "../support/twoApps";
+import { HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top, warning } from "../support/twoApps";
 
 let host: DesktopApp;
 let guest: DesktopApp;
@@ -19,18 +19,7 @@ afterEach(async () => {
 });
 
 async function startMatch(): Promise<void> {
-  const { address, code } = await openRoom(host);
-  await guest.choose("Join");
-  await guest.screen("join");
-  for (const [label, text] of [["Address", address], ["Room code", code]] as const) {
-    await guest.choose(label);
-    await guest.screen("text-entry");
-    for (let i = 0; i < 20; i++) await guest.page.keyboard.press("Backspace");
-    await guest.page.keyboard.type(text);
-    await guest.press("Enter");
-  }
-  await guest.choose("Join");
-  await top(guest, "lobby");
+  await joinRoom(guest, await openRoom(host));
   await guest.choose("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
   await shows(host, "Start", undefined, "");
@@ -53,8 +42,8 @@ test.skipIf(process.platform === "win32")("a guest who falls silent: the host is
   await expect.poll(() => waiting(host), { timeout: 9000 }).toBe(true);
   await host.screenshotSizes("online-waiting");
   await top(host, "lobby", 15_000);
-  expect(await warning(host)).toBe("The connection to your friend was lost.");
-  await host.screenshotSizes("online-friend-lost");
+  expect(await warning(host)).toBe("The connection to Player 2 was lost.");
+  await host.screenshotSizes("online-guest-lost");
   expect(host.errors).toEqual([]);
 });
 

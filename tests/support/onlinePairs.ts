@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { builtBoards } from "../../src/core/board";
 import type { GameMode } from "../../src/core/gameModes";
 import type { MatchSetup } from "../../src/core/match";
+import type { OnlineRound } from "../../src/net/onlineRound";
 import { OnlinePair } from "./online";
 
 /** CPUs over a slow and uneven link, with this game as the host against every game. One file per host, which run side by side. */
@@ -17,7 +18,7 @@ export function testOnlinePair(name: string, setup: MatchSetup): void {
   test(name, () => {
     const online = new OnlinePair(setup, seed, { delay: 5, jitter: 6 });
     online.finish(online.cpus(4, 4));
-    const [host, guest] = online.rounds;
+    const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
     expect(host.winners).toEqual(guest.winners);
     expect(online.boards()[0]).toEqual(online.boards()[1]);
     expect([...host.desyncs, ...guest.desyncs]).toEqual([]);

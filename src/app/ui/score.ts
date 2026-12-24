@@ -15,9 +15,9 @@ export function winnersText(lobby: Lobby, winners: readonly number[], prize: str
 
 /**
  * The name and score of everyone who plays the next round, in the order of its seats. In First-to there is one pip per
- * win needed, in Placement the points so far. `ownSeat` is marked, where only one person plays here.
+ * win needed, in Placement the points so far. The seats in `own` are marked as yours.
  */
-export function scoreCaptions(lobby: Lobby, series: MatchSeries, ownSeat?: number): HTMLElement[] {
+export function scoreCaptions(lobby: Lobby, series: MatchSeries, own: readonly number[] = []): HTMLElement[] {
   const { scoring } = series;
   const score = (seat: number) => {
     if (scoring.mode === "placement") return el("span", { class: "points" }, String(series.points[seat]));
@@ -28,7 +28,7 @@ export function scoreCaptions(lobby: Lobby, series: MatchSeries, ownSeat?: numbe
   return currentRound(series).players.map((seat) => {
     const { player } = lobby.seats[seat]!;
     // What stands in brackets gives way where there is little room.
-    const [short, ...rest] = (seat === ownSeat ? `${player.name} (you)` : player.name).split(" (");
+    const [short, ...rest] = (own.includes(seat) ? `${player.name} (you)` : player.name).split(" (");
     const name = el("span", { class: "name" }, short!, ...(rest.length > 0 ? [el("span", { class: "extra" }, ` (${rest.join(" (")}`)] : []));
     return el("div", { class: "caption" }, name, score(seat));
   });

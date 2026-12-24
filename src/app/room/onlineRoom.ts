@@ -1,18 +1,23 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import {
-  boardOf, createLobby, rememberedSetup, setCpu, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges,
-} from "../../core/room/lobby";
-import { GUEST_SEAT, HOST_SEAT, mayPauseOnline, type LeaveReason, type RoomAction, type RoomState } from "../../net/room";
+import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
+import { currentRound } from "../../core/room/series";
+import { LobbyForecast } from "../../net/lobbyForecast";
+import { mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
 import type { App } from "../app";
 import type { RoomCommand, RoomMessage } from "../sim/roomProtocol";
 import type { RoundPlay, SimFrame } from "../sim/simProtocol";
+import { joinNames } from "../ui/names";
 import { scoreCaptions } from "../ui/score";
-import { lobbyScreen } from "../ui/screens/lobbyScreen";
+import { GUESTS_FOCUS, lobbyScreen } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
-import { playScreen } from "../ui/screens/playScreen";
+import { playScreen, type Pauser } from "../ui/screens/playScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";
+import { roundTargeting } from "./roundTargeting";
+
+/** How many names of a guest's players a notice has room for. */
+const NOTICE_NAMES = 3;
 
 /** Without letters that look like each other or like a digit. */
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -28,11 +33,9 @@ export function randomCode(): string {
  */
 export class OnlineRoom implements Room {
   readonly online: { invitation: string | null; warning: string } = { invitation: null, warning: "" };
-  /** An online room has two seats, until #33. */
-  readonly canChangeSeats = false;
-  readonly hostSeat = HOST_SEAT;
   private readonly worker = new Worker("roomWorker.js", { type: "module" });
   private state: RoomState | null = null;
+  private readonly forecast = new LobbyForecast();
   private onFrame: ((frame: SimFrame) => void) | null = null;
   private onPaused: ((by: number | null) => void) | null = null;
   private closed = false;
@@ -93,7 +96,7 @@ export class OnlineRoom implements Room {
   }
 
   private act(action: RoomAction): void {
-    this.send({ type: "act", action });
+    this.send({ type: "act", action: this.forecast.act(action, this.state) });
   }
 
   private show(state: RoomState): void {
@@ -101,14 +104,13 @@ export class OnlineRoom implements Room {
     this.state = state;
     if (this.isHost) {
       if (before && before.lobby.setup !== state.lobby.setup) this.app.saveSettings({ lobbySetup: rememberedSetup(state.lobby.setup) });
-      const notices = { guestLeft: "Your friend left the room.", guestLost: "The connection to your friend was lost.", guestBroke: "The connection to your friend failed." };
-      if (state.notice !== before?.notice) this.online.warning = state.notice ? notices[state.notice] : "";
+      // No notice yet must not hide that the room couldn't be opened.
+      if (before && state.notice !== before.notice) this.online.warning = state.notice ? noticeText(state.notice) : "";
     }
     if (state.phase === "lobby") {
-      // A host has just picked "Online friend", and may want to go on from there.
-      const focus = this.isHost && !before ? { label: "Played by", seat: GUEST_SEAT } : undefined;
+      // A host has just opened the room, and may want to go on from there.
       if (before?.phase === "lobby") this.app.screens.roomChanged();
-      else this.app.screens.show(lobbyScreen(this.app, this, focus));
+      else this.app.screens.show(lobbyScreen(this.app, this, this.isHost && !before ? GUESTS_FOCUS : undefined));
     } else if (state.phase === "playing" && state.round !== before?.round) {
       this.playRound(state);
     } else {
@@ -116,19 +118,35 @@ export class OnlineRoom implements Room {
     }
   }
 
-  private playRound({ lobby, series, ownSeat }: RoomState): void {
+  private playRound({ lobby, series }: RoomState): void {
     const { app, isHost } = this;
-    const controls = (seat: number) => app.localControls(this.localPlayer(seat) ?? 0, boardOf(lobby, seat).gameMode);
+    const { players } = currentRound(series!);
+    const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
+    const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
+    const pausers = (): Pauser[] => [
+      ...own.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPauseOnline(lobby, seat) })),
+      // A host without a seat still runs the match.
+      ...(isHost && this.hostSeat === null
+        ? [{ seat: NO_SEAT, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: mayPauseOnline(lobby, NO_SEAT) }]
+        : []),
+    ];
+    const pausedBy = (seat: number) => {
+      if (own.length === 1 && seat === own[0]) return "Paused";
+      if (seat === NO_SEAT) return isHost ? "Paused" : "Paused by the host";
+      return `Paused by ${seat === hostSeat(lobby.setup) ? "the host" : lobby.seats[seat]!.player.name}`;
+    };
     const play: RoundPlay = {
       start: (onFrame, onPaused) => {
         this.onFrame = onFrame;
         this.onPaused = onPaused;
       },
-      setButtons: (_seat, held) => this.send({ type: "buttons", held }),
-      // A room for two has nobody to choose between.
-      chooseTarget: () => {},
-      pause: () => this.act({ type: "pause", paused: true }),
-      resume: () => this.act({ type: "pause", paused: false }),
+      setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
+      chooseTarget: (seat, choice) => this.send({ type: "target", seat, choice }),
+      pause: (seat) => this.act({ type: "pause", seat, paused: true }),
+      resume: () => {
+        const pauser = pausers().find(({ mayPause }) => mayPause);
+        if (pauser) this.act({ type: "pause", seat: pauser.seat, paused: false });
+      },
       stop: () => {
         this.onFrame = null;
         this.onPaused = null;
@@ -137,24 +155,34 @@ export class OnlineRoom implements Room {
     app.screens.show(
       playScreen(app, {
         play,
-        people: lobby.seats[ownSeat]!.player.kind === "cpu" ? [] : [ownSeat],
-        controls,
-        // The host can pause even when a CPU plays in their seat.
-        pausers: () => [{ seat: ownSeat, controls: controls(ownSeat), mayPause: mayPauseOnline(lobby, ownSeat) }],
-        captions: scoreCaptions(lobby, series!, ownSeat),
-        pausedBy: (seat) => (seat === ownSeat ? "Paused" : `Paused by ${seat === HOST_SEAT ? "the host" : "your friend"}`),
+        // Those who only watch a tiebreak round can still pause.
+        people: players.flatMap((seat, i) => (own.includes(seat) ? [i] : [])),
+        controls: (i) => controls(players[i]!),
+        targeting: roundTargeting(app, this, players),
+        pausers,
+        captions: scoreCaptions(lobby, series!, own),
+        pausedBy,
         quitLabel: this.leaveLabel,
         onOver: () => {
           const after = this.state!.series!;
           if (after.winners.length > 0) app.screens.push(matchResultsScreen(app, this, after));
-          else app.screens.push(roundResultScreen(lobby, after, [ownSeat], () => isHost && this.act({ type: "nextRound" })));
+          else app.screens.push(roundResultScreen(lobby, after, own, () => isHost && this.act({ type: "nextRound" })));
         },
       }),
     );
   }
 
+  get computer(): number {
+    return this.state!.computer;
+  }
+
+  get hostSeat(): number | null {
+    return hostSeat(this.lobby.setup);
+  }
+
+  /** With the presses here that the room hasn't answered yet, so that the next one goes on from them. */
   get lobby(): Lobby {
-    return this.state!.lobby;
+    return this.forecast.lobby(this.state!);
   }
 
   get leaveLabel(): string {
@@ -163,34 +191,38 @@ export class OnlineRoom implements Room {
 
   localPlayer(seat: number): number | null {
     const { player } = this.lobby.setup.seats[seat]!;
-    return seat === this.state!.ownSeat && player.kind === "person" ? player.localPlayer : null;
+    return player.kind === "person" && player.computer === this.computer ? player.localPlayer : null;
   }
 
   changeSetup(changes: SetupChanges): void {
     this.act({ type: "changeSetup", changes });
   }
 
-  chooseBoard(_seat: number | "shared", board: BoardChoice): void {
-    this.act({ type: "choose", board });
+  chooseBoard(seat: number | "shared", board: BoardChoice): void {
+    this.act({ type: "choose", seat, board });
   }
 
-  setReady(_seat: number, ready: boolean): void {
-    this.act({ type: "ready", ready });
+  setReady(seat: number, ready: boolean): void {
+    this.act({ type: "ready", seat, ready });
   }
 
   setPlayer(seat: number, choice: SeatChoice, level: CpuLevel): void {
-    if (seat === HOST_SEAT) this.act({ type: "setCpu", level: choice === "cpu" ? level : null });
-    else if (choice !== "online") {
-      // Nobody can join any more.
-      const alone = createLobby(rememberedSetup(this.lobby.setup));
-      this.app.saveSettings({ lobbySetup: setCpu(alone, seat, choice === "cpu" ? level : null).setup });
-      this.app.hostHere({ label: "Played by", seat });
-    }
+    this.act({ type: "setCpu", seat, level: choice === "cpu" ? level : null });
   }
 
-  addSeat(): void {}
+  addSeat(level: CpuLevel | null): void {
+    this.act({ type: "addSeat", level });
+  }
 
-  removeSeat(): void {}
+  removeSeat(seat: number): void {
+    this.act({ type: "removeSeat", seat });
+  }
+
+  /** A guest's last player goes by leaving the room. */
+  canRemove(seat: number): boolean {
+    if (this.isHost) return true;
+    return this.localPlayer(seat) !== null && this.lobby.seats.filter((_, other) => this.localPlayer(other) !== null).length > 1;
+  }
 
   startMatch(): void {
     this.act({ type: "startMatch" });
@@ -199,4 +231,10 @@ export class OnlineRoom implements Room {
   openLobby(): void {
     this.act({ type: "openLobby" });
   }
+}
+
+function noticeText({ what, players }: RoomNotice): string {
+  const names = joinNames(players, NOTICE_NAMES);
+  if (what === "left") return `${names} left the room.`;
+  return `The connection to ${names} ${what === "lost" ? "was lost" : "failed"}.`;
 }

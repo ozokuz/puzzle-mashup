@@ -1,51 +1,85 @@
 import type { BoardView } from "../core/boardView";
-import type { MatchEvent } from "../core/events";
-import type { BoardChoice, Lobby, SetupChanges } from "../core/room/lobby";
-import type { MatchSeries } from "../core/room/series";
 import type { CpuLevel } from "../core/cpu/levels";
+import type { MatchEvent } from "../core/events";
+import { hostSeat, type BoardChoice, type Lobby, type LobbySetup, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
+import type { MatchSeries } from "../core/room/series";
+import type { TargetingChoice } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
 
-/** An online room has two seats, until #33: one for the host's computer, where a CPU can play, and one for the guest. */
-export const HOST_SEAT = 0;
-export const GUEST_SEAT = 1;
-export const GUEST_COMPUTER = 1;
+/** Who paused, when it was a host who has no seat. */
+export const NO_SEAT = -1;
 
-/** The host is a person even when a CPU plays in their seat, so the limit always holds. */
+/** With the limit on, only the host's own seat may, or a host without one. */
 export function mayPauseOnline({ setup }: Lobby, seat: number): boolean {
-  return !setup.hostOnlyPause || seat === HOST_SEAT;
+  return !setup.hostOnlyPause || seat === (hostSeat(setup) ?? NO_SEAT);
 }
 
-/** Something the host should hear about in the lobby. */
-export type RoomNotice = "guestLeft" | "guestLost" | "guestBroke";
+/** The seat of one of the people at a computer, or null. */
+export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: number): number | null {
+  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === computer && player.localPlayer === localPlayer);
+  return seat < 0 ? null : seat;
+}
+
+/** A guest is gone. For the host. */
+export interface RoomNotice {
+  /** They left, their connection broke off, or they sent something that no working game sends. */
+  what: "left" | "lost" | "broke";
+  /** The names their players had. */
+  players: string[];
+}
 
 /** Why a guest is no longer in the room, or never was. */
-export type LeaveReason = RefusalReason | "hostLeft" | "hostLost" | "hostBroke";
+export type LeaveReason = RefusalReason | "removed" | "hostLeft" | "hostLost" | "hostBroke";
 
-/** Everything a screen shows of a room. Both computers have one, and parts of it are replaced, never changed. */
+/** Everything a screen shows of a room. Every computer has one, and parts of it are replaced, never changed. */
 export interface RoomState {
-  ownSeat: number;
+  /** This one. The host's is `HOST_COMPUTER`. */
+  computer: number;
   phase: "lobby" | "playing" | "roundOver" | "matchOver";
   lobby: Lobby;
   /** The latest match. Its last round counts from `roundOver` on. */
   series: MatchSeries | null;
   /** Counts every round played in the room. */
   round: number;
-  /** The seat that paused, or null. */
+  /** The seat in the lobby that paused, `NO_SEAT` for a host without one, or null. */
   pausedBy: number | null;
   notice: RoomNotice | null;
+  /** How many calls of `act` here have been settled, the refused ones too. The state shows what came of them. */
+  answered: number;
 }
 
+/** Seats may have moved up by the time an action arrives. `player` is who sat there when it was chosen. */
+interface ForSeat {
+  seat: number;
+  player?: SeatPlayer;
+}
+
+/** Seats are the lobby's. A guest can act only for the people at their own computer. */
 export type RoomAction =
-  | { type: "choose"; board: BoardChoice }
-  | { type: "ready"; ready: boolean }
-  | { type: "pause"; paused: boolean }
+  | { type: "choose"; seat: number | "shared"; player?: SeatPlayer; board: BoardChoice }
+  /** `setup` is the checksum of the setup that the person saw. Agreeing to an older one doesn't count, except for the host. */
+  | ({ type: "ready"; ready: boolean; setup?: number } & ForSeat)
+  /** `seat` is `NO_SEAT` for a host without one. */
+  | { type: "pause"; seat: number; paused: boolean }
+  /** One more person at this computer, or for the host a CPU of this level. */
+  | { type: "addSeat"; level: CpuLevel | null }
+  /** The host can remove anyone. A guest leaves the room instead of removing their last player. */
+  | ({ type: "removeSeat" } & ForSeat)
   /** The rest is for the host. */
   | { type: "changeSetup"; changes: SetupChanges }
-  | { type: "setCpu"; level: CpuLevel | null }
+  | ({ type: "setCpu"; level: CpuLevel | null } & ForSeat)
   /** Also a rematch. */
   | { type: "startMatch" }
   | { type: "nextRound" }
   | { type: "openLobby" };
+
+/** Who aims at whom, by seat of the round. */
+export interface RoomTargeting {
+  targets: readonly number[];
+  choices: readonly TargetingChoice[];
+  /** Only for the people here: whose garbage waits for them. Empty for all others. */
+  attackers: readonly (readonly number[])[];
+}
 
 /** One computer's side of a room. It needs a `tick` every sixtieth of a second while a round is on. */
 export interface OnlineRoom {
@@ -53,10 +87,14 @@ export interface OnlineRoom {
   readonly state: RoomState | null;
   /** Does nothing if the action doesn't fit the moment, such as readiness after the match has started. */
   act(action: RoomAction): void;
-  /** `buttons` is asked once for each frame that the person here plays. Returns whether one was played. */
-  tick(buttons: () => number): boolean;
+  /** `buttons` is asked once per frame for each person here who plays, by seat of the round. Returns whether a frame was played. */
+  tick(buttons: (seat: number) => number): boolean;
+  /** For someone here, by seat of the round. */
+  chooseTarget(seat: number, choice: TargetingChoice): void;
   readonly frame: number;
   readonly isWaiting: boolean;
+  /** Null where nobody can choose. */
+  readonly targeting: RoomTargeting | null;
   views(): BoardView[];
   takeEvents(): MatchEvent[];
   leave(): void;
