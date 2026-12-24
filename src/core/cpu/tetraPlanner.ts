@@ -141,6 +141,7 @@ function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
     const readyForT = spins && (comesT || after.held === T_PIECE || after.queue.includes(T_PIECE));
     let rating = LOST;
     if (survives) {
+      measureHeights(scratch);
       if (buildsFourWide) rating = rateForFourWide(waiting.length);
       rating = Math.max(rating, readyForT ? rateForSpins(waiting.length) : rateForQuads(waiting.length));
     }

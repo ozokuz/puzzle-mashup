@@ -131,10 +131,9 @@ export function rate(safe: boolean): number {
   );
 }
 
-/** Rates `scratch` by how well it can clear quads. `waitingRows` will still push it up. */
+/** Rates `scratch` by how well it can clear quads. `waitingRows` will still push it up. Like the two below, it needs `heights` measured. */
 export function rateForQuads(waitingRows: number): number {
   if (spawnBlocked()) return LOST;
-  measureHeights(scratch);
   // The well is wherever the stack is lowest, so that the hole of a garbage row becomes one too.
   let well = 0;
   let highest = 0;
@@ -187,7 +186,6 @@ export function rateForSpins(waitingRows: number): number {
   let bonus = 0;
   let best = -1;
   let center = 0;
-  measureHeights(scratch);
   for (let y = 1; y < TETRA_VISIBLE_HEIGHT; y++) {
     const middle = scratch[y]!;
     if (middle === 0) break;
@@ -211,6 +209,7 @@ export function rateForSpins(waitingRows: number): number {
     scratch[best]! |= 0b111 << (center - 1);
     scratch[best - 1]! |= 1 << center;
     removeFullRows();
+    measureHeights(scratch);
   }
   return bonus + rateForQuads(waitingRows);
 }
@@ -234,7 +233,6 @@ export function readyForCombo(rows: Uint16Array): number {
 /** Rates `scratch` by how long a combo it can take in a well of four columns at a wall. */
 export function rateForFourWide(waitingRows: number): number {
   if (spawnBlocked()) return LOST;
-  measureHeights(scratch);
   return Math.max(rateWellAt(0, waitingRows), rateWellAt(TETRA_WIDTH - FOUR_WIDE, waitingRows));
 }
 

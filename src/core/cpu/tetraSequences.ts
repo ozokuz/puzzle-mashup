@@ -3,8 +3,8 @@
 import { UNITS_PER_ROW } from "../garbage";
 import { scoreClear, type TetraStreaks } from "../tetra/tetraAttack";
 import { TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
-import { everyPlacement, type Hand, type Placement, type Stack } from "./tetraPlacements";
-import { FULL_ROW, heights, measureHeights, place, scratch } from "./tetraBits";
+import { everyPlacement, type Hand, type Option, type Placement, type Stack } from "./tetraPlacements";
+import { BIT_COUNT, FULL_ROW, heights, measureHeights, place, scratch } from "./tetraBits";
 import { SHAPES } from "./tetraReach";
 
 export interface Position extends Hand, Stack, TetraStreaks {
@@ -31,7 +31,7 @@ export interface Sequences {
 /** A perfect clear empties at most this many rows. */
 const HIGHEST_PERFECT_CLEAR = 4;
 /** How many boards a frame has time for. */
-const BOARDS_PER_FRAME = 60;
+const BOARDS_PER_FRAME = 90;
 /** A combo isn't expected to go on for longer than this after the last piece that shows. */
 const LONGEST_CONTINUATION = 4;
 
@@ -99,7 +99,7 @@ class SequenceSearch {
   private expected(from: Position): number {
     let fitting = 0;
     for (let piece = 0; piece < SHAPES.length; piece++) {
-      if (this.clears({ ...from, queue: [piece], mayHold: false }).length > 0) fitting++;
+      if (!placementsThatClear({ ...from, queue: [piece], mayHold: false }).next().done) fitting++;
     }
     const chance = fitting / SHAPES.length;
     let units = 0;
@@ -112,10 +112,8 @@ class SequenceSearch {
   /** Every placement that clears a line. */
   private clears(from: Position): Step[] {
     const steps: Step[] = [];
-    for (const { plan, after } of everyPlacement(from)) {
-      const { shape, column, row } = plan;
-      if (!shape.rows.some((part, y) => (from.rows[row + y]! | (part << column)) === FULL_ROW)) continue;
-      const lines = place(from.rows, shape, column, row);
+    for (const { plan, after } of placementsThatClear(from)) {
+      const lines = place(from.rows, plan.shape, plan.column, plan.row);
       steps.push({ plan, lines, next: this.positionAfter(from, after) });
     }
     return steps;
@@ -179,6 +177,15 @@ class SequenceSearch {
     const { units } = scoreClear(this.rules, next, lines, spin, isEmpty);
     next.waitingUnits = Math.max(0, next.waitingUnits - units);
     return units;
+  }
+}
+
+function* placementsThatClear(from: Position): Generator<Option> {
+  // No piece fills a row that lacks more than four blocks.
+  if (!from.rows.some((row) => BIT_COUNT[row]! >= TETRA_WIDTH - 4)) return;
+  for (const option of everyPlacement(from)) {
+    const { shape, column, row } = option.plan;
+    if (shape.rows.some((part, y) => (from.rows[row + y]! | (part << column)) === FULL_ROW)) yield option;
   }
 }
 
