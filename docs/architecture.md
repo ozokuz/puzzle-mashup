@@ -100,7 +100,7 @@ Rules to keep:
 - **`LobbySetup.seats` is a list of 0 to 99.** Each seat has a `player` and its own `choices`. It is what gets saved, sent and checksummed. `Lobby.seats` is a second list in the same order, with names, readiness and whether the player is here or elsewhere, as this computer sees it.
 - **A person is a `computer` and a `localPlayer`** on it, both from 0. The host's computer is 0. Removing a seat never changes anyone else's device or profile, though names count places and do change.
 - **The host may have no seat.** `hostSeat(setup)` is the seat of computer 0's local player 0, or null. The shared choice is in `LobbySetup.shared`.
-- **To add a match type,** add its choice to `BoardChoices`, its default to `DEFAULT_CHOICES` and its check to `readChoices`.
+- **To add a match type,** add it to `MATCH_TYPES` and its choice to `BoardChoices`, its default to `DEFAULT_CHOICES` and its check to `readChoices`.
 - **`readLobbySetup` also reads setups from before #29,** which had exactly two seats in three lists.
 
 ## Fusion
