@@ -7,10 +7,17 @@ export interface PlacedTile {
   tile: number;
 }
 
+/** The pieces that Fusion deals besides those of its bag (GDD 4.3). */
+export type HelperKind = "filler" | "shifter";
+
 export interface PiecePreview {
   width: number;
   height: number;
   cells: PlacedTile[];
+  /** Left out for an ordinary piece. */
+  helper?: HelperKind;
+  /** Only for a shifter: its other shapes, the one after the next change first. */
+  becomes?: PiecePreview[];
 }
 
 export interface Streak {
@@ -44,6 +51,10 @@ export interface BoardView {
   cells: Uint8Array;
   /** The piece in play. Empty while the board settles. Blob lists the pivot first. */
   falling: PlacedTile[];
+  /** What `helper` is for the next pieces, for the piece in play. */
+  fallingHelper?: HelperKind;
+  /** And what `becomes` is for them. */
+  fallingBecomes?: PiecePreview[];
   ghost: PlacedTile[];
   /** Locked tiles about to clear. */
   clearing: PlacedTile[];
@@ -52,6 +63,14 @@ export interface BoardView {
   hold: { piece: PiecePreview | null; available: boolean } | null;
   /** The cells a cursor covers, for games without a falling piece, and in Fusion while swapping. */
   cursor?: { x: number; y: number; width: number };
+  /**
+   * Only in Fusion, while a Tetra piece passes through loose ones: the piece, which is among the cells
+   * too, and what it has crushed so far that will come back from the top. There, y counts up from the
+   * one that lands first in its column.
+   */
+  sinking?: { piece: PlacedTile[]; crushed: PlacedTile[] };
+  /** Fusion's shared chain from its first link on, with the frames left to extend it, of how many. */
+  sharedChain?: { length: number; left: number; full: number };
   /** With Panel in Fusion: the frames left for swapping, of how many. */
   swapMeter?: { left: number; full: number };
   /**
@@ -66,4 +85,19 @@ export interface BoardView {
   /** The same garbage in the shapes it will land in, soonest first. Too little for any shape is left out. */
   incoming: IncomingGarbage[];
   alive: boolean;
+  /** Only in Swap. Everything above is about the active board. */
+  swap?: SwapView;
+}
+
+export interface SwapView {
+  /** The active board's place in the order the player chose, from 0. */
+  active: number;
+  /** Frames to play until everyone swaps. 0 when the next frame begins with it. */
+  framesLeft: number;
+  /** Frames from one swap to the next. */
+  interval: number;
+  /** The player's other boards. The first comes next. They show no garbage, because it waits for the active board. */
+  others: BoardView[];
+  /** The swap combo and the frames left to go on with it. Null without one. */
+  combo: { bonusPercent: number; framesLeft: number } | null;
 }

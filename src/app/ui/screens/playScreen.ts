@@ -6,6 +6,7 @@ import type { TargetingAction } from "../../input/bindings";
 import type { Press } from "../../input/device";
 import { escapeMayPause, heldOn, isPausePress, isPlayPress, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
+import { EffectTimeline } from "../../render/boardEffects";
 import { placeBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import type { RoundPlay, SimFrame, TargetingFrame } from "../../sim/simProtocol";
@@ -79,6 +80,7 @@ export interface Pauser {
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
 export function playScreen(app: App, { play, people, pausers, controls, targeting, captions, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
+  const effects = new EffectTimeline();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
   let overTimer: ReturnType<typeof setTimeout> | undefined;
@@ -179,7 +181,9 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
     const isFirst = app.boards.views.length !== frame.views.length;
     waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame);
-    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, frame.views.length) };
+    effects.add(frame.events, frame.frame);
+    const seats = frame.views.length;
+    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effects.at(frame.frame, seats) };
     if (isFirst) place();
     const before = aims;
     aims = frame.targeting;

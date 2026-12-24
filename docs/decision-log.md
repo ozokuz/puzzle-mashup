@@ -713,6 +713,48 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 14, because a repaired board now says who sent its garbage | `net/protocol.ts` |
 
+## Issue 38: Swap
+
+A player rotates through 2–4 boards. What happens to garbage and clears across them is under [issue 39](#issue-39-garbage-and-combos-across-boards).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When exactly is a swap? | At the start of a round frame that is a multiple of the interval. The frame before it is judged first, so a top-out on it counts, and a blocked board loses on the first frame of its turn. | `core/swap.ts` |
+| Boards that haven't had their turn | They stand still, with their first piece in place | `LeftBoard.busy` |
+| When does an untouched piece vanish? | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
+| Does a move, turn or drop without effect touch the piece? | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
+| What about a piece that was moved and then held? | The piece that comes out is untouched | `stepBoard` |
+| When does the next piece appear? | On the first frame of the board's next turn, and buttons pressed on that frame already move it | `rest` in the boards' states |
+| **Raises in Capsule** | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
+| **Panel** | Neither the stack nor a raise moves, and a pause that a clear earned waits as well. Garbage that was already coming in lands. Time at the top goes on where it was. | `panelBoard.ts` |
+| Which board does garbage count for when it is sent? | The one the target plays on the frame of the attack | `core/referee.ts` |
+| By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
+| Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
+| A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |
+
+## Issue 39: Garbage and combos across boards
+
+Waiting garbage fits the active game after every swap, and clears on different boards make a swap combo. Only Swap has any of this. Versus and Fusion rounds play as before.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does waiting garbage keep? | The attack before any percentage, the sender's board at that time, and how much is left. A swap changes none of these, only how many units they come to. | `core/swapGarbage.ts` |
+| How exact is it? | To a hundred-millionth of a unit, rounded up. That is done only when something lands or is cancelled, never at a swap. | `leftOn`, `takeInSwap` |
+| **What about fractions of waiting garbage?** | They aren't shown and can't land, but they stay. Fractions of all waiting attacks add up, oldest first, so ten attacks of a quarter unit count for two. Another board can make whole units of the same fraction. | `measureGarbage` |
+| And fractions left by sending? | They go to the sender's next attack, as in every match type. They were never sent, so a swap by the target doesn't change them. | `judgeFrame` |
+| Garbage on its way, or sent on the last frame of a turn | It counts for the board that is active when it arrives, and again after each swap | `stepSeat` |
+| Same-game garbage | Decided by the sender's board then and the receiver's board now. A Panel combo that is several blocks on Panel is one attack on any other board, and several blocks again when Panel is back. | `piecesInSwap` |
+| Attacks sent in Swap | Each is one delivery and one `garbageSent`, also a Panel combo of several blocks | `judgeFrame` |
+| Garbage from nobody, in tests and playtests | The same number of units on every board | `leftOn` |
+| **Does the clear that starts a swap combo get a bonus? (provisional)** | Yes, 25%, and the most is reached with the fourth clear after the first. The GDD says each further clear sends 25% more, and in its example the Blob pop after the quad is one. #39 can also be read as giving the bonus only from the clear after that. | `core/swap.ts`, `countClear` |
+| When is a clear in time? | Up to and including 300 round frames after the last clear, whichever board that was on. Pauses don't count. | `comboFramesLeft` |
+| Clears on one board only | They never start a combo, but the last of them can be what a clear on another board follows | `countClear` |
+| Which bonus does an attack get that comes after its clears, as in Capsule and at the end of a Panel chain? | That of the last clear on its own board. A clear elsewhere in between doesn't add to it. | `SwapCombo.bonuses` |
+| Clears without an attack | They count like any others | `CLEARS` |
+| Opener protection | A placement on any board uses up 1/14 of it and a Panel swap 1/23, by default. It lasts until more than all of it is used. | `seatRules`, `openerRules` |
+| Chains that hold back their garbage | Nothing to do: #25 tried it and didn't adopt it, so garbage of a chain on a board that was left is sent with each link, as always | [Issue 24](#issue-24-versus-balance) |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
 ## Issue 29: Local matches with three or more players
 
 The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
@@ -849,3 +891,70 @@ Choices marked **(provisional)** wait for the owner.
 | Do callers take guests' places? | No. 16 may be connected without having said anything, on top of the guests. | `net/node/sockets.ts`, `ServerLimits` |
 | A guest who floods the host with messages | Put out after about 1,200 more than play needs. That is 10 seconds of catching up after a gap. | `ServerLimits`, `messagesAhead` |
 | Message size | A guest's have at most 8 KB. A host's have at most 256 KB, because a full lobby and a whole board are long. | `protocol.ts` |
+
+## Issue 40: Swap against CPUs and online
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does a CPU move between its boards? | It plays each with its game's own planner, as if it were the only one. It doesn't prepare for a swap or play for swap combos. | `core/cpu/cpuPlayer.ts`, `SwapCpu` |
+| What does it do right after a swap? | It looks at the board anew and thinks for as long as over a new piece, at every level. What it had planned there before is forgotten. | `CpuPlayer.lookAgain` |
+| And on the frame that a swap begins with? | It lets go of everything, because that frame is played on a board it doesn't see as active yet | `SwapCpu` |
+| Mistakes and preferences | Each board has its own random stream, so a CPU chooses differently on each | `createSeatCpu` |
+| Which interval does the benchmark use? | The shortest, 10 seconds, because then most boards go on after they were left | `tools/benchmark/lineups.ts` |
+| Can an older version play along? | No. `PROTOCOL_VERSION` was raised. The online part of #40 raises it again. | `net/protocol.ts` |
+
+## Ticket 42: Fillers in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When does a filler come? | Every piece has a chance of 1 in 10 to be one, by a roll of its own. So the share counts all pieces, and two fillers can follow each other. | `dealHelpers`, `FUSION_RULES.piecesPerHelper` |
+| Do players get the same fillers? | Yes, with the same games, as for the bag's pieces | `helperStream` |
+| One block or two? | Equally often, whatever the game | `dealFiller` |
+| Two blobs or two capsule halves | An ordinary blob pair or capsule, which plays as usual. It only counts as a filler for the share and the look. | `kindOf` |
+| Which Tetra block? | The color of the I piece for all of them. The color has no effect on play. | `FILLER_TILES` |
+| How do they turn? | Two Tetra blocks turn and kick like a capsule, and two panels trade places. Turning one block changes nothing, but counts as a turn for the lock delay, like turning an O. | `ONE_BLOCK`, `TWO_BLOCKS` |
+| Opener protection | A filler counts as a placement | `core/seat.ts` |
+| CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Ticket 43: Shifters in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which shape does a shifter start with? | Any of the chosen games', evenly, so that someone who never changes it keeps equal shares. The order of the changes is that of the chosen games. **Provisional.** | `dealShifter` |
+| Which shapes? | One piece of each chosen game: any of the 7 tetrominoes, and any colors | `dealShifter` |
+| How does the new shape come in? | As it was dealt: unturned, at the same height, and as far from where it would appear as the last shape was. A wider one moves in from the wall, since a wall isn't what the GDD means by no room. **Provisional.** | `tryShift` |
+| Does a change on the ground buy time? | Yes, like a turn, with the same limit | `fusionBoard.ts`, `step` |
+| While swapping panels | The frozen piece doesn't change | `fusionBoard.ts`, `step` |
+| In hold | It keeps the shape it showed, and can be changed again once it is back in play | `hold` |
+| How is it recognized? | A white outline, with its other shapes small beside it, the next one first. Ticket 44 has the final look. | `boardRenderer.ts` |
+| Sound | The one for turning | `matchSounds.ts` |
+| CPUs | At every level, all shapes are options like any other placement | `fusionPlanner.ts`, `Shapes` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+### Why CPUs lost to random buttons in Blob + Panel
+
+The test against random buttons failed for this combination at different levels with every new deal. It is the only combination of those tried where that happens.
+
+- **Random buttons aren't weak here.** They leave tiles lying, and with four colors and matches of three, chains of 4 or 5 happen by accident. In the lost rounds they sent about 100 to 500 units.
+- **The CPU had nothing to send back.** It spent every small match at once, for the room it made, even on a nearly empty board. About as many clears as its opponent's sent about a tenth of the garbage. Then 100 or more units landed on it.
+- **The fix:** below the high stack, and with at least 7 colored tiles on the board, a color match is worth its attack only (`CHAIN_TILES`). With fewer tiles, two links aren't possible and it clears as before. Full lines count as before.
+- **Tried without effect:** rewarding cleared garbage, punishing garbage on the board or on colors, and counting waiting garbage as height. Never counting the room on a low board helped most, but then CPUs leave the only useful clear on a nearly empty board, which the tests for fillers, shifters and swaps rule out.
+
+## Ticket 44: Fusion that is easy to follow
+
+Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as before. All of these are **provisional** until the owner has played with them.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
+| How do viruses differ from blobs? | On a Fusion board they stand on a dark plate with bolts, because they never fall and Tetra pieces land on them. Capsule's own boards stay as they are. | `drawSolidBase` |
+| How can sinking be followed? | The sinking piece carries arrows. What it crushes cracks and is pressed flat where it was, and waits in small above the board in the column where it will come back. Garbage cracks too, but doesn't wait there. | `BoardView.sinking`, the `piecesCrushed` event |
+| And rain? | The rules put crushed pieces back at once. They are drawn falling for 14 frames, within the 18 frames before anything clears, and then have a white frame that fades for half a second. | `piecesReturned`, `render/boardEffects.ts` |
+| What about crushed pieces without room? | They are lost, as before, and nothing marks it | – |
+| When does the shared chain show? | From its first clear on, because the time to extend it counts from there. The bar is full until the clear has settled. When it is empty, the number turns pale: only a piece that is still settling can extend the chain. | `BoardView.sharedChain` |
+| How does the swap meter run low? | From a quarter on it is orange and says SWAP LOW, then SWAP EMPTY. It has a line at every second. While swapping it also stands above the frozen piece, and both meters and the cursor blink when it is low. | `drawMeter` in `render/boardRenderer.ts` |
+| How does a frozen piece look? | Under ice, with its colors showing through. Its ghost is hidden meanwhile, because it covered what can be swapped. | `drawFrozen` |
+| Do Fusion boards need a cue of their own among other boards? | No. A match is Fusion for everyone or for nobody, so they never stand beside boards of a single game. | `boardOf` in `core/room/lobby.ts` |
+| How is a shifter marked? | A badge with two circling arrows on each of its blocks, the white outline, and its other shapes small beside it, the next one first. The small shapes are hidden while it is frozen, because it can't change then. Blocks under 6 pixels have no outline, which would hide the piece. | `drawHelperMark`, `drawShapesBeside` |
+| How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |

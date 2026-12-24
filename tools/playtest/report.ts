@@ -1,8 +1,7 @@
-import { describeBoard } from "../../src/core/board";
 import { relative } from "node:path";
-import { FRAMES_PER_SECOND } from "../../src/core/match";
+import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
-import { describePlayer } from "./players";
+import { describePlayer, describeSeat } from "./players";
 import { balanceMarkdown, type MatchupResult } from "./balance";
 import { table, time } from "./markdown";
 import { mergeCounters, percentile, winRate, type Counters, type WinRate } from "./stats";
@@ -71,8 +70,8 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
     seconds: { shortest: at(0), p10: at(0.1), median: at(0.5), p90: at(0.9), longest: at(1) },
     endedInFirstMinute: seconds.filter((s) => s < 60).length,
     simulatedMinutes: Math.round(rounds.reduce((sum, r) => sum + r.frames, 0) / FRAMES_PER_SECOND / 60),
-    seats: test.match.seats.map(({ board }, seat) => ({
-      label: `${describeBoard(board)} (${describePlayer(test.players[seat]!)})`,
+    seats: test.match.seats.map((setup, seat) => ({
+      label: `${describeSeat(setup)} (${describePlayer(test.players[seat]!)})`,
       wins: finished.filter((r) => r.winners.length === 1 && r.winners[0] === seat).length,
       totals: mergeCounters(rounds.map((r) => r.seats[seat]!)),
     })),
@@ -97,12 +96,15 @@ export function buildReport(plan: string, cases: CaseSummary[], levels: LevelSte
   };
 }
 
+/** For names of cases and in tables. Empty without Swap. */
+export const describeInterval = ({ swapFrames }: MatchSetup): string => (swapFrames === undefined ? "" : ` every ${swapFrames / FRAMES_PER_SECOND} s`);
+
 /** Adds up the cases in which two CPU levels play the same game and preset. `cases` and `summaries` go together. */
 export function compareLevels(cases: readonly PlaytestCase[], summaries: readonly CaseSummary[]): LevelStep[] {
   const steps = new Map<string, Omit<LevelStep, "winRate">>();
   cases.forEach(({ match, players }, i) => {
     const [a, b] = players;
-    const [first, second] = match.seats.map(({ board }) => `${describeBoard(board)}`);
+    const [first, second] = match.seats.map((setup) => `${describeSeat(setup)}${describeInterval(match)}`);
     if (a?.kind !== "cpu" || b?.kind !== "cpu" || a.level === b.level || first !== second) return;
     const [higher, lower] = [Math.max(a.level, b.level), Math.min(a.level, b.level)];
     const key = `${first} ${higher} ${lower}`;

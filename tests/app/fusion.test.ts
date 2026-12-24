@@ -122,3 +122,111 @@ test("all four games together: viruses, raising, and swapping within the meter",
   expect(await heading(app)).toBe("Player 1 wins the match");
   expect(app.errors).toEqual([]);
 });
+
+test("fillers in play, in the next pieces, in hold and on the board (#42)", async () => {
+  const userData = temporaryUserData();
+  const app = await DesktopApp.launch(userData.folder);
+  close = async () => {
+    await app.close();
+    userData.remove();
+  };
+  await app.choose("Host");
+  await app.screen("lobby");
+  await app.focus("Match type");
+  await app.press("ArrowRight");
+  for (const seat of [HOST, GUEST]) {
+    await app.focus("Game", seat);
+    for (let i = 0; i < 11 && (await app.focusedDetail()) !== "Tetra + Blob + Capsule + Panel"; i++) await app.press("ArrowRight");
+  }
+  await app.prepare({ rows: [], pieces: "+II +I +r +u +1 +uv +12 +rg T" }, { rows: [], pieces: "+uv +12 +rg +II +u +1 +I T" });
+  await app.choose("Ready", HOST);
+  await app.choose("Ready", GUEST);
+  await app.choose("Start");
+  await app.screen("play");
+  await app.page.waitForTimeout(300);
+  await app.screenshotSizes("fusion-fillers");
+  // Player 1 turns the two blocks and drops them at the wall, holds the single one, and spreads the next three out.
+  await app.press("KeyX", "ArrowLeft", "ArrowLeft", "ArrowLeft", "Space");
+  await app.page.waitForTimeout(700);
+  await app.press("KeyC");
+  for (const presses of [2, 1, 0]) {
+    await app.press(...Array<string>(presses).fill("ArrowLeft"), "Space");
+    await app.page.waitForTimeout(700);
+  }
+  await app.screenshotSizes("fusion-fillers-landed");
+  expect(app.errors).toEqual([]);
+});
+
+/** One controller for player 2, all four games for both, and a match of one win. */
+async function fourGamesWithController(): Promise<DesktopApp> {
+  const userData = temporaryUserData();
+  const app = await DesktopApp.launch(userData.folder);
+  close = async () => {
+    await app.close();
+    userData.remove();
+  };
+  await app.connectController();
+  await app.choose("Host");
+  await app.screen("lobby");
+  await app.focus("Match type");
+  await app.press("ArrowRight");
+  for (const seat of [HOST, GUEST]) {
+    await app.focus("Game", seat);
+    for (let i = 0; i < 11 && (await app.focusedDetail()) !== "Tetra + Blob + Capsule + Panel"; i++) await app.press("ArrowRight");
+  }
+  await app.focus("Controls", GUEST);
+  for (let i = 0; i < 4 && (await app.focusedDetail()) !== "Controller 1"; i++) await app.press("ArrowRight");
+  expect(await app.focusedDetail()).toBe("Controller 1");
+  await app.focus("First to");
+  await app.press("ArrowLeft", "ArrowLeft");
+  return app;
+}
+
+test("a shifter changes at a button press, by keyboard and by controller (#43)", async () => {
+  const app = await fourGamesWithController();
+  const pieces = "*I/rg/uv/123 *T/gb/vw/234 +r O *341/I/bb/ww T";
+  const rows = ["...uuu.."];
+  await app.prepare({ rows, pieces }, { rows: [], pieces });
+  await app.choose("Ready", HOST);
+  await app.choose("Ready", GUEST);
+  await app.choose("Start");
+  await app.screen("play");
+  await app.page.waitForTimeout(900);
+  await app.screenshotSizes("fusion-shifters");
+  // The keyboard goes to the capsule and the controller to the blobs.
+  await app.press("KeyS", "KeyS");
+  await app.pressPad("Y");
+  await app.page.waitForTimeout(900);
+  await app.screenshotSizes("fusion-shifters-changed");
+  // Once around in the air, then onto the board as ordinary pieces.
+  await app.press("KeyS", "KeyS", "KeyS", "KeyS", "Space");
+  await app.pressPad("DpadUp");
+  await app.page.waitForTimeout(700);
+  // The next shifter goes to hold with another shape.
+  await app.press("KeyS", "KeyC");
+  await app.pressPad("Y", "Y", "Y", "X");
+  await app.page.waitForTimeout(300);
+  await app.screenshotSizes("fusion-shifters-held");
+  expect(app.errors).toEqual([]);
+});
+
+test("only a changed shifter saves these boards, by keyboard and by controller (#43)", async () => {
+  const app = await fourGamesWithController();
+  // The blobs would block the middle of the top row. The red capsule clears the line of four there.
+  const start = { rows: [".rr.....", ...Array<string>(15).fill(".TTTT...")], pieces: "*gb/uu gb gb" };
+  await app.prepare(start, start);
+  await app.choose("Ready", HOST);
+  await app.choose("Ready", GUEST);
+  await app.choose("Start");
+  await app.screen("play");
+  await app.press("KeyS");
+  await app.pressPad("Y");
+  await app.press("Space");
+  await app.pressPad("DpadUp");
+  await app.page.waitForTimeout(600);
+  expect(await app.topScreen()).toBe("play");
+  await app.press("Space");
+  await top(app, "match-results");
+  expect(await heading(app)).toBe("Player 2 wins the match");
+  expect(app.errors).toEqual([]);
+});

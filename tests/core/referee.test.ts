@@ -1,5 +1,6 @@
 // GDD 9.2 and #3: each computer runs its own seat, and one referee orders garbage and eliminations.
 import { expect, test } from "vitest";
+import { sumOf } from "../../src/core/garbage";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { refereeSeed, seedsForSeat } from "../../src/core/random";
 import { createReferee, judgeFrame } from "../../src/core/referee";
@@ -13,7 +14,7 @@ import { EMPTY_TETRA, QUAD, start, TWO_CHAIN } from "../support/versus";
 const setup: MatchSetup = { matchType: "versus", seats: [{ board: QUAD }, { board: EMPTY_TETRA }] };
 test("five seats of different games played apart give the same boards, targets and end as a match", () => {
   const five: MatchSetup = { ...setup, seats: [QUAD, TWO_CHAIN, start("capsule", FOUR_LINES, "RBYRBYRR"), panelSetup(["RRRGGG", "BBBYYY"]), EMPTY_TETRA].map((board) => ({ board })) };
-  const seats = five.seats.map(({ board }, i) => createSeat(board, seedsForSeat(5, 0, i)));
+  const seats = five.seats.map((own, i) => createSeat(own, seedsForSeat(5, 0, i)));
   const rules = seats.map((_, i) => seatRules(five, i));
   const referee = createReferee(five, refereeSeed(5, 0));
   const match = createMatch(five, 5);
@@ -40,11 +41,12 @@ test("five seats of different games played apart give the same boards, targets a
 
 /** A report of one attack on a Modern Tetra player, or of none. */
 const report = (parts: number[] = [], toppedOut = false): SeatReport => ({
-  attacks: parts.length > 0 ? [{ "tetra modern": parts.map((units) => units * UNIT) }] : [], toppedOut, stack: { rows: 0, of: 20 },
+  attacks: parts.length > 0 ? [{ board: 0, amounts: { "tetra modern": parts.map((units) => units * UNIT) }, attack: { units: sumOf(parts), growth: 1000 } }] : [],
+  toppedOut, stack: { rows: 0, of: 20 },
 });
 
 test("seats played apart with a referee and no delay give the same boards as a match", () => {
-  const seats = setup.seats.map(({ board }, i) => createSeat(board, seedsForSeat(5, 0, i)));
+  const seats = setup.seats.map((own, i) => createSeat(own, seedsForSeat(5, 0, i)));
   const rules = seats.map((_, i) => seatRules(setup, i));
   const referee = createReferee(setup, 1);
   const match = createMatch(setup, 5);

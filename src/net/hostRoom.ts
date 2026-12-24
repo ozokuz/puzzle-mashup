@@ -1,6 +1,6 @@
 import type { BoardView } from "../core/boardView";
 import { boardModule } from "../core/board";
-import { createCpu, type CpuPlayer } from "../core/cpu/cpuPlayer";
+import { createSeatCpu, type Cpu } from "../core/cpu/cpuPlayer";
 import type { MatchEvent } from "../core/events";
 import {
   addSeat, canAddSeat, canStart, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, removeSeat, scoringOf, type BoardChoice, type Lobby, type LobbySetup,
@@ -35,7 +35,7 @@ export class HostRoom implements OnlineRoom {
   private asking: number | null = null;
   private play: OnlineRound | null = null;
   /** By seat of the round. */
-  private cpus = new Map<number, CpuPlayer>();
+  private cpus = new Map<number, Cpu>();
 
   constructor(private readonly options: HostRoomOptions) {
     const { setup } = options;
@@ -217,9 +217,9 @@ export class HostRoom implements OnlineRoom {
     const setup = matchSetupOf(lobby, players);
     const levels = cpuLevels(lobby.setup);
     this.cpus = new Map(
-      players.flatMap((seat, i): [number, CpuPlayer][] => {
+      players.flatMap((seat, i): [number, Cpu][] => {
         const level = levels[seat] ?? null;
-        return level === null ? [] : [[i, createCpu(setup.seats[i]!.board, level, seed, i)]];
+        return level === null ? [] : [[i, createSeatCpu(setup.seats[i]!, level, seed, i)]];
       }),
     );
     this.play = new OnlineRound({

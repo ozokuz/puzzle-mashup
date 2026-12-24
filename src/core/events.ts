@@ -1,3 +1,4 @@
+import type { PlacedTile } from "./boardView";
 import type { GameMode } from "./gameModes";
 
 /** What made a line clear special. Classic rules only ever fill in `lines`. */
@@ -67,6 +68,8 @@ export interface FusionClearDetails {
 export type BoardEvent =
   | { type: "pieceMoved" }
   | { type: "pieceRotated" }
+  /** A shifter shows its next shape. */
+  | { type: "pieceShifted" }
   | { type: "pieceHeld" }
   | { type: "hardDropped" }
   | { type: "pieceLocked" }
@@ -77,6 +80,10 @@ export type BoardEvent =
   | { type: "virusesRaised"; viruses: number; garbage?: true }
   /** Two cells traded places. Counts as Panel's placement for opener protection. */
   | { type: "panelsSwapped" }
+  /** A sinking Tetra piece in Fusion moved into these cells, garbage among them. */
+  | { type: "piecesCrushed"; cells: PlacedTile[] }
+  /** What it crushed came back in from the top and lies here now. */
+  | { type: "piecesReturned"; cells: PlacedTile[] }
   | ({ type: "fusionCleared" } & FusionClearDetails)
   | ({ type: "panelsCleared" } & PanelClearDetails)
   /**
@@ -88,7 +95,10 @@ export type BoardEvent =
   | { type: "toppedOut" };
 
 /** What happens to one player, the garbage around their board included. */
-export type SeatEvent = BoardEvent | { type: "garbageCancelled"; units: number };
+export type SeatEvent = (BoardEvent | { type: "garbageCancelled"; units: number } | { type: "swapped" }) & {
+  /** Only in Swap: which of the player's boards it happened on. For a swap, the board that is active now. */
+  board?: number;
+};
 
 export type MatchEvent =
   | (SeatEvent & { seat: number })

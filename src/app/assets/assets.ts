@@ -1,4 +1,5 @@
 import type { GameMode } from "../../core/gameModes";
+import type { HelperKind } from "../../core/boardView";
 
 /**
  * The replaceable asset layer. Everything else asks for looks by tile id or role and never draws
@@ -48,6 +49,20 @@ export interface AssetSet {
   drawClearing(context: CanvasRenderingContext2D, size: number): void;
   /** Paints a cursor that covers cells side by side, into a rectangle at 0,0. */
   drawCursor(context: CanvasRenderingContext2D, width: number, height: number): void;
+  /** Paints a tile for boards too small for its details, into a size × size square at 0,0: only what tells the games apart. */
+  drawSmallTile(context: CanvasRenderingContext2D, tile: number, size: number): void;
+  /** Whether a tile gets a base on a Fusion board, because it never falls although it isn't Tetra's: a virus. */
+  isSolid(tile: number): boolean;
+  /** That base, under the tile. */
+  drawSolidBase(context: CanvasRenderingContext2D, size: number): void;
+  /** Goes over each block of a helper piece. */
+  drawHelperMark(context: CanvasRenderingContext2D, helper: HelperKind, size: number): void;
+  /** Goes over each block of a piece on its way down through others. */
+  drawSinking(context: CanvasRenderingContext2D, size: number): void;
+  /** Goes over a block that is being crushed. */
+  drawCrushed(context: CanvasRenderingContext2D, size: number): void;
+  /** Goes over each block of a piece that is frozen in place. */
+  drawFrozen(context: CanvasRenderingContext2D, size: number): void;
   /** Whether equal tiles side by side are drawn joined, as blobs are. */
   joins(tile: number): boolean;
   /** A flat color per tile, for boards too small to show shapes. */
@@ -64,6 +79,11 @@ export interface AssetSet {
     /** Behind waiting garbage: still traveling, or landing at the next chance. */
     garbageOnTheWay: Color;
     garbageReady: Color;
+    /** What is left of a limit, and the same when little is left. */
+    meter: Color;
+    meterLow: Color;
+    /** The time left to extend a chain. */
+    chain: Color;
     /** Around the board that a player here aims at, by the order of the players here. */
     targets: readonly Color[];
     /** Around the boards whose garbage waits for a player here. */

@@ -61,6 +61,8 @@ export interface CapsuleState {
   raiseAsked: boolean;
   /** Frames without a virus on the board. */
   virusFreeFrames: number;
+  /** The board was left and has come to rest. The next piece appears when the player is back. */
+  rest?: true;
 }
 
 const LETTERS = "RYB";
@@ -210,8 +212,16 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     settleStep(state, state.settling, context);
     return;
   }
+  if (state.rest) {
+    delete state.rest;
+    if (!nextCapsule(state, context)) return;
+  }
+  if (context.left && !context.left.touched && !canFall(state)) {
+    state.rest = true;
+    return;
+  }
 
-  if (state.raiseWait === 0 && (buttons & Button.Raise || state.raiseAsked || hasStalled(state, context))) {
+  if (state.raiseWait === 0 && !context.left && (buttons & Button.Raise || state.raiseAsked || hasStalled(state, context))) {
     if (!raise(state, context)) {
       context.emit({ type: "toppedOut" });
       return;
@@ -325,8 +335,22 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
       return;
     }
   }
-  if (spawnBlocked(state)) context.emit({ type: "toppedOut" });
-  else spawn(state);
+  nextCapsule(state, context);
+}
+
+/** False means that none came: a top-out, or the player is on another board. */
+function nextCapsule(state: CapsuleState, context: BoardContext): boolean {
+  if (context.left) {
+    state.settling = null;
+    state.rest = true;
+    return false;
+  }
+  if (spawnBlocked(state)) {
+    context.emit({ type: "toppedOut" });
+    return false;
+  }
+  spawn(state);
+  return true;
 }
 
 /** The colors of an attack's halves repeat after this many, so they look the same after some have landed. */
@@ -434,21 +458,23 @@ export const capsuleBoard: GameModule<CapsuleState> = {
   step(state, buttons, context) {
     step(state, buttons, context);
     // However the last of it went, the next garbage starts with pieces.
-    if (!context.garbageWaiting()) state.rowDue = false;
+    if (!context.left && !context.garbageWaiting()) state.rowDue = false;
   },
+  activity: ({ settling, rest }) => (rest ? "rest" : settling ? "settling" : "piece"),
   garbageShape,
   incoming,
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, CAPSULE_WIDTH), of: CAPSULE_VISIBLE_HEIGHT }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling } = state;
+    const hasCapsule = !settling && !state.rest;
     return {
       width: CAPSULE_WIDTH,
       height: CAPSULE_HEIGHT,
       visibleHeight: CAPSULE_VISIBLE_HEIGHT,
       cells: Uint8Array.from(state.cells),
-      falling: settling ? [] : tilesOf(state.falling),
-      ghost: ghostHardDrop && !settling ? tilesOf(landing(state)) : [],
+      falling: hasCapsule ? tilesOf(state.falling) : [],
+      ghost: ghostHardDrop && hasCapsule ? tilesOf(landing(state)) : [],
       clearing: clearing(state),
       next: state.next.slice(0, nextShown).map((colors) => ({
         width: 2, height: 1, cells: tilesOf({ colors, x: 0, y: 0, upright: false }),

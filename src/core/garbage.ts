@@ -8,6 +8,12 @@ export interface GarbageDelivery {
   seat: number;
   /** The seat that sent it. Left out for garbage from nobody. Between two players that means the opponent. */
   from?: number;
+  /** Which of the sender's boards it came from. Only when the sender has several. */
+  fromBoard?: number;
+  /** Only in Swap: which of the receiver's boards `units` counts for. */
+  forBoard?: number;
+  /** Only in Swap. */
+  attack?: SentAttack;
   units: number;
   /** The seat sees it, and can cancel it, from this frame. */
   frame: number;
@@ -15,8 +21,18 @@ export interface GarbageDelivery {
   readyFrame?: number;
 }
 
+/** An attack at its original strength, before any matchup percentage. Every board's share of it is worked out from this. */
+export interface SentAttack {
+  units: number;
+  /** What a board with the sender's game gets instead, piece by piece. */
+  sameGame?: number[];
+  /** GDD 3.4 and the swap combo, in thousandths. */
+  growth: number;
+}
+
 /** One attack in a player's waiting garbage. */
 export interface WaitingGarbage {
+  /** In Swap, for the board that is active now. It can be 0 while `left` isn't. */
   units: number;
   /** Drawn from the garbage stream on arrival. The board turns it into a hole or columns. */
   roll: number;
@@ -24,6 +40,25 @@ export interface WaitingGarbage {
   readyFrame: number;
   /** The seat that sent it, for the seat's own rules. Left out for garbage from nobody. A board never gets it. */
   from?: number;
+  fromBoard?: number;
+  /** Only in Swap: which of the player's boards `left` is measured by. */
+  forBoard?: number;
+  attack?: SentAttack;
+  /** Only in Swap: what is neither cancelled nor landed, in parts of a unit. A swap doesn't change it. See `swapGarbage.ts`. */
+  left?: number;
+}
+
+/** Where garbage comes from: the fields that waiting garbage and deliveries share. */
+export type GarbageOrigin = Pick<WaitingGarbage, "from" | "fromBoard" | "forBoard" | "attack">;
+
+/** Without the fields that are left out. */
+export function originOf({ from, fromBoard, forBoard, attack }: GarbageOrigin): GarbageOrigin {
+  return {
+    ...(from === undefined ? {} : { from }),
+    ...(fromBoard === undefined ? {} : { fromBoard }),
+    ...(forBoard === undefined ? {} : { forBoard }),
+    ...(attack && { attack }),
+  };
 }
 
 /**
@@ -48,8 +83,8 @@ function landable(units: number, { whole, smallest }: GarbageShape): number {
   return rest >= smallest ? units : units - rest;
 }
 
-export function acceptGarbage(waiting: WaitingGarbage[], units: number, readyFrame: number, stream: RandomStream, from?: number): void {
-  waiting.push({ units, roll: nextUint32(stream), readyFrame, ...(from === undefined ? {} : { from }) });
+export function acceptGarbage(waiting: WaitingGarbage[], units: number, readyFrame: number, stream: RandomStream, origin: GarbageOrigin = {}): void {
+  waiting.push({ units, roll: nextUint32(stream), readyFrame, ...originOf(origin) });
 }
 
 export function totalUnits(waiting: readonly { units: number }[]): number {
@@ -106,10 +141,13 @@ export function takeGarbage(
   }
 }
 
-/** Rests from the same sender become one. Others stay apart, because each is cancelled by its sender's table. */
+/**
+ * Rests from the same board of the same sender become one. Others stay apart, because each is cancelled by its sender's
+ * table. In Swap all do, because each has its own original strength.
+ */
 function joinRest(rests: WaitingGarbage[], attack: WaitingGarbage): WaitingGarbage[] {
   const last = rests.at(-1);
-  if (last && last.from === attack.from) {
+  if (last && !attack.attack && last.from === attack.from && last.fromBoard === attack.fromBoard) {
     attack.units += last.units;
     last.units = 0;
   }

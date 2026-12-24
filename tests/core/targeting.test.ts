@@ -35,7 +35,7 @@ class Table {
 
   judge({ attacks = {}, out = [], choices = {}, stacks = {} }: Frame = {}): this {
     const reports = this.setup.seats.map((_, seat) => ({
-      attacks: attacks[seat] ? [{ "tetra modern": [attacks[seat] * UNIT] }] : [],
+      attacks: attacks[seat] ? [{ board: 0, amounts: { "tetra modern": [attacks[seat] * UNIT] }, attack: { units: attacks[seat], growth: 1000 } }] : [],
       toppedOut: out.includes(seat),
       stack: stacks[seat] ?? { rows: 0, of: 20 },
     }));
@@ -273,7 +273,7 @@ describe("in a match", () => {
   test.each([1, 2])("CPUs whose players keep choosing at random hit whoever was shown, and a replay is the same (seed %i)", (seed) => {
     const setup = setupOf(...(["tetra", "blob", "capsule", "panel", "tetra", "blob"] as const).map((gameMode): BoardSetup => ({ gameMode, rulePreset: "modern" })));
     const random = createStream(seed);
-    const players = setup.seats.map(({ board }, seat) => createPlayer({ kind: "cpu", level: 3 }, board, seed, seat));
+    const players = setup.seats.map((own, seat) => createPlayer({ kind: "cpu", level: 3 }, own, seed, seat));
     const match = createMatch(setup, seed);
     const recording: Recording = { setup, seed, buttons: [], garbage: [], targeting: [] };
     const hits = new Set<string>();

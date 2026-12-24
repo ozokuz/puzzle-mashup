@@ -1,6 +1,6 @@
 import { builtBoards, fusionBoards, type FusionBoardSetup, type GameBoardSetup } from "../board";
 import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
-import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type MatchType } from "../match";
+import { MATCH_TYPES, MAX_SEATS, type MatchSetup } from "../match";
 import { checksumPlain, fields } from "../plainData";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
 import { DEFAULT_SCORING, readScoring, scoringFor, type Scoring, type ScoringChoices } from "./series";
@@ -22,6 +22,9 @@ export interface BoardChoices {
   fusion: FusionChoice;
 }
 
+/** The match types that a lobby can offer: those with a choice above. */
+export type LobbyMatchType = keyof BoardChoices;
+
 export type Selection = "shared" | "perPlayer";
 
 export type SeatPlayer =
@@ -37,7 +40,7 @@ export interface SeatPlan {
 
 /** Everything the host decides before a match. It is what gets saved, and changing any of it clears readiness. */
 export interface LobbySetup {
-  matchType: MatchType;
+  matchType: LobbyMatchType;
   selection: Selection;
   /** What everyone plays under shared selection. It belongs to the host, who may have no seat. */
   shared: BoardChoices;
@@ -71,6 +74,7 @@ export interface Lobby {
 }
 
 const DEFAULT_CHOICES: BoardChoices = { versus: { gameMode: "tetra", rulePreset: "modern" }, fusion: fusionBoards()[0]! };
+export const LOBBY_MATCH_TYPES = MATCH_TYPES.filter((type): type is LobbyMatchType => type in DEFAULT_CHOICES);
 const personHere = (localPlayer: number): SeatPlayer => ({ kind: "person", computer: HOST_COMPUTER, localPlayer });
 
 export const DEFAULT_LOBBY_SETUP: LobbySetup = {
@@ -241,7 +245,7 @@ export function readLobbySetup(raw: unknown): LobbySetup {
   const { matchType, selection, scoring, hostOnlyPause, tuning } = fields(raw);
   const { shared, seats } = fields(raw).seats === undefined ? fromTwoSeats(fields(raw)) : fields(raw);
   return {
-    matchType: MATCH_TYPES.find((type) => type === matchType) ?? DEFAULT_LOBBY_SETUP.matchType,
+    matchType: LOBBY_MATCH_TYPES.find((type) => type === matchType) ?? DEFAULT_LOBBY_SETUP.matchType,
     selection: selection === "shared" || selection === "perPlayer" ? selection : DEFAULT_LOBBY_SETUP.selection,
     shared: readChoices(shared),
     seats: Array.isArray(seats) ? readSeats(seats) : DEFAULT_LOBBY_SETUP.seats,

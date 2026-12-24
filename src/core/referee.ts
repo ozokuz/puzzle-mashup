@@ -2,7 +2,8 @@ import { boardKind, wholeUnits } from "./attack";
 import { sumOf, takeFrom, type GarbageDelivery } from "./garbage";
 import type { MatchSetup } from "./match";
 import { createStream, mixSeed } from "./random";
-import type { SeatReport } from "./seat";
+import type { SeatAttack, SeatReport } from "./seat";
+import { activeBoard, activeSetup, boardsOf } from "./swap";
 import { choose, chooseTargets, rememberAttackers, type TargetingChoice, type TargetingState } from "./targeting";
 import { DEFAULT_TUNING } from "./tuning";
 
@@ -72,15 +73,17 @@ export function judgeFrame(
   if (eliminated.length > 0) state.eliminations.push({ frame, seats: eliminated });
 
   /** By sender. */
-  const attacks = new Map<number, { to: number; parts: number[] }>();
+  const attacks = new Map<number, { to: number; parts: number[]; reported: SeatAttack[] }>();
+  // In Swap each attack stays in one piece, because the receiver splits it for whichever board is active.
+  const inSwap = setup.swapFrames !== undefined;
   for (const seat of before) {
     const to = state.targets[seat]!;
     const { attacks: reported } = reports[seat]!;
     if (to < 0 || reported.length === 0) continue;
-    const kind = boardKind(setup.seats[to]!.board);
-    const { units, fraction } = wholeUnits(reported.flatMap((amounts) => amounts[kind]!), state.fractions[seat]!);
+    const kind = boardKind(activeSetup(setup, to, frame));
+    const { units, fraction } = wholeUnits(reported.flatMap(({ amounts }) => (inSwap ? sumOf(amounts[kind]!) : amounts[kind]!)), state.fractions[seat]!);
     state.fractions[seat] = fraction;
-    if (sumOf(units) > 0) attacks.set(seat, { to, parts: units });
+    if (sumOf(units) > 0) attacks.set(seat, { to, parts: units, reported });
   }
 
   for (const [seat, attack] of attacks) {
@@ -93,16 +96,18 @@ export function judgeFrame(
 
   const attackersOf = new Map<number, number[]>();
   const ruling: Ruling = { deliveries: [], sent: [], eliminated, winners: null };
-  for (const [seat, { to, parts }] of attacks) {
+  for (const [seat, { to, parts, reported }] of attacks) {
     if (!state.alive[to] || sumOf(parts) === 0) continue;
     attackersOf.set(to, [...(attackersOf.get(to) ?? []), seat]);
     const effective = Math.max(frame + 1, nextFrame(to));
     const readyFrame = Math.max(frame + tuning.travelFrames, effective);
-    for (const units of parts) {
+    for (const [i, units] of parts.entries()) {
       if (units === 0) continue;
       state.received[to]! += units;
       ruling.sent.push({ seat, to, units });
-      ruling.deliveries.push({ seat: to, from: seat, units, frame: effective, readyFrame });
+      const { board: fromBoard, attack } = reported[inSwap ? i : 0]!;
+      const forSwap = inSwap ? { fromBoard, forBoard: activeBoard(setup.swapFrames, boardsOf(setup.seats[to]!).length, frame), attack } : {};
+      ruling.deliveries.push({ seat: to, from: seat, ...forSwap, units, frame: effective, readyFrame });
     }
   }
 

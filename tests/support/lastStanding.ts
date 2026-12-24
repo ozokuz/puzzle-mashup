@@ -95,7 +95,7 @@ export function testRealAttacks(name: string, setup: MatchSetup, player: PlayerS
     };
     const match = begin();
     const targets = new TargetCheck(setup.seats.length);
-    const players = setup.seats.map(({ board }, seat) => createPlayer(player, board, 1, seat));
+    const players = setup.seats.map((own, seat) => createPlayer(player, own, 1, seat));
     const inputs: number[][] = [];
     const units = { garbageSent: 0, garbageCancelled: 0, garbageLanded: 0 };
     let own: MatchEvent[][] = setup.seats.map(() => []);
