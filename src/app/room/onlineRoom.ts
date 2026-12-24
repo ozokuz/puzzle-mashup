@@ -125,6 +125,8 @@ export class OnlineRoom implements Room {
         this.onPaused = onPaused;
       },
       setButtons: (_seat, held) => this.send({ type: "buttons", held }),
+      // A room for two has nobody to choose between.
+      chooseTarget: () => {},
       pause: () => this.act({ type: "pause", paused: true }),
       resume: () => this.act({ type: "pause", paused: false }),
       stop: () => {

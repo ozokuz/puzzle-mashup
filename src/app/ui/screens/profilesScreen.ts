@@ -18,6 +18,10 @@ export function profilesScreen(app: App): Screen {
       });
       return index === 0 ? { ...item, label: "Player 1 and playing alone", heading: "In use" } : item;
     }),
+    choice("Mouse, for choosing targets", () => `Local player ${app.settings.mousePlayer + 1}`, (direction) => {
+      const players = app.settings.localPlayers.map((_, index) => index);
+      app.saveSettings({ mousePlayer: cycle(players, players.indexOf(app.settings.mousePlayer), direction) });
+    }),
     ...app.settings.profiles.map(({ id, name }, i): MenuItem => ({
       label: name,
       detail: "Change",
