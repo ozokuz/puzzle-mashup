@@ -249,6 +249,7 @@ export class HostRoom implements OnlineRoom {
     const theirs = lobby.setup.seats.flatMap(({ player }, seat) => (computerOf(player) === computer ? [seat] : []));
     const notice = { what, players: theirs.map((seat) => lobby.seats[seat]!.player.name) };
     this.guests.delete(computer);
+    this.play?.setAway(computer);
     this.updateAbsent();
     if (theirs.length === 0) return;
     const without = theirs.reduceRight(removeSeat, lobby);

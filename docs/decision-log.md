@@ -762,9 +762,9 @@ Choices marked **(provisional)** wait for the owner.
 | --- | --- | --- |
 | How does the host open the room? | "Guests" in the lobby. Selecting it again closes the room, and says how many players that sends away. | `lobbyScreen.ts`, `GUESTS_ITEM` |
 | Which seat does a guest get? | A new one at the end. Nobody has to free one first, but whoever sat here to wait for a friend has to be removed. | `net/hostRoom.ts`, `greet` |
-| **Can somebody join during a match? (provisional)** | No. They hear that a match is on. #36 lets them in as spectators. | `greet`, reason `playing` |
-| **What if a guest removes their last player? (provisional)** | It isn't offered. They leave the room instead, until there are spectators. | `app/room/onlineRoom.ts`, `canRemove` |
-| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. | `hostRoom.ts`, `dismiss` |
+| Can somebody join during a match? | Yes, see [Issue 36](#issue-36-spectators-and-joining-during-a-match) | `greet` |
+| What if a guest removes their last player? | They stay in the room and watch, see [Issue 36](#issue-36-spectators-and-joining-during-a-match) | `net/lobbyActions.ts` |
+| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. Spectators, who have no player to remove, stay. | `hostRoom.ts`, `dismiss` |
 | **Are guests' seats remembered? (provisional)** | No, only the host's players and CPUs. Before, a guest's seat became one for a person at the host's computer, which made up to 8 players that nobody had asked for. | `core/room/lobby.ts`, `rememberedSetup` |
 | Can the host choose or get ready for a guest? | No. They can only remove them. | `net/lobbyActions.ts` |
 | Do quick presses in the lobby all count? | Yes. The screen shows each press at once, and the next one goes on from there. Before, a press made before the last one's answer repeated it: two on "First to" took off only one. | `net/lobbyForecast.ts` |
@@ -828,3 +828,37 @@ Choices marked **(provisional)** wait for the owner.
 | Closing the game's window | Says goodbye now. Otherwise guests would go on trying to reach a room that is gone. | `app/main/roomBridge.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 19 | `net/protocol.ts` |
 | A message that is too long | Breaks the protocol, instead of counting as a lost connection | `node/sockets.ts` |
+
+## Issue 36: Spectators and joining during a match
+
+Choices marked **(provisional)** wait for the owner.
+
+### Taking a seat or watching
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does somebody join as a spectator? | "Join as: Player / Spectator" on the join screen. Player is the default. | `joinScreen.ts` |
+| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again. Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
+| **Do spectators who joined during a match get a seat by themselves? (provisional)** | Yes, when the lobby opens after the match, if there is one and they joined as a player. Whoever joined as a spectator goes on watching. | `net/hostRoom.ts`, `seatWaiting` |
+| **A rematch while somebody waits for a seat (provisional)** | Opens the match setup instead, and both sides are told so beforehand. GDD 5.1 lets newcomers watch only "until the next one starts", and nobody may start without having been ready. | `hostRoom.ts`, `handle` |
+| **Joining a lobby with 99 players (provisional)** | Refused as before for a player, with the hint that a spectator may still get in. Nobody is made a spectator without asking for it. | `greet` |
+| **Can the host put a spectator out? (provisional)** | No, only by closing the room. The "Guests" row says how many there are. | `lobbyScreen.ts`, `guestsText` |
+| Do guests see who watches? | No. Only the host sees how many. | `RoomState.watching` |
+
+### During a match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does a spectator see? | The grid with all boards, names, scores, targets of the others, standings and results, as an eliminated player does | `playScreen.ts` |
+| What does pressing pause do for them? | It opens a menu with the options and the way out. Play goes on behind it. | `watchScreen.ts` |
+| A spectator who asks the host for a pause, readiness or a game | Ignored, because the request may only have come too late. Inputs and targets in a round put them out, since no working game sends them. | `receiveFromGuest`, `OnlineRound.receive` |
+
+### Connections
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| A spectator is lost | Nothing pauses and nobody is told. They get back in by themselves, and see every board as it stands then. | `updateAbsent` |
+| **How long is a lost spectator's place kept? (provisional)** | Until a newcomer needs it, with 198 computers in the room | `freeComputer` |
+| **A connection too slow for the round (provisional)** | It is broken off once 1 MB waits for it, and the guest comes back to the boards as they are then. That is about 2 minutes of a round of 8 players or 40 seconds of one of 99. All 99 boards take 0.13 MB. The limit holds for players too, whose slowness already makes play wait after 5 seconds. | `net/link.ts`, `MAX_BACKLOG` |
+| Boards that need a repair | Players' come before spectators' | `onlineRound.ts`, `repairNext` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 21 | `net/protocol.ts` |
