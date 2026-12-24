@@ -214,6 +214,7 @@ export class BoardRenderer {
     const onTheWay = new Set(returned.filter(({ fallen }) => fallen < 1).map((c) => c.y * board.width + c.x));
     const view = onTheWay.size === 0 ? board : { ...board, cells: board.cells.map((tile, at) => (onTheWay.has(at) ? 0 : tile)) };
     const look = this.assets.boards[view.gameMode];
+    const isFlat = this.isFlat(view, cell);
     const width = view.width * cell;
     const hidden = (view.height - view.visibleHeight) * cell;
     const visible = view.visibleHeight * cell;
@@ -237,7 +238,7 @@ export class BoardRenderer {
       if (tile === 0) continue;
       const [left, top] = [x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell];
       if (isFusion && cell >= DETAIL_CELL && this.assets.isSolid(tile)) this.overlay("solid base", (c) => this.assets.drawSolidBase(c, TILE_PIXELS), left, top, cell);
-      this.tile(tile, left, top, cell, WHITE);
+      this.tile(tile, left, top, cell, WHITE, isFlat);
     }
     for (const { x: column, y: row, tile, order, fallen } of returned) {
       if (fallen === 1) continue;
@@ -256,8 +257,8 @@ export class BoardRenderer {
     if (view.alive) {
       // With a cursor over a falling piece, the piece is frozen, and its ghost would only cover what can be swapped.
       const isFrozen = view.cursor !== undefined && view.falling.length > 0;
-      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, [1, 1, 1, this.assets.ghost]);
-      this.tiles(view.falling, x, bottom, cell, WHITE);
+      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, [1, 1, 1, this.assets.ghost], isFlat);
+      this.tiles(view.falling, x, bottom, cell, WHITE, isFlat);
       if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
       // A frozen shifter can't change.
       if (view.fallingBecomes && !isFrozen) this.drawShapesBeside(view, view.fallingBecomes, x, bottom, cell);
@@ -455,7 +456,8 @@ export class BoardRenderer {
     if (!view.rising) return 0;
     const raised = Math.round((view.rising.sixteenths * cell) / 16);
     if (raised === 0) return 0;
-    view.rising.row.forEach((tile, i) => this.tile(tile, x + i * cell, floor - raised, cell, INCOMING_ROW));
+    const isFlat = this.isFlat(view, cell);
+    view.rising.row.forEach((tile, i) => this.tile(tile, x + i * cell, floor - raised, cell, INCOMING_ROW, isFlat));
     // Covers what is still below the floor.
     this.batch.rect(x, floor, view.width * cell, cell - raised, this.assets.colors.background);
     this.batch.rect(x - line, floor, view.width * cell + line * 2, line, this.assets.boards[view.gameMode].frame);
@@ -614,11 +616,17 @@ export class BoardRenderer {
     this.batch.picture(key, TILE_PIXELS, paint, x, y, cell, cell, tint);
   }
 
-  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
-    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
+  /** Whether a board's tiles are plain squares at this size. */
+  private isFlat({ gameMode }: BoardView, cell: number): boolean {
+    return cell < DETAIL_CELL && gameMode !== "fusion" && this.assets.flatSmallBoards;
   }
 
-  private tile(tile: number, x: number, y: number, cell: number, tint: Color): void {
+  private tiles(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color, isFlat = false): void {
+    for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint, isFlat);
+  }
+
+  private tile(tile: number, x: number, y: number, cell: number, tint: Color, isFlat = false): void {
+    if (isFlat) return this.batch.rect(x, y, cell, cell, this.assets.tileColor(tile));
     if (cell >= DETAIL_CELL) {
       this.batch.picture(TILE_KEYS[tile]!, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), x, y, cell, cell, tint);
       return;

@@ -87,6 +87,8 @@ export interface AssetSet {
   joint: { thickness: number; fillsSquares: boolean };
   /** A flat color per tile, for boards too small to show shapes. */
   tileColor(tile: number): Color;
+  /** Whether a board of a single game shows plain `tileColor` squares where Fusion needs `drawSmallTile`. */
+  flatSmallBoards: boolean;
   /** How clear a ghost is, from 0 to 1. */
   ghost: number;
   /** Each game's place, recognizable by its frame and fill from the largest board to the smallest. */

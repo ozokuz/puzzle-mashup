@@ -20,7 +20,7 @@ import { SYNTH_SOUNDS } from "./synthSounds";
 const FONT = "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif";
 
 /** How pieces look. Everything around them is alike in both looks. */
-type Pieces = Pick<AssetSet, "drawTile" | "drawSmallTile" | "tileColor" | "ghost" | "joint">;
+type Pieces = Pick<AssetSet, "drawTile" | "drawSmallTile" | "tileColor" | "flatSmallBoards" | "ghost" | "joint">;
 
 function drawTile(context: Context, tile: number, size: number): void {
   if (tile === Tile.BlobGarbage) drawPebble(context, size);
@@ -37,6 +37,7 @@ const COLOR_BLIND: Pieces = {
   drawTile,
   drawSmallTile,
   tileColor: (tile) => hex(isPanelGarbage(tile) ? PANEL_GREY : (TILE_COLORS[tile] ?? "#ffffff")),
+  flatSmallBoards: false,
   ghost: 0.42,
   joint: { thickness: 0.72, fillsSquares: true },
 };
@@ -45,6 +46,7 @@ const FAMILIAR: Pieces = {
   drawTile: drawFamiliarTile,
   drawSmallTile: drawFamiliarSmallTile,
   tileColor: (tile) => hex(familiarTileColor(tile)),
+  flatSmallBoards: true,
   ghost: 0.3,
   joint: { thickness: 0.56, fillsSquares: false },
 };
