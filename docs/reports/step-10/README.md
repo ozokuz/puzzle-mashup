@@ -82,17 +82,26 @@ Medians between equal CPUs, levels 3–5 together. The aim is 1–5 minutes.
 
 ## Speed
 
-> **⏳ MARKER 1 – TO FILL IN: benchmark with 99 boards on `f986cf5`.** Not run yet on the final code.
+**60 pictures a second with 99 boards, in every kind of match and at every CPU level.** All 20 runs met both targets. They were measured in the real app on the final code, `f986cf5`, for 12 seconds each:
 
-These are the last measurements on the reference machine with a real GPU, at 1920 × 1080 and little else running:
-
-| 99 players | Rules of a frame, 99% within (target 4 ms) | Pictures a second (target 60) | Commit |
+| 99 live CPUs | Rules of a frame, 99% within (target 4 ms) | Everything in a frame, mean / 99% within / longest | Frames missed |
 | --- | --- | --- | --- |
-| Recorded round, all four games | 0.28 ms | 60, none late | `ef45db6` |
-| Recorded round, Swap | 0.34 ms | 60, none late | `ef45db6` |
-| Live CPUs of level 5, Swap | 0.64 ms | 60, none late, no frame missed | `07b88ad` |
+| All four games, level 1 | 1.2 ms | 1.8 / 3.0 / 5.1 ms | 0 of 720 |
+| All four games, level 3 | 1.4 ms | 2.3 / 3.5 / 3.9 ms | 0 of 720 |
+| All four games, level 5 | 1.8 ms | 2.7 / 4.9 / 7.1 ms | 0 of 720 |
+| Every Fusion combination, level 1 | 2.1 ms | 4.2 / 5.8 / 7.5 ms | 0 of 720 |
+| Every Fusion combination, level 3 | 2.1 ms | 4.0 / 6.0 / 7.6 ms | 0 of 720 |
+| Every Fusion combination, level 5 | 2.4 ms | 4.3 / 7.5 / 8.9 ms | 0 of 720 |
+| Swap, level 1 | 1.8 ms | 2.6 / 4.4 / 9.0 ms | 0 of 720 |
+| Swap, level 3 | 1.8 ms | 2.5 / 4.1 / 7.4 ms | 0 of 720 |
+| Swap, level 5 | 2.1 ms | 2.8 / 5.3 / 9.6 ms | 0 of 720 |
 
-The [step 7 report](../step-7/README.md#99-live-cpu-players) has live CPUs in Versus and Fusion. Both commits are older than the switch between the two looks, but have this ticket's art.
+- **A frame has 16.7 ms.** Everything here includes the CPUs' part on the game's own thread. They think on other threads, and no search came too late.
+- **One picture came late in all 20 runs,** in Swap with level 5: 33 ms instead of 17.
+- **Levels 2, 4 and mixed, and two recorded rounds,** met the targets too, with no frame missed.
+- **The step 7 report has lower times for the rules** because it lists them measured alone, outside the app. That way they are 0.3 to 1.6 ms here.
+
+**Conditions:** the reference machine on 24 December, 14:00 to 14:08, at 1920 × 1080 on its real graphics chip, in a hidden window. The game wasn't open elsewhere. Discord, Bitwarden and T3 Code were. The load was 0.2 at the start and at most 2.0 between runs, and at least 7.3 GB of memory was available.
 
 ## The real app
 
@@ -106,7 +115,7 @@ Each match type is played from the setup to the results by app tests, on one com
 
 All are in `tests/app/`. Two things are only tested without the app's window: a Fusion or Swap match online in which a connection breaks, and Fusion online with spectators. For Fusion, only the playtest does it.
 
-> **⏳ MARKER 2 – TO FILL IN: full check of `f986cf5`** (type checking, all headless tests, all app tests). No result yet.
+**Everything passed on `f986cf5`:** type checking, 2,868 headless tests and 93 app tests, none skipped.
 
 ## Art
 
