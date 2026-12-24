@@ -28,10 +28,6 @@ function stepRounds(games: readonly GameMode[], seconds: number, higher: CpuLeve
   return CLOSE_STEPS.find((step) => step.games === games.join("+") && step.seconds === seconds && step.higher === higher)?.rounds ?? STEP_ROUNDS;
 }
 
-/** Has a CPU of level 1 to 3 on Tetra Modern. Those may still change while the others are final (#58). */
-const isWaiting = ({ match, players }: PlaytestCase) =>
-  players.some((player, seat) => player.kind === "cpu" && player.level <= 3 && boardsOf(match.seats[seat]!).some((board) => board.gameMode === "tetra" && board.rulePreset === "modern"));
-
 /**
  * Swap: every set of 2 to 4 games at a short, the default and a long interval. Equal CPUs show how long rounds take and how
  * often swap combos happen, and each level plays the one below it. Other rounds are with random buttons, with scripts, online
@@ -54,7 +50,7 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
   /** Each has the set in another order, so that different games meet. */
   const pair = (games: readonly GameMode[], turn: number) => [boardsFor(games, turn), boardsFor(games, turn + 1)];
 
-  const cases: PlaytestCase[] = [
+  return [
     // Everybody has another set of games. The most boards first, so that the threads finish together.
     ...everyInterval((seconds) => [one(swapCrowd(99), seconds, "CPU level 3", cpu(3), 1)]),
     ...everyInterval((seconds) => [3, 4, 8, 12].flatMap((count) => [
@@ -89,5 +85,11 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
       one(pair(games, turn), seconds, `online, ${quality} link, CPU level 2`, cpu(2), quality === "poor" ? 4 : 1, { link })))),
     ...everySet((games) => [one(pair(games, 0), SWAP_SECONDS.least, "online, poor link, CPU level 4", cpu(4), 4, { link: links.poor })]),
   ];
-  return cases.map((test) => (isWaiting(test) ? { ...test, last: true } : test));
 }
+
+/**
+ * Whether a CPU of level 1 to 3 has Modern Tetra among its boards. #58 decided on those last, so the record plays these cases
+ * last. Filter the finished plan with it, so that the seeds stay the same.
+ */
+export const hasLowModernTetra = ({ match, players }: PlaytestCase): boolean => players.some((player, seat) =>
+  player.kind === "cpu" && player.level <= 3 && boardsOf(match.seats[seat]!).some((board) => board.gameMode === "tetra" && board.rulePreset === "modern"));

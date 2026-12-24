@@ -255,7 +255,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
 | `parts.ts` | `splitRounds` for `--part`, and `join`, which puts the files of all parts together |
-| `lastCases.ts` | Which part plays what. Cases marked `last` are only in the last parts, so that the rest can be played while their code still changes |
+| `combine.ts` | `combine`, for `--join` with a plan: puts plans that share out its cases back together |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves. `countSwap` adds Swap's: combos by the bonus they reached, clears on boards that were left, and placements, attacks, landed garbage and top-outs by game |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
@@ -278,6 +278,16 @@ pnpm playtest --join test-results/step-8                      # once all part fi
 ```
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
+
+`step-8` can also be played in two halves, for when CPUs of level 1 to 3 on Modern Tetra are finished later. `step-8-settled` has the cases without one, and `step-8-modern-tetra` the rest, with the same seeds:
+
+```sh
+pnpm playtest step-8-settled --part 1/12 --out test-results/step-8-settled
+pnpm playtest step-8-modern-tetra --part 1/2 --out test-results/step-8-modern-tetra
+pnpm playtest step-8 --join test-results/step-8-settled --join test-results/step-8-modern-tetra
+```
+
+`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that only the planner did.
 
 ## Inspecting rounds
 
