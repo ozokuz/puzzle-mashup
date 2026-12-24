@@ -1,7 +1,7 @@
 import type { BoardView } from "../core/boardView";
 import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
-import { createLobby, HOST_COMPUTER, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
+import { computerOf, createLobby, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, readSeries, recordRound, type MatchSeries } from "../core/room/series";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
@@ -203,10 +203,7 @@ export class GuestRoom implements OnlineRoom {
 
   private newRound(lobby: Lobby, series: MatchSeries, round: number, computer: number): OnlineRound {
     const { seed, players } = currentRound(series);
-    const owners = players.map((seat) => {
-      const { player } = lobby.setup.seats[seat]!;
-      return player.kind === "person" ? player.computer : HOST_COMPUTER;
-    });
+    const owners = players.map((seat) => computerOf(lobby.setup.seats[seat]!.player));
     return new OnlineRound({
       setup: matchSetupOf(lobby, players), seed, round, owners, computer,
       send: (sent) => this.send(sent as GuestMessage), // only the host sends the other kinds

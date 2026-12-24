@@ -4,10 +4,10 @@ import type { Cpu } from "../core/cpu/cpuPlayer";
 import { createCpus, type CpuThreads } from "../core/cpu/cpuThreads";
 import type { MatchEvent } from "../core/events";
 import {
-  addSeat, canAddSeat, canStart, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
-  type PlayerChoice, type SeatPlayer,
+  addSeat, canAddSeat, canStart, computerOf, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, seatOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
+  type PlayerChoice,
 } from "../core/room/lobby";
-import { createSeries, currentRound, dropPlayers, recordRound, type MatchSeries } from "../core/room/series";
+import { createSeries, currentRound, dropPlayers, recordRound, together, type MatchSeries } from "../core/room/series";
 import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
@@ -15,7 +15,7 @@ import type { Link } from "./link";
 import { applyLobbyAction, isLobbyAction, type LobbyAction } from "./lobbyActions";
 import { OnlineRound } from "./onlineRound";
 import { MAX_GUESTS, PROTOCOL_VERSION, readGuestMessage, writeMessage, type GuestMessage, type HostMessage, type RefusalReason } from "./protocol";
-import { absentSeats, isPaused, mayPauseOnline, resultOf, seatOf, type Interruption, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
+import { absentSeats, isPaused, mayPauseOnline, resultOf, type Interruption, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
 
 export interface HostRoomOptions {
   setup: LobbySetup;
@@ -44,8 +44,6 @@ interface Member {
   /** Joined to play while a match was on, so it gets a seat when that is over. */
   wantsSeat: boolean;
 }
-
-const computerOf = (player: SeatPlayer) => (player.kind === "person" ? player.computer : HOST_COMPUTER);
 
 /** The room itself. It decides everything that all computers must agree on. */
 export class HostRoom implements OnlineRoom {
@@ -173,9 +171,9 @@ export class HostRoom implements OnlineRoom {
     this.updateAbsent();
   }
 
-  /** The lobby's seats of a computer. */
+  /** The lobby's seats of a guest's computer. */
   private seatsOf(computer: number): number[] {
-    return this.state.lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === computer ? [seat] : []));
+    return this.state.lobby.setup.seats.flatMap(({ player }, seat) => (computerOf(player) === computer ? [seat] : []));
   }
 
   /** GDD 5.4, during a round: these players, whose computers are gone, fall together. Seats are the lobby's. */
@@ -191,7 +189,7 @@ export class HostRoom implements OnlineRoom {
   private drop(seats: readonly number[], afterOthers = false): void {
     const { phase, series, round } = this.state;
     if (phase !== "playing" && phase !== "roundOver") return;
-    const outOfMatch = [...new Set([...this.state.outOfMatch, ...seats])].sort((a, b) => a - b);
+    const outOfMatch = together(this.state.outOfMatch, seats);
     this.change({ outOfMatch, ...(phase === "roundOver" ? resultOf(dropPlayers(series!, outOfMatch)) : {}) });
     this.send({ type: "outOfMatch", round, seats: outOfMatch });
     if (phase === "playing") this.eliminate(seats, afterOthers);
@@ -278,7 +276,7 @@ export class HostRoom implements OnlineRoom {
   /** A guest who is gone for good. The others go on without a pause (GDD 5.4). */
   private loseGuest(computer: number, what: RoomNotice["what"]): void {
     const { lobby, phase } = this.state;
-    const theirs = lobby.setup.seats.flatMap(({ player }, seat) => (computerOf(player) === computer ? [seat] : []));
+    const theirs = this.seatsOf(computer);
     const notice = { what, players: theirs.map((seat) => lobby.seats[seat]!.player.name) };
     this.guests.delete(computer);
     this.play?.setAway(computer);

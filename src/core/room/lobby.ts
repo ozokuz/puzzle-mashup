@@ -117,10 +117,18 @@ function named({ player, ready }: LobbySeat, seat: number): LobbySeat {
   return { player: { ...player, name }, ready };
 }
 
-/** The seat of the host, who is the first player at their own computer. Null if they only run the match. */
-export function hostSeat({ seats }: LobbySetup): number | null {
-  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === HOST_COMPUTER && player.localPlayer === 0);
+/** The seat of one of the people at a computer, or null. */
+export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: number): number | null {
+  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === computer && player.localPlayer === localPlayer);
   return seat < 0 ? null : seat;
+}
+
+/** The computer that plays a seat. A CPU's is the host's. */
+export const computerOf = (player: SeatPlayer) => (player.kind === "person" ? player.computer : HOST_COMPUTER);
+
+/** The seat of the host, who is the first player at their own computer. Null if they only run the match. */
+export function hostSeat(setup: LobbySetup): number | null {
+  return seatOf(setup, HOST_COMPUTER, 0);
 }
 
 /** The level of the CPU that plays in each seat, or null for a person. */

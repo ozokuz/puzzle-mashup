@@ -217,7 +217,8 @@ export function dropPlayers(series: MatchSeries, seats: readonly number[]): Matc
   return settle(next, series.scoring.tie, series.tied.filter((seat) => !next.outOfMatch.includes(seat)));
 }
 
-const together = (some: readonly number[], others: readonly number[]) => [...new Set([...some, ...others])].sort((a, b) => a - b);
+/** These seats and those, each once and lowest first. */
+export const together = (some: readonly number[], others: readonly number[]) => [...new Set([...some, ...others])].sort((a, b) => a - b);
 
 /** The last one left wins the match. If the last ones went together, it goes to the best of the latest round. */
 function lastLeft(series: MatchSeries): MatchSeries {

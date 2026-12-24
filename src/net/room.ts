@@ -1,7 +1,7 @@
 import type { BoardView } from "../core/boardView";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
-import { hostSeat, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
+import { hostSeat, type CpuChanges, type Lobby, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
@@ -13,12 +13,6 @@ export const NO_SEAT = -1;
 export function mayPauseOnline({ lobby: { setup }, outOfMatch }: Pick<RoomState, "lobby" | "outOfMatch">, seat: number): boolean {
   if (outOfMatch.includes(seat)) return false;
   return !setup.hostOnlyPause || seat === (hostSeat(setup) ?? NO_SEAT);
-}
-
-/** The seat of one of the people at a computer, or null. */
-export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: number): number | null {
-  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === computer && player.localPlayer === localPlayer);
-  return seat < 0 ? null : seat;
 }
 
 /** The seats of the people at this computer, without those who are out of the match for good. */
