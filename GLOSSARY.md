@@ -141,3 +141,10 @@ _Avoid_: player, spectator
 _Avoid_: rule preset; controls, which are the bindings
 
 **ARR**, **DAS**, **DCD** and **SDF**: auto repeat rate, delayed auto shift, DAS cut delay and soft drop factor.
+
+## Music
+
+**Track**: one piece of music, which plays for a whole round. It has a base layer, and a danger layer that fades in when a player is in danger.
+
+**Song list**: the tracks that a round's music is picked from: Calm, Battle or Random, which has all of them.
+_Avoid_: playlist

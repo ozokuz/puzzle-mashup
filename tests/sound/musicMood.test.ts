@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { musicMood, tracksOf } from "../../src/app/sound/musicMood";
+import { musicMood } from "../../src/app/sound/musicMood";
 import type { BoardSetup, GameBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { capsuleTile, Form } from "../../src/core/capsule/capsuleCells";
@@ -33,7 +33,7 @@ test("a low stack is calm, a stack near the top is all danger, and it grows in b
 test("every game starts a round calmly", () => {
   for (const gameMode of ["tetra", "blob", "capsule", "panel"] as const) {
     for (const rulePreset of ["classic", "modern"] as const) {
-      expect(musicMood([view({ gameMode, rulePreset })], [0])).toEqual({ track: gameMode, danger: 0 });
+      expect(musicMood([view({ gameMode, rulePreset })], [0])).toEqual({ danger: 0 });
     }
   }
   expect(musicMood([view({ gameMode: "fusion", games: ["tetra", "blob", "capsule", "panel"] })], [0])!.danger).toBe(0);
@@ -97,27 +97,22 @@ test("Tetra blocks in Fusion stay where they are too when what held them up is g
   expect(musicMood([view(fusion(rows))], [0])!.danger).toBeCloseTo(0.9375);
 });
 
-test("the first local player's game picks the track, and whoever is in most danger the intensity", () => {
+test("whoever is in most danger here sets the intensity", () => {
   const views = [view(blob(11)), view(tetra(2)), view(blob(9))];
   const alone = musicMood([view(blob(9))], [0])!.danger;
   expect(alone).toBeGreaterThan(0);
   // Seat 0 belongs to someone at another computer.
-  expect(musicMood(views, [1, 2])).toEqual({ track: "tetra", danger: alone });
-  expect(musicMood(views, [2, 1])).toEqual({ track: "blob", danger: alone });
+  expect(musicMood(views, [1, 2])).toEqual({ danger: alone });
+  expect(musicMood(views, [2, 1])).toEqual({ danger: alone });
 });
 
-test("a player who has topped out is in no danger any more, but the first one's track goes on", () => {
+test("a player who has topped out is in no danger any more", () => {
   const views = [{ ...view(tetra(19)), alive: false }, view(blob(2))];
-  expect(musicMood(views, [0, 1])).toEqual({ track: "tetra", danger: 0 });
+  expect(musicMood(views, [0, 1])).toEqual({ danger: 0 });
 });
 
-test("whoever only watches hears the first board's track, and the danger of all", () => {
-  expect(musicMood([view(blob(2)), view(tetra(19))], [])).toEqual({ track: "blob", danger: 1 });
-});
-
-test("in Fusion the first chosen game picks the track", () => {
-  expect(musicMood([view({ gameMode: "fusion", games: ["blob", "panel"] })], [0])!.track).toBe("blob");
-  expect(musicMood([view({ gameMode: "fusion", games: ["capsule", "panel"] })], [0])!.track).toBe("capsule");
+test("whoever only watches hears the danger of all", () => {
+  expect(musicMood([view(blob(2)), view(tetra(19))], [])).toEqual({ danger: 1 });
 });
 
 test("without a board there is nothing to follow", () => {
@@ -127,26 +122,8 @@ test("without a board there is nothing to follow", () => {
 /** A Swap round of one seat on a turn, from 0. */
 const swapView = (boards: readonly GameBoardSetup[], turn = 0): BoardView => new SwapDriver([boards]).swapNow(turn).frames(1).view();
 
-test("in Swap the first local player's active game picks the track, back and forth", () => {
-  const own = [game("tetra"), game("blob")];
-  const other = [game("panel"), game("capsule"), game("tetra")];
-  const tracks = [0, 1, 2].map((turn) => musicMood([swapView(other, turn), swapView(own, turn)], [1, 0])!.track);
-  expect(tracks).toEqual(["tetra", "blob", "tetra"]);
-});
-
 test("in Swap only the active board counts for danger", () => {
   const boards = [game("tetra", Array<string>(19).fill("####.#####")), game("blob")];
   expect(musicMood([swapView(boards, 0)], [0])!.danger).toBe(1);
-  expect(musicMood([swapView(boards, 1)], [0])).toEqual({ track: "blob", danger: 0 });
-});
-
-test("the tracks a round will need are those of every game that people here play, the soonest first", () => {
-  const first = swapView([game("blob"), game("panel"), game("tetra")], 1);
-  const second = swapView([game("capsule"), game("blob")], 1);
-  expect(tracksOf([second, first], [1, 0])).toEqual(["panel", "tetra", "blob", "capsule"]);
-  expect(tracksOf([second, first], [1])).toEqual(["panel", "tetra", "blob"]);
-  expect(tracksOf([view(tetra(2)), view(blob(2))], [1])).toEqual(["blob"]);
-  // Whoever only watches hears the first board.
-  expect(tracksOf([second, first], [])).toEqual(["blob", "capsule"]);
-  expect(tracksOf([], [])).toEqual([]);
+  expect(musicMood([swapView(boards, 1)], [0])).toEqual({ danger: 0 });
 });

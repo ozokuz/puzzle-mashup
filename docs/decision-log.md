@@ -66,7 +66,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | --- | --- | --- |
 | "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
 | Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
-| What Options holds | Fullscreen, player profiles since ticket 9, and a music volume since #49. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
+| What Options holds | Fullscreen, player profiles since ticket 9, a music volume since #49, and a song list since #87. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
 | Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
 | Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
 | A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |
@@ -683,26 +683,37 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| The tracks | Tetra: D minor, 132 beats per minute. Blob: F major, swung, 112. Capsule: C minor with half steps, 120. Panel: A major, 144. Each has 16 bars, 27–34 seconds. | `assets/synthMusic.ts` |
+| The tracks | D minor, 132 beats per minute (now `march`). F major, swung, 112 (`bounce`). C minor with half steps, 120 (`sneak`). A major, 144 (`sprint`). Each has 16 bars, 27–34 seconds. Until [issue 87](#issue-87-song-lists) each belonged to a game. | `assets/synthMusic.ts` |
 | How music intensifies | A second layer fades in over the first: drums, a faster bass and a fast run of notes. Speed and pitch stay. | `synthMusic.ts` |
 | Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicMood.ts` |
 | Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicMood.ts` |
 | When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicMood.ts` |
 | How fast it changes | Two thirds of the way in 0.6 seconds | `sound/musicPlayer.ts` |
-| A local player who has topped out | No longer in danger. If it was the first one, their track goes on. | `musicMood.ts` |
-| Nobody at this computer plays | The first board picks the track, and every board counts for danger | `musicMood.ts` |
-| Fusion's first chosen game | The first in the setup's list, which always has the order Tetra, Blob, Capsule, Panel. `BoardView.fusionGames` shows the list. | `musicMood.ts` |
+| A local player who has topped out | No longer in danger | `musicMood.ts` |
+| Nobody at this computer plays | Every board counts for danger | `musicMood.ts` |
 | Waiting for the other computer | Pauses the music too, because play stands still | `ui/screens/playScreen.ts` |
 | Between rounds and in menus | No music. Each round starts its track from the beginning. | `playScreen.ts` |
 | Volume | 0 (off) to 10, at first 6. While it is off, no track is made. | `shared/settings.ts` |
 | A file without a danger layer | Plays at 60% while calm and gets louder | `musicPlayer.ts` |
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
-| Swap's track | The active game of this computer's local player 1. At a swap the tracks cross over in about half a second. One that comes back goes on where it was left, not from its beginning. | `musicPlayer.ts` |
-| When Swap's tracks are made | From the start of the round, one after another, for every game that people here play | `musicMood.ts`, `tracksOf` |
 | **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicMood.ts` |
 | Sound of a swap (**provisional**) | A quick rise, once per computer, however many people play there. Opponents' swaps are silent, also for people who only watch. | `sound/matchSounds.ts`, `playSwapSounds` |
 | Sound of the warning (**provisional**) | One tick at 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. The alternative is a single tone at 3 seconds. | `playSwapSounds` |
 | Volume of these sounds | Like all sounds. Options has a volume for music only. | `synthSounds.ts` |
+
+## Issue 87: Song lists
+
+This replaces one track per game (#49). Nobody has judged how the new tracks sound either.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| The four battle tracks | E minor, 152 beats per minute (`clash`). G minor, 160 (`surge`). F sharp minor with half steps, 168 (`chase`). A minor, 176 (`storm`). Each has 16 bars, 22–25 seconds. | `assets/synthMusic.ts` |
+| What makes them more energetic | Speed, a bass on every eighth, and kicks and snares in the base layer already. A test measures that even without danger much more is struck per second than in any calm track. All tracks are equally loud. | `tests/sound/synthMusic.test.ts` |
+| Names of the tracks | Names of their own instead of the games', because any track can play in any game. Players don't see them. | `shared/songLists.ts` |
+| May two rounds in a row have the same track? | Yes. Every track of the list is equally likely each round. | `pickTrack` |
+| Online | Each computer picks from its own song list, so players may hear different tracks. Nothing is sent. | `ui/screens/playScreen.ts` |
+| Another song list chosen during a round | Counts from the next round on | `playScreen.ts` |
+| When a track is made | When a round first plays it, which takes a second or two at that round's start. It is kept until the game closes. | `sound/musicPlayer.ts` |
 
 ## Issue 28: Rounds with any number of seats
 

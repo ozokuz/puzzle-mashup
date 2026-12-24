@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
+import { TRACK_SECONDS } from "../support/music";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 /** Nobody clears anything on this board, and every O adds two rows. */
@@ -117,6 +118,68 @@ test("the volume is remembered, and music that is off doesn't start", async () =
   expect(app.errors).toEqual([]);
 });
 
+/** The tracks that played, by their lengths. Both layers of each start together. */
+const played = async () => (await app.musicLoops()).filter((_, i) => i % 2 === 0).map(({ seconds }) => Math.round(seconds));
+const lengths = (...names: (keyof typeof TRACK_SECONDS)[]) => names.map((name) => Math.round(TRACK_SECONDS[name]));
+
+test("each round plays a track of the song list from Options, which is random at first and is remembered", { timeout: 120_000 }, async () => {
+  /** Plays a round alone until its music starts, and leaves it. `chance` is what the app gets instead of a random number. */
+  const playRound = async (chance: number) => {
+    const before = (await played()).length;
+    await app.page.evaluate((value) => void (Math.random = () => value), chance);
+    await playTetra();
+    await expect.poll(async () => (await played()).length, { timeout: 15_000 }).toBe(before + 1);
+    await app.press("Escape");
+    await app.choose("Quit to title");
+    await app.screen("title");
+  };
+  const songList = async () => {
+    await app.choose("Options");
+    await app.focus("Song list");
+    return app.focusedDetail();
+  };
+
+  expect(await songList()).toBe("Random");
+  await app.press("Escape");
+  await playRound(0);
+  await playRound(0.99);
+  expect(await played()).toEqual(lengths("march", "storm"));
+
+  expect(await songList()).toBe("Random");
+  await app.press("ArrowRight");
+  expect(await app.focusedDetail()).toBe("Calm");
+  await app.press("Escape");
+  await playRound(0.99);
+  expect(await songList()).toBe("Calm");
+  await app.press("Enter");
+  expect(await app.focusedDetail()).toBe("Battle");
+  await app.press("Escape");
+  await playRound(0);
+  expect(await played()).toEqual(lengths("march", "storm", "sprint", "clash"));
+
+  await app.close();
+  app = await DesktopApp.launch(userData.folder);
+  await app.listenToMusic();
+  expect(await songList()).toBe("Battle");
+  await app.press("Escape");
+  await playRound(0.99);
+  expect(await played()).toEqual(lengths("storm"));
+  expect(app.errors).toEqual([]);
+});
+
+test("another song list counts from the next round, and doesn't touch the music of this one", async () => {
+  await playTetra();
+  await expect.poll(async () => (await played()).length, { timeout: 15_000 }).toBe(1);
+  await app.press("Escape");
+  await app.choose("Options");
+  await app.focus("Song list");
+  await app.press("ArrowRight", "ArrowRight", "Escape", "Escape");
+  await expect.poll(() => app.topScreen()).toBe("play");
+  expect((await app.music(2)).loudness).toBeGreaterThan(SILENCE * 10);
+  expect(await played()).toHaveLength(1);
+  expect(app.errors).toEqual([]);
+});
+
 test("an audio file can replace a track", async () => {
   // As app.ts would do it, with a file of one second that holds a plain tone.
   const name = `test-music-${process.pid}`;
@@ -129,7 +192,7 @@ test("an audio file can replace a track", async () => {
         contents: `
           import { fileTrack, SYNTH_MUSIC } from "./src/app/assets/music";
           import { MusicPlayer } from "./src/app/sound/musicPlayer";
-          window.replaced = new MusicPlayer({ ...SYNTH_MUSIC, tetra: fileTrack("${name}/tone.wav") }, 10);
+          window.replaced = new MusicPlayer({ ...SYNTH_MUSIC, march: fileTrack("${name}/tone.wav") }, 10);
         `,
         resolveDir: ROOT,
       },
@@ -138,8 +201,8 @@ test("an audio file can replace a track", async () => {
     await app.page.evaluate(outputFiles[0]!.text);
     const play = (danger: number) =>
       app.page.evaluate((mood) => {
-        (window as unknown as { replaced: { play(mood: object): void } }).replaced.play(mood);
-      }, { track: "tetra", danger });
+        (window as unknown as { replaced: { play(track: string, mood: object): void } }).replaced.play("march", mood);
+      }, { danger });
     await play(0);
     await expect.poll(() => loudness()).toBeGreaterThan(SILENCE * 10);
     const calm = await app.music();
