@@ -1,23 +1,18 @@
 // When a CPU swaps panels, and when it places the piece instead.
 import { describe, expect, test } from "vitest";
 import type { FusionBoardSetup } from "../../../../src/core/board";
-import { createCpu } from "../../../../src/core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../../../src/core/events";
-import { createMatch } from "../../../../src/core/match";
+import { CpuAlone } from "../../../support/cpu";
 
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /** What a CPU does first on this board: everything until its first swap has settled or its first piece has landed. */
 function firstMove(level: 2 | 3 | 4 | 5, rows: string[], pieces: string, seed: number): MatchEvent[] {
   const board: FusionBoardSetup = { gameMode: "fusion", games: ["blob", "panel"], start: { rows, pieces } };
-  const match = createMatch({ matchType: "fusion", seats: [{ board }] }, seed);
-  const cpu = createCpu(board, level, seed, 0);
-  const events: MatchEvent[] = [];
-  while (!events.some(({ type }) => type === "panelsSwapped" || type === "pieceLocked")) {
-    if (match.roundFrame > 1000) throw new Error("The CPU never moved");
-    events.push(...match.step([cpu.buttons(match.view(0))]));
-  }
-  return events;
+  const cpu = new CpuAlone(board, level, { seed });
+  cpu.playUntil(() => cpu.events.some(({ type }) => type === "panelsSwapped" || type === "pieceLocked") || cpu.match.roundFrame > 1000);
+  if (cpu.match.roundFrame > 1000) throw new Error("The CPU never moved");
+  return cpu.events;
 }
 
 /** Counts over all seeds, because a CPU below level 5 sometimes makes a mistake on purpose. */
