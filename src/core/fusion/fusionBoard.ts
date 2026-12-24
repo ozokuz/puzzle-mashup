@@ -324,7 +324,9 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   }
   // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
   const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
-  const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
+  // Half of a full circle, rounded up for the three places of a row of panels.
+  const half = pressed & Button.Rotate180 ? Math.ceil(kindOf(state.falling.piece).turns / 2) : 0;
+  const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0) + half;
   if (turn !== 0 && tryTurn(state, turn)) {
     acted = true;
     context.emit({ type: "pieceRotated" });
@@ -567,7 +569,6 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
   }),
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, FUSION_WIDTH), of: FUSION_VISIBLE_HEIGHT }),
   view: (state) => ({
-    fusionGames: state.games,
     width: FUSION_WIDTH,
     height: FUSION_HEIGHT,
     visibleHeight: FUSION_VISIBLE_HEIGHT,

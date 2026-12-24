@@ -95,13 +95,20 @@ const GAMES = [["tetra", TETRA], ["blob", BLOB], ["capsule", CAPSULE], ["panel",
 test("Fusion's defaults are the GDD's, with keys that turn a piece or swap panels", () => {
   const { keyboard, controller } = DEFAULT_BINDINGS.fusion!;
   expect(keyboard).toEqual({
-    Left: ["ArrowLeft"], Right: ["ArrowRight"], SoftDrop: ["ArrowDown"], RotateCw: ["KeyX"], RotateCcw: ["KeyZ"], HardDrop: ["Space"],
+    Left: ["ArrowLeft"], Right: ["ArrowRight"], SoftDrop: ["ArrowDown"], RotateCw: ["KeyX"], RotateCcw: ["KeyZ"], Rotate180: ["KeyQ"], HardDrop: ["Space"],
     Up: ["ArrowUp"], Hold: ["KeyC"], FreezePiece: ["KeyA"], Swap: ["KeyZ", "KeyX"], Raise: ["ShiftLeft", "ShiftRight"], ChangeShifter: ["KeyS"], Pause: ["KeyP"],
   });
   expect(controller).toEqual({
-    Left: ["DpadLeft", "StickLeft"], Right: ["DpadRight", "StickRight"], SoftDrop: ["DpadDown", "StickDown"], RotateCw: ["A"], RotateCcw: ["B"],
+    Left: ["DpadLeft", "StickLeft"], Right: ["DpadRight", "StickRight"], SoftDrop: ["DpadDown", "StickDown"], RotateCw: ["A"], RotateCcw: ["B"], Rotate180: ["LT"],
     Up: ["DpadUp", "StickUp"], HardDrop: ["DpadUp"], Hold: ["X"], FreezePiece: ["LB"], Swap: ["A", "B"], Raise: ["RB"], ChangeShifter: ["Y"], Pause: ["Start"],
   });
+});
+
+test("Fusion's inputs for turning by 180° do nothing else in Fusion", () => {
+  for (const [kind, input] of [["keyboard", "KeyQ"], ["controller", "LT"]] as const) {
+    const device = { kind, isDown: (i: string) => i === input, releaseAll: () => {} };
+    expect(heldButtons(DEFAULT_BINDINGS.fusion!, [device])).toBe(Button.Rotate180);
+  }
 });
 
 describe.each(GAMES)("%s", (gameMode, table) => {

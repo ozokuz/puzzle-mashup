@@ -1,5 +1,6 @@
-import type { BoardGame, GameMode } from "../../core/gameModes";
+import type { BoardGame } from "../../core/gameModes";
 import type { HelperKind } from "../../core/boardView";
+import type { TrackName } from "../shared/songLists";
 
 /**
  * The replaceable asset layer. Everything else asks for looks by tile id or role and never draws
@@ -115,5 +116,5 @@ export interface AssetSet {
   };
   font: string;
   sounds: Record<SoundName, SoundSource>;
-  music: Record<GameMode, MusicSource>;
+  music: Record<TrackName, MusicSource>;
 }

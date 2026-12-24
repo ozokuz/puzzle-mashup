@@ -1,16 +1,16 @@
 import { expect, test } from "vitest";
 import { renderTrack } from "../../src/app/assets/synthMusic";
-import { GAME_MODES } from "../../src/core/gameModes";
+import { TRACKS } from "../../src/app/shared/songLists";
 
 const RATE = 16_000;
-const tracks = GAME_MODES.map((gameMode) => ({ gameMode, ...renderTrack(gameMode, RATE) }));
+const tracks = TRACKS.map((name) => ({ name, ...renderTrack(name, RATE) }));
 
 const rms = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
 /** Loudness of each stretch of a tenth of a second. */
 const loudness = (samples: Float32Array) =>
   Array.from({ length: Math.floor(samples.length / (RATE / 10)) }, (_, i) => rms(samples.subarray((i * RATE) / 10, ((i + 1) * RATE) / 10)));
 
-test.each(tracks)("$gameMode loops without a gap or a click", ({ calm, danger }) => {
+test.each(tracks)("$name loops without a gap or a click", ({ calm, danger }) => {
   expect(danger.length).toBe(calm.length);
   expect(calm.length / RATE).toBeGreaterThan(15);
   // The melody and chords go on over the seam, so that no stretch is silent, the seam's included.
@@ -29,13 +29,13 @@ test.each(tracks)("$gameMode loops without a gap or a click", ({ calm, danger })
   }
 });
 
-test.each(tracks)("$gameMode gets clearly louder in danger, and never distorts", ({ calm, danger }) => {
+test.each(tracks)("$name gets clearly louder in danger, and never distorts", ({ calm, danger }) => {
   const both = calm.map((value, i) => value + danger[i]!);
   expect(rms(both)).toBeGreaterThan(rms(calm) * 1.2);
   expect(both.every((value) => Math.abs(value) <= 1)).toBe(true);
 });
 
-test("the four tracks are different pieces of music, equally loud", () => {
+test("the eight tracks are different pieces of music, equally loud", () => {
   for (const [i, a] of tracks.entries()) {
     for (const b of tracks.slice(i + 1)) {
       const length = Math.min(a.calm.length, b.calm.length);
@@ -48,6 +48,20 @@ test("the four tracks are different pieces of music, equally loud", () => {
   }
 });
 
+/** How much rises in loudness there are per second, so how much is struck, in a calm layer. */
+const drive = ({ calm }: { calm: Float32Array }) => {
+  const step = RATE / 100;
+  const levels = Array.from({ length: Math.floor(calm.length / step) }, (_, i) => rms(calm.subarray(i * step, (i + 1) * step)));
+  return levels.reduce((sum, level, i) => sum + Math.max(0, level - (levels[i - 1] ?? level)), 0) / (calm.length / RATE) / rms(calm);
+};
+
+test("every battle track drives harder than every calm one, even without danger", () => {
+  const drives = Object.fromEntries(tracks.map((track) => [track.name, drive(track)]));
+  console.log(drives);
+  const { march, bounce, sneak, sprint, clash, surge, chase, storm } = drives as Record<string, number>;
+  expect(Math.min(clash!, surge!, chase!, storm!)).toBeGreaterThan(Math.max(march!, bounce!, sneak!, sprint!) * 1.2);
+});
+
 test("a track is the same every time", () => {
-  expect(renderTrack("tetra", RATE).calm).toEqual(tracks[0]!.calm);
+  expect(renderTrack("march", RATE).calm).toEqual(tracks[0]!.calm);
 });

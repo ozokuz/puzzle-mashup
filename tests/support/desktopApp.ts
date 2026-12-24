@@ -12,7 +12,7 @@ const SCREENSHOTS = join(ROOT, "test-results/screenshots");
 
 /** Standard gamepad layout. */
 const PAD = {
-  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, RT: 7, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
 } as const;
 
 export function temporaryUserData(): { folder: string; remove(): void } {
