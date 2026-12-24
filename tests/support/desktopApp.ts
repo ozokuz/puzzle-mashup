@@ -105,7 +105,28 @@ export class DesktopApp {
     }, changes);
   }
 
-  /** Everything that has happened in the round so far, if it began after `prepare` or `fixSeed`. */
+  /** Follows online rounds from now on, for `matchEvents` and `views`. Call it before hosting or joining, and only for one round. */
+  async watchOnline(): Promise<void> {
+    await this.page.evaluate(() => {
+      const seenRound = { events: [] as unknown[], views: [] as unknown[] };
+      Object.assign(window, { seenRound });
+      const watched = new WeakSet<Worker>();
+      const post = Worker.prototype.postMessage as (...args: unknown[]) => void;
+      Worker.prototype.postMessage = function (...args: unknown[]) {
+        if (!watched.has(this)) {
+          watched.add(this);
+          this.addEventListener("message", ({ data }: MessageEvent<{ type: string; events: unknown[]; views: unknown[] }>) => {
+            if (data.type !== "frame") return;
+            seenRound.events.push(...data.events);
+            seenRound.views = data.views;
+          });
+        }
+        post.apply(this, args);
+      };
+    });
+  }
+
+  /** Everything that has happened in the round so far, if it began after `prepare`, `fixSeed` or `watchOnline`. */
   async matchEvents(): Promise<MatchEvent[]> {
     return this.page.evaluate(() => (window as unknown as { seenRound?: { events: MatchEvent[] } }).seenRound?.events ?? []);
   }
