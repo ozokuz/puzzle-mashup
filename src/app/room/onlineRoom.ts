@@ -1,5 +1,5 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
+import { boardOf, hostSeat, rememberedSetup, type PlayerChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
 import { currentRound } from "../../core/room/series";
 import { LobbyForecast } from "../../net/lobbyForecast";
 import { mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
@@ -198,7 +198,7 @@ export class OnlineRoom implements Room {
     this.act({ type: "changeSetup", changes });
   }
 
-  chooseBoard(seat: number | "shared", board: BoardChoice): void {
+  chooseBoard(seat: number | "shared", board: PlayerChoice): void {
     this.act({ type: "choose", seat, board });
   }
 

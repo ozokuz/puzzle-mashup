@@ -1,6 +1,6 @@
 import { checksumPlain } from "../core/plainData";
 import {
-  addSeat, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, removeSeat, setCpu, setReady, type Lobby, type LobbySetup, type SeatPlayer,
+  addSeat, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, matchTypeOf, removeSeat, setCpu, setReady, type Lobby, type LobbySetup, type SeatPlayer,
 } from "../core/room/lobby";
 import { seatOf, type RoomAction } from "./room";
 
@@ -27,7 +27,7 @@ export function applyLobbyAction(lobby: Lobby, action: LobbyAction, computer: nu
   const isHost = computer === HOST_COMPUTER;
   if (action.type === "changeSetup") return isHost ? changeSetup(lobby, action.changes) : lobby;
   if (action.type === "addSeat") return isHost || action.level === null ? addSeat(lobby, action.level, computer) : lobby;
-  if (action.type === "choose" && (action.board.gameMode === "fusion") !== (setup.matchType === "fusion")) return lobby;
+  if (action.type === "choose" && matchTypeOf(action.board) !== setup.matchType) return lobby;
   if (action.type === "choose" && action.seat === "shared") return isHost ? chooseBoard(lobby, "shared", action.board) : lobby;
 
   const seat = action.seat === "shared" ? null : seatNow(setup, action.seat, action.player);

@@ -1,5 +1,5 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import type { BoardChoice, Lobby, SetupChanges } from "../../core/room/lobby";
+import type { PlayerChoice, Lobby, SetupChanges } from "../../core/room/lobby";
 
 /** Who plays in one of the host's seats: someone at their computer or a CPU. */
 export type SeatChoice = "person" | "cpu";
@@ -19,7 +19,7 @@ export interface Room {
   localPlayer(seat: number): number | null;
   changeSetup(changes: SetupChanges): void;
   /** What one seat plays, or with "shared" what everyone does. */
-  chooseBoard(seat: number | "shared", board: BoardChoice): void;
+  chooseBoard(seat: number | "shared", board: PlayerChoice): void;
   setReady(seat: number, ready: boolean): void;
   /** `level` counts for a CPU. */
   setPlayer(seat: number, choice: SeatChoice, level: CpuLevel): void;

@@ -1,4 +1,5 @@
 // GDD 5.1, 5.4 and 9.1: joining a room, its lobby, pausing, and a whole match on two computers.
+import type { GameChoice } from "../../src/core/room/lobby";
 import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { describe, expect, test } from "vitest";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
@@ -82,6 +83,23 @@ describe("the lobby", () => {
     raw.send(JSON.stringify({ type: "chooseFusion", player: 0, games: ["blob", "tetra"] }));
     table.wait(20);
     expect(table.host.state.notice, "not a combination").toMatchObject({ what: "broke" });
+  });
+
+  test("a guest picks their games for Swap, and choices that can't be played are refused", () => {
+    const table = new RoomTable({ matchType: "swap" }, { delay: 3, jitter: 2 });
+    const { guest, raw } = table.join();
+    table.wait(20);
+    const boards = [{ gameMode: "panel", rulePreset: "classic" }, { gameMode: "tetra", rulePreset: "modern" }, blob] as GameChoice[];
+    guest.act({ type: "choose", seat: 1, board: { boards } });
+    // What it sees may be about to change, so a game of another match type is only ignored.
+    guest.act({ type: "choose", seat: 1, board: blob });
+    table.host.act({ type: "changeSetup", changes: { swapSeconds: 45 } });
+    table.wait(20);
+    expect(table.host.state.lobby.setup).toMatchObject({ swapSeconds: 45, seats: [{}, { choices: { swap: { boards } } }] });
+    expect(shared(guest)).toEqual(shared(table.host));
+    raw.send(JSON.stringify({ type: "chooseSwap", player: 0, boards: [["blob", "modern"], ["blob", "classic"]] }));
+    table.wait(20);
+    expect(table.host.state.notice, "the same game twice").toMatchObject({ what: "broke" });
   });
 
   test("the guest chooses a game and readiness, and any change clears the guest's readiness but not the host's", () => {
