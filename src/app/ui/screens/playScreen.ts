@@ -1,5 +1,6 @@
 import type { BoardView } from "../../../core/boardView";
 import type { MatchEvent } from "../../../core/events";
+import type { TargetingFrame } from "../../../core/targeting";
 import type { App } from "../../app";
 import { cssColor } from "../../assets/assets";
 import { drawnAssets } from "../../assets/drawnAssets";
@@ -10,7 +11,7 @@ import { choiceFor, mouseActions, targetingActions, type Point } from "../../inp
 import { EffectTimeline } from "../../render/boardEffects";
 import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
-import type { RoundPause, RoundPlay, SimFrame, TargetingFrame } from "../../sim/simProtocol";
+import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
 import { Notices } from "../notices";

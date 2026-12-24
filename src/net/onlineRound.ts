@@ -10,10 +10,9 @@ import { HOST_COMPUTER } from "../core/room/lobby";
 import { isFullFinish } from "../core/room/series";
 import { attackersOf, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
 import { boardsOf } from "../core/swap";
-import { isTargetingChoice, type TargetingChoice } from "../core/targeting";
+import { isTargetingChoice, type TargetingChoice, type TargetingFrame } from "../core/targeting";
 import { InputWriter, readInputs, type InputFrame } from "./inputCode";
 import type { GarbageRow, GuestRoundMessage, HostRoundMessage } from "./protocol";
-import type { RoomTargeting } from "./room";
 
 /** How often the copies of a board are compared. */
 export const CHECKSUM_FRAMES = 60;
@@ -344,7 +343,7 @@ export class OnlineRound {
   }
 
   /** The same with attackers, for those of this computer's seats that a person plays. */
-  targetingFor(isPerson: (seat: number) => boolean): RoomTargeting | null {
+  targetingFor(isPerson: (seat: number) => boolean): TargetingFrame | null {
     if (!this.targeting) return null;
     return { ...this.targeting, attackers: this.seats.map((_, seat) => (this.isOwn(seat) && isPerson(seat) ? this.attackers(seat) : [])) };
   }

@@ -10,12 +10,12 @@ import {
 import { createSeries, currentRound, dropPlayers, recordRound, type MatchSeries } from "../core/room/series";
 import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
-import type { TargetingChoice } from "../core/targeting";
+import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { applyLobbyAction, isLobbyAction, type LobbyAction } from "./lobbyActions";
 import { OnlineRound } from "./onlineRound";
 import { MAX_GUESTS, PROTOCOL_VERSION, readGuestMessage, writeMessage, type GuestMessage, type HostMessage, type RefusalReason } from "./protocol";
-import { absentSeats, isPaused, mayPauseOnline, resultOf, seatOf, type Interruption, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState, type RoomTargeting } from "./room";
+import { absentSeats, isPaused, mayPauseOnline, resultOf, seatOf, type Interruption, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
 
 export interface HostRoomOptions {
   setup: LobbySetup;
@@ -474,7 +474,7 @@ export class HostRoom implements OnlineRoom {
     return this.play?.isWaiting ?? false;
   }
 
-  get targeting(): RoomTargeting | null {
+  get targeting(): TargetingFrame | null {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
   }
 

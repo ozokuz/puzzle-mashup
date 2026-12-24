@@ -3,11 +3,11 @@ import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
 import { createLobby, HOST_COMPUTER, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, readSeries, recordRound, type MatchSeries } from "../core/room/series";
-import type { TargetingChoice } from "../core/targeting";
+import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
 import { PROTOCOL_VERSION, readHostMessage, writeMessage, type GuestMessage, type HostMessage } from "./protocol";
-import { isPaused, mayPauseOnline, resultOf, type Interruption, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState, type RoomTargeting } from "./room";
+import { isPaused, mayPauseOnline, resultOf, type Interruption, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState } from "./room";
 
 export interface GuestRoomOptions {
   /** An open connection to the host. */
@@ -282,7 +282,7 @@ export class GuestRoom implements OnlineRoom {
     return this.play?.isWaiting ?? false;
   }
 
-  get targeting(): RoomTargeting | null {
+  get targeting(): TargetingFrame | null {
     return this.play?.targetingFor(() => true) ?? null;
   }
 

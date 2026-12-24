@@ -3,7 +3,7 @@ import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
 import { hostSeat, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
-import type { TargetingChoice } from "../core/targeting";
+import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
 
 /** Who paused, when it was a host who has no seat. */
@@ -117,14 +117,6 @@ export type RoomAction =
   | { type: "nextRound" }
   | { type: "openLobby" };
 
-/** Who aims at whom, by seat of the round. */
-export interface RoomTargeting {
-  targets: readonly number[];
-  choices: readonly TargetingChoice[];
-  /** Only for the people here: whose garbage waits for them. Empty for all others. */
-  attackers: readonly (readonly number[])[];
-}
-
 /** One computer's side of a room. It needs a `tick` every sixtieth of a second while a round is on. */
 export interface OnlineRoom {
   /** Null until the host lets this computer in. */
@@ -138,7 +130,7 @@ export interface OnlineRoom {
   readonly frame: number;
   readonly isWaiting: boolean;
   /** Null where nobody can choose. */
-  readonly targeting: RoomTargeting | null;
+  readonly targeting: TargetingFrame | null;
   /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */
   views(withOthers?: (seat: number) => boolean): BoardView[];
   takeEvents(): MatchEvent[];
