@@ -1,5 +1,5 @@
 import type { BoardView } from "../boardView";
-import type { CpuSkill } from "./levels";
+import type { CpuCharacter } from "./planner";
 
 /** What a search came to: the plans, best first, and the step on which it ended, counted from 1. */
 export interface Answer {
@@ -10,7 +10,7 @@ export interface Answer {
 /** Does a CPU's searches somewhere else. */
 export interface ThinkingHelper {
   /** Starts a search, with what the planner's `search` takes. */
-  ask(view: BoardView, skill: CpuSkill, before: BoardView | null): Asked;
+  ask(view: BoardView, character: CpuCharacter, before: BoardView | null): Asked;
 }
 
 /** A search that a helper was asked for. */

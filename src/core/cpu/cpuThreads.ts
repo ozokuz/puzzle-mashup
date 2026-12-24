@@ -3,8 +3,8 @@ import type { BoardView } from "../boardView";
 import { builtBoards, fusionBoards, type BoardSetup } from "../board";
 import { createMatch, type MatchSetup } from "../match";
 import { createCpu, newPlanner, OPTIONS_IN_REACH, type CpuBoard, type CpuPlayer } from "./cpuPlayer";
-import type { CpuLevel, CpuSkill } from "./levels";
-import type { CpuPlanner } from "./planner";
+import type { CpuLevel } from "./levels";
+import type { CpuCharacter, CpuPlanner } from "./planner";
 import { SHAPES } from "./tetraReach";
 import type { Answer, ThinkingHelper } from "./thought";
 
@@ -16,7 +16,7 @@ export type ThinkingTask =
   | { type: "round"; round: number }
   | { type: "planner"; planner: number; board: CpuBoard }
   /** Goes to the thread that has the planner. A planner gets all its decisions, because it may remember them. */
-  | { type: "search"; planner: number; search: number; view: BoardView; skill: CpuSkill; before: BoardView | null };
+  | { type: "search"; planner: number; search: number; view: BoardView; character: CpuCharacter; before: BoardView | null };
 
 export type ThinkingMessage = { type: "ready" } | ThinkingAnswer;
 
@@ -55,8 +55,8 @@ export class ThinkingThread {
     } else if (task.type === "planner") {
       this.planners.set(task.planner, newPlanner(task.board));
     } else {
-      const { view, skill, before } = task;
-      const search = this.planners.get(task.planner)!.search(view, skill, undefined, before);
+      const { view, character, before } = task;
+      const search = this.planners.get(task.planner)!.search(view, character, undefined, before);
       let steps = 1;
       let step = search.next();
       for (; !step.done; step = search.next()) steps++;
@@ -120,12 +120,12 @@ export class CpuThreads {
     if (!thread) return undefined;
     thread.post({ type: "planner", planner, board });
     return {
-      ask: (view, skill, before) => {
+      ask: (view, character, before) => {
         const search = this.counts.asked++;
         let found: Answer | null = null;
         const onLate = () => this.counts.late++;
         this.open.set(search, ({ plans, steps }) => (found = { plans: board.gameMode === "tetra" ? plans.map(withOwnShape) : plans, steps }));
-        thread.post({ type: "search", planner, search, view, skill, before });
+        thread.post({ type: "search", planner, search, view, character, before });
         return { answer: () => found, onLate };
       },
     };
