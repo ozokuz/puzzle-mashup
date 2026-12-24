@@ -1,0 +1,75 @@
+// Runs inside the app's window: draws prepared boards with the game's own renderer.
+import { drawnAssets } from "../../src/app/assets/drawnAssets";
+import type { BoardEffects } from "../../src/app/render/boardEffects";
+import { placeBoards } from "../../src/app/render/boardLayout";
+import { BoardRenderer, type BoardMark } from "../../src/app/render/boardRenderer";
+import type { Notice } from "../../src/app/ui/notices";
+import type { BoardSetup } from "../../src/core/board";
+import type { BoardView } from "../../src/core/boardView";
+import { createCpu } from "../../src/core/cpu/cpuPlayer";
+import type { MatchEvent } from "../../src/core/events";
+import { createMatch } from "../../src/core/match";
+
+export interface Drawn {
+  view: BoardView;
+  effects: BoardEffects;
+  notice?: Notice;
+  mark?: BoardMark;
+  checksum(): number;
+}
+
+/** CPUs against each other, up to a frame or to the first frame after `from` where `isMoment` holds. */
+export function cpuRound(boards: readonly BoardSetup[], from: number, isMoment: (views: readonly BoardView[], events: readonly MatchEvent[]) => boolean = () => true, level: 1 | 2 | 3 = 2): Drawn[] {
+  const own = (seat: number) => structuredClone(boards[seat]!);
+  const match = createMatch({ matchType: boards[0]!.gameMode === "fusion" ? "fusion" : "versus", seats: boards.map((_, seat) => ({ board: own(seat) })) }, 7);
+  const cpus = boards.map((_, seat) => createCpu(own(seat), level, 7, seat));
+  let events: MatchEvent[] = [];
+  while (match.phase === "playing" && (match.roundFrame < from || !isMoment(match.views(), events)) && match.roundFrame < from + 6000) {
+    events = match.step(cpus.map((cpu, seat) => cpu.buttons(match.view(seat))));
+  }
+  return match.views().map((view) => ({ view, effects: { crushed: [], returned: [] }, checksum: () => match.checksum() }));
+}
+
+let canvas: HTMLCanvasElement | undefined;
+let renderer: BoardRenderer | undefined;
+
+/** Draws a scene as the match screen would: its boards side by side, or as a match of this many players, the first of them here. Says whether drawing changed a round. */
+function draw(drawn: readonly Drawn[], players: number, captions: boolean): boolean {
+  if (!renderer) {
+    canvas = document.createElement("canvas");
+    Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", zIndex: "1000" });
+    document.body.append(canvas);
+    renderer = new BoardRenderer(canvas, drawnAssets);
+  }
+  const boards = Array.from({ length: players }, (_, i) => drawn[i % drawn.length]!);
+  const before = drawn.map(({ checksum }) => checksum());
+  const views = boards.map(({ view }) => view);
+  const enlarged = new Set(boards.flatMap(({ mark }, i) => (mark && (mark.isAttacker || mark.aimedAtBy.length > 0) ? [i] : [])));
+  const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions, enlarged });
+  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: boards.map(({ effects }) => effects), places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) });
+  return drawn.some(({ checksum }, i) => checksum() !== before[i]);
+}
+
+/** Puts scenes on the window under a name, for the test to call. Each is played once. */
+export function offerScenes(name: string, scenes: Record<string, () => Drawn[]>, captions = true): void {
+  const played = new Map<string, Drawn[]>();
+  Object.assign(window, {
+    [name]: {
+      names: Object.keys(scenes),
+      draw: (scene: string, players?: number) => {
+        if (!played.has(scene)) played.set(scene, scenes[scene]!());
+        const drawn = played.get(scene)!;
+        return draw(drawn, players ?? drawn.length, captions);
+      },
+      /** The middle of many draws of a scene that is on show already, in milliseconds. Without the GPU's part. */
+      cost: (scene: string, players: number) => {
+        const times = Array.from({ length: 200 }, () => {
+          const start = performance.now();
+          draw(played.get(scene)!, players, captions);
+          return performance.now() - start;
+        });
+        return times.sort((a, b) => a - b)[100]!;
+      },
+    },
+  });
+}

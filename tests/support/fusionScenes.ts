@@ -1,15 +1,11 @@
-// Runs inside the app's window: plays prepared Fusion rounds to an exact frame and draws them with the game's renderer.
-import { drawnAssets } from "../../src/app/assets/drawnAssets";
-import { EffectTimeline, type BoardEffects } from "../../src/app/render/boardEffects";
-import { placeBoards } from "../../src/app/render/boardLayout";
-import { BoardRenderer } from "../../src/app/render/boardRenderer";
+// Runs inside the app's window: plays prepared Fusion rounds to an exact frame, for `scenes.ts` to draw.
+import { EffectTimeline } from "../../src/app/render/boardEffects";
 import type { FusionBoardSetup } from "../../src/core/board";
-import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
-import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode } from "../../src/core/gameModes";
 import { createMatch } from "../../src/core/match";
+import { cpuRound as playCpus, offerScenes, type Drawn } from "./scenes";
 
 /** One player's round up to the moment to look at. */
 class Scene {
@@ -53,24 +49,12 @@ class Scene {
   }
 }
 
-interface Drawn {
-  view: BoardView;
-  effects: BoardEffects;
-  checksum(): number;
-}
-
 const ALL: GameMode[] = ["tetra", "blob", "capsule", "panel"];
 const STACK = [".......3", ".1....2x", "gb.Rur.B", "TTGTLL4Y", "TT.R.LL#"];
 const DEEP = ["..12#...", "..uvrg..", "..byxw..", "..3#gr..", "..Rgb1.."];
 
 /** CPUs against each other, some way into the round. */
-function cpuRound(games: GameMode[], frames: number): Drawn[] {
-  const board = { gameMode: "fusion", games } as const;
-  const match = createMatch({ matchType: "fusion", seats: [{ board: { ...board, games: [...games] } }, { board: { ...board, games: [...games] } }] }, 7);
-  const cpus = [0, 1].map((seat) => createCpu({ ...board, games: [...games] }, 2, 7, seat));
-  while (match.phase === "playing" && match.roundFrame < frames) match.step(cpus.map((own, seat) => own.buttons(match.view(seat))));
-  return match.views().map((view) => ({ view, effects: { crushed: [], returned: [] }, checksum: () => match.checksum() }));
-}
+const cpuRound = (games: GameMode[], frames: number): Drawn[] => playCpus([{ gameMode: "fusion", games }, { gameMode: "fusion", games }], frames);
 
 const sinking = (frames: number) => new Scene(ALL, DEEP, "T rg uv 123 +12 O").until("pieceLocked").play(frames).board;
 const dropped = (frames: number) => new Scene(ALL, DEEP, "T rg uv 123 +12 O").play(1, Button.HardDrop).play(frames).board;
@@ -103,23 +87,4 @@ const SCENES: Record<string, () => Drawn[]> = {
   "shifter-frozen": () => [shifter("*T/rg/uv/123 rg T", 200, Button.FreezePiece), shifter("*123/S/gg/ux rg T", 400)],
 };
 
-let renderer: BoardRenderer | undefined;
-
-/** Draws a scene as the match screen would: its two boards side by side, or as a match of this many players, the first of them here. Says whether drawing changed a round. */
-function draw(name: string, players?: number): boolean {
-  if (!renderer) {
-    const canvas = document.createElement("canvas");
-    Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", zIndex: "1000" });
-    document.body.append(canvas);
-    renderer = new BoardRenderer(canvas, drawnAssets);
-  }
-  const drawn = SCENES[name]!();
-  const boards = Array.from({ length: players ?? drawn.length }, (_, i) => drawn[i % drawn.length]!);
-  const before = drawn.map(({ checksum }) => checksum());
-  const views = boards.map(({ view }) => view);
-  const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions: true });
-  renderer.draw({ views, notices: [], effects: boards.map(({ effects }) => effects), places });
-  return drawn.some(({ checksum }, i) => checksum() !== before[i]);
-}
-
-Object.assign(window, { fusionScenes: { names: Object.keys(SCENES), draw } });
+offerScenes("fusionScenes", SCENES);

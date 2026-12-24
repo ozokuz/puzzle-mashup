@@ -1,4 +1,4 @@
-import type { GameMode } from "../../core/gameModes";
+import type { BoardGame, GameMode } from "../../core/gameModes";
 import type { HelperKind } from "../../core/boardView";
 
 /**
@@ -42,9 +42,23 @@ export interface MusicTrack {
 /** Makes or loads a track. Asked once, when it is first needed. */
 export type MusicSource = (context: BaseAudioContext) => Promise<MusicTrack>;
 
+export interface BoardLook {
+  frame: Color;
+  fill: Color;
+  hiddenRows: Color;
+}
+
 export interface AssetSet {
   /** Paints one tile into a size × size square at 0,0. */
   drawTile(context: CanvasRenderingContext2D, tile: number, size: number): void;
+  /** Paints one row of an empty board over its fill, from 0,0. Every row looks the same. */
+  drawRow(context: CanvasRenderingContext2D, game: BoardGame, columns: number, size: number): void;
+  /** Paints what stands outside each corner of a board's frame. */
+  drawCorner(context: CanvasRenderingContext2D, game: BoardGame, size: number): void;
+  /** Paints what stands for a game in menus. */
+  drawIcon(context: CanvasRenderingContext2D, game: BoardGame, size: number): void;
+  /** The game's name on the title screen, `ratio` times as wide as high. */
+  logo: { ratio: number; draw(context: CanvasRenderingContext2D, height: number): void };
   /** Marks a tile that is about to clear, over the tile itself. */
   drawClearing(context: CanvasRenderingContext2D, size: number): void;
   /** Paints a cursor that covers cells side by side, into a rectangle at 0,0. */
@@ -63,16 +77,18 @@ export interface AssetSet {
   drawCrushed(context: CanvasRenderingContext2D, size: number): void;
   /** Goes over each block of a piece that is frozen in place. */
   drawFrozen(context: CanvasRenderingContext2D, size: number): void;
+  /** Stands beside waiting garbage that lands at the next chance, in white. */
+  drawLanding(context: CanvasRenderingContext2D, size: number): void;
   /** Whether equal tiles side by side are drawn joined, as blobs are. */
   joins(tile: number): boolean;
   /** A flat color per tile, for boards too small to show shapes. */
   tileColor(tile: number): Color;
+  /** Each game's place, recognizable by its frame and fill from the largest board to the smallest. */
+  boards: Record<BoardGame, BoardLook>;
   colors: {
     background: Color;
-    boardFill: Color;
-    boardGrid: Color;
-    boardFrame: Color;
-    hiddenRows: Color;
+    /** Around meters. */
+    frame: Color;
     panel: Color;
     label: Color;
     notice: Color;

@@ -90,9 +90,10 @@ export class SpriteBatch {
     this.push(this.white, x, y, width, height, color);
   }
 
-  /** `paint` draws into a `size` square and runs only the first time `key` is seen. */
-  picture(key: string, size: number, paint: Paint, x: number, y: number, width: number, height: number, tint: Color): void {
-    this.push(this.sprite(key, size, size, paint), x, y, width, height, tint);
+  /** `paint` draws into a square of this size, or a rectangle, and runs only the first time `key` is seen. */
+  picture(key: string, size: number | readonly [width: number, height: number], paint: Paint, x: number, y: number, width: number, height: number, tint: Color): void {
+    const [paintWidth, paintHeight] = typeof size === "number" ? [size, size] : size;
+    this.push(this.sprite(key, paintWidth, paintHeight, paint), x, y, width, height, tint);
   }
 
   /** One line with its top at y. Shrinks to fit `maxWidth`. */
