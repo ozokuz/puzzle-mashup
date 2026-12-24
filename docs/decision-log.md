@@ -514,14 +514,14 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | Question | Choice | Where |
 | --- | --- | --- |
 | What counts as panels to work with | The panels in each column. Garbage counts only for how close the stack is to the top. | `cpu/panelPlanner.ts`, `panelHeights` |
-| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either,** it tries every order of a few swaps for a clear, from level 3 on (`slide`), and then brings panels of a color closer together (`gather`). With nothing useful left at all, it trades the nearest two panels, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
+| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either,** from level 3 on it looks through orders of a few swaps for a clear, as many as the time for a decision allows (`slide`). Without one, any level brings panels of a color closer together (`gather`). With nothing useful left at all, it trades the nearest two panels, or moves one if no two can trade, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
 | How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
 | Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
 | Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |
 | Panels carried over gaps | They may slide over a gap with something right below it, such as along the floor | `carries` |
-| When it still waits | While something clears and no swap helps, and with too few panels under garbage that is too high to raise | `search` |
-| Do higher levels do more? | Levels 1 and 2 only even out and raise. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
-| Thinking time | The longer search never delays the first input: at most 5 frames, and level 5 thinks for at least 6 | `STEPS_PER_FRAME` |
+| When it still waits | While something clears and no swap helps, and when garbage locks in every panel. High garbage that forbids a raise no longer makes it wait: it uses `gather` or `pastime`. | `search` |
+| Do higher levels do more? | Only levels 3 to 5 drop panels to prepare a clear and use `slide`. Every level evens out, raises, and uses `gather` and `pastime`. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
+| Thinking time | The search never delays the first input: all its parts together take at most 6 frames, the least that level 5 thinks for. On average it is 1.9. `slide` comes last and gets what is left. | `DECISION_FRAMES`, `Effort` |
 | Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
 
