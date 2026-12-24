@@ -43,9 +43,14 @@ All 11 sets of games are played with a swap every 10, 30 and 120 seconds. Online
 All rounds ran on commit `8d3b433`, which has the final CPUs and percentages of #58. To repeat them: `pnpm playtest step-8 --workers 4`, about 70 minutes of undisturbed 4 threads. The same code gives the same bytes.
 
 - **#58's last fix only changed Tetra CPUs of levels 4 and 5.** 1,279 rounds without one were also played on `39e3fcb`, before the fix, and all came out the same.
+- **Merging step 7 changed nothing.** With it and #32's fix below, on `a9eb545`, 218 rounds of the record came out the same again.
 - **The number of rounds was fixed beforehand.** A trial on other seeds, from 8,100,001, had 30 to 40 rounds for each level step. Steps that were close there got 200 or 400 rounds instead of 100.
 
 **Provisional:** the owner may still change four percentages after playing: Modern Tetra to Capsule, Modern Blob to Blob, Modern Blob to Capsule, and Classic Capsule to Capsule. That touches 17,159 of the 21,777 rounds. Only Tetra + Panel and Blob + Panel are final at every interval, and the level steps of Tetra + Blob + Panel at 120 seconds. After a change, `step-8-waiting` repeats just the rest.
+
+### Whole matches
+
+`pnpm playtest step-8-matches` plays 91 more Swap matches of 3 to 99 players, 61 of them in online rooms. There, connections break, and people come late, leave, get kicked and watch. All 91 finished with the right places and points, and all computers showed the same. They ran on `a9eb545`, which has step 7 merged in. Its stricter checks count all garbage and targets a second time.
 
 ### CPU levels
 
@@ -147,7 +152,7 @@ The app tests play Swap from the setup to the results: with two people on the ke
 
 - **Tetra CPUs of levels 4 and 5 could choose a move that loses at once,** high on the board with much garbage waiting. #58 found and fixed it before this record.
 - **A hitch at the moment of a swap with 99 level 5 CPUs,** because all of them search at once. #32 fixed it after this record. By its account, CPUs play as before.
-- The playtest itself found no bug in Swap.
+- **The playtest found no bug in Swap,** but one in itself: a guest who was lost just as a round ended never came back, so one online match stood still. The match now finishes, and a test plays it.
 
 ## Gaps settled
 
