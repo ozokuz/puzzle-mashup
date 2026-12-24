@@ -392,7 +392,7 @@ Eliminated players keep watching. Others can join a room as spectators without t
 
 ## 6. Controls
 
-Players have named local profiles with separate keyboard and controller bindings for each game and for Fusion. Each action can have up to 8 inputs. Profiles can be imported and exported. Swap uses the active game's bindings.
+Players have named local profiles with separate keyboard and controller bindings for each game and for Fusion, and with their own [handling](#65-handling). Each action can have up to 8 inputs. Profiles can be imported and exported. Swap uses the active game's bindings.
 
 ### 6.1 Keyboard defaults
 
@@ -438,6 +438,22 @@ All of these can be rebound. When people share a computer, the mouse belongs to 
 ### 6.4 Menus
 
 Every menu works with keyboard and controller, and the focused item is always visible. Address and room-code entry has an on-screen keyboard for controllers.
+
+### 6.5 Handling
+
+Each profile says how falling pieces answer its player, alike in Tetra, Blob, Capsule and Fusion and on both rule presets. These settings take the place of the soft drop and sideways repeat in section 2, which still hold for CPUs. Panel's and Fusion's cursors keep their own repeat.
+
+| Setting | Range | Default |
+| --- | --- | --- |
+| Auto repeat rate (ARR): frames per automatic move | 0.0 to 5.0, where 0 goes to the wall at once | 2.0 |
+| Delayed auto shift (DAS): frames from the press to the first automatic move | 1.0 to 20.0 | 10.0 |
+| DAS cut delay (DCD): frames that automatic moves pause after a piece turns or locks | 0.0 to 20.0 | 0.0 |
+| Soft drop factor (SDF): times gravity | 5 to 40, or infinity, which goes to the floor at once | 20 |
+| Prevent accidental hard drops: none for 6 frames after a piece has locked by itself | On or off | On |
+| Cancel DAS when changing directions | On or off | Off |
+| Prefer soft drop over movement: where soft drop is faster than a row per frame, the piece falls before it moves | On or off | On |
+
+A match keeps the handling it started with. What a rule preset leaves out, such as hard drop in Classic, stays out.
 
 ---
 

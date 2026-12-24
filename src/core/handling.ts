@@ -3,7 +3,7 @@ import type { BoardEvent } from "./events";
 import { fields } from "./plainData";
 
 /**
- * How a player's falling pieces answer the buttons (GDD 6.4). Times are in tenths of a frame, so that all of it is plain
+ * How a player's falling pieces answer the buttons (GDD 6.5). Times are in tenths of a frame, so that all of it is plain
  * integers. Seats without it, as those of CPUs, use the times of their game's rules.
  */
 export interface Handling {

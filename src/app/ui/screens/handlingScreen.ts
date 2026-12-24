@@ -12,7 +12,7 @@ const BIG_FACTOR_STEP = 5;
 
 const frames = (tenths: number): string => `${(tenths / FRAME).toFixed(1)} frames`;
 
-/** How falling pieces answer one profile's player (GDD 6.4). */
+/** How falling pieces answer one profile's player (GDD 6.5). */
 export function handlingScreen(app: App, id: string): Screen {
   const close = () => app.screens.pop();
   const own = () => handlingOf(app.profile(id));
