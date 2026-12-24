@@ -9,7 +9,7 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -37,6 +37,8 @@ const list = <T>(item: Check<T>, min: number, max: number): Check<T[]> => (v): v
 const flag: Check<boolean> = (v): v is boolean => typeof v === "boolean";
 const object: Check<object> = (v): v is object => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** True with the first message to a guest that shows what came of its latest request about the lobby. Each gets one answer. */
+const answered: Check<boolean> = Object.assign((v: unknown): v is boolean => flag(v), { ifMissing: () => false });
 /** A list that is left out while it is empty. */
 const sparse = <T>(item: Check<T>, max: number): Check<T[]> => Object.assign((v: unknown): v is T[] => list(item, 0, max)(v), { ifMissing: () => [] });
 /** Fields in a fixed order, without their names. */
@@ -94,9 +96,11 @@ const FROM_HOST = {
   /** The guest is in, and this is the number of their computer. `lobby` follows. */
   welcome: { computer: integer(1, MAX_GUESTS) },
   /** The room is in the lobby, and this is how it looks. */
-  lobby: { setup: object, ready: list(flag, 0, MAX_SEATS) },
+  lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */
-  ready: { ready: list(flag, 0, MAX_SEATS) },
+  ready: { ready: list(flag, 0, MAX_SEATS), answered },
+  /** A request about the lobby changed nothing. */
+  unchanged: {},
   /** The host has removed the last player of this guest. */
   removed: {},
   /** Play this round of the match with this seed. Number 1 begins a match. */
