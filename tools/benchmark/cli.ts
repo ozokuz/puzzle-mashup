@@ -92,8 +92,8 @@ function toMarkdown(level: LiveLevel | undefined, simulation: SimulationResult, 
     `- **CPUs:** ${level === "mixed" ? "all levels in turns" : `level ${level}`}. In Node they think on the simulation's own thread, in the app on others.`,
     `- **Garbage:** ${simulation.live!.attacks} attacks delivered in ${simulation.live!.rounds} round(s)`,
     ...(playing?.live ? [
-      `- **Frames the simulation missed in the app:** ${playing.missedFrames} of ${playing.frames}`,
-      `- **Thinking that came too late from another thread:** ${playing.live.late} of ${playing.live.asked} searches`,
+      `- **Frames the simulation missed in the app:** ${playing.missedFrames!.length} of ${playing.frames}`,
+      `- **Thinking that came too late from another thread:** ${playing.live.late} of ${playing.live.asked} searches. By second: ${playing.live.latePerSecond.join(", ")}`,
     ] : []),
   ];
   return [

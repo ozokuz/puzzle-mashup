@@ -33,18 +33,23 @@ onmessage = ({ data }: MessageEvent<ScreenJob | "go">) => {
     else {
       const job = { ...data, level: data.level };
       simulateLive({ ...job, seed: data.seed + 1000, frames: 300 });
-      replay = new TimedLive(job, new CpuThreads(startCpuThreads()));
+      const threads = new CpuThreads(startCpuThreads());
+      replay = new TimedLive(job, threads);
+      void threads.ready.then(() => send({ type: "ready" }));
+      return;
     }
     send({ type: "ready" });
     return;
   }
   let nextFrameAt = performance.now();
-  let missedFrames = 0;
+  const missedFrames: number[] = [];
+  let frame = 0;
   const run = () => {
     while (nextFrameAt <= performance.now() && !replay.finished) {
       send({ type: "views", views: replay.frame() });
       nextFrameAt += FRAME_MS;
-      if (performance.now() > nextFrameAt) missedFrames++;
+      if (performance.now() > nextFrameAt) missedFrames.push(frame);
+      frame++;
     }
     if (replay.finished) send({ type: "done", result: { ...replay.result(), missedFrames } });
     else setTimeout(run, nextFrameAt - performance.now());

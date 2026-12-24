@@ -1,6 +1,7 @@
 // Runs the match and its CPU players at 60 frames per second away from the UI thread.
 import type { CpuPlayer } from "../../core/cpu/cpuPlayer";
 import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
+import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
 import { startCpuThreads } from "./cpuThreads";
@@ -8,10 +9,16 @@ import { FrameClock } from "./frameClock";
 import { HeldButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimMessage } from "./simProtocol";
 
+/** The longest that a round waits for the threads of its CPUs to warm up. Later it starts without them. */
+const WARM_UP_MS = 1500;
+
 let match: Match | null = null;
+/** The boards after the last frame, which is what the CPUs see too. */
+let views: BoardView[] = [];
+let paused = false;
 /** One per seat. People's seats have none. */
 let cpus: (CpuPlayer | null)[] = [];
-/** Started for the first round with a CPU, and kept. */
+/** Started once there are CPUs, and kept. */
 let threads: CpuThreads | undefined;
 let held: HeldButtons[] = [];
 let recorded: number[][] = [];
@@ -21,7 +28,7 @@ function send(message: SimMessage): void {
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views: current.views(), events });
+  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views, events });
 }
 
 const clock = new FrameClock((due) => {
@@ -30,9 +37,10 @@ const clock = new FrameClock((due) => {
   const events: MatchEvent[] = [];
   try {
     for (let i = 0; i < due && current.phase === "playing"; i++) {
-      const buttons = held.map((own, seat) => cpus[seat]?.buttons(current.view(seat)) ?? own.next());
+      const buttons = held.map((own, seat) => cpus[seat]?.buttons(views[seat]!) ?? own.next());
       recorded.push(buttons);
       events.push(...current.step(buttons));
+      views = current.views();
     }
     sendFrame(current, events);
   } catch (error) {
@@ -45,24 +53,44 @@ const clock = new FrameClock((due) => {
   if (current.phase !== "playing") clock.stop();
 });
 
+function cpuThreads(): CpuThreads {
+  return (threads ??= new CpuThreads(startCpuThreads()));
+}
+
+/** Starts the clock, unless something else has happened by then. */
+function begin(started: Match): void {
+  if (match === started && !paused) clock.start();
+}
+
 onmessage = ({ data }: MessageEvent<SimCommand>) => {
   switch (data.type) {
-    case "start":
+    case "prepareCpus":
+      cpuThreads();
+      break;
+    case "start": {
+      clock.stop();
       match = createMatch(data.setup, data.seed);
-      if (data.cpus.some((level) => level !== null)) threads ??= new CpuThreads(startCpuThreads());
-      cpus = createCpus(data.setup, data.cpus, data.seed, threads);
+      const started = match;
+      const hasCpus = data.cpus.some((level) => level !== null);
+      cpus = createCpus(data.setup, data.cpus, data.seed, hasCpus ? cpuThreads() : undefined);
+      views = match.views();
+      paused = false;
       held = data.setup.seats.map(() => new HeldButtons());
       recorded = [];
       sendFrame(match, []);
-      clock.start();
+      if (!hasCpus) clock.start();
+      else void Promise.race([cpuThreads().ready, new Promise((late) => setTimeout(late, WARM_UP_MS))]).then(() => begin(started));
       break;
+    }
     case "buttons":
       held[data.seat]?.set(data.held);
       break;
     case "pause":
+      paused = true;
       clock.stop();
       break;
     case "resume":
+      paused = false;
       if (match?.phase === "playing") clock.start();
       break;
     case "stop":

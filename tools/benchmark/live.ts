@@ -21,12 +21,16 @@ export interface LiveRound {
 export class TimedLive {
   private match!: Match;
   private cpus: (CpuPlayer | null)[] = [];
+  /** The boards as they are now. The CPUs see what the screen shows. */
+  private views: ReturnType<Match["views"]> = [];
   private rounds = 0;
   private attacks = 0;
   private readonly thinking: number[] = [];
   private readonly steps: number[] = [];
   private readonly viewings: number[] = [];
   private readonly whole: number[] = [];
+  private readonly latePerSecond: number[] = [];
+  private lateBefore = 0;
 
   /** Without `threads`, the CPUs think on this thread. */
   constructor(private readonly job: LiveRound, private readonly threads?: CpuThreads) {
@@ -47,24 +51,28 @@ export class TimedLive {
     const roundSeed = seed + this.rounds++;
     this.match = createMatch(setup, roundSeed);
     this.cpus = createCpus(setup, levels, roundSeed, this.threads);
+    this.views = this.match.views();
   }
 
   frame(): ReturnType<Match["views"]> {
     if (this.match.phase !== "playing") this.nextRound();
     const { match } = this;
     const start = performance.now();
-    const buttons = this.cpus.map((cpu, seat) => cpu!.buttons(match.view(seat)));
+    const buttons = this.cpus.map((cpu, seat) => cpu!.buttons(this.views[seat]!));
     const thought = performance.now();
     const events = match.step(buttons);
     const stepped = performance.now();
-    const views = match.views();
+    this.views = match.views();
     const end = performance.now();
     this.thinking.push(thought - start);
     this.steps.push(stepped - thought);
     this.viewings.push(end - stepped);
     this.whole.push(end - start);
+    const second = Math.floor((this.whole.length - 1) / 60);
+    this.latePerSecond[second] = (this.threads?.counts.late ?? 0) - this.lateBefore;
+    if (this.whole.length % 60 === 0) this.lateBefore = this.threads?.counts.late ?? 0;
     for (const { type } of events) if (type === "garbageSent") this.attacks++;
-    return views;
+    return this.views;
   }
 
   result(): SimulationResult {
@@ -74,7 +82,7 @@ export class TimedLive {
       step: timing(this.steps),
       views: timing(this.viewings),
       boardsAlive: this.match.views().filter((view) => view.alive).length,
-      live: { thinking: timing(this.thinking), whole: timing(this.whole), rounds: this.rounds, attacks: this.attacks, asked, late },
+      live: { thinking: timing(this.thinking), whole: timing(this.whole), rounds: this.rounds, attacks: this.attacks, asked, late, latePerSecond: this.latePerSecond },
     };
   }
 }

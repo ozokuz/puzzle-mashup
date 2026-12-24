@@ -42,9 +42,11 @@ export interface SimulationResult {
     /** Searches given to other threads, and those that the simulation had to do because the answer was late. */
     asked: number;
     late: number;
+    /** The late ones by the second of the measurement. */
+    latePerSecond: number[];
   };
-  /** Only at 60 frames per second: frames that weren't done when the next one was due. */
-  missedFrames?: number;
+  /** Only at 60 frames per second: the frames that weren't done when the next one was due. */
+  missedFrames?: number[];
 }
 
 export interface ScreenResult {

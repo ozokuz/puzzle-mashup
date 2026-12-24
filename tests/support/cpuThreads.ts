@@ -4,27 +4,28 @@ import { Worker } from "node:worker_threads";
 import { build } from "esbuild";
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
-import { CpuThreads, createCpus, ThinkingThread, type ThinkingAnswer, type ThreadLink } from "../../src/core/cpu/cpuThreads";
+import { CpuThreads, createCpus, ThinkingThread, type ThinkingMessage, type ThreadLink } from "../../src/core/cpu/cpuThreads";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { createStream, nextInt } from "../../src/core/random";
 
 /** A thread inside this one, whose answers take as many frames as `delay` says for each. Infinity is a lost one. */
 export class SlowThread implements ThreadLink {
-  onAnswer: (answer: ThinkingAnswer) => void = () => {};
+  onMessage: (message: ThinkingMessage) => void = () => {};
   private frame = 0;
-  private readonly underway: { at: number; answer: ThinkingAnswer }[] = [];
-  private readonly thread = new ThinkingThread((answer) => this.underway.push({ at: this.frame + this.delay(), answer: structuredClone(answer) }));
+  private readonly underway: { at: number; message: ThinkingMessage }[] = [];
+  private readonly thread = new ThinkingThread((message) => this.underway.push({ at: this.frame + this.delay(), message: structuredClone(message) }));
 
   constructor(private readonly delay: () => number) {}
 
   post(task: Parameters<ThreadLink["post"]>[0]): void {
+    if (task.type === "warmUp") return;
     this.thread.receive(structuredClone(task));
   }
 
   nextFrame(): void {
     this.frame++;
-    for (const { answer } of this.underway.filter(({ at }) => at === this.frame)) this.onAnswer(answer);
+    for (const { message } of this.underway.filter(({ at }) => at === this.frame)) this.onMessage(message);
   }
 }
 
@@ -34,7 +35,7 @@ export async function realThreads(count: number): Promise<{ links: ThreadLink[];
     stdin: {
       contents: `import { parentPort } from "node:worker_threads";
         import { ThinkingThread } from "./src/core/cpu/cpuThreads";
-        const thread = new ThinkingThread((answer) => parentPort.postMessage(answer));
+        const thread = new ThinkingThread((message) => parentPort.postMessage(message));
         parentPort.on("message", (task) => thread.receive(task));`,
       resolveDir: resolve(import.meta.dirname, "../.."),
       loader: "ts",
@@ -43,8 +44,8 @@ export async function realThreads(count: number): Promise<{ links: ThreadLink[];
   });
   const workers = Array.from({ length: count }, () => new Worker(outputFiles[0]!.text, { eval: true }));
   const links = workers.map((worker) => {
-    const link: ThreadLink = { post: (task) => worker.postMessage(task), onAnswer: () => {} };
-    worker.on("message", (answer: ThinkingAnswer) => link.onAnswer(answer));
+    const link: ThreadLink = { post: (task) => worker.postMessage(task), onMessage: () => {} };
+    worker.on("message", (message: ThinkingMessage) => link.onMessage(message));
     return link;
   });
   return { links, close: async () => void (await Promise.all(workers.map((worker) => worker.terminate()))) };
@@ -118,6 +119,8 @@ export function testThreads(name: string, boards: readonly BoardSetup[], frames:
       const { links, close } = await realThreads(count);
       try {
         const threads = new CpuThreads(links);
+        // Playing at once is fine too, so only one of them waits.
+        if (count > 1) await threads.ready;
         expect(await playCpus(setup, levels, SEED, frames, threads, () => setImmediate())).toEqual(await expected());
         expect(threads.counts.asked).toBeGreaterThan(setup.seats.length);
       } finally {

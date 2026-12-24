@@ -22,6 +22,7 @@ export class LocalRoom implements Room {
 
   constructor(private readonly app: App) {
     this.current = createLobby(app.settings.lobbySetup);
+    this.prepareCpus();
   }
 
   get lobby(): Lobby {
@@ -81,6 +82,11 @@ export class LocalRoom implements Room {
     const changed = lobby.setup !== this.current.setup;
     this.current = lobby;
     if (changed) this.app.saveSettings({ lobbySetup: lobby.setup });
+    this.prepareCpus();
+  }
+
+  private prepareCpus(): void {
+    if (cpuLevels(this.current.setup).some((level) => level !== null)) this.app.sim.prepareCpus();
   }
 
   startMatch(): void {
