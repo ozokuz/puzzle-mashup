@@ -4,7 +4,8 @@ import { builtBoards, describeBoard, type BoardSetup } from "../../src/core/boar
 import { Button } from "../../src/core/buttons";
 import { createCpu, type CpuDecision } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
-import { createMatch, type MatchSetup } from "../../src/core/match";
+import { createMatch } from "../../src/core/match";
+import { CpuAlone } from "../support/cpu";
 
 const fusion = (start?: { rows: string[]; pieces?: string }): BoardSetup => ({ gameMode: "fusion", games: ["blob", "panel"], ...(start ? { start } : {}) });
 
@@ -15,12 +16,10 @@ interface Started {
 
 /** One CPU alone. Every decision it starts, updated once it has chosen. */
 function watch(board: BoardSetup, level: CpuLevel, frames: number, seed = 1) {
-  const setup: MatchSetup = { matchType: board.gameMode === "fusion" ? "fusion" : "versus", seats: [{ board }] };
-  const match = createMatch(setup, seed);
   const decisions: Started[] = [];
-  const cpu = createCpu(board, level, seed, 0, (decision) => decisions.push({ frame: match.roundFrame, decision }));
-  while (match.roundFrame < frames && match.phase === "playing") match.step([cpu.buttons(match.view(0))]);
-  return { match, decisions };
+  const cpu: CpuAlone = new CpuAlone(board, level, { seed, observer: (decision) => decisions.push({ frame: cpu.match.roundFrame, decision }) });
+  cpu.playFrames(frames);
+  return { cpu, decisions };
 }
 
 const chosenOf = ({ options, chosen }: CpuDecision) => (chosen === null ? null : options[chosen]!);
@@ -36,16 +35,18 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
     if (board.gameMode === "panel") return;
     const placements = decisions.filter(({ decision }) => decision.chosen === 0 && decision.options[0]!.plan.kind === "place");
     expect(placements.length).toBeGreaterThan(10);
-    // Tetra also takes perfect clears and combos, for what they send and not for these scores. It says so.
-    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead) && !decision.options[0]!.sequence);
+    const followed = placements.filter(({ decision }) => decision.options.some(({ ahead }) => ahead));
     expect(followed.length).toBeGreaterThan(10);
     for (const { decision: { options } } of followed) {
-      const best = options[0]!;
-      // As far ahead as anyone got, nothing did better once the CPU's own preference is added.
-      const alike = options.filter(({ ahead }) => ahead?.pieces === best.ahead!.pieces);
-      expect(best.ahead!.score + best.preference!).toBe(Math.max(...alike.map(({ ahead, preference }) => ahead!.score + preference!)));
-      // And nothing was clearly better without it.
-      expect(best.ahead!.score).toBeGreaterThan(Math.max(...alike.map(({ ahead }) => ahead!.score)) - 4);
+      // As far ahead as anyone got, nothing did better once the CPU's own preference is added, and nothing was clearly
+      // better without it. Tetra also takes perfect clears and combos for what they send. It says so, and what is best
+      // by these scores then comes second, if it isn't the same placement.
+      const reached = Math.max(...options.map(({ ahead }) => ahead?.pieces ?? 0));
+      const furthest = options.map(({ ahead, preference }) => (ahead?.pieces === reached ? { score: ahead.score, liked: ahead.score + preference! } : null));
+      const best = furthest.slice(0, options[0]!.sequence ? 2 : 1).reduce((a, b) => (b && (!a || b.liked > a.liked) ? b : a), null)!;
+      const others = furthest.filter((option) => option !== null);
+      expect(best.liked).toBe(Math.max(...others.map(({ liked }) => liked)));
+      expect(best.score).toBeGreaterThan(Math.max(...others.map(({ score }) => score)) - 4);
     }
   });
 
@@ -60,14 +61,35 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
   });
 });
 
-test("Tetra tells when it follows a perfect clear, and what that sends", () => {
-  const rows = Array.from({ length: 4 }, () => "JJJJ......");
-  const [{ decision }] = watch({ gameMode: "tetra", rulePreset: "modern", start: { rows, pieces: "OLJOLJT" } }, 5, 30).decisions as [Started];
-  const { sequence } = decision.options[0]!;
-  // The gap has 24 cells. The perfect clear alone sends 6 rows of 6 units, and the lines add to that.
-  expect(sequence).toMatchObject({ kind: "perfectClear", pieces: 6 });
-  expect(sequence!.units).toBeGreaterThan(36);
-  expect(decision.options.slice(1).every(({ sequence }) => sequence === undefined)).toBe(true);
+describe("Tetra tells when it follows", () => {
+  const rows = (count: number, row: string) => Array.from({ length: count }, () => row);
+  const first = (start: { rows: string[]; pieces: string }) => {
+    const { cpu, decisions } = watch({ gameMode: "tetra", rulePreset: "modern", start }, 5, 30);
+    const { options } = decisions[0]!.decision;
+    expect(options.slice(1).every(({ sequence }) => sequence === undefined)).toBe(true);
+    return { cpu, sequence: options[0]!.sequence! };
+  };
+
+  test("a perfect clear, and what that sends", () => {
+    const { cpu, sequence } = first({ rows: rows(4, "JJJJ......"), pieces: "OLJOLJT" });
+    // The gap has 24 cells.
+    expect(sequence).toMatchObject({ kind: "perfectClear", pieces: 6 });
+    cpu.playPieces(6);
+    expect(cpu.of("linesCleared").at(-1)!.perfectClear).toBe(true);
+    // The perfect clear alone sends 6 rows of 6 units. On the way, the CPU may still find a better one.
+    expect(sequence.units).toBeGreaterThan(36);
+    expect(cpu.of("attack").reduce((sum, { units }) => sum + units, 0)).toBeGreaterThanOrEqual(sequence.units);
+  });
+
+  test("a combo, and what that sends", () => {
+    const { cpu, sequence } = first({ rows: [...rows(11, "JJJJJJ...."), "JJJJJJJJJ."], pieces: "JTOIZSLSTJIOZL" });
+    // One for the falling piece and one for each that shows, except the one that stays held.
+    expect(sequence).toMatchObject({ kind: "combo", pieces: 5 });
+    cpu.playPieces(5);
+    expect(cpu.of("linesCleared").map(({ combo }) => combo)).toEqual([1, 2, 3, 4, 5]);
+    // It counts on going on, so it expects more than these five send.
+    expect(sequence.units).toBeGreaterThan(cpu.of("attack").reduce((sum, { units }) => sum + units, 0));
+  });
 });
 
 test("Panel's raise and waiting have no score", () => {

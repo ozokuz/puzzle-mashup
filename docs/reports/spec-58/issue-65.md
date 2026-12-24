@@ -78,10 +78,31 @@ Classic at every level, and levels 1 to 3 on Modern, press exactly the same butt
 
 `cpu-cost` ran twice for each, in turns, just before the fix. The longest frame at level 5 was 9.2 and 9.3 ms before, and 10.7 and 14.1 ms after.
 
+## After the review: every board counts
+
+The search for combos has a limit of 60 boards per frame. What a combo may send after the last visible piece was left out of that count. It now counts as seven boards, one for each piece that may come.
+
+| Boards in one frame, level 5 on Modern | Before | After |
+| --- | --- | --- |
+| Median | 14 | 16 |
+| 99% are at most | 84 | 66 |
+| Most | 396 | **68** |
+
+6 rounds, seeds 5820000–5820005. The most can still be a little over 60, because a board that was begun is finished.
+
+`new-vs-old.mjs` on Modern against `65b03e2`, 200 rounds each, seeds 5829000–5829199:
+
+| Level | With the count won | 95% interval | Median round |
+| --- | --- | --- | --- |
+| 5 | 90 (45.0%) | 38.3–51.9% | 3:54 |
+| 4 | 85 (42.5%) | 35.9–49.4% | 3:23 |
+
+**Keeping to the limit costs a little strength.** Together that is 175 of 400 (43.8%), after 125 of 240 in tuning rounds. The CPU now looks at fewer combos in the same time. The tables above and below are from before this change. A higher limit might win it back, but that wasn't tried.
+
 ## Two older tests changed
 
 - **"Clears at once with much garbage waiting" (#63):** its board of two rows and an O is a perfect clear on Modern, which the CPU now has to take. The board got one more block, so that it isn't one. What the test asks for is the same, and the old CPU passes it too.
-- **"Tells its options" (`cpuDecisions.test.ts`):** a CPU that follows a perfect clear or combo no longer takes the option with the best look-ahead score. Such decisions now say so in `sequence` and are left out of that one comparison. Another test covers them.
+- **"Tells its options" (`cpuDecisions.test.ts`):** a CPU that follows a perfect clear or combo no longer takes the option with the best look-ahead score. Such decisions now say so in `sequence`. They were left out of that comparison at first. **Now they are in it:** the best score has to be among the first two options, because the CPU puts its own choice first. Prepared boards test a perfect clear and a combo.
 
 ## Tuning
 

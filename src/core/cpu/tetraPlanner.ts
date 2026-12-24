@@ -1,16 +1,17 @@
 import type { BoardView, PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { UNITS_PER_ROW } from "../garbage";
-import { scoreClear } from "../tetra/tetraAttack";
+import { backToBackUnits, scoreClear } from "../tetra/tetraAttack";
 import { TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
 import { Tile } from "../tiles";
+import { DEFAULT_TUNING } from "../tuning";
 import { beamSearch, type Candidate, type Limits } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
 import { hold, newPieceInPlay, tap, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
+import { heights, landRows, measureHeights, place, scratch } from "./tetraBits";
 import {
-  heights, LOST, measureHeights, place, raise, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, scratch,
-  TACTICS, WEIGHTS,
+  LOST, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, TACTICS, WEIGHTS,
 } from "./tetraRating";
 import { everyPlacement, straightDrops, type Hand, type Placement, type Stack } from "./tetraPlacements";
 import { nextPress, SHAPES, shapeText, T_PIECE } from "./tetraReach";
@@ -40,7 +41,7 @@ interface Node extends Hand, Stack {
 const STUCK_PRESSES = 14;
 
 /** The most rows that land at once (GDD 3.3). A host can change it, but nobody can see that on the board. */
-const LANDING_ROWS = 8;
+const LANDING_ROWS = DEFAULT_TUNING.landingLimits.tetra / UNITS_PER_ROW;
 
 /** Levels 4 and 5 look one piece further than in other games, along this many times as many boards. */
 const WIDER = 2;
@@ -58,7 +59,7 @@ const stackOf = ({ heights: columns, waiting }: Node) => Math.max(...columns) + 
 /** For levels 1 to 3: keeps the board tidy. */
 function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
-  const safe = Math.max(...node.heights) + node.waiting.length <= SAFE_HEIGHT;
+  const safe = stackOf(node) <= SAFE_HEIGHT;
   for (const { plan, after } of straightDrops(node)) {
     const { shape, column, row } = plan;
     const lines = place(node.rows, shape, column, row);
@@ -132,7 +133,7 @@ function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
       cancelled = waiting.length > 0 ? cancelled % UNITS_PER_ROW : 0;
     } else {
       streaks.combo = 0;
-      survives = raise(waiting.slice(0, LANDING_ROWS));
+      survives = landRows(waiting.slice(0, LANDING_ROWS));
       waiting = waiting.slice(LANDING_ROWS);
     }
     if (!straight) gained += TACTICS.slowRow * Math.max(0, TETRA_VISIBLE_HEIGHT - row);
@@ -151,7 +152,7 @@ function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
       backToBack: streaks.backToBack,
       open: () => {
         place(node.rows, shape, column, row);
-        if (lines === 0) raise(node.waiting.slice(0, LANDING_ROWS));
+        if (lines === 0) landRows(node.waiting.slice(0, LANDING_ROWS));
         return { ...node, ...streaks, ...after, ...copyOfScratch(), waiting, cancelled, gained, sent, placed: node.placed + 1 };
       },
     });
@@ -212,7 +213,7 @@ type Expand = (node: Node, depth: number) => TacticalCandidate[];
 /** What a plan sends beyond what its pieces would send otherwise, and beyond what a broken back-to-back would have added. */
 function worthOf(root: Node, { units, pieces, backToBack }: Pick<Sequence, "units" | "pieces" | "backToBack">): number {
   const isBroken = backToBack < root.backToBack;
-  return units - TACTICS.usualUnits * pieces - (isBroken ? TACTICS.brokenStreak * (UNITS_PER_ROW + root.backToBack - 1) : 0);
+  return units - TACTICS.usualUnits * pieces - (isBroken ? TACTICS.brokenStreak * backToBackUnits(root.backToBack + 1) : 0);
 }
 
 /** What a combo has to be worth. A 4-wide is there to be used up, but while it can still grow, a longer combo is worth waiting for. */

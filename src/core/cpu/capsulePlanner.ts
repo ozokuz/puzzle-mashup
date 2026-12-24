@@ -4,7 +4,7 @@ import { capsuleTile, clearLines, colorOf, columnTop, countViruses, Form, formOf
 import {
   CAPSULE_HEIGHT, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack, GARBAGE_ROW_UNITS,
 } from "../capsule/capsuleRules";
-import { shiftUp } from "../capsule/viruses";
+import { canShiftUp, shiftUp } from "../capsule/viruses";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
 import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner } from "./planner";
@@ -104,7 +104,7 @@ function landingsOf(incoming: readonly IncomingGarbage[]): Landing[] {
 
 /** Moves the stack up over a garbage row. False if that pushes something past the top. */
 function landRow(cells: Uint8Array, row: readonly PlacedTile[]): boolean {
-  if (Math.max(...topsOf(cells)) >= CAPSULE_HEIGHT) return false;
+  if (!canShiftUp(cells)) return false;
   shiftUp(cells);
   for (const { x, tile } of row) cells[x] = tile;
   return true;
