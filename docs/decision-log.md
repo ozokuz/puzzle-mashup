@@ -1098,13 +1098,13 @@ The numbers are in the [step 9 report](reports/step-9/README.md).
 
 ### Fusion CPUs
 
-Three flaws of the planner made rounds between equal CPUs much longer than they are now. All were fixed before anyone looked at Fusion's numbers, as #46 asks. **Provisional** until the owner has seen how the CPUs play now.
+Three flaws of the planner made rounds between equal CPUs much longer than they are now. All were fixed before anyone looked at Fusion's numbers, as #46 asks. Apart from the preferences, which are decided, this is **provisional** until the owner has seen how the CPUs play now.
 
 | Question | Choice | Where |
 | --- | --- | --- |
 | Does a clear go on with a chain that is still running? | Yes, if the piece can lock before the chain's time is over at the level's usual speed. It then counts as the next link. Before, the planner counted every clear as a first link, and left clears that would have made a chain longer. In practice only levels 4 and 5 are fast enough. | `RunningChain` in `fusionPlanner.ts` |
 | And clears further ahead? | They still count as the first links of a new chain. Carrying the chain on through the look-ahead was no better in a small trial. Swaps don't count a running chain either: where the cursor is doesn't show until the piece is frozen. | `expand` |
-| Do Fusion's CPUs have a preference of their own? | Yes, now like those of the other games. Without one, nothing landed in the first 3 minutes between two level 5 CPUs in 9 of 11 combinations. #58 had left Fusion out because its CPUs weren't in its scope. All numbers of this playtest are with preferences. | `fusionPlanner.ts` |
+| Do Fusion's CPUs have a preference of their own? | **The owner decided on 24 December: yes,** like those of the other games. This is final. Without one, nothing landed in the first 3 minutes between two level 5 CPUs in 9 of 11 combinations. #58 had left Fusion out because its CPUs weren't in its scope. All numbers of this playtest are with preferences. | `fusionPlanner.ts` |
 | What does a CPU do while a swap's clear settles? | It waits. The board takes no buttons then, and a hold that was lost there put the wrong piece where another one was planned. People see it by the chain's bar, which stays full until then. | `isSettling` |
 | Tried and left out | Letting waiting garbage land in the look-ahead, and counting no room for full lines: neither won more rounds. Saving up for lines of three and four lost most rounds in Tetra + Blob. Seeing chains that one more tile would set off won 32 of 40 rounds, but costs much more thinking time, is more than a fix, and didn't bring Tetra + Blob under 5 minutes. | |
 

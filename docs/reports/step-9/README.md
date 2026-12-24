@@ -4,9 +4,9 @@
 
 - **The playtest passed.** No round crashed, broke a rule check or replayed differently, and all ended within 30 simulated minutes.
 - **Every CPU level clearly beats the one below, in every combination.**
-- **Round length is off in 5 of 11 combinations.** Tetra + Blob takes too long, and the four combinations without Tetra are too short. No number was changed for it here: that is #46, which the owner approves or rejects.
+- **Round length is off in 5 of 11 combinations.** Tetra + Blob takes too long, and the four combinations without Tetra are too short. #46 tried other numbers and [proposes no change](../fusion-tuning/README.md), so this stays open for the owner to judge by playing.
 
-The numbers count only for CPUs. They stay provisional as long as #46 may change a value.
+The numbers count only for CPUs.
 
 ## Three questions for the owner
 
@@ -156,17 +156,17 @@ From the app tests. All of these were inspected at 1280 × 800 and in the smalle
 
 ## Gaps settled
 
-All are in the [decision log](../../decision-log.md), under tickets 42 to 45. The provisional ones wait for you:
+All are in the [decision log](../../decision-log.md), under tickets 42 to 45. The first four are provisional and wait for you:
 
 1. **A shifter starts with any of its shapes,** evenly, and changes in the order of the chosen games.
 2. **A changed shifter comes in unturned,** at the same height, and moves in from a wall if it has to.
 3. **The look** of sinking, rain, chains, meter, fillers and shifters.
 4. **CPUs extend a running chain** if they can get there in time.
-5. **Fusion's CPUs have preferences,** like those of the other games. #58 had left them without. This playtest then showed that equal ones mirror each other. All numbers here are with preferences.
+5. **Fusion's CPUs have preferences,** like those of the other games. You decided this on 24 December, after this playtest had shown that equal ones mirror each other. All numbers here are with preferences.
 
 ## Missing or failing
 
-- **Round length in 5 combinations** (above), left to #46.
+- **Round length in 5 combinations** (above): Tetra + Blob is too long, and Blob + Capsule, Blob + Panel, Capsule + Panel and Blob + Capsule + Panel are too short. #46 found no value that fixes them without breaking another one.
 - CPUs don't build long chains on purpose, and plan one swap at a time.
 - Few rounds with many players: 22 with 4, 3 with 12 and 1 with 99.
 - **Online, only two CPUs per round were played,** over a simulated connection and not between two copies of the app.

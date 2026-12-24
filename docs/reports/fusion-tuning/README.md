@@ -1,6 +1,6 @@
 # Fusion tuning (#46)
 
-2026-12-24. **Provisional: it assumes that Fusion's CPUs have personal preferences (#45),** which the owner hasn't confirmed. Without them, every number here is void.
+2026-12-24. All numbers are with the personal preferences that Fusion's CPUs have since #45, which the owner confirmed on 24 December.
 
 ## Recommendation: change nothing
 
