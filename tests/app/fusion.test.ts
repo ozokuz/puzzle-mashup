@@ -230,3 +230,56 @@ test("only a changed shifter saves these boards, by keyboard and by controller (
   expect(await heading(app)).toBe("Player 2 wins the match");
   expect(app.errors).toEqual([]);
 });
+
+test("Rotate 180° is bound by default on keyboard and controller, and can be rebound (#83)", async () => {
+  const app = await fourGamesWithController();
+  const start = { rows: [], pieces: "T T T T T T T" };
+  await app.prepare(start, start);
+  await app.choose("Ready", HOST);
+  await app.choose("Ready", GUEST);
+  await app.choose("Start");
+  await app.screen("play");
+  const turnsOf = async (seat: number) => (await app.matchEvents()).filter((event) => event.type === "pieceRotated" && event.seat === seat).length;
+  /** Three blocks below one, once the T is upside down. */
+  const isTurnedOver = async (seat: number) => {
+    const rows = (await app.views())[seat]!.falling.map(({ y }) => y);
+    return rows.filter((y) => y === Math.max(...rows)).length === 3;
+  };
+  await app.press("KeyQ");
+  await app.pressPad("LT");
+  for (const seat of [0, 1]) {
+    await expect.poll(() => turnsOf(seat)).toBe(1);
+    expect(await isTurnedOver(seat)).toBe(true);
+  }
+
+  // Rebinding from the pause screen counts as soon as play goes on.
+  await app.press("Escape");
+  await app.choose("Options");
+  await app.choose("Player profiles");
+  await app.choose("Standard", "Profiles");
+  await app.choose("Controls");
+  await app.focus("Game");
+  for (let i = 0; i < 6 && (await app.focusedDetail()) !== "Fusion"; i++) await app.press("ArrowRight");
+  await app.focus("Device");
+  await app.press("ArrowRight");
+  await app.focus("Rotate 180°");
+  expect(await app.focusedDetail()).toBe("LT");
+  await app.focus("Device");
+  await app.press("ArrowRight");
+  await app.focus("Rotate 180°");
+  expect(await app.focusedDetail()).toBe("Q");
+  await app.screenshotSizes("fusion-bindings");
+  await app.press("Enter");
+  await app.choose("Q");
+  await app.choose("Add an input");
+  await app.press("KeyW");
+  await expect.poll(() => app.topScreen()).toBe("action");
+  await app.press("Escape");
+  expect(await app.focusedDetail()).toBe("W");
+  await app.press("Escape", "Escape", "Escape", "Escape", "Escape");
+  await expect.poll(() => app.topScreen()).toBe("play");
+  await app.press("KeyQ", "KeyW");
+  await expect.poll(() => turnsOf(0)).toBe(2);
+  expect(await isTurnedOver(0)).toBe(false);
+  expect(app.errors).toEqual([]);
+});

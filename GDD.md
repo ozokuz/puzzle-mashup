@@ -290,6 +290,7 @@ Each player combines 2–4 games on one shared board. The base is the Fusion mod
 - The board is **8 × 16** for every combination.
 - Pieces come from a shuffled bag with equal shares of each chosen game. Panel's piece is a row of three panels.
 - Every kind of piece can be held.
+- Pieces turn in both directions and by 180°, each kind as in its own game's Modern rules.
 - Blobs, capsules and panels share four colors.
 - A player loses when the middle of the top row is blocked.
 - Fusion has one ruleset of its own, with no Classic or Modern.
@@ -402,7 +403,7 @@ Players have named local profiles with separate keyboard and controller bindings
 | Soft drop | S or ↓ | ↓ | ↓ | n/a | ↓ |
 | Rotate clockwise | W, E or ↑ | X | X | n/a | X |
 | Rotate counterclockwise | Q or comma | Z | Z | n/a | Z |
-| Rotate 180° | X | A | A | n/a | n/a |
+| Rotate 180° | X | A | A | n/a | Q |
 | Hard drop | Space or Enter | Space | Space | n/a | Space |
 | Hold | C or Right Shift | n/a | n/a | n/a | C |
 | Swap panels | n/a | n/a | n/a | Z or X | Hold A, then Z or X |
@@ -418,7 +419,7 @@ The D-pad and left stick move, and Start pauses.
 | --- | --- | --- | --- | --- | --- |
 | Rotate clockwise | A | B | A | n/a | A |
 | Rotate counterclockwise | B | A | B | n/a | B |
-| Rotate 180° | Y | Y | X | n/a | n/a |
+| Rotate 180° | Y | Y | X | n/a | LT |
 | Hard drop | Up or RB | RB | RB | n/a | D-pad up |
 | Hold | X or LB | n/a | n/a | n/a | X |
 | Swap panels | n/a | n/a | n/a | A or B | Hold LB, then A or B |
