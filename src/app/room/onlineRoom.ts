@@ -1,8 +1,7 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  boardsOfSeat, hostSeat, matchSetupOf, rememberedSetup, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SetupChanges,
+  hostSeat, rememberedSetup, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SetupChanges,
 } from "../../core/room/lobby";
-import { activeBoard } from "../../core/swap";
 import { currentRound } from "../../core/room/series";
 import { LobbyForecast } from "../../net/lobbyForecast";
 import { absentSeats, mayPauseOnline, NO_SEAT, seatsInMatch, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
@@ -20,7 +19,7 @@ import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import type { Screen } from "../ui/screen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";
-import { roundTargeting } from "./roundTargeting";
+import { roundSeats } from "./roundSeats";
 
 /** How many names of a guest's players a notice has room for. */
 const NOTICE_NAMES = 3;
@@ -185,20 +184,15 @@ export class OnlineRoom implements Room {
     this.roundResult = null;
     const { players } = currentRound(series!);
     const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
-    const { swapFrames } = matchSetupOf(lobby, players);
-    const controls = (seat: number) => boardsOfSeat(lobby, seat).map((board) => app.localControls(this.localPlayer(seat)!, board.gameMode));
-    /** The game that a seat plays on a frame. */
-    const gameOn = (frame: number, seat: number) => {
-      const boards = boardsOfSeat(lobby, seat);
-      return boards[activeBoard(swapFrames, boards.length, frame)]!.gameMode;
-    };
+    // Those who only watch a tiebreak round can still pause.
+    const { plan, controlsOn, watcherOn } = roundSeats(app, this, lobby, players, own);
     /** They can be kicked during the round, and come back to it. */
     const isWatching = () => !isHost && seatsInMatch(this.state!).length === 0;
     const pausers = (frame: number): Pauser[] => [
-      ...seatsInMatch(this.state!).map((seat) => ({ seat, controls: app.localControls(this.localPlayer(seat)!, gameOn(frame, seat)), mayPause: mayPauseOnline(this.state!, seat) })),
+      ...seatsInMatch(this.state!).map((seat) => ({ seat, controls: controlsOn(frame, seat), mayPause: mayPauseOnline(this.state!, seat) })),
       // A host without a seat still runs the match. A guest without one can't pause.
       ...((isHost && this.hostSeat === null) || isWatching()
-        ? [{ seat: NO_SEAT, controls: app.soloControls(gameOn(frame, 0)), mayPause: isHost && mayPauseOnline(this.state!, NO_SEAT) }]
+        ? [{ seat: NO_SEAT, controls: watcherOn(frame), mayPause: isHost && mayPauseOnline(this.state!, NO_SEAT) }]
         : []),
     ];
     const play: RoundPlay = {
@@ -224,10 +218,7 @@ export class OnlineRoom implements Room {
     app.screens.show(
       playScreen(app, {
         play,
-        // Those who only watch a tiebreak round can still pause.
-        people: players.flatMap((seat, i) => (own.includes(seat) ? [i] : [])),
-        controls: (i) => controls(players[i]!),
-        targeting: roundTargeting(app, this, players),
+        ...plan,
         pausers,
         isWatching,
         menuText: () => (isWatching() ? { title: "You are watching", note: this.watchingNote } : { title: "The round goes on", note: "Only the host can pause" }),
