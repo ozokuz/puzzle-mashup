@@ -12,7 +12,7 @@ import {
   CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack,
   GARBAGE_ROW_UNITS, LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
 } from "./capsuleRules";
-import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
+import { canShiftUp, placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
 
 /** Two colors: left and right, or bottom and top. */
 type Colors = [number, number];
@@ -276,10 +276,6 @@ function raise(state: CapsuleState, context: BoardContext): boolean {
   state.raiseAsked = false;
   context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, state.virusStream) });
   return true;
-}
-
-function canShiftUp(cells: number[]): boolean {
-  return cells.slice((CAPSULE_HEIGHT - 1) * CAPSULE_WIDTH).every((tile) => tile === Tile.Empty);
 }
 
 /** Moves the stack up over a new row of viruses. Returns how many there are. */

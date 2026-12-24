@@ -1,5 +1,6 @@
 // #28: a match with any number of seats plays two of them exactly as before. The rounds were recorded with the
-// code of 18ad9b6, by CPUs of levels 4 and 5 and by random buttons.
+// code of 18ad9b6, by CPUs of levels 4 and 5 and by random buttons. The results of the 19 with Panel were taken again
+// from ae0ee6f, also before #28, because #58 changed when a raise ends there. The buttons stayed the same.
 import { expect, test } from "vitest";
 import { goldenPairings, goldenRounds, randomPairings, startGolden, sumUp, unpackButtons } from "../support/goldenRounds";
 
