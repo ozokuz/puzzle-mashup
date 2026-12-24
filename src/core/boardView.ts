@@ -8,7 +8,7 @@ export interface PlacedTile {
 }
 
 /** The pieces that Fusion deals besides those of its bag (GDD 4.3). */
-export type HelperKind = "filler";
+export type HelperKind = "filler" | "shifter";
 
 export interface PiecePreview {
   width: number;
@@ -16,6 +16,8 @@ export interface PiecePreview {
   cells: PlacedTile[];
   /** Left out for an ordinary piece. */
   helper?: HelperKind;
+  /** Only for a shifter: its other shapes, the one after the next change first. */
+  becomes?: PiecePreview[];
 }
 
 export interface Streak {
@@ -49,6 +51,8 @@ export interface BoardView {
   falling: PlacedTile[];
   /** What `helper` is for the next pieces, for the piece in play. */
   fallingHelper?: HelperKind;
+  /** And what `becomes` is for them. */
+  fallingBecomes?: PiecePreview[];
   ghost: PlacedTile[];
   /** Locked tiles about to clear. */
   clearing: PlacedTile[];

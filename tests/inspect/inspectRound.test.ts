@@ -8,8 +8,8 @@ import { blobPanel, cpu, duel } from "../support/inspect";
 
 test("each decision tells what followed until the seat's next one", () => {
   const test = duel(blobPanel, cpu(2), cpu(1));
-  const { records, frames, checksum } = decisionsOf(test, 5);
-  const played = playRound(test, 5);
+  const { records, frames, checksum } = decisionsOf(test, 6);
+  const played = playRound(test, 6);
   // Level 2 swaps and holds here, and inspecting that changes nothing.
   expect(played.seats[0]!.swaps).toBeGreaterThan(0);
   expect(played.seats[0]!.holds).toBeGreaterThan(0);
@@ -32,8 +32,8 @@ test("each decision tells what followed until the seat's next one", () => {
 });
 
 test("a decision has its case, seed, seat, game, level and at most the six options a CPU picks from", () => {
-  const { records } = decisionsOf(duel(blobPanel, cpu(2), cpu(1)), 5);
-  expect(records[0]).toMatchObject({ case: "duel", seed: 5, frame: 0, seat: 1, game: "fusion blob+panel", level: 2 });
+  const { records } = decisionsOf(duel(blobPanel, cpu(2), cpu(1)), 6);
+  expect(records[0]).toMatchObject({ case: "duel", seed: 6, frame: 0, seat: 1, game: "fusion blob+panel", level: 2 });
   for (const { options, optionCount, chosen } of records) {
     expect(options.length).toBe(Math.min(6, optionCount));
     if (chosen !== null) expect(options[chosen]).toBeDefined();

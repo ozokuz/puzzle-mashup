@@ -28,6 +28,13 @@ const INCOMING_CELLS = 4;
 /** Width of the column beside a board, in cells. */
 const SIDE_CELLS = 5;
 
+/** What a shifter can become, in parts of the cells it is drawn with. */
+const OTHER_SHAPES = 0.4;
+/** Between those shapes, in their own cells. */
+const SHAPE_GAP = 1;
+
+const rowWidth = (pieces: readonly PiecePreview[], cell: number) => pieces.reduce((sum, { width }) => sum + width + SHAPE_GAP, -SHAPE_GAP) * cell;
+
 /** Draws every board on the one canvas. It reads views and changes nothing. */
 export class BoardRenderer {
   private readonly batch: SpriteBatch;
@@ -126,6 +133,8 @@ export class BoardRenderer {
       if (!isFrozen) this.tiles(view.ghost, x, bottom, cell, GHOST, isFusion);
       this.tiles(view.falling, x, bottom, cell, WHITE, isFusion);
       if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
+      // A frozen shifter can't change.
+      if (view.fallingBecomes && !isFrozen) this.drawShapesBeside(view, view.fallingBecomes, x, bottom, cell);
       if (isFrozen) this.drawFrozen(view, x, bottom, cell);
       if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell, this.isLow(view) ? this.meterColor(view) : this.assets.colors.notice);
     }
@@ -180,6 +189,7 @@ export class BoardRenderer {
   }
 
   private markHelper(helper: HelperKind, cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
+    if (helper === "shifter") this.outline(cells, x, bottom, cell, tint);
     if (cell < DETAIL_CELL) return;
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawHelperMark(context, helper, TILE_PIXELS);
     for (const c of cells) this.overlay(`helper ${helper}`, paint, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
@@ -213,6 +223,42 @@ export class BoardRenderer {
     this.batch.rect(x + width - part, y, part, height, color);
     for (let second = FRAMES_PER_SECOND; second < full; second += FRAMES_PER_SECOND) {
       this.batch.rect(x + width - (second / full) * width, y, line, height, colors.boardFrame);
+    }
+  }
+
+  /** What a shifter in play can become, above it, or below it at the top of the board. */
+  private drawShapesBeside({ falling, width, height }: BoardView, others: readonly PiecePreview[], x: number, bottom: number, cell: number): void {
+    if (falling.length === 0 || cell < DETAIL_CELL) return;
+    const small = cell * OTHER_SHAPES;
+    const plate = { width: rowWidth(others, small) + small, height: small * 2.6 };
+    const columns = falling.map((c) => c.x);
+    const middle = x + ((Math.min(...columns) + Math.max(...columns) + 1) / 2) * cell;
+    const left = Math.max(x, Math.min(x + width * cell - plate.width, middle - plate.width / 2));
+    const top = Math.max(...falling.map((c) => c.y)) + 1;
+    const isAbove = top * cell + plate.height + small / 2 <= height * cell;
+    const plateTop = isAbove ? bottom - top * cell - small / 2 - plate.height : bottom - Math.min(...falling.map((c) => c.y)) * cell + small / 2;
+    this.batch.rect(left, plateTop, plate.width, plate.height, this.assets.colors.panel);
+    this.shapesInRow(others, left + plate.width / 2, plateTop + plate.height / 2, small, WHITE);
+  }
+
+  /** A line around cells that belong together. */
+  private outline(cells: readonly PlacedTile[], x: number, bottom: number, cell: number, color: Color): void {
+    const line = Math.max(1, Math.round(cell / 9));
+    const has = (column: number, row: number) => cells.some((c) => c.x === column && c.y === row);
+    for (const c of cells) {
+      const [left, top] = [x + c.x * cell, bottom - (c.y + 1) * cell];
+      if (!has(c.x - 1, c.y)) this.batch.rect(left, top, line, cell, color);
+      if (!has(c.x + 1, c.y)) this.batch.rect(left + cell - line, top, line, cell, color);
+      if (!has(c.x, c.y + 1)) this.batch.rect(left, top, cell, line, color);
+      if (!has(c.x, c.y - 1)) this.batch.rect(left, top + cell - line, cell, line, color);
+    }
+  }
+
+  private shapesInRow(pieces: readonly PiecePreview[], centerX: number, centerY: number, cell: number, tint: Color): void {
+    let left = centerX - rowWidth(pieces, cell) / 2;
+    for (const piece of pieces) {
+      this.tiles(piece.cells, left, centerY + (piece.height * cell) / 2, cell, tint, true);
+      left += (piece.width + SHAPE_GAP) * cell;
     }
   }
 
@@ -367,8 +413,12 @@ export class BoardRenderer {
   }
 
   private preview(piece: PiecePreview, centerX: number, centerY: number, cell: number, tint = WHITE): void {
-    this.tiles(piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, tint);
-    if (piece.helper) this.markHelper(piece.helper, piece.cells, centerX - (piece.width * cell) / 2, centerY + (piece.height * cell) / 2, cell, tint);
+    const left = centerX - (piece.width * cell) / 2;
+    // A shifter makes room below for what it can become.
+    const bottom = centerY + (piece.height / 2 - (piece.becomes ? 0.5 : 0)) * cell;
+    this.tiles(piece.cells, left, bottom, cell, tint);
+    if (piece.helper) this.markHelper(piece.helper, piece.cells, left, bottom, cell, tint);
+    if (piece.becomes) this.shapesInRow(piece.becomes, centerX, centerY + cell * 1.1, cell * OTHER_SHAPES, tint);
   }
 
   /** Something over or under one tile. */

@@ -68,6 +68,8 @@ export interface FusionClearDetails {
 export type BoardEvent =
   | { type: "pieceMoved" }
   | { type: "pieceRotated" }
+  /** A shifter shows its next shape. */
+  | { type: "pieceShifted" }
   | { type: "pieceHeld" }
   | { type: "hardDropped" }
   | { type: "pieceLocked" }

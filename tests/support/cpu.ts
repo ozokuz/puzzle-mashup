@@ -22,7 +22,7 @@ const USED: Partial<Record<BoardGame, number>> = {
   blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
   capsule: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Raise,
   panel: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.Swap | Button.Raise,
-  fusion: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.HardDrop | Button.Hold | Button.FreezePiece | Button.Swap | Button.Raise,
+  fusion: Button.Left | Button.Right | Button.Up | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.HardDrop | Button.Hold | Button.FreezePiece | Button.Swap | Button.Raise | Button.ChangeShifter,
 };
 
 /** One CPU plays both sides of nothing: a match with a CPU in every seat. */
