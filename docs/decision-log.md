@@ -1153,7 +1153,7 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 | **The familiar look is close to the original games.** | This ticket had replaced Blob's eyes, Panel's signs and Tetra's colors for that reason too. They are the default again. **To weigh before a public release.** | Open |
 | Where is it saved? | In the player profile, so that export and import carry it. The screen follows the profile of "Player 1 and playing alone". | Provisional |
 | What about two players at one computer? | They share the screen and so the look | Provisional |
-| Tiny boards in the familiar look | They keep small signs of their game, as Fusion's had before, instead of the flat colors of single games. Otherwise mixed matches would be harder to read. | Provisional |
+| Tiny boards in the familiar look | Plain squares in single games and small signs of each game in Fusion, as before. Under 4 pixels the stack is an outline in both looks. | Owner: as before |
 | Marks over pieces, such as clearing, landing garbage and Panel's cursor | The same in both looks, as this ticket drew them | Provisional |
 
 ## Issue 68: Versus balance per rule preset
