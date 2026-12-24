@@ -8,6 +8,7 @@ import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
+import { everySwap, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
 /** Every game mode and preset of the given games that exists today. */
@@ -83,11 +84,11 @@ const pairings = (all: BoardSetup[]) => all.flatMap((a, i) => all.slice(i).map((
 const bothWays = (all: BoardSetup[]) => all.flatMap((a) => all.map((b) => [a, b] as const));
 
 /** One way, in frames of 17 ms. "Poor" also holds up every hundredth message for half a second. */
-const LINKS: Record<string, LinkQuality> = {
+const LINKS = {
   good: { delay: 1, jitter: 1 },
   average: { delay: 3, jitter: 3 },
   poor: { delay: 9, jitter: 12, hiccups: { percent: 1, ticks: 30 } },
-};
+} satisfies Record<string, LinkQuality>;
 
 /** The level steps nearest to 50%, which get more rounds than the others. */
 const CLOSE_FUSION_STEPS: { games: GameMode[]; higher: CpuLevel; rounds: number }[] = [
@@ -165,7 +166,7 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
     ...boards("capsule").flatMap((board) => levels(board, 80)),
     ...bothWays(builtBoards()).map(([a, b]) => against(a, b, "random buttons", { kind: "random" }, 25)),
     ...bothWays(builtBoards()).map(([a, b]) => ({
-      ...against(a, b, "poor link", { kind: "cpu", level: 4 }, 2), link: LINKS.poor!,
+      ...against(a, b, "poor link", { kind: "cpu", level: 4 }, 2), link: LINKS.poor,
     })),
   ],
   /** Versus between equal CPUs on the same preset. The report judges it against the targets of #25. */
@@ -208,9 +209,13 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       // The seeds weren't used while the CPU was tuned. See the decision log.
       ...all.flatMap((board) => levels(board, (higher) => fusionStepRounds(board, higher), 60_001)),
       ...all.map((board) => against(board, board, "random buttons", { kind: "random" }, 20)),
-      ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
+      ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor })),
     ];
   },
+  /** Swap: every set of games at a short, the default and a long interval, some of it online and with many players. */
+  "step-8": () => everySwap(SWAP_RECORD_SEED, LINKS),
+  /** The same cases on other seeds with fewer rounds, for choosing the rounds and finding mistakes. */
+  "step-8-trial": () => everySwap(SWAP_TRIAL_SEED, LINKS, true),
 };
 
 /** A plan's cases with the text in their name, and with other rounds or another first seed if given. For command lines. */

@@ -4,10 +4,12 @@ import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
 import { describePlayer, describeSeat } from "./players";
 import { balanceMarkdown, type MatchupResult } from "./balance";
 import { table, time } from "./markdown";
+import { swapMarkdown, type SwapResult } from "./swapUse";
 import { mergeCounters, percentile, winRate, type Counters, type WinRate } from "./stats";
 
 /** A round as the report keeps it: a problem's inputs are in a file of their own. */
-export type ReportedRound = Omit<RoundResult, "problem"> & { problem?: { message: string; file: string } };
+/** `took` is in seconds of real time, to plan long runs. It only goes into the files of parts. */
+export type ReportedRound = Omit<RoundResult, "problem"> & { problem?: { message: string; file: string }; took?: number };
 
 export interface SeatSummary {
   label: string;
@@ -51,6 +53,8 @@ export interface PlaytestReport {
   levels?: LevelStep[];
   /** Only with enough rounds between equal CPUs. Missing a target doesn't fail a playtest. */
   matchups?: MatchupResult[];
+  /** Only in plans where equal CPUs play Swap. */
+  swaps?: SwapResult[];
   cases: CaseSummary[];
 }
 
@@ -83,7 +87,7 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
 }
 
 /** Rounds over the limit don't fail a playtest by themselves: #3 has them investigated and reported. */
-export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = []): PlaytestReport {
+export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], swaps: SwapResult[] = []): PlaytestReport {
   const clean = cases.every((c) => c.rounds > 0 && c.outcomes.failed + c.outcomes.replayDiffered === 0);
   // #3: each level wins most rounds against the one below, and luck isn't a likely explanation.
   const ordered = levels.every(({ winRate }) => winRate.low > 50);
@@ -92,6 +96,7 @@ export function buildReport(plan: string, cases: CaseSummary[], levels: LevelSte
     passed: cases.length > 0 && clean && ordered,
     ...(levels.length > 0 ? { levels } : {}),
     ...(matchups.length > 0 ? { matchups } : {}),
+    ...(swaps.length > 0 ? { swaps } : {}),
     cases,
   };
 }
@@ -148,6 +153,7 @@ export function toMarkdown(report: PlaytestReport): string {
   }
 
   if (report.matchups) lines.push(...balanceMarkdown(report.matchups));
+  if (report.swaps) lines.push(...swapMarkdown(report.swaps));
 
   const versus = cases.filter((c) => c.seats.length > 1);
   if (versus.length > 0) {
