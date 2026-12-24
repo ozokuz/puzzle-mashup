@@ -167,7 +167,8 @@ class Guest extends Computer {
   played = 0;
 }
 
-type Step = [tick: number, act: () => void];
+/** `isReturn`: it ends the loss of a connection. */
+type Step = [tick: number, act: () => void, isReturn?: boolean];
 
 /** One match in an online room, from the empty lobby to the lobby after the match. */
 class RoomMatch {
@@ -347,7 +348,9 @@ class RoomMatch {
       return lobby.setup.seats[seat]!.player.kind === "cpu" ? null : createPlayer(test.players[seat]!, test.match.seats[seat]!, seed, i);
     });
     const round = this.state.round;
-    this.steps = this.planTrouble(plan.trouble);
+    // A round that waits for lost players never goes on without them, so those who were still to come back do.
+    const returns = plan.eliminateAbsent ? [] : this.steps.filter(([, , isReturn]) => isReturn);
+    this.steps = [...(absentSeats(this.state).length > 0 ? returns : []), ...this.planTrouble(plan.trouble)];
     this.frames = 0;
     const start = this.ticks;
     enter(host);
@@ -374,8 +377,8 @@ class RoomMatch {
     while (this.steps[0] && this.steps[0][0] <= this.ticks) this.steps.shift()![1]();
   }
 
-  private after(ticks: number, act: () => void): void {
-    this.steps.push([this.ticks + ticks, act]);
+  private after(ticks: number, act: () => void, isReturn = false): void {
+    this.steps.push([this.ticks + ticks, act, isReturn]);
     this.steps.sort(([a], [b]) => a - b);
   }
 
@@ -413,14 +416,14 @@ class RoomMatch {
       this.after(between(0.2, 1.6), () => guest.link.silence(false));
     } else if (kind === "pulled cable") {
       guest.link.silence(true);
-      this.after(between(2.2, 5.5), back);
+      this.after(between(2.2, 5.5), back, true);
     } else if (kind === "leave") {
       guest.room.leave();
       guest.isGone = true;
     } else {
       guest.link.cut();
-      if (kind === "short break") this.after(between(0.2, 4), back);
-      if (kind === "long break") this.after(between(5.5, 9), back);
+      if (kind === "short break") this.after(between(0.2, 4), back, true);
+      if (kind === "long break") this.after(between(5.5, 9), back, true);
       if (kind !== "kick") return;
       const isBack = nextInt(random, 4) > 0;
       seatsOf(guest).forEach((seat, i) => this.after(between(0.5, 6) + i, () => this.host.room.act({ type: "kick", seat })));
