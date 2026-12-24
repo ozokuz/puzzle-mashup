@@ -9,9 +9,9 @@ import type { RefusalReason } from "./protocol";
 /** Who paused, when it was a host who has no seat. */
 export const NO_SEAT = -1;
 
-/** With the limit on, only the host's own seat may, or a host without one. Nobody who was kicked may. */
-export function mayPauseOnline({ lobby: { setup }, kicked }: Pick<RoomState, "lobby" | "kicked">, seat: number): boolean {
-  if (kicked.includes(seat)) return false;
+/** With the limit on, only the host's own seat may, or a host without one. Nobody who is out of the match may. */
+export function mayPauseOnline({ lobby: { setup }, outOfMatch }: Pick<RoomState, "lobby" | "outOfMatch">, seat: number): boolean {
+  if (outOfMatch.includes(seat)) return false;
   return !setup.hostOnlyPause || seat === (hostSeat(setup) ?? NO_SEAT);
 }
 
@@ -22,8 +22,8 @@ export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: num
 }
 
 /** The seats of the people at this computer, without those who are out of the match for good. */
-export function seatsInMatch({ lobby: { setup }, computer, kicked }: Pick<RoomState, "lobby" | "computer" | "kicked">): number[] {
-  return setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === computer && !kicked.includes(seat) ? [seat] : []));
+export function seatsInMatch({ lobby: { setup }, computer, outOfMatch }: Pick<RoomState, "lobby" | "computer" | "outOfMatch">): number[] {
+  return setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === computer && !outOfMatch.includes(seat) ? [seat] : []));
 }
 
 /** A guest is gone. For the host. */
@@ -62,7 +62,7 @@ export interface RoomState {
   /** Guests' computers that have lost their connection. Their seats wait for them. */
   absent: readonly number[];
   /** Seats of those who were kicked from this match or have left it, lowest first. The series has them once their last round is over. */
-  kicked: readonly number[];
+  outOfMatch: readonly number[];
   /** This guest's own connection is gone, and it is trying to get back. The rest is as it was then. */
   cutOff: boolean;
   /** For the host: guests' computers that are here without a seat. */
@@ -86,8 +86,8 @@ export const isPaused = ({ pausedBy, interruption }: Pick<RoomState, "pausedBy" 
 export const resultOf = (series: MatchSeries) => ({ phase: series.winners.length > 0 ? "matchOver" : "roundOver", series }) as const;
 
 /** The seats whose computer has lost its connection, without those who are out of the match for good. */
-export function absentSeats({ lobby, absent, kicked }: Pick<RoomState, "lobby" | "absent" | "kicked">): number[] {
-  return lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && absent.includes(player.computer) && !kicked.includes(seat) ? [seat] : []));
+export function absentSeats({ lobby, absent, outOfMatch }: Pick<RoomState, "lobby" | "absent" | "outOfMatch">): number[] {
+  return lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && absent.includes(player.computer) && !outOfMatch.includes(seat) ? [seat] : []));
 }
 
 /** Seats are the lobby's. A guest can act only for the people at their own computer. */

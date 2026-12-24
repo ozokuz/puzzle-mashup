@@ -22,10 +22,10 @@ test.each([["good", GOOD], ["poor", POOR]])("over %s links, both players of a lo
   kick(table, 2);
   play(60);
   // The other one is still missing.
-  expect(table.host.state).toMatchObject({ kicked: [2], interruption: { needsHost: false, countdown: null } });
+  expect(table.host.state).toMatchObject({ outOfMatch: [2], interruption: { needsHost: false, countdown: null } });
   expect(table.host.views()[2]!.alive).toBe(false);
   kick(table, 1);
-  expect(table.host.state).toMatchObject({ kicked: [1, 2], phase: "playing", interruption: { needsHost: false, countdown: 1 } });
+  expect(table.host.state).toMatchObject({ outOfMatch: [1, 2], phase: "playing", interruption: { needsHost: false, countdown: 1 } });
   play(200);
   expect(table.host.state.interruption).toBeNull();
   expectAliveAndSame(table);
@@ -37,7 +37,7 @@ test.each([["good", GOOD], ["poor", POOR]])("over %s links, both players of a lo
   endRound(table, [3]);
   expectAlike(table);
   expect(lastFinish(table)).toEqual([[0], [3], [1], [2]]);
-  expect(table.host.state.series).toMatchObject({ points: [4, 1, 0, 2], kicked: [1, 2], winners: [] });
+  expect(table.host.state.series).toMatchObject({ points: [4, 1, 0, 2], outOfMatch: [1, 2], winners: [] });
 
   // The next round is without them, and they keep their points.
   table.host.act({ type: "nextRound" });
@@ -50,7 +50,7 @@ test.each([["good", GOOD], ["poor", POOR]])("over %s links, both players of a lo
   expect(first.ended).toEqual([]);
 });
 function expectAliveAndSame(table: RoomTable): void {
-  expect(table.guests[1]!.state!.kicked).toEqual(table.host.state.kicked);
+  expect(table.guests[1]!.state!.outOfMatch).toEqual(table.host.state.outOfMatch);
   expect(table.guests[1]!.views()[1]).toEqual(table.host.views()[1]);
   expect(table.guests[1]!.views()[2]).toEqual(table.host.views()[2]);
 }
@@ -102,7 +102,7 @@ test("a kicked player who comes back watches, and one who isn't kicked goes on w
   table.host.act({ type: "startMatch" });
   run(table, 60);
   expect(first.guest.views()).toHaveLength(4);
-  expect(table.host.state.kicked).toEqual([]);
+  expect(table.host.state.outOfMatch).toEqual([]);
   expectAlike(table);
   expect(first.ended).toEqual([]);
 });
@@ -165,7 +165,7 @@ describe("a kick that ends something", () => {
     expect(ended).toEqual([]);
     // They aren't back, so the lobby has nobody but the host.
     table.host.act({ type: "openLobby" });
-    expect(table.host.state).toMatchObject({ absent: [], kicked: [] });
+    expect(table.host.state).toMatchObject({ absent: [], outOfMatch: [] });
     expect(table.host.state.lobby.seats).toHaveLength(1);
   });
 
@@ -179,9 +179,9 @@ describe("a kick that ends something", () => {
     expect(table.host.state.interruption).not.toBeNull();
     kick(table, 1);
     run(table, 10);
-    expect(table.host.state).toMatchObject({ phase: "roundOver", kicked: [1], interruption: null });
+    expect(table.host.state).toMatchObject({ phase: "roundOver", outOfMatch: [1], interruption: null });
     expect(lastFinish(table).slice(0, 2)).toEqual([[2], [1]]);
-    expect(second.guest.state).toMatchObject({ phase: "roundOver", kicked: [1] });
+    expect(second.guest.state).toMatchObject({ phase: "roundOver", outOfMatch: [1] });
     // The winner had played a little further than anyone heard.
     first.back();
     run(table, 60);
@@ -191,7 +191,7 @@ describe("a kick that ends something", () => {
     second.cut();
     run(table, 5);
     kick(table, 3);
-    expect(table.host.state).toMatchObject({ phase: "roundOver", series: { kicked: [1, 3] } });
+    expect(table.host.state).toMatchObject({ phase: "roundOver", series: { outOfMatch: [1, 3] } });
     first.cut();
     run(table, 5);
     kick(table, 2);
@@ -246,7 +246,7 @@ test("between rounds, and the next one doesn't wait for them", () => {
   run(table, 10);
   kick(table, 3);
   run(table, 10);
-  expect(table.host.state).toMatchObject({ phase: "roundOver", series: { kicked: [3] } });
+  expect(table.host.state).toMatchObject({ phase: "roundOver", series: { outOfMatch: [3] } });
   expectAlike(table);
   table.host.act({ type: "nextRound" });
   run(table, 30);
@@ -274,7 +274,7 @@ test("in a tiebreak round, someone who only watches it and then one who plays it
   kick(table, 1);
   kick(table, 2);
   run(table, 100);
-  expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, kicked: [1, 2] });
+  expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, outOfMatch: [1, 2] });
   second.cut();
   run(table, 10);
   kick(table, 3);
@@ -294,15 +294,15 @@ describe("only the host", () => {
     kick(table, 0);
     kick(table, 9);
     play(20);
-    expect(table.host.state.kicked).toEqual([]);
+    expect(table.host.state.outOfMatch).toEqual([]);
     first.cut();
     play(5);
     second.guest.act({ type: "kick", seat: 1 });
     play(20);
-    expect(table.host.state.kicked).toEqual([]);
+    expect(table.host.state.outOfMatch).toEqual([]);
     second.raw.send(JSON.stringify({ type: "kick", seat: 1 }));
     play(20);
-    expect(table.host.state).toMatchObject({ kicked: [3], notice: { what: "broke" } });
+    expect(table.host.state).toMatchObject({ outOfMatch: [3], notice: { what: "broke" } });
   });
 
   test("can change the option", () => {

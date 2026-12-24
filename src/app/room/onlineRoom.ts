@@ -176,7 +176,7 @@ export class OnlineRoom implements Room {
 
   /** What somebody who watches a match waits for, if anything. */
   private get watchingNote(): string {
-    if (this.state!.kicked.some((seat) => this.localPlayer(seat) !== null)) return "You are out of this match, and can play the next one";
+    if (this.state!.outOfMatch.some((seat) => this.localPlayer(seat) !== null)) return "You are out of this match, and can play the next one";
     return this.waitingForSeat > 0 ? "You get a seat once the match is over" : "";
   }
 

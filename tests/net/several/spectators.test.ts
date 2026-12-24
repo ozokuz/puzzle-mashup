@@ -270,13 +270,13 @@ describe("taking a seat after the match", () => {
     table.wait(10);
     const late = table.join();
     play(100);
-    expect(late.guest.state).toMatchObject({ computer: 3, kicked: [3], waitingForSeat: 1 });
+    expect(late.guest.state).toMatchObject({ computer: 3, outOfMatch: [3], waitingForSeat: 1 });
     playRoundWithout(table);
     run(table, 100);
     expectFollows(table, late);
     table.host.act({ type: "startMatch" });
     table.wait(40);
-    expect(table.host.state).toMatchObject({ phase: "lobby", kicked: [], watching: 0 });
+    expect(table.host.state).toMatchObject({ phase: "lobby", outOfMatch: [], watching: 0 });
     expect(kinds(late.guest)).toEqual(["remote", "remote", "remote", "local"]);
     expectSameRoom(table);
   });

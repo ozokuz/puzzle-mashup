@@ -9,7 +9,7 @@ const placement = (changes: Partial<Placement> = {}): Placement => ({ mode: "pla
 
 test("someone kicked during a round has the points of that round, and isn't in the next one", () => {
   const series = recordRound(createSeries(4, placement(), 1), [[2], [0], [1], [3]], [3, 1]);
-  expect(series).toMatchObject({ points: [2, 1, 4, 0], kicked: [1, 3], winners: [] });
+  expect(series).toMatchObject({ points: [2, 1, 4, 0], outOfMatch: [1, 3], winners: [] });
   expect(currentRound(series).players).toEqual([0, 2]);
   // The round's seats are those who still play.
   const next = recordRound(series, [[0], [1]]);
@@ -21,7 +21,7 @@ test("the last one left wins the match, whatever the points, and stands first", 
   const series = recordRound(createSeries(3, placement(), 1), [[1], [2], [0]]);
   expect(dropPlayers(series, [2]).winners).toEqual([]);
   const over = dropPlayers(dropPlayers(series, [2]), [1]);
-  expect(over).toMatchObject({ winners: [0], points: [0, 3, 1], kicked: [1, 2] });
+  expect(over).toMatchObject({ winners: [0], points: [0, 3, 1], outOfMatch: [1, 2] });
   expect(standings(over).map(({ seat, place, total }) => [seat, place, total])).toEqual([[0, 1, 0], [1, 2, 3], [2, 3, 1]]);
   expect(recordRound(createSeries(2, { mode: "firstTo", wins: 3 }, 1), [[0], [1]], [1]).winners).toEqual([0]);
   // Nobody wins it after that.
@@ -67,7 +67,7 @@ test("whoever hears of kicks only after the round comes to the same result", () 
       expect(players.length).toBeGreaterThan(1);
       const finish: number[][] = [];
       players.forEach((_, seat) => (finish.length > 0 && nextInt(random, 3) === 0 ? finish.at(-1)!.push(seat) : finish.push([seat])));
-      const roster = series.points.map((_, seat) => seat).filter((seat) => !series.kicked.includes(seat));
+      const roster = series.points.map((_, seat) => seat).filter((seat) => !series.outOfMatch.includes(seat));
       const during = some(roster, 6);
       const after = some(roster.filter((seat) => !during.includes(seat)), 6);
       const apart = recordRound(series, finish, during);
@@ -83,7 +83,7 @@ test("whoever hears of kicks only after the round comes to the same result", () 
 });
 
 test("a series from another computer has to say who was kicked", () => {
-  const { kicked: _, ...without } = createSeries(3, placement(), 1);
+  const { outOfMatch: _, ...without } = createSeries(3, placement(), 1);
   expect(readSeries(without, 3)).toBeNull();
-  expect(readSeries({ ...without, kicked: [3] }, 3)).toBeNull();
+  expect(readSeries({ ...without, outOfMatch: [3] }, 3)).toBeNull();
 });
