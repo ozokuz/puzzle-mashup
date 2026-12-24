@@ -79,9 +79,10 @@ const ending = (rounds: readonly OnlineRound[]) =>
 export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: number, frameLimit: number, check: FrameCheck): RoundResult {
   const recording: OnlineRecording = { setup: test.match, seed, link, buttons: [[], []], garbage: [] };
   const seats: Counters[] = [{}, {}];
+  let finish: number[][] = [];
   const counted: Counters[][] = [[{}, {}], [{}, {}]];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string): RoundResult => ({
-    seed, outcome, frames, winners, seats, checksum, ...(message === undefined ? {} : { problem: { message, recording } }),
+    seed, outcome, frames, winners, finish, seats, checksum, ...(message === undefined ? {} : { problem: { message, recording } }),
   });
   try {
     const players = test.players.map((spec, seat) => createPlayer(spec, test.match.seats[seat]!.board, seed, seat));
@@ -98,6 +99,7 @@ export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: num
     });
     seats.splice(0, 2, ...counted[0]!);
     const [host, guest] = ending(rounds);
+    finish = rounds[0].result.map((group) => [...group]);
     const frames = Math.max(...host!.frames);
     const winners = [...(host!.winners ?? [])];
     const checksum = host!.boards[0]!;

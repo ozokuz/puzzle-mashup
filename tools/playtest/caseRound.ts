@@ -2,7 +2,8 @@ import type { MatchEvent } from "../../src/core/events";
 import type { CpuObserver } from "../../src/core/cpu/cpuPlayer";
 import type { BoardView } from "../../src/core/boardView";
 import type { GarbageDelivery } from "../../src/core/garbage";
-import type { TargetingInput } from "../../src/core/targeting";
+import { createStream, mixSeed, nextInt, type RandomStream } from "../../src/core/random";
+import { TARGETING_STRATEGIES, type TargetingChoice, type TargetingInput } from "../../src/core/targeting";
 import { createMatch, type Match } from "../../src/core/match";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { createPlayer, type Player } from "./players";
@@ -23,32 +24,51 @@ export class CaseRound {
   views: BoardView[];
   /** What each seat's board reported on the last frame. */
   events: MatchEvent[][];
+  /** Everything that happened on it. */
+  allEvents: MatchEvent[] = [];
   private readonly players: Player[];
+  /** For what players choose to target. */
+  private readonly random: RandomStream;
 
   constructor(private readonly test: PlaytestCase, seed: number, observerFor?: (seat: number) => CpuObserver) {
     const { match: setup, players } = test;
     this.match = createMatch(setup, seed);
     this.players = players.map((spec, i) => createPlayer(spec, setup.seats[i]!.board, seed, i, observerFor?.(i)));
+    this.random = createStream(mixSeed(seed, 0x7a29));
     this.views = this.match.views();
     this.events = players.map(() => []);
   }
 
   /** What the players press on the next frame, and garbage from nobody. Ask once per frame. */
   choose(): FrameInput {
-    const { pressure, targeting = [] } = this.test;
+    const { pressure } = this.test;
     const frame = this.match.roundFrame;
     return {
-      buttons: this.players.map((player, i) => player.buttons(this.views[i]!, this.events[i]!)),
+      buttons: this.players.map((player, i) => (this.views[i]!.alive ? player.buttons(this.views[i]!, this.events[i]!) : 0)),
       garbage: pressure ? pressureAt(pressure, frame, this.players.length) : [],
-      targeting: frame === 0 ? targeting.map((choice, seat) => ({ seat, frame, choice })) : [],
+      targeting: this.choices(frame),
     };
+  }
+
+  private choices(frame: number): TargetingInput[] {
+    const { targeting = [], choosing } = this.test;
+    if (frame === 0) return targeting.map((choice, seat) => ({ seat, frame, choice }));
+    if (!choosing) return [];
+    return this.views.flatMap((view, seat) => (view.alive && nextInt(this.random, choosing) === 0 ? [{ seat, frame, choice: anyChoice(this.random, seat, this.views.length) }] : []));
   }
 
   play({ buttons, garbage, targeting }: FrameInput): void {
     this.events = this.players.map(() => []);
-    for (const event of this.match.step(buttons, garbage, targeting)) if ("seat" in event) this.events[event.seat]!.push(event);
-    this.views = this.match.views();
+    this.allEvents = this.match.step(buttons, garbage, targeting);
+    for (const event of this.allEvents) if ("seat" in event) this.events[event.seat]!.push(event);
+    // A board that is out stays as it was. `playRound` makes sure of that.
+    this.views = this.views.map((view, seat) => (view.alive ? this.match.view(seat) : view));
   }
+}
+
+/** One of the strategies or of the opponents, who may be out already. */
+export function anyChoice(random: RandomStream, seat: number, seats: number): TargetingChoice {
+  return TARGETING_STRATEGIES[nextInt(random, TARGETING_STRATEGIES.length + 1)] ?? (seat + 1 + nextInt(random, seats - 1)) % seats;
 }
 
 /** Every seat gets the same amount, staggered so that they don't all land at once. */
