@@ -135,7 +135,7 @@ describe("a match", () => {
     expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [1] } });
   });
 
-  test("nobody new comes in while it is on, and a guest who leaves ends it for all", () => {
+  test("nobody new comes in while it is on, and it goes on when a guest leaves", () => {
     const { table, first, second } = threeComputers();
     start(table);
     run(table, 50);
@@ -145,9 +145,14 @@ describe("a match", () => {
     table.guests.pop();
     second.guest.leave();
     run(table, 20);
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "left", players: ["Player 4"] } });
+    expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, kicked: [3], notice: { what: "left", players: ["Player 4"] } });
     expect(shared(first.guest)).toEqual(shared(table.host));
-    expect(kinds(first.guest)).toEqual(["remote", "local", "local"]);
+    first.guest.leave();
+    table.guests.length = 0;
+    run(table, 20);
+    expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [0] } });
+    table.host.act({ type: "openLobby" });
+    expect(kinds(table.host)).toEqual(["local"]);
     expect(table.join().ended).toEqual([]);
   });
 

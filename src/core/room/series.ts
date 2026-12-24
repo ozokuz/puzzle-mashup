@@ -102,6 +102,8 @@ export interface MatchSeries {
   points: number[];
   /** Who plays the next round to settle a tie for the lead. Empty for an ordinary round. */
   tied: number[];
+  /** Who was kicked or has left, lowest seat first. They keep their points and play no more rounds. */
+  kicked: number[];
   /** Empty until the match is over. More than one is a shared win. */
   winners: number[];
 }
@@ -120,18 +122,18 @@ export interface NextRound {
 
 export function createSeries(seats: number, scoring: Scoring, seed: number): MatchSeries {
   const perSeat = () => Array.from({ length: seats }, () => 0);
-  return { scoring: { ...scoring }, seed: seed >>> 0, rounds: [], roundWins: perSeat(), points: perSeat(), tied: [], winners: [] };
+  return { scoring: { ...scoring }, seed: seed >>> 0, rounds: [], roundWins: perSeat(), points: perSeat(), tied: [], kicked: [], winners: [] };
 }
 
 /** Reads a series that another computer sent. Null if there can't be one like it with this many seats. */
 export function readSeries(raw: unknown, seats: number): MatchSeries | null {
-  const { scoring, seed, rounds, roundWins, points, tied, winners } = fields(raw);
+  const { scoring, seed, rounds, roundWins, points, tied, kicked, winners } = fields(raw);
   const known = readMatchScoring(scoring);
   const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
   const isPerSeat = (value: unknown): value is number[] => Array.isArray(value) && value.length === seats && value.every(isCount);
   const areSeats = (value: unknown): value is number[] =>
     Array.isArray(value) && new Set(value).size === value.length && value.every((seat) => isCount(seat) && seat < seats);
-  if (!known || !isCount(seed) || seed > 0xffff_ffff || !Array.isArray(rounds) || !isPerSeat(roundWins) || !isPerSeat(points) || !areSeats(tied) || !areSeats(winners)) return null;
+  if (!known || !isCount(seed) || seed > 0xffff_ffff || !Array.isArray(rounds) || !isPerSeat(roundWins) || !isPerSeat(points) || !areSeats(tied) || !areSeats(kicked) || !areSeats(winners)) return null;
   const results: RoundResult[] = [];
   for (const entry of rounds) {
     const { finish, points: gained, isTiebreak } = fields(entry);
@@ -139,7 +141,7 @@ export function readSeries(raw: unknown, seats: number): MatchSeries | null {
     if (!isPerSeat(gained) || typeof isTiebreak !== "boolean") return null;
     results.push({ finish, points: gained, isTiebreak });
   }
-  return { scoring: known, seed, rounds: results, roundWins, points, tied, winners };
+  return { scoring: known, seed, rounds: results, roundWins, points, tied, kicked, winners };
 }
 
 function readMatchScoring(raw: unknown): Scoring | null {
@@ -152,10 +154,16 @@ function readMatchScoring(raw: unknown): Scoring | null {
   return { mode, schedule: known, end, count, tie };
 }
 
+/** Everyone in the match who hasn't been kicked. */
+function rosterOf({ points, kicked }: MatchSeries): number[] {
+  return points.flatMap((_, seat) => (kicked.includes(seat) ? [] : [seat]));
+}
+
 /** The round to play next. */
-export function currentRound({ seed, rounds, roundWins, tied }: MatchSeries): NextRound {
+export function currentRound(series: MatchSeries): NextRound {
+  const { seed, rounds, tied } = series;
   const isTiebreak = tied.length > 0;
-  return { number: rounds.length + 1, seed: mixSeed(seed, rounds.length), players: isTiebreak ? [...tied] : roundWins.map((_, seat) => seat), isTiebreak };
+  return { number: rounds.length + 1, seed: mixSeed(seed, rounds.length), players: isTiebreak ? [...tied] : rosterOf(series), isTiebreak };
 }
 
 /** Whether this names each of a round's seats once, in groups that aren't empty. */
@@ -164,8 +172,11 @@ export function isFullFinish(finish: readonly (readonly number[])[], players: nu
   return finish.every((group) => group.length > 0) && seats.length === players && new Set(seats).size === players && seats.every((seat) => seat >= 0 && seat < players);
 }
 
-/** Adds the result of the current round. `finish` comes from `finishingGroups` and counts the round's own seats. */
-export function recordRound(series: MatchSeries, finish: readonly (readonly number[])[]): MatchSeries {
+/**
+ * Adds the result of the current round. `finish` comes from `finishingGroups` and counts the round's own seats.
+ * `kicked` are seats of the lobby, of those who were kicked since the round began.
+ */
+export function recordRound(series: MatchSeries, finish: readonly (readonly number[])[], kicked: readonly number[] = []): MatchSeries {
   if (series.winners.length > 0) throw new Error("The match is over");
   const { scoring } = series;
   const { players, isTiebreak } = currentRound(series);
@@ -186,13 +197,41 @@ export function recordRound(series: MatchSeries, finish: readonly (readonly numb
     roundWins: series.roundWins.map((wins, seat) => wins + (groups[0]!.includes(seat) ? 1 : 0)),
     points: series.points.map((points, seat) => points + gained[seat]!),
     tied: [],
+    kicked: together(series.kicked, kicked),
   };
-  if (scoring.mode === "firstTo") return { ...next, winners: next.roundWins.flatMap((wins, seat) => (wins >= scoring.wins ? [seat] : [])) };
+  const roster = rosterOf(next);
+  if (roster.length < 2) return lastLeft(next);
+  if (scoring.mode === "firstTo") return { ...next, winners: next.roundWins.flatMap((wins, seat) => (wins >= scoring.wins && roster.includes(seat) ? [seat] : [])) };
 
   const most = Math.max(...next.points);
   if (!isTiebreak && (scoring.end === "rounds" ? next.rounds.length : most) < scoring.count) return next;
-  const leaders = isTiebreak ? groups[0]! : next.points.flatMap((points, seat) => (points === most ? [seat] : []));
-  return leaders.length === 1 || scoring.tie === "shared" ? { ...next, winners: leaders } : { ...next, tied: leaders };
+  return settle(next, scoring.tie, isTiebreak ? groups[0]!.filter((seat) => roster.includes(seat)) : []);
+}
+
+/** Between two rounds, takes players out of the match for good. Nothing changes once it is over. */
+export function dropPlayers(series: MatchSeries, seats: readonly number[]): MatchSeries {
+  if (series.winners.length > 0) return series;
+  const next = { ...series, kicked: together(series.kicked, seats) };
+  if (rosterOf(next).length < 2) return lastLeft(next);
+  if (series.scoring.mode === "firstTo" || series.tied.length === 0) return next;
+  return settle(next, series.scoring.tie, series.tied.filter((seat) => !next.kicked.includes(seat)));
+}
+
+const together = (some: readonly number[], others: readonly number[]) => [...new Set([...some, ...others])].sort((a, b) => a - b);
+
+/** The last one left wins the match. If the last ones went together, it goes to the best of the latest round. */
+function lastLeft(series: MatchSeries): MatchSeries {
+  const roster = rosterOf(series);
+  const winners = roster.length > 0 ? roster : (series.rounds.at(-1)?.finish[0] ?? series.kicked);
+  return { ...series, tied: [], winners: [...winners] };
+}
+
+/** The rounds are played. `leaders` are those whom a tiebreak has left, or nobody. Then it goes by points. */
+function settle(series: MatchSeries, tie: Placement["tie"], leaders: number[]): MatchSeries {
+  const roster = rosterOf(series);
+  const most = Math.max(...roster.map((seat) => series.points[seat]!));
+  const first = leaders.length > 0 ? leaders : roster.filter((seat) => series.points[seat] === most);
+  return first.length === 1 || tie === "shared" ? { ...series, tied: [], winners: first } : { ...series, tied: first };
 }
 
 export interface Standing {
@@ -205,12 +244,15 @@ export interface Standing {
   total: number;
 }
 
-/** Everyone in the match, best first. A tiebreak round lifts its winner above the others who were tied, and changes nothing else. */
+/**
+ * Everyone in the match, best first, also those who were kicked. A tiebreak round lifts its winner above the others who
+ * were tied. So does being the last one left. Nothing else counts but the points.
+ */
 export function standings({ scoring, rounds, roundWins, points, winners }: MatchSeries): Standing[] {
   const isFirstTo = scoring.mode === "firstTo";
   const totals = isFirstTo ? roundWins : points;
   const latest = rounds.at(-1);
-  const isAhead = (a: number, b: number) => totals[a]! > totals[b]! || (totals[a] === totals[b] && winners.includes(a) && !winners.includes(b));
+  const isAhead = (a: number, b: number) => winners.includes(a) !== winners.includes(b) ? winners.includes(a) : totals[a]! > totals[b]!;
   const seats = totals.map((_, seat) => seat);
   return seats
     .map((seat) => ({

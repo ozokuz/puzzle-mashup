@@ -118,8 +118,8 @@ test("a round refuses inputs for the wrong seat, out of order, or taking garbage
   const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
   const inputs = { type: "play", round: 1, from: 0, frames: 1, knows: 0, inputs: [[1, 0, 1]], targeting: [], checks: [] } as const;
   const receive = (changes: object) => host.receive({ ...inputs, inputs: [[1, 0, 1]], targeting: [], checks: [], ...changes }, 1);
-  const play = { type: "play", round: 1, clock: 0, heard: 0, garbage: [], inputs: [], out: [], targets: [], choices: [], checks: [] } as const;
-  const tell = (changes: object) => guest.receive({ ...play, garbage: [], inputs: [], out: [], targets: [], choices: [], checks: [], ...changes });
+  const play = { type: "play", round: 1, clock: 0, heard: 0, garbage: [], inputs: [], eliminate: [], out: [], targets: [], choices: [], checks: [] } as const;
+  const tell = (changes: object) => guest.receive({ ...play, garbage: [], inputs: [], eliminate: [], out: [], targets: [], choices: [], checks: [], ...changes });
   expect(receive({ inputs: [[0, 0, 1]] })).toBe(false);
   expect(receive({ from: 1 })).toBe(false);
   expect(receive({ inputs: [[1, -1, 0, 1]] })).toBe(false);
@@ -127,7 +127,7 @@ test("a round refuses inputs for the wrong seat, out of order, or taking garbage
   expect(receive({ frames: 2 })).toBe(false);
   expect(receive({ checks: [[1, 5]] }), "too early").toBe(false);
   expect(host.receive({ type: "roundOver", round: 1, finish: [[1], [0]] }, 1)).toBe(false);
-  expect(host.receive({ ...play, garbage: [[0, 1, 6, 1, 1]], inputs: [], out: [], targets: [], choices: [], checks: [] }, 1)).toBe(false);
+  expect(host.receive({ ...play, garbage: [[0, 1, 6, 1, 1]], inputs: [], eliminate: [], out: [], targets: [], choices: [], checks: [] }, 1)).toBe(false);
   expect(receive({})).toBe(true);
   expect(tell({ garbage: [[5, 0, 6, 1, 1]] })).toBe(false);
   expect(tell({ inputs: [[1, 0, 1]] }), "the guest's own seat").toBe(false);

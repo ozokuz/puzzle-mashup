@@ -280,6 +280,12 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       room.changeSetup({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),
     )),
     {
+      ...forHost(choice("Lost connection", () => (room.lobby.setup.eliminateAbsent ? "Eliminates the player" : "Pauses the round"), () =>
+        room.changeSetup({ eliminateAbsent: !room.lobby.setup.eliminateAbsent }),
+      )),
+      hidden: () => !room.online,
+    },
+    {
       label: "Match tuning",
       detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
       run: () => app.screens.push(tuningScreen(app, room)),

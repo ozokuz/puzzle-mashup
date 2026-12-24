@@ -42,6 +42,8 @@ export class OnlineRoom implements Room {
   private onPaused: ((pause: RoundPause | null) => void) | null = null;
   /** On show while this guest's own connection is gone. */
   private reconnecting: Screen | null = null;
+  /** The score after the latest round, once it has been shown. */
+  private roundResult: Screen | null = null;
   private closed = false;
 
   constructor(
@@ -124,6 +126,12 @@ export class OnlineRoom implements Room {
       this.onPaused?.(this.pauseOf(state));
     } else {
       this.onPaused?.(this.pauseOf(state));
+      if (state.phase === "matchOver" && before?.phase === "roundOver" && this.roundResult) {
+        // Only one player was left after somebody went.
+        this.app.screens.close(this.roundResult);
+        this.roundResult = null;
+        this.app.screens.push(matchResultsScreen(this.app, this, state.series!));
+      }
       if (state.absent !== before?.absent) this.app.screens.roomChanged();
     }
   }
@@ -140,16 +148,23 @@ export class OnlineRoom implements Room {
   }
 
   /** GDD 5.4 in words. Null while play goes on. */
-  private pauseOf({ phase, lobby, pausedBy, interruption }: RoomState): RoundPause | null {
+  private pauseOf(state: RoomState): RoundPause | null {
+    const pause = this.reasonOf(state);
+    if (!pause || !this.isHost) return pause;
+    const kicks = absentSeats(state).map((seat) => ({ name: this.lobby.seats[seat]!.player.name, kick: () => this.act({ type: "kick", seat }) }));
+    return { ...pause, kicks };
+  }
+
+  private reasonOf({ phase, lobby, pausedBy, interruption }: RoomState): RoundPause | null {
     if (phase !== "playing") return null;
     const { isHost } = this;
     const lost = this.lostText();
-    if (lost) return { title: lost, note: "Play goes on when everyone is back", canResume: false, countdown: null };
+    if (interruption && lost) return { title: lost, note: "Play goes on when everyone is back", canResume: false, countdown: null };
     if (interruption?.countdown) return { title: "", note: "", canResume: false, countdown: interruption.countdown };
     if (interruption?.needsHost) return { title: "Everyone is back", note: isHost ? "" : "Waiting for the host to resume", canResume: isHost, countdown: null };
     if (pausedBy === null) return interruption && { title: "Everyone is back", note: "", canResume: false, countdown: null };
     const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
-    const canResume = isHost || own.some((seat) => mayPauseOnline(lobby, seat));
+    const canResume = isHost || own.some((seat) => mayPauseOnline(this.state!, seat));
     const isMe = pausedBy === NO_SEAT ? isHost : own.length === 1 && pausedBy === own[0];
     const by = pausedBy === NO_SEAT || pausedBy === this.hostSeat ? "the host" : lobby.seats[pausedBy]!.player.name;
     return { title: isMe ? "Paused" : `Paused by ${by}`, note: canResume ? "" : "Only the host can resume", canResume, countdown: null };
@@ -157,14 +172,15 @@ export class OnlineRoom implements Room {
 
   private playRound({ lobby, series }: RoomState): void {
     const { app, isHost } = this;
+    this.roundResult = null;
     const { players } = currentRound(series!);
     const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
     const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
     const pausers = (): Pauser[] => [
-      ...own.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPauseOnline(lobby, seat) })),
+      ...own.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPauseOnline(this.state!, seat) })),
       // A host without a seat still runs the match.
       ...(isHost && this.hostSeat === null
-        ? [{ seat: NO_SEAT, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: mayPauseOnline(lobby, NO_SEAT) }]
+        ? [{ seat: NO_SEAT, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: mayPauseOnline(this.state!, NO_SEAT) }]
         : []),
     ];
     const play: RoundPlay = {
@@ -198,7 +214,10 @@ export class OnlineRoom implements Room {
         onOver: () => {
           const after = this.state!.series!;
           if (after.winners.length > 0) app.screens.push(matchResultsScreen(app, this, after));
-          else app.screens.push(roundResultScreen(lobby, after, own, () => isHost && this.act({ type: "nextRound" }), () => this.lostText()));
+          else {
+            this.roundResult = roundResultScreen(lobby, after, own, () => isHost && this.act({ type: "nextRound" }), () => this.lostText());
+            app.screens.push(this.roundResult);
+          }
           if (this.reconnecting) this.showReconnecting();
         },
       }),
@@ -252,7 +271,7 @@ export class OnlineRoom implements Room {
   }
 
   isAbsent(seat: number): boolean {
-    return absentSeats({ lobby: this.lobby, absent: this.state!.absent }).includes(seat);
+    return absentSeats({ ...this.state!, lobby: this.lobby }).includes(seat);
   }
 
   /** A guest's last player goes by leaving the room. */

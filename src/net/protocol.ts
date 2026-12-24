@@ -9,7 +9,7 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 22;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -72,6 +72,8 @@ const garbage = sparse(row<[to: number, from: number, units: number, frame: numb
 /** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
 const token = text(64);
 
+/** Seats of the lobby whose players are out of the match for good. */
+const kicked = list(seat, 0, MAX_SEATS);
 const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
 /** Why play stands still, if it does. */
 const PAUSE = {
@@ -121,11 +123,13 @@ const FROM_HOST = {
   welcome: { computer: integer(1, MAX_GUESTS), token },
   /** The guests' computers that have lost their connection and can come back. */
   absent: { computers: absent },
+  /** Everyone who was kicked from this match or has left it. Comes before the round's end that it may lead to. */
+  kicked: { round, seats: kicked },
   /**
    * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
    * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
    */
-  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, ...PAUSE },
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, kicked, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */
@@ -139,7 +143,7 @@ const FROM_HOST = {
   /**
    * Everything that has happened since the last one, in one message for each guest. It counts in this order:
    * garbage as the host decided it, which takes effect at `frame` or at once if that has been played; what every
-   * seat but the guest's own did; who is out; and who aims at whom, where that changed.
+   * seat but the guest's own did; who fell by order, on the frame after those; who is out; and who aims at whom, where that changed.
    */
   play: {
     round,
@@ -147,6 +151,7 @@ const FROM_HOST = {
     clock: frame, heard: frame,
     garbage,
     inputs: sparse(inputs(4000), MAX_SEATS),
+    eliminate: sparse(row<[seat: number, frame: number]>(seat, frame), MAX_SEATS),
     out: sparse(seat, MAX_SEATS),
     targets: sparse(row<[seat: number, target: number]>(seat, integer(-1, MAX_SEATS - 1)), MAX_SEATS),
     choices: sparse(row<[seat: number, choice: TargetingChoice]>(seat, choice), MAX_SEATS),
