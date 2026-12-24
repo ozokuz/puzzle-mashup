@@ -149,7 +149,7 @@ export interface Joined {
   cut(): void;
 }
 
-/** A host and any number of guests, with a pretend connection each. */
+/** A host and any number of guests, with a pretend connection each. Several `quality`s take turns. */
 export class RoomTable {
   readonly host: HostRoom;
   readonly guests: GuestRoom[] = [];
@@ -157,7 +157,7 @@ export class RoomTable {
   private readonly links: SimulatedLink[] = [];
   private seeds = 100;
 
-  constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality = { delay: 0, jitter: 0 }) {
+  constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality | readonly LinkQuality[] = { delay: 0, jitter: 0 }) {
     this.host = new HostRoom({
       setup: { ...hostAlone(), ...setup }, code: "ABCD", randomSeed: () => this.seeds++, onState: (state) => this.hostStates.push(state),
     });
@@ -165,7 +165,8 @@ export class RoomTable {
 
   /** Connects somebody. */
   join(code = "ABCD", version?: number): Joined {
-    const link = createSimulatedLink(this.quality, 7 + this.links.length);
+    const quality = "delay" in this.quality ? this.quality : this.quality[this.links.length % this.quality.length]!;
+    const link = createSimulatedLink(quality, 7 + this.links.length);
     this.links.push(link);
     this.host.accept(link.ends[0]);
     const ended: LeaveReason[] = [];

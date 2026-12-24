@@ -8,7 +8,7 @@ import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
 import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer } from "../../src/net/node/sockets";
 import type { LeaveReason } from "../../src/net/room";
-import { setupOf } from "../support/online";
+import { hostAlone } from "../support/online";
 
 let server: RoomServer | null = null;
 afterEach(async () => {
@@ -18,7 +18,7 @@ afterEach(async () => {
 
 async function openRoom(): Promise<HostRoom> {
   const room = new HostRoom({
-    setup: setupOf({ boards: [{ gameMode: "blob", rulePreset: "modern" }, { gameMode: "tetra", rulePreset: "modern" }], scoring: { ...DEFAULT_SCORING, wins: 1 } }),
+    setup: { ...hostAlone({ gameMode: "blob", rulePreset: "modern" }), scoring: { ...DEFAULT_SCORING, wins: 1 } },
     code: "ABCD", randomSeed: () => 21, onState: () => {},
   });
   server = await openRoomServer((link) => room.accept(link), 0);
@@ -39,8 +39,8 @@ test("two computers join, play a match and agree on boards, garbage and the winn
   const host = await openRoom();
   const { guest } = await join();
   await until(() => guest.state !== null);
-  host.act({ type: "ready", ready: true });
-  guest.act({ type: "ready", ready: true });
+  host.act({ type: "ready", seat: 0, ready: true });
+  guest.act({ type: "ready", seat: 1, ready: true });
   await until(() => host.state.lobby.seats.every((seat) => seat.ready));
   host.act({ type: "startMatch" });
   const cpus = [createCpu({ gameMode: "blob" }, 4, 21, 0), createCpu({ gameMode: "tetra" }, 4, 21, 1)];
@@ -69,11 +69,12 @@ test("a refused guest hears why, and leaving reaches the other side", async () =
   expect(wrong.ended).toEqual(["code"]);
   const first = await join();
   await until(() => first.guest.state !== null);
+  for (let i = 0; i < 97; i++) host.act({ type: "addSeat", level: 1 });
   const second = await join();
   await until(() => second.ended.length > 0);
   expect(second.ended).toEqual(["full"]);
   first.guest.leave();
-  await until(() => host.state.notice === "guestLeft");
+  await until(() => host.state.notice?.what === "left");
   const third = await join();
   await until(() => third.guest.state !== null);
   host.leave();
@@ -115,7 +116,7 @@ test("someone who connects and says nothing is hung up on", async () => {
 });
 
 test("tries at the room code from one address have to wait for each other", async () => {
-  const room = new HostRoom({ setup: setupOf({}), code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, onState: () => {} });
   server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 150 });
   const started = performance.now();
   const tries = await Promise.all(["AAAA", "BBBB", "CCCC", "ABCD"].map((code) => join(code)));
@@ -137,7 +138,7 @@ test("an oversized message ends that connection, and the room takes the next gue
   const { guest } = await join();
   await until(() => guest.state !== null);
   guest["options"].link.send("x".repeat(200_000));
-  await until(() => host.state.lobby.seats[1]!.player.kind === "open");
+  await until(() => host.state.lobby.seats.length === 1);
   const next = await join();
   await until(() => next.guest.state !== null);
 });
