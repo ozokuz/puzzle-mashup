@@ -1,12 +1,10 @@
 import { builtBoards, fusionBoards, type FusionBoardSetup, type GameBoardSetup } from "../board";
 import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
-import { MATCH_TYPES, type MatchSetup, type MatchType } from "../match";
+import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type MatchType } from "../match";
 import { checksumPlain, fields } from "../plainData";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
 import { DEFAULT_SCORING, type Scoring } from "./series";
 
-/** GDD 5.1. Humans and CPUs together. */
-export const MAX_SEATS = 99;
 /** People who can play at one computer. */
 export const MAX_LOCAL_PLAYERS = 8;
 /** The number of the host's own computer. Guests' computers count from 1. */

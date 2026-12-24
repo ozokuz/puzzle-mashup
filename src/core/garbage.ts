@@ -6,6 +6,8 @@ export const UNITS_PER_ROW = 6;
 /** Garbage for one seat, stamped with the round frame it takes effect on. */
 export interface GarbageDelivery {
   seat: number;
+  /** The seat that sent it. Left out for garbage from nobody. Between two players that means the opponent. */
+  from?: number;
   units: number;
   /** The seat sees it, and can cancel it, from this frame. */
   frame: number;
@@ -20,6 +22,8 @@ export interface WaitingGarbage {
   roll: number;
   /** Until this frame it is on the way. After that it is about to land. */
   readyFrame: number;
+  /** The seat that sent it, for the seat's own rules. Left out for garbage from nobody. A board never gets it. */
+  from?: number;
 }
 
 /**
@@ -44,52 +48,72 @@ function landable(units: number, { whole, smallest }: GarbageShape): number {
   return rest >= smallest ? units : units - rest;
 }
 
-export function acceptGarbage(waiting: WaitingGarbage[], units: number, readyFrame: number, stream: RandomStream): void {
-  waiting.push({ units, roll: nextUint32(stream), readyFrame });
+export function acceptGarbage(waiting: WaitingGarbage[], units: number, readyFrame: number, stream: RandomStream, from?: number): void {
+  waiting.push({ units, roll: nextUint32(stream), readyFrame, ...(from === undefined ? {} : { from }) });
 }
 
 export function totalUnits(waiting: readonly { units: number }[]): number {
   return waiting.reduce((sum, w) => sum + w.units, 0);
 }
 
-function dropSpent(waiting: WaitingGarbage[]): void {
+export function dropSpent(waiting: WaitingGarbage[]): void {
   for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i]!.units === 0) waiting.splice(i, 1);
 }
 
 /**
- * Takes what may land on this frame, oldest first, in the receiver's shapes. An attack's rest joins
+ * Takes what may land on this frame, oldest first, in the receiver's shapes. An attack's rest lands with
  * the next attack, or waits for one. With `exactly`, it takes that many units regardless of the limit, or
- * nothing if fewer are ready.
+ * nothing if fewer are ready. The limit doesn't count garbage that `isUnlimited`, which also passes by what waits for the limit.
  */
-export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limit: number, frame: number, exactly?: number): WaitingGarbage[] {
+export function takeGarbage(
+  waiting: WaitingGarbage[],
+  shape: GarbageShape,
+  limit: number,
+  frame: number,
+  exactly?: number,
+  isUnlimited: (garbage: WaitingGarbage) => boolean = () => false,
+): WaitingGarbage[] {
   const landing: WaitingGarbage[] = [];
   const ready = waiting.filter((w) => w.readyFrame <= frame);
   if (exactly !== undefined && totalUnits(ready) < exactly) return landing;
   let room = exactly ?? limit;
-  for (const [i, attack] of ready.entries()) {
-    const units = landable(Math.min(attack.units, room), shape);
+  /** What earlier attacks left that is too small to land alone. */
+  let rests: WaitingGarbage[] = [];
+  for (const attack of ready) {
+    const unlimited = isUnlimited(attack);
+    if (!unlimited && room < shape.smallest) continue;
+    const units = landable(totalUnits(rests) + (unlimited ? attack.units : Math.min(attack.units, room - limitedUnits(rests))), shape);
     if (units > 0) {
-      landing.push({ ...attack, units });
-      attack.units -= units;
-      room -= units;
+      landing.push({ units, roll: attack.roll, readyFrame: attack.readyFrame });
+      let missing = units;
+      for (const part of [...rests, attack]) {
+        const taken = Math.min(part.units, missing);
+        part.units -= taken;
+        missing -= taken;
+        if (!isUnlimited(part)) room -= taken;
+      }
     }
-    const next = ready[i + 1];
-    if (!next || room < shape.smallest || landable(attack.units, shape) > 0) break;
-    next.units += attack.units;
-    attack.units = 0;
+    // Too much for the limit: it waits, and so does everything younger that the limit counts.
+    if (landable(totalUnits(rests) + attack.units, shape) > 0) room = 0;
+    else rests = joinRest(rests, attack);
+    if (room < shape.smallest) rests = rests.filter(isUnlimited);
   }
   dropSpent(waiting);
   return landing;
+
+  function limitedUnits(parts: readonly WaitingGarbage[]): number {
+    return totalUnits(parts.filter((part) => !isUnlimited(part)));
+  }
 }
 
-/** Removes up to this many units, oldest attack first, whether on the way or about to land. */
-export function cancelGarbage(waiting: WaitingGarbage[], units: number): void {
-  for (const attack of waiting) {
-    const cancelled = Math.min(attack.units, units);
-    attack.units -= cancelled;
-    units -= cancelled;
+/** Rests from the same sender become one. Others stay apart, because each is cancelled by its sender's table. */
+function joinRest(rests: WaitingGarbage[], attack: WaitingGarbage): WaitingGarbage[] {
+  const last = rests.at(-1);
+  if (last && last.from === attack.from) {
+    attack.units += last.units;
+    last.units = 0;
   }
-  dropSpent(waiting);
+  return [...rests, attack].filter((rest) => rest.units > 0);
 }
 
 /** A copy of the waiting garbage in the order it can land. */
