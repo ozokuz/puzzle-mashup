@@ -21,6 +21,11 @@ export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: num
   return seat < 0 ? null : seat;
 }
 
+/** The seats of the people at this computer, without those who are out of the match for good. */
+export function seatsInMatch({ lobby: { setup }, computer, kicked }: Pick<RoomState, "lobby" | "computer" | "kicked">): number[] {
+  return setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && player.computer === computer && !kicked.includes(seat) ? [seat] : []));
+}
+
 /** A guest is gone. For the host. */
 export interface RoomNotice {
   /** They left, or they sent something that no working game sends. */

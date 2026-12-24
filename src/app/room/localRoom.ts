@@ -6,10 +6,11 @@ import {
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
 import { activeBoard } from "../../core/swap";
 import type { App } from "../app";
+import type { Pauser } from "../input/seatControls";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
-import { playScreen, type Pauser } from "../ui/screens/playScreen";
+import { playScreen } from "../ui/screens/playScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";

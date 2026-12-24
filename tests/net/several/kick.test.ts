@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { DEFAULT_SCORING } from "../../../src/core/room/series";
 import { DEFAULT_LOBBY_SETUP } from "../../../src/core/room/lobby";
+import { seatsInMatch } from "../../../src/net/room";
 import { RoomTable } from "../../support/online";
 import { expectAlike, fellOn, lastFinish, midMatch } from "../../support/midMatch";
 import { GOOD, POOR } from "../../support/severalGuests";
@@ -104,6 +105,31 @@ test("a kicked player who comes back watches, and one who isn't kicked goes on w
   expect(table.host.state.kicked).toEqual([]);
   expectAlike(table);
   expect(first.ended).toEqual([]);
+});
+
+test("a kicked guest who comes back only watches until the match is over", () => {
+  const { table, first, second, play } = midMatch();
+  first.cut();
+  play(30);
+  kick(table, 1);
+  expect(seatsInMatch({ ...table.host.state, computer: 1 })).toEqual([2]);
+  kick(table, 2);
+  first.back();
+  play(200);
+  const own = () => [first, second].map(({ guest }) => seatsInMatch(guest.state!));
+  expect(table.host.state.phase).toBe("playing");
+  expect(own()).toEqual([[], [3]]);
+  playRound(table, [3, 0]);
+  run(table, 60);
+  table.host.act({ type: "nextRound" });
+  run(table, 60);
+  expect(table.host.state.phase).toBe("playing");
+  expect(own()).toEqual([[], [3]]);
+  playRound(table, [3, 0]);
+  run(table, 60);
+  table.host.act({ type: "startMatch" });
+  run(table, 60);
+  expect(own()).toEqual([[1, 2], [3]]);
 });
 
 test("whoever is kicked later has the better position, whichever computer was lost first", () => {
