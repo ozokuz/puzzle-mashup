@@ -10,6 +10,11 @@ export interface TetraStreaks {
   backToBack: number;
 }
 
+/** What this clear of a back-to-back streak adds. The second one adds a row, and each one after that one more unit. */
+export function backToBackUnits(backToBack: number): number {
+  return backToBack >= 2 ? UNITS_PER_ROW + backToBack - 2 : 0;
+}
+
 /** Scores a clear and moves the streaks on. */
 export function scoreClear(
   rules: TetraRules,
@@ -33,11 +38,9 @@ export function scoreClear(
   let rows = spinRows ?? rules.attackRows[lines]!;
   rows += Math.min(bonuses.maxComboRows, Math.floor((streaks.combo - 1) / 2));
   if (boardEmpty) rows += bonuses.perfectClearRows;
-  // The second in the streak adds a row. Each one after that adds one more unit.
-  const backToBackUnits = streaks.backToBack >= 2 ? UNITS_PER_ROW + streaks.backToBack - 2 : 0;
 
   return {
     details: { lines, spin, combo: streaks.combo, backToBack: streaks.backToBack, perfectClear: boardEmpty },
-    units: rows * UNITS_PER_ROW + backToBackUnits,
+    units: rows * UNITS_PER_ROW + backToBackUnits(streaks.backToBack),
   };
 }

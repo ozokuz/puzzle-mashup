@@ -11,7 +11,7 @@ import { swapCells } from "../fusion/fusionSwap";
 import type { GameMode } from "../gameModes";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
-import { newPieceInPlay, tap, WAIT, type BestPlacement, type CpuInput, type CpuPlanner, type RatedPlan } from "./planner";
+import { newPieceInPlay, tap, WAIT, type BestPlacement, type CpuInput, type CpuCharacter, type CpuPlanner, type RatedPlan } from "./planner";
 
 type Plan =
   | {
@@ -308,7 +308,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
   return {
     // Raising and swapping change the board too, so it thinks again after them.
     decides: newPieceInPlay,
-    *search(view: BoardView, skill: CpuSkill, report) {
+    *search(view: BoardView, skill: CpuCharacter, report) {
       const { root, afterHold } = searchRoots(view);
       const mayHold = view.hold?.available && swapsAndHolds(skill);
       const placements = (cells: Uint8Array, gained: number) => [
@@ -363,7 +363,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
         const search = beamSearch(
-          from, skill, (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
+          from, { ...skill, preference: null }, (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
         );
         while (!search.next().done);
         return found ? { ...found, considered } : null;

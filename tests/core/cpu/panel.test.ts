@@ -5,68 +5,51 @@ import { createCpu } from "../../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../../../src/core/cpu/levels";
 import type { RulePreset } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
-import { testCpu } from "../../support/cpu";
+import { CpuAlone, testCpu } from "../../support/cpu";
 import { panelSetup } from "../../support/panel";
 
 testCpu("panel");
 
-const cpuAt = (level: CpuLevel, rulePreset: RulePreset, rows: string[], pieces?: string) => {
-  const setup = panelSetup(rows, pieces, rulePreset);
-  const match = createMatch({ matchType: "versus", seats: [{ board: setup }] }, 1);
-  const cpu = createCpu(setup, level, 1, 0);
-  const presses: { frame: number; buttons: number }[] = [];
-  const events: string[] = [];
-  return {
-    match, presses, events,
-    play(frames: number) {
-      for (let i = 0; i < frames && match.phase === "playing"; i++) {
-        const buttons = cpu.buttons(match.view(0));
-        if (buttons) presses.push({ frame: match.roundFrame, buttons });
-        events.push(...match.step([buttons]).map(({ type }) => type));
-      }
-      return this;
-    },
-  };
-};
+const cpuAt = (level: CpuLevel, rulePreset: RulePreset, rows: string[], pieces?: string) => new CpuAlone(panelSetup(rows, pieces, rulePreset), level);
 
 describe.each(["classic", "modern"] as const)("under garbage in %s", (preset) => {
   test.each(CPU_LEVELS)("level %i raises when only garbage makes the stack high", (level) => {
-    const { presses } = cpuAt(level, preset, ["######", "######", "######", "######", "RGBYRG"]).play(120);
+    const { presses } = cpuAt(level, preset, ["######", "######", "######", "######", "RGBYRG"]).playFrames(120);
     expect(presses.some(({ buttons }) => buttons & Button.Raise)).toBe(true);
   });
 
   // A board of seed 6100010, on which the CPU waited for over 10 seconds.
   test.each([3, 4, 5] as const)("level %i works its way to a clear when no single plan makes one", (level) => {
-    const played = cpuAt(level, preset, ["######", "######", "######", "######", "Y.....", "R....B", "R..R.G", "G..R.Y"], "RGBYRGBYRGBYGBYRGB").play(400);
+    const played = cpuAt(level, preset, ["######", "######", "######", "######", "Y.....", "R....B", "R..R.G", "G..R.Y"], "RGBYRGBYRGBYGBYRGB").playFrames(400);
     expect(played.presses[0]!.frame).toBeLessThan(60);
-    expect(played.events).toContain("panelsCleared");
+    expect(played.of("panelsCleared")).not.toEqual([]);
   });
 
   test.each([3, 4, 5] as const)("level %i slides a panel along the floor to its color", (level) => {
-    const { events } = cpuAt(level, preset, [...Array<string>(10).fill("######"), "BB...B"]).play(120);
-    expect(events).toContain("panelsCleared");
+    const played = cpuAt(level, preset, [...Array<string>(10).fill("######"), "BB...B"]).playFrames(120);
+    expect(played.of("panelsCleared")).not.toEqual([]);
   });
 
   test.each([3, 4, 5] as const)("level %i doesn't raise right after the swap that makes a clear", (level) => {
-    const { presses, events } = cpuAt(level, preset, [...Array<string>(9).fill("######"), "BB.B.."]).play(60);
-    expect(events).toContain("panelsCleared");
-    expect(presses.filter(({ buttons }) => buttons & Button.Raise)).toEqual([]);
+    const played = cpuAt(level, preset, [...Array<string>(9).fill("######"), "BB.B.."]).playFrames(60);
+    expect(played.of("panelsCleared")).not.toEqual([]);
+    expect(played.presses.filter(({ buttons }) => buttons & Button.Raise)).toEqual([]);
   });
 
   // From seed 6100034. The top panel of the highest column can't move, but others can.
   test("level 5 moves other panels when the highest is locked in", () => {
-    const { presses } = cpuAt(5, preset, ["######", "######", "######", "######", "..###.", "######", "....G.", ".####G", "#####P", ".P...P", ".BP..B", "GBR.YR"]).play(30);
+    const { presses } = cpuAt(5, preset, ["######", "######", "######", "######", "..###.", "######", "....G.", ".####G", "#####P", ".P...P", ".BP..B", "GBR.YR"]).playFrames(30);
     expect(presses.length).toBeGreaterThan(0);
   });
 
   test.each([3, 4, 5] as const)("level %i moves panels although garbage lies on the highest", (level) => {
     // Two colors only twice, so nothing can clear.
-    const { events } = cpuAt(level, preset, ["######", "######", "######", "######", "######", "######", "R.....", "G.....", "B.....", "Y....."]).play(90);
-    expect(events).toContain("panelsSwapped");
+    const played = cpuAt(level, preset, ["######", "######", "######", "######", "######", "######", "R.....", "G.....", "B.....", "Y....."]).playFrames(90);
+    expect(played.of("panelsSwapped")).not.toEqual([]);
   });
 
   test.each(CPU_LEVELS)("level %i doesn't raise when that would bring garbage to the top", (level) => {
-    const { presses } = cpuAt(level, preset, [...Array<string>(9).fill("######"), "RGBYRG", "GBYRGB"]).play(200);
+    const { presses } = cpuAt(level, preset, [...Array<string>(9).fill("######"), "RGBYRG", "GBYRGB"]).playFrames(200);
     expect(presses.filter(({ buttons }) => buttons & Button.Raise)).toEqual([]);
   });
 });
