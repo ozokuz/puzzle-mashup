@@ -9,7 +9,7 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -139,7 +139,7 @@ const FROM_HOST = {
   /**
    * Everything that has happened since the last one, in one message for each guest. It counts in this order:
    * garbage as the host decided it, which takes effect at `frame` or at once if that has been played; what every
-   * seat but the guest's own did; who is out; and who aims at whom, where that changed.
+   * seat but the guest's own did; who fell by order, on the frame after those; who is out; and who aims at whom, where that changed.
    */
   play: {
     round,
@@ -147,6 +147,7 @@ const FROM_HOST = {
     clock: frame, heard: frame,
     garbage,
     inputs: sparse(inputs(4000), MAX_SEATS),
+    eliminate: sparse(row<[seat: number, frame: number]>(seat, frame), MAX_SEATS),
     out: sparse(seat, MAX_SEATS),
     targets: sparse(row<[seat: number, target: number]>(seat, integer(-1, MAX_SEATS - 1)), MAX_SEATS),
     choices: sparse(row<[seat: number, choice: TargetingChoice]>(seat, choice), MAX_SEATS),
