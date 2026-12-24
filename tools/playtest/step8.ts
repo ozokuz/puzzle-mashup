@@ -1,8 +1,10 @@
 import type { GameBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { GameMode } from "../../src/core/gameModes";
+import { DEFAULT_SCORING, type ScoringChoices } from "../../src/core/room/series";
 import { SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
+import { TROUBLES, type RoomPlan } from "./playRoom";
 import type { PlaytestCase } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
@@ -50,7 +52,19 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
   /** Each has the set in another order, so that different games meet. */
   const pair = (games: readonly GameMode[], turn: number) => [boardsFor(games, turn), boardsFor(games, turn + 1)];
 
+  /** A match of two rounds in a room, where connections break and people come and go in both. */
+  const online = (count: number, seconds: number, quality: keyof typeof links, eliminateAbsent: boolean, matches: number, room: Omit<RoomPlan, "guests" | "eliminateAbsent" | "trouble"> & { people: number[] }) => {
+    const { people, ...plan } = room;
+    const guests = people.map((own) => ({ people: own, link: links[quality] }));
+    const scoring: ScoringChoices = { ...DEFAULT_SCORING, mode: "placement", rounds: count === 99 ? 1 : 2, tie: "shared" };
+    return one(swapCrowd(count), seconds, `online, ${quality} link, ${eliminateAbsent ? "eliminates" : "pauses for"} lost players`, cpu(count === 99 ? 1 : 3), matches, {
+      scoring, choosing: 600, room: { ...plan, guests, eliminateAbsent, trouble: [...TROUBLES] },
+    });
+  };
+
   return [
+    // Online with 99. The host's CPUs take most seats, and every computer plays all boards.
+    online(99, SWAP_SECONDS.least, "average", false, 1, { hostPeople: 1, people: [1, 1, 2] }),
     // Everybody has another set of games. The most boards first, so that the threads finish together.
     ...everyInterval((seconds) => [one(swapCrowd(99), seconds, "CPU level 3", cpu(3), 1)]),
     ...everyInterval((seconds) => [3, 4, 8, 12].flatMap((count) => [
@@ -83,6 +97,13 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
     // Online: seat 1 is the host's computer and seat 2 the guest's.
     ...everyInterval((seconds, turn) => everySet((games) => Object.entries(links).map(([quality, link]) =>
       one(pair(games, turn), seconds, `online, ${quality} link, CPU level 2`, cpu(2), quality === "poor" ? 4 : 1, { link })))),
+    // Whole matches in a room.
+    ...everyInterval((seconds) => (["average", "poor"] as const).flatMap((quality) => [false, true].flatMap((eliminateAbsent) => [
+      online(8, seconds, quality, eliminateAbsent, 2, { hostPeople: 2, people: [1, 2, 1, 1] }),
+      online(3, seconds, quality, eliminateAbsent, 3, { hostPeople: 1, people: [1, 1] }),
+    ]))),
+    // And on one computer, to the last tiebreak.
+    ...everyInterval((seconds) => [one(swapCrowd(4), seconds, "CPU levels 1 to 4, 3 rounds, tiebreak", (seat) => cpu(CPU_LEVELS[seat]!), 10, { scoring: { ...DEFAULT_SCORING, mode: "placement", rounds: 3 } })]),
     ...everySet((games) => [one(pair(games, 0), SWAP_SECONDS.least, "online, poor link, CPU level 4", cpu(4), 4, { link: links.poor })]),
   ];
 }
