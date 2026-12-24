@@ -36,10 +36,10 @@ describe("a search whose answer doesn't come", () => {
 
   test("is spread over the last frames, and ends on the same one", () => {
     expect(stepsPerFrame(9, 8)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
-    expect(stepsPerFrame(9, 8, () => null)).toEqual([0, 0, 0, 0, 0, 3, 2, 2, 2]);
+    expect(stepsPerFrame(9, 8, () => null)).toEqual([0, 0, 0, 0, 0, 0, 3, 3, 3]);
   });
 
   test("goes on a step per frame when it needs longer than the CPU waits", () => {
-    expect(stepsPerFrame(7, 3, () => null)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(stepsPerFrame(7, 2, () => null)).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
 });
