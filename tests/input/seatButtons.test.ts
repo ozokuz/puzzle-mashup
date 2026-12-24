@@ -71,3 +71,15 @@ test("a player with one board is played as before", () => {
   press("Space");
   expect([next(0), next(0)]).toEqual([Button.HardDrop, Button.HardDrop]);
 });
+
+test("another key for the button that was down before the swap counts a frame later, even as a tap", () => {
+  // The match ignores a button that stays down through a swap, so it has to see this one up first.
+  for (const isTap of [false, true]) {
+    const { press, release, next } = rig("tetra", "blob");
+    press("KeyW");
+    expect(next(0)).toBe(Button.RotateCw);
+    press("KeyX");
+    if (isTap) release("KeyX");
+    expect([next(1), next(1), next(1)]).toEqual([0, Button.RotateCw, isTap ? 0 : Button.RotateCw]);
+  }
+});

@@ -9,7 +9,7 @@ import { kindOf, placed, type FusionPiece } from "../fusion/fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "../fusion/fusionRules";
 import { swapCells } from "../fusion/fusionSwap";
 import type { GameMode } from "../gameModes";
-import { beamSearch, type Candidate, type Limits } from "./beamSearch";
+import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
 import { newPieceInPlay, tap, WAIT, type BestPlacement, type CpuInput, type CpuPlanner, type RatedPlan } from "./planner";
 
@@ -36,6 +36,13 @@ interface Node {
   gained: number;
   /** Pieces still to come, as far as they show. */
   queue: readonly Shapes[];
+}
+
+/** The shared chain that a clear would go on with, if the piece gets there in time. */
+interface RunningChain {
+  links: number;
+  /** Whether a placement that takes this many presses locks before the chain ends. */
+  reaches(presses: number): boolean;
 }
 
 const LOST = -1e9;
@@ -166,14 +173,14 @@ function countLoose(cells: Uint8Array): number {
   return count;
 }
 
-/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes where that counts. */
-function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean): number {
+/** Clears everything that clears, after `earlierLinks` of a chain that is still running. Returns what that is worth: the attack, and the room it makes where that counts. */
+function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean, earlierLinks = 0): number {
   const score = { sparePoints: 0 };
   let units = 0;
   let tiles = 0;
   let viruses = 0;
   let savesTiles: boolean | undefined;
-  for (let chain = 1; mayMatch(cells); chain++) {
+  for (let chain = earlierLinks + 1; mayMatch(cells); chain++) {
     const matches = findMatches(cells, games);
     if (matches.length === 0) break;
     units += linkAttack(matches, chain, score, cells);
@@ -233,13 +240,20 @@ function canReach(tops: readonly number[], piece: FusionPiece, x: number): boole
   return true;
 }
 
-function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null): Candidate<Plan, Node>[] {
+/** From a new piece to its hard drop, that press included. */
+function pressesTo(piece: FusionPiece, x: number, rotation: number, before: number): number {
+  const { turns, spawn } = kindOf(piece);
+  return before + Math.min(rotation, turns - rotation) + Math.abs(x - spawn(piece).x) + 1;
+}
+
+/** Only the first placement can go on with a running chain: how long later ones take can't be told yet. */
+function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null, running: RunningChain | null = null): Candidate<Plan, Node>[] {
   const [shapes, ...queue] = node.queue;
   if (!shapes) return [];
   const found: Candidate<Plan, Node>[] = [];
   const tops = topsOf(node.cells);
   const high = isHigh(tops);
-  for (const piece of shapes) {
+  for (const [changes, piece] of shapes.entries()) {
     const shape = shapes.length > 1 ? piece.game : null;
     for (const rotation of usefulTurns(piece)) {
       // An origin can be outside when the piece's own cells aren't.
@@ -247,7 +261,8 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
         if (!canReach(tops, piece, x)) continue;
         const cells = node.cells.slice();
         if (!drop(cells, piece, x, rotation, tops)) continue;
-        const gained = node.gained + runChain(cells, games, high);
+        const goesOn = running?.reaches(pressesTo(piece, x, rotation, changes + (first === null ? 0 : 1)));
+        const gained = node.gained + runChain(cells, games, high, goesOn ? running!.links : 0);
         found.push({
           plan: { kind: "place", first, shape, x, rotation },
           score: middleBlocked(cells) ? LOST : gained + rate(cells),
@@ -303,6 +318,12 @@ function wantsRaise(view: BoardView, skill: CpuSkill, games: readonly GameMode[]
   return view.cells.every((tile, at) => tile === 0 || at < RAISE_HEIGHT * FUSION_WIDTH);
 }
 
+/**
+ * After a swap's clear, the piece in play takes no buttons until the board has settled. People see it by the chain's bar, which
+ * is full until then. A hold lost there would put another piece where this one was meant to go.
+ */
+const isSettling = ({ sharedChain }: BoardView) => sharedChain !== undefined && sharedChain.left === sharedChain.full;
+
 function steerCursor(view: BoardView, { x, y }: Extract<Plan, { kind: "swap" }>, presses: number): CpuInput | null {
   if (!view.swapMeter?.left || presses > STUCK_CURSOR_PRESSES) return null;
   const frozen = Button.FreezePiece;
@@ -326,9 +347,6 @@ function rateSwaps(view: BoardView, swaps: readonly Swap[], placementScores: Rat
 
 const swapsAndHolds = ({ reach }: CpuSkill) => reach > 1;
 
-/** Fusion's CPUs have no preference of their own, so equal ones may still mirror each other. #58 leaves them as they were. */
-const limits = (skill: CpuSkill): Limits => ({ ...skill, preference: "none" });
-
 /**
  * Fusion's basic CPU, for any combination: it places pieces as in the single games, and with Panel
  * makes a swap when that clears something at once and the best placement is then better than without it, or every
@@ -339,14 +357,18 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
   return {
     // Raising and swapping change the board too, so it thinks again after them.
     decides: newPieceInPlay,
-    *search(view: BoardView, skill: CpuSkill, report) {
+    *search(view: BoardView, character, report) {
       const { root, afterHold } = searchRoots(view);
-      const mayHold = view.hold?.available && swapsAndHolds(skill);
+      const { sharedChain } = view;
+      const running: RunningChain | null = sharedChain
+        ? { links: sharedChain.length, reaches: (presses) => character.thinkFrames + (presses - 1) * character.inputFrames < sharedChain.left }
+        : null;
+      const mayHold = view.hold?.available && swapsAndHolds(character);
       const placements = (cells: Uint8Array, gained: number) => [
-        ...expand(games, { ...root, cells, gained }), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold) : []),
+        ...expand(games, { ...root, cells, gained }, null, running), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold, running) : []),
       ];
       const now = placements(root.cells, 0);
-      const swaps = swapsAndHolds(skill) ? clearingSwaps(view, games) : [];
+      const swaps = swapsAndHolds(character) ? clearingSwaps(view, games) : [];
       const [swap] = swaps;
       let swapOptions: RatedPlan<Plan>[] = [];
       if (swap) {
@@ -360,10 +382,10 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
           return [swap.plan];
         }
       }
-      const raises = wantsRaise(view, skill, games);
+      const raises = wantsRaise(view, character, games);
       const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
-        root, limits(skill), (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
+        root, character, (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
         report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...swapOptions])),
       );
       return plans.map(withRaise);
@@ -371,6 +393,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     steer(view, plan, presses) {
       if (view.falling.length === 0 || view.clearing.length > 0) return WAIT;
       if (plan.kind === "swap") return steerCursor(view, plan, presses);
+      if (isSettling(view)) return WAIT;
       if (plan.first !== null && presses === 0) return tap(plan.first);
       const piece = pieceOf(view.falling);
       const { x, rotation } = poseOf(view.falling, piece);
@@ -395,7 +418,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
         const search = beamSearch(
-          from, limits(skill), (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
+          from, { ...skill, preference: null }, (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
         );
         while (!search.next().done);
         return found ? { ...found, considered } : null;

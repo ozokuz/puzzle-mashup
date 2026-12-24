@@ -36,16 +36,4 @@ describe("a CPU's own preference", () => {
   test("is left out where a tool asks for the best score", () => {
     expect(choose({ a: 99, b: 100, c: 99 }, null)).toBe("b");
   });
-
-  // Fusion's CPUs have to play as they did before there were preferences.
-  test("a game without preferences takes the first of exactly equal ends", () => {
-    // After the second move the boards rank a1, b1, a2. After the third, b1 and a2 are equally good.
-    const scores: Record<string, number> = { a: 2, b: 1, a1: 9, b1: 8, a2: 7, a1x: 5, b1x: 10, a2x: 10 };
-    const next: Record<string, string[]> = { "": ["a", "b"], a: ["a1", "a2"], b: ["b1"], a1: ["a1x"], b1: ["b1x"], a2: ["a2x"] };
-    const expand = (node: string): Candidate<string, string>[] => next[node]!.map((plan) => ({ plan, score: scores[plan]!, open: () => plan }));
-    const search = beamSearch("", { lookAhead: 3, breadth: 4, preference: "none" }, expand);
-    let step = search.next();
-    while (!step.done) step = search.next();
-    expect(step.value).toEqual(["b", "a"]);
-  });
 });
