@@ -568,7 +568,7 @@ All numbers are **[Start]**, tuned mostly against the CPU before this change. Be
 | Which levels save up for 6 or more? | 4 and 5. Level 3 still takes any chain from 3. | `levels.ts`, `tactics` |
 | **Why did CPUs fill their own board (#54)?** | They counted on chains whose spot no pair could reach any more, waited for the one color that sets off the best chain, and built towers beside empty columns. Now only spots within reach count, chains for several colors are worth more than one, and towers cost points. This goes for every level that builds chains. | `chainWorth`, `rate` |
 | What the CPU expects of waiting garbage | That it lands in full rows after the next pair that pops nothing, at most 24 at once. Where the rest goes is random, so that is left out. | `land` |
-| How much an attack cancels in its plans | The lowest of Blob's default percentages for its rule preset, 10% today. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
+| How much an attack cancels in its plans | The lowest of Blob's default percentages for its rule preset: 15% on Classic and 12% on Modern since #68. A CPU doesn't know the match tuning, and expecting too much is worse than too little. | `CANCELLED_PERCENT` |
 | Look-ahead and thinking time | Unchanged. Looking a fourth pair ahead took too many frames and won less. | `levels.ts` |
 
 ## Ticket 64: Tetra CPUs make T-spins
@@ -637,7 +637,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | How does the lobby show mixed presets? | It names the receiver's preset: "Tetra → Blob Classic 35%". With equal presets it shows only the games. | `ui/tuning.ts`, `tuningSummary` |
 | **Which saved tuning moves to the new defaults?** | Any that equals the first defaults or those of #56 in every value and was saved before this. That includes first defaults that a host picked again by hand after #56, because #58 counts both as old. | `OLD_DEFAULTS`, `renewTuning` |
 | What if a host had changed anything? | Every value stays, and each percentage now counts for both presets | `readTuning` |
-| What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
+| What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, then 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
 
@@ -939,3 +939,63 @@ These settle how the playtest judges more than two players. They change no rule 
 | **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. In the trial Even costs Blob about 18 places in 100, because it counts garbage after the matchup percentages. Blob wins no round with Random either. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
 | Garbage from nobody in the target check | Doesn't count for Even, as in the game. The benchmark has such garbage. | `tools/playtest/crowdRules.ts` |
 | How can a part of the plan wait for CPUs that aren't finished? | By cases, chosen from the finished plan so that no seed changes. Every case with a level 1 to 3 CPU at Modern Tetra waits, whichever seat that CPU has. Fusion doesn't, because it has a planner of its own. | `step7.ts`, `hasLowModernTetra` |
+
+## Issue 68: Versus balance per rule preset
+
+Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**, and **the owner approves them before they are merged.** Only matchup percentages changed.
+
+The numbers in the tables are from tuning: wins at levels 3 / 4 / 5, or a median over the three levels. The chosen values were confirmed in 100 rounds per level. Values next to them often had fewer.
+
+### Classic
+
+Tetra → Blob (35%), Tetra → Capsule (75%) and Tetra → Tetra (100%) stay.
+
+| Sender → receiver | Old | New | Reason |
+| --- | --- | --- | --- |
+| Blob → Tetra | 45% | 50% | Blob should send more. The median is 1:01, and Tetra wins only 13% at level 3, as before (14%). |
+| Blob → Blob | 10% | 15% | Blob should send more. It meets the length, with little room: 1:04. |
+| Blob → Capsule | 33% | 45% | Blob should send more, and it won only 15% |
+| Capsule → Blob | 60% | 45% | The same. Together, wins are at 55% and the median at 1:38. |
+| Blob → Panel | 10% | 20% | Blob should send more, and it won no round |
+| Panel → Blob | 40% | 10% | Blob needs this to survive: 78 / 53 / 33% in 4:15. Panel's attacks count for little here. |
+| Capsule → Tetra | 200% | 175% | The smallest step that brings Tetra above 35% together (38%). Level 3 still misses: 0 / 36 / 77%. |
+| Capsule → Capsule | 275% | 240% | Capsule should send less. 230% took 5:02, 240% takes 4:48. |
+| Capsule → Panel | 40% | 150% | Capsule won under 1% |
+| Panel → Capsule | 60% | 45% | The same. Wins are at 51% together, but levels 3 and 5 miss: 89 / 58 / 6%. |
+| Tetra → Panel | 25% | 120% | Tetra won no round. Old values took three quarters of its attack away. |
+| Panel → Tetra | 100% | 90% | The same. Tetra now wins 25 / 64 / 60% in 2:13, inside every target. |
+| Panel → Panel | 50% | 70% | Panel's CPU survives longer. 50% took over 5 minutes at every level, 70% takes 4:08 / 3:47 / 3:35. |
+
+### Modern
+
+Blob → Capsule (33%) and Tetra → Tetra (100%) stay.
+
+| Sender → receiver | Old | New | Reason |
+| --- | --- | --- | --- |
+| Tetra → Blob | 35% | 15% | Tetra won 75%, in 27 seconds |
+| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:14 now. Tetra wins 5 / 49 / 97%, and no pair tried met both levels 3 and 5. |
+| Blob → Blob | 10% | 12% | Blob should send more. **The length misses: 0:48.** |
+| Capsule → Blob | 60% | 90% | Blob won 87%. Wins are even now, but **the length misses: 0:50.** |
+| Blob → Panel | 10% | 25% | Blob should send more, and it won 1% |
+| Panel → Blob | 40% | 35% | Together with the last one: 62 / 47 / 32% in 1:24 |
+| Tetra → Capsule | 75% | 20% | Tetra won 97%. With 30% or more, it won at least three quarters with every pair. |
+| Capsule → Tetra | 200% | 175% | It keeps the median just inside 5 minutes (4:57). Levels 3 and 5 miss: 3 / 65 / 97%. |
+| Capsule → Capsule | 275% | 200% | Capsule should send less. 185% took 5 minutes, 200% takes 4:38. |
+| Capsule → Panel | 40% | 170% | Capsule won no round |
+| Panel → Capsule | 60% | 50% | Together with the last one: 66 / 43 / 32% in 4:09 |
+| Tetra → Panel | 25% | 40% | At 25% Tetra won 5% at level 3 and 31% together, in 5:54 |
+| Panel → Tetra | 100% | 120% | Balances the last one: 13 / 64 / 77% in 4:29, so only level 3 misses. 170% against 65% had rounds of 0:45 at level 5. |
+| Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:35 / 3:41 / 2:43 |
+
+### Choices
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Which of the owner's wishes went before a target?** | "Blob sends more", in two Modern matchups. Blob vs Blob stays at 12%, though 8% would meet the length. Blob → Capsule stays at 33%, though 20% against 75% meets every target, because Blob would send about a third less per minute. | `DEFAULT_TUNING` |
+| Where does Blob not send more? | Modern Blob → Tetra went down to 30%, because rounds were far too short. Blob still sends more there per minute (137 instead of 108), because it lives longer. In Modern Blob vs Capsule it sends less (110 instead of 139). | `DEFAULT_TUNING` |
+| Did "Capsule vs Capsule sends less" cost a target? | No. But each player sends only 7% less per minute on Classic and 17% on Modern. 200% on Classic would send 12% less, with a median of 5:38. | `DEFAULT_TUNING` |
+| Why do levels 3 and 5 miss so often? | CPUs of one level gain differently from level to level (#53), and one percentage counts for all levels | – |
+| Which saved tuning moves to the new defaults? | Any saved before this that equals the first defaults or those of #56 and #67 in every value. One changed value keeps them all, for both presets. | `renewTuning`, `DEFAULTS_VERSION`, now 4 |
+| Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+| How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
