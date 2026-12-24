@@ -131,9 +131,20 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
   ];
 }
 
+/** Attacks whose percentages the owner may still change: from a game to a board. The receiver's preset chooses the percentage. */
+const OPEN_PERCENTAGES: { from: GameMode; to: GameBoardSetup }[] = [
+  { from: "tetra", to: { gameMode: "capsule", rulePreset: "modern" } },
+  { from: "blob", to: { gameMode: "blob", rulePreset: "modern" } },
+  { from: "blob", to: { gameMode: "capsule", rulePreset: "modern" } },
+  { from: "capsule", to: { gameMode: "capsule", rulePreset: "classic" } },
+];
+
 /**
- * Whether a CPU of level 4 or 5 has Tetra among its boards. #58 may still change those, so the record plays these cases last.
- * Filter the finished plan with it, so that the seeds stay the same.
+ * Whether such an attack can happen between any two players. The record plays these cases last, so that only they are repeated
+ * after a change. Filter the finished plan with it, so that the seeds stay the same.
  */
-export const waitsForHighTetra = ({ match, players }: PlaytestCase): boolean => players.some((player, seat) =>
-  player.kind === "cpu" && player.level >= 4 && boardsOf(match.seats[seat]!).some((board) => board.gameMode === "tetra"));
+export function hasOpenPercentage({ match }: PlaytestCase): boolean {
+  const boards = match.seats.map(boardsOf);
+  return OPEN_PERCENTAGES.some(({ from, to }) => boards.some((senders, seat) => senders.some(({ gameMode }) => gameMode === from) &&
+    boards.some((receivers, other) => other !== seat && receivers.some((board) => board.gameMode === to.gameMode && board.rulePreset === to.rulePreset))));
+}

@@ -279,7 +279,7 @@ pnpm playtest --join test-results/step-8                      # once all part fi
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
 
-`step-8` can also be played in two halves, for when CPUs of level 4 and 5 on Tetra are finished later. `step-8-settled` has the cases without one, and `step-8-waiting` the rest, with the same seeds:
+`step-8` can also be played in two halves, for when some percentages may still change. `step-8-waiting` has the cases where those count (`OPEN_PERCENTAGES`), and `step-8-settled` the rest, with the same seeds:
 
 ```sh
 pnpm playtest step-8-settled --part 1/12 --out test-results/step-8-settled
@@ -287,7 +287,7 @@ pnpm playtest step-8-waiting --part 1/6 --out test-results/step-8-waiting
 pnpm playtest step-8 --join test-results/step-8-settled --join test-results/step-8-waiting
 ```
 
-`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that only the planner did.
+`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that nothing did that the settled cases use.
 
 ## Inspecting rounds
 

@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { boardsOf } from "../../src/core/swap";
+import { DEFAULT_TUNING, matchupPercent, setMatchup, type GarbageGame, type GarbageReceiver, type MatchTuning } from "../../src/core/tuning";
 import { combine } from "../../tools/playtest/combine";
 import { PLANS } from "../../tools/playtest/plans";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
@@ -89,17 +90,21 @@ describe("the plan", () => {
   });
 });
 
-describe("the plan in two halves, for CPUs that aren't final yet", () => {
+describe("the plan in two halves, for percentages that aren't final yet", () => {
   const settled = PLANS["step-8-settled"]!();
   const waiting = PLANS["step-8-waiting"]!();
-  const isLate = (test: PlaytestCase) => test.match.seats.some((seat, i) => {
-    const player = test.players[i]!;
-    return player.kind === "cpu" && player.level > 3 && boardsOf(seat).some(({ gameMode }) => gameMode === "tetra");
-  });
+  const percent = (tuning: MatchTuning, test: PlaytestCase) => test.match.seats.flatMap((own, seat) => test.match.seats.flatMap((other, i) => (i === seat ? [] :
+    boardsOf(own).flatMap((from) => boardsOf(other).map((to) => matchupPercent(tuning, from.gameMode as GarbageGame, to as GarbageReceiver))))));
 
-  test("keeps every CPU of level 4 or 5 on Tetra for the second half, with the same seeds", () => {
+  test("keeps exactly the cases that a change of those percentages can touch for the second half, with the same seeds", () => {
+    let changed = DEFAULT_TUNING;
+    for (const [preset, sender, gameMode] of [["modern", "tetra", "capsule"], ["modern", "blob", "blob"], ["modern", "blob", "capsule"], ["classic", "capsule", "capsule"]] as const) {
+      changed = setMatchup(changed, sender, { gameMode, rulePreset: preset }, 1);
+    }
+    const isLate = (test: PlaytestCase) => percent(changed, test).join() !== percent(DEFAULT_TUNING, test).join();
     expect(settled).toEqual(plan.filter((test) => !isLate(test)));
     expect(waiting).toEqual(plan.filter(isLate));
+    expect(settled.length).toBeGreaterThan(0);
     expect(waiting.length).toBeGreaterThan(0);
   });
 

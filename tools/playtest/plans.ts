@@ -8,7 +8,7 @@ import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
-import { everySwap, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED, waitsForHighTetra } from "./step8";
+import { everySwap, hasOpenPercentage, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
 /** Every game mode and preset of the given games that exists today. */
@@ -215,9 +215,9 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   },
   /** Swap: every set of games at a short, the default and a long interval, some of it online and with many players. */
   "step-8": () => everySwap(SWAP_RECORD_SEED, LINKS),
-  /** Its two halves, which `--join` puts together: the cases without a level 4 or 5 CPU on Tetra, and those with one. */
-  "step-8-settled": () => PLANS["step-8"]!().filter((test) => !waitsForHighTetra(test)),
-  "step-8-waiting": () => PLANS["step-8"]!().filter(waitsForHighTetra),
+  /** Its two halves, which `--join` puts together: the cases without an attack whose percentage may still change, and those with one. */
+  "step-8-settled": () => PLANS["step-8"]!().filter((test) => !hasOpenPercentage(test)),
+  "step-8-waiting": () => PLANS["step-8"]!().filter(hasOpenPercentage),
   /** The same cases on other seeds with fewer rounds, for choosing the rounds and finding mistakes. */
   "step-8-trial": () => everySwap(SWAP_TRIAL_SEED, LINKS, true),
 };
