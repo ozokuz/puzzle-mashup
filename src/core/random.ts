@@ -66,7 +66,7 @@ export function seedsForSeat(matchSeed: number, round: number, seat: number): Bo
   };
 }
 
-/** For ties between targets, which no board depends on. */
+/** For ties between targets and for the Random strategy, which no board depends on. */
 export function refereeSeed(matchSeed: number, round: number): number {
   return mixSeed(matchSeed, round, 4);
 }

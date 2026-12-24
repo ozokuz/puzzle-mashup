@@ -26,7 +26,7 @@ export interface SeatState {
   /** Only in Swap. */
   swap?: SwapState;
   /** Delivered, but stamped for a frame that hasn't come yet. */
-  scheduled: { units: number; frame: number; readyFrame: number; from?: number; fromBoard?: number }[];
+  scheduled: (Omit<GarbageDelivery, "seat"> & { readyFrame: number })[];
   waiting: WaitingGarbage[];
   garbageStream: RandomStream;
   /**
@@ -330,8 +330,7 @@ export function comparableSeat(seat: SeatState, { soleOpponent }: SeatRules): Se
   return { ...seat, waiting, scheduled: [] };
 }
 
-/** `frame` is the next one to be played. */
-/** `withOthers` false leaves out Swap's other boards, for those who don't look at them. */
+/** `frame` is the next one to be played. `withOthers` false leaves out Swap's other boards, for those who don't look at them. */
 export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, frame: number, withOthers = true): BoardView {
   const { swap } = seat;
   const { board: setup, landingLimit } = boards[swap?.active ?? 0]!;

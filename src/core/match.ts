@@ -42,6 +42,7 @@ export type MatchPhase = "playing" | "finished";
 /** Plain integer data: safe to clone, send as JSON and checksum. */
 export interface MatchState {
   phase: MatchPhase;
+  /** `index` is always 0. It stays in here because recorded checksums cover it. */
   round: { index: number; frame: number; seats: SeatState[]; referee: RefereeState };
   winners: number[];
 }
@@ -54,7 +55,7 @@ export interface SavedMatch {
 
 /**
  * The core's main interface. The same setup, seed, buttons and garbage always give the same match.
- * Today a match is one round.
+ * It plays one round. `MatchSeries` in room/series.ts strings rounds into the match that players see.
  */
 export class Match {
   private readonly rules: SeatRules[];
