@@ -249,6 +249,7 @@ export class GuestRoom implements OnlineRoom {
     if (action.type === "removeSeat") return { type: "removePlayer", player };
     if (action.type === "ready") return { type: "ready", player, ready: action.ready, setup: action.setup ?? checksumPlain(lobby.setup) };
     const { board } = action;
+    if ("boards" in board) return { type: "chooseSwap", player, boards: board.boards.map(({ gameMode, rulePreset }) => [gameMode, rulePreset]) };
     if (board.gameMode === "fusion") return { type: "chooseFusion", player, games: board.games };
     return { type: "choose", player, gameMode: board.gameMode, rulePreset: board.rulePreset };
   }
@@ -285,8 +286,8 @@ export class GuestRoom implements OnlineRoom {
     return this.play?.targetingFor(() => true) ?? null;
   }
 
-  views(): BoardView[] {
-    return this.play?.views() ?? [];
+  views(withOthers?: (seat: number) => boolean): BoardView[] {
+    return this.play?.views(withOthers) ?? [];
   }
 
   takeEvents(): MatchEvent[] {

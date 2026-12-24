@@ -2,7 +2,7 @@ import { builtBoards, fusionBoards } from "../../../core/board";
 import { MAX_SEATS } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
-  boardOf, canAddSeat, canStart, cpuLevels, HOST_COMPUTER, LOBBY_MATCH_TYPES, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedBoard, type BoardChoice,
+  boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, HOST_COMPUTER, LOBBY_MATCH_TYPES, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
@@ -12,13 +12,14 @@ import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
 import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
 import { cpusScreen, cpusText } from "./cpusScreen";
+import { swapBoardsItem, swapIntervalItem } from "./swapBoardsScreen";
 import { menuCard } from "./menuCard";
 import { tuningScreen } from "./tuningScreen";
 
@@ -54,11 +55,18 @@ interface SeatRows {
   summary(seat: number): MenuItem;
 }
 
+/** One item for a board, and one that opens the list of them in Swap. Only the one for the match type is shown. */
+function gameItems(app: App, room: Room, seat: number | "shared"): MenuItem[] {
+  const isSwap = () => room.lobby.setup.matchType === "swap";
+  return [{ ...gameItem(room, seat), hidden: isSwap }, { ...swapBoardsItem(app, room, seat), hidden: () => !isSwap() }];
+}
+
+/** Any match type but Swap. */
 function gameItem(room: Room, seat: number | "shared"): MenuItem {
-  const board = () => (seat === "shared" ? sharedBoard(room.lobby) : boardOf(room.lobby, seat));
-  return choice("Game", () => boardName(board()), (direction) => {
+  const board = () => (seat === "shared" ? sharedChoice(room.lobby) : choiceOf(room.lobby, seat)) as BoardChoice;
+  return choice("Game", () => choiceName(board()), (direction) => {
     const built: BoardChoice[] = room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards();
-    const at = built.findIndex((other) => boardName(other) === boardName(board()));
+    const at = built.findIndex((other) => boardName(other) === choiceName(board()));
     room.chooseBoard(seat, cycle(built, at, direction));
   });
 }
@@ -136,7 +144,7 @@ function seatRows(app: App, room: Room): SeatRows {
       shown(forHost(level(seat)), () => isCpu(seat)),
       shown(input(seat), () => isHere(seat)),
       shown(profile(seat), () => isHere(seat)),
-      shown(forSeat(gameItem(room, seat)), () => !isShared()),
+      ...gameItems(app, room, seat).map((item) => shown(forSeat(item), () => !isShared() && !item.hidden!())),
       shown(forSeat(choice("Ready", () => readyText(seat), () => toggleReady(seat))), () => !isCpu(seat)),
       shown({
         label: "Remove",
@@ -152,7 +160,7 @@ function seatRows(app: App, room: Room): SeatRows {
     label: heading(seat),
     detail: () => {
       if (seat >= room.lobby.seats.length) return "";
-      const game = isShared() ? [] : [boardName(boardOf(room.lobby, seat))];
+      const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];
       if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
       return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
     },
@@ -205,7 +213,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const hasTargets = () => room.lobby.seats.length > 2;
   const inputsOf = (seat: number, player: number): LocalInputs => ({
     name: room.lobby.seats[seat]!.player.name,
-    controls: app.localControls(player, boardOf(room.lobby, seat).gameMode),
+    controls: boardsOfSeat(room.lobby, seat).map((board) => app.localControls(player, board.gameMode)),
     ...(hasTargets() ? { targeting: app.localTargeting(player) } : {}),
   });
   const refreshAround = () => {
@@ -213,13 +221,12 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       const player = room.localPlayer(seat);
       return player === null ? [] : [inputsOf(seat, player)];
     });
-    tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().map((seat) => boardOf(room.lobby, seat)));
+    tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().flatMap((seat) => boardsOfSeat(room.lobby, seat)));
     warning.textContent = room.online?.warning || overlapText(sharedAmong(here));
     // Only the host has one.
     invitation.textContent = room.online?.invitation ?? "";
-    hint.textContent = isLong()
-      ? "← → change, get ready or set a CPU's level · Select a player for the rest"
-      : "← → change · Select a profile to see and change its controls";
+    const forOne = room.lobby.setup.matchType === "swap" ? "Select a profile or games to see and change them" : "Select a profile to see and change its controls";
+    hint.textContent = isLong() ? "← → change, get ready or set a CPU's level · Select a player for the rest" : `← → change · ${forOne}`;
   };
 
   let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;
@@ -328,7 +335,8 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     forHost(choice("Game choice", () => (isShared() ? "Same for everyone" : "Each player picks"), () =>
       room.changeSetup({ selection: isShared() ? "perPlayer" : "shared" }),
     )),
-    { ...forHost(gameItem(room, "shared")), hidden: () => !isShared() },
+    ...gameItems(app, room, "shared").map((item) => ({ ...forHost(item), hidden: () => !isShared() || item.hidden!() })),
+    { ...forHost(swapIntervalItem(room)), hidden: () => room.lobby.setup.matchType !== "swap" },
     ...scoringItems(room),
     forHost(choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
       room.changeSetup({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),

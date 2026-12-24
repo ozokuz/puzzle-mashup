@@ -1,7 +1,10 @@
-import type { BoardView, PiecePreview, PlacedTile, Streak } from "../../core/boardView";
+import type { BoardView, PiecePreview, PlacedTile, Streak, SwapView } from "../../core/boardView";
+import { FRAMES_PER_SECOND } from "../../core/longRounds";
+import { SWAP_COMBO_FRAMES, SWAP_WARNING_FRAMES } from "../../core/swap";
+import { GAME_NAMES } from "../ui/names";
 import type { Notice } from "../ui/notices";
 import type { AssetSet, Color } from "../assets/assets";
-import type { BoardPlace } from "./boardLayout";
+import type { BoardPlace, Box, SwapPlace } from "./boardLayout";
 import { SpriteBatch } from "./spriteBatch";
 import { columnTops } from "./stackOutline";
 
@@ -25,6 +28,11 @@ const JOIN = 0.56;
 const INCOMING_CELLS = 4;
 /** Laid over a board whose player is out. */
 const OUT_SHADE = 0.6;
+
+/** Laid over the boards that a player isn't on, except the next one. */
+const LATER_SHADE = 0.45;
+/** In the last seconds before a swap, the number over the board. */
+const COUNTDOWN: Color = [1, 1, 1, 0.75];
 
 /** What a board is to the people at this computer. */
 export interface BoardMark {
@@ -67,7 +75,7 @@ export class BoardRenderer {
   }
 
   /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
-  private drawPlayer(view: BoardView, notice: Notice | null, { x, y, cell, hasSides }: BoardPlace, marksOut: boolean): void {
+  private drawPlayer(view: BoardView, notice: Notice | null, { x, y, cell, hasSides, swap }: BoardPlace, marksOut: boolean): void {
     this.drawBoard(view, x, y, cell);
     const width = view.width * cell;
     const top = y + (view.height - view.visibleHeight) * cell;
@@ -76,8 +84,74 @@ export class BoardRenderer {
       const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
       this.drawIncoming(view, x - cell, used, y + view.height * cell, cell);
     }
+    if (swap && view.swap) this.drawSwap(view.swap, swap);
+    if (view.swap?.combo && !swap?.combo && view.alive) this.drawSmallCombo(view.swap.combo, x, top, width, cell);
+    if (hasSides && view.alive && view.swap) this.drawWarning(view.swap.framesLeft, x, top, width, view.visibleHeight * cell, cell);
     if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
     else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + cell * 4, width, cell);
+  }
+
+  /** The time to the next swap, the combo, and the boards that the player isn't on. */
+  private drawSwap(swap: SwapView, { clock, combo, others }: SwapPlace): void {
+    const { colors, font } = this.assets;
+    const { framesLeft, interval } = swap;
+    const color = framesLeft <= SWAP_WARNING_FRAMES ? colors.garbageReady : colors.garbageOnTheWay;
+    const seconds = String(secondsLeft(framesLeft));
+    if (combo) this.drawMeter(clock, "SWAP IN", seconds, framesLeft / interval, color);
+    else {
+      this.batch.text(`SWAP IN ${seconds}`, clock.x + clock.width / 2, clock.y, clock.height * 0.65, colors.notice, { font, align: "center" });
+      this.drawBar({ ...clock, y: clock.y + clock.height * 0.85, height: clock.height * 0.15 }, framesLeft / interval, color);
+    }
+    if (combo && swap.combo) this.drawMeter(combo, "SWAP COMBO", `+${swap.combo.bonusPercent}%`, swap.combo.framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
+
+    swap.others.forEach((view, i) => {
+      const place = others[i];
+      if (!place) return;
+      const { name, x, y, cell } = place;
+      const isNext = i === 0;
+      const text = `${isNext ? "NEXT: " : ""}${GAME_NAMES[view.gameMode].toUpperCase()}`;
+      this.batch.text(text, name.x + name.width / 2, name.y, name.height * 0.85, isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
+      // Where the piece would land isn't worth a mark that small tiles would show like the stack.
+      this.drawBoard({ ...view, ghost: [] }, x, y, cell);
+      if (isNext) return;
+      const [red, green, blue] = colors.background;
+      this.batch.rect(x, y, view.width * cell, view.height * cell, [red, green, blue, LATER_SHADE]);
+    });
+  }
+
+  /** A label, a value, and a bar that runs out. */
+  private drawMeter({ x, y, width, height }: Box, label: string, value: string, part: number, color: Color): void {
+    const { colors, font } = this.assets;
+    const middle = x + width / 2;
+    const options = { font, align: "center", maxWidth: width * 0.9 } as const;
+    this.batch.text(label, middle, y, Math.min(16, height * 0.24), colors.label, options);
+    this.batch.text(value, middle, y + height * 0.24, height * 0.5, colors.notice, options);
+    this.drawBar({ x: x + width * 0.08, y: y + height * 0.84, width: width * 0.84, height: Math.max(3, height * 0.08) }, part, color);
+  }
+
+  private drawBar({ x, y, width, height }: Box, part: number, color: Color): void {
+    this.batch.rect(x, y, width, height, this.assets.colors.panel);
+    this.batch.rect(x, y, width * Math.max(0, Math.min(1, part)), height, color);
+  }
+
+  /** The combo of an opponent whose board has nothing beside it, along the board's top edge. */
+  private drawSmallCombo({ bonusPercent, framesLeft }: NonNullable<SwapView["combo"]>, x: number, top: number, width: number, cell: number): void {
+    const { colors, font } = this.assets;
+    const bar = Math.max(2, Math.round(cell / 3));
+    this.drawBar({ x, y: top, width, height: bar }, framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
+    const size = Math.min(width * 0.3, 24);
+    if (size < 8) return;
+    this.batch.text(`+${bonusPercent}%`, x + width / 2, top + bar + 1, size, colors.notice, { font, align: "center", outline: true, maxWidth: width });
+  }
+
+  /** The last seconds before a swap, where the player looks: a frame around the board and a number over it. */
+  private drawWarning(framesLeft: number, x: number, top: number, width: number, height: number, cell: number): void {
+    if (framesLeft > SWAP_WARNING_FRAMES) return;
+    const { colors, font } = this.assets;
+    const line = Math.max(3, Math.round(cell / 5));
+    for (const left of [x - line, x + width]) this.batch.rect(left, top - line, line, height + line * 2, colors.garbageReady);
+    for (const y of [top - line, top + height]) this.batch.rect(x, y, width, line, colors.garbageReady);
+    this.batch.text(String(secondsLeft(framesLeft)), x + width / 2, top + cell * 0.4, cell * 2.6, COUNTDOWN, { font, align: "center", outline: true });
   }
 
   /** A frame for each player who aims at it, one inside the other, and corners for an attacker, so that they differ in more than color. */
@@ -323,4 +397,9 @@ export class BoardRenderer {
     }
     this.batch.picture(`tile ${tile}`, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), x, y, cell, cell, tint);
   }
+}
+
+/** Counts down to 1 and never shows 0. */
+function secondsLeft(frames: number): number {
+  return Math.max(1, Math.ceil(frames / FRAMES_PER_SECOND));
 }

@@ -27,7 +27,8 @@ export class TimedReplay {
     const start = performance.now();
     this.match.step(this.recording.buttons[frame]!, this.garbage.get(frame), this.targeting.get(frame));
     const stepped = performance.now();
-    const views = this.match.views();
+    // As in the app: only the first seat, the one played here, shows Swap's other boards.
+    const views = this.match.views((seat) => seat === 0);
     this.steps.push(stepped - start);
     this.viewings.push(performance.now() - stepped);
     return views;

@@ -1,6 +1,6 @@
 // GDD 5.1 and 7: the host of an online room adds, changes and removes CPUs in bulk, and nobody else can.
 import { expect, test } from "vitest";
-import { boardOf, cpuLevels } from "../../src/core/room/lobby";
+import { boardOf, boardsOfSeat, cpuLevels } from "../../src/core/room/lobby";
 import type { RoomAction } from "../../src/net/room";
 import { RoomTable } from "../support/online";
 import { modern } from "../support/severalGuests";
@@ -50,5 +50,15 @@ test("games of the other match type change nothing", () => {
   const { lobby } = table.host.state;
   act({ type: "changeCpus", changes: { level: 5, boards: [modern("blob")] } });
   act({ type: "setCpuCount", count: 5, added: { boards: [modern("blob")] } });
+  expect(table.host.state.lobby).toBe(lobby);
+});
+
+test("in Swap the host gives them sets of games, and a game alone changes nothing", () => {
+  const { table, act } = room({ matchType: "swap" });
+  act({ type: "setCpuCount", count: 3, added: { level: 2, boards: [{ boards: [modern("panel"), modern("tetra")] }] } });
+  expect([2, 3, 4].map((seat) => boardsOfSeat(table.host.state.lobby, seat).map(({ gameMode }) => gameMode))).toEqual(Array(3).fill(["panel", "tetra"]));
+  expectSameRoom(table);
+  const { lobby } = table.host.state;
+  act({ type: "changeCpus", changes: { boards: [modern("blob")] } });
   expect(table.host.state.lobby).toBe(lobby);
 });

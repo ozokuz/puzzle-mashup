@@ -23,7 +23,7 @@ test("two people at one computer play Fusion from setup to results", async () =>
   await app.choose("Host");
   await app.screen("lobby");
   await app.focus("Match type");
-  await app.press("ArrowRight");
+  await app.press("ArrowLeft");
   expect(await app.focusedDetail()).toBe("Fusion");
   await app.focus("Game", GUEST);
   expect(await app.focusedDetail()).toBe("Tetra + Blob");
@@ -76,7 +76,7 @@ test("all four games together: viruses, raising, and swapping within the meter",
   await app.choose("Host");
   await app.screen("lobby");
   await app.focus("Match type");
-  await app.press("ArrowRight");
+  await app.press("ArrowLeft");
   for (const seat of [HOST, GUEST]) {
     await app.focus("Game", seat);
     for (let i = 0; i < 11 && (await app.focusedDetail()) !== "Tetra + Blob + Capsule + Panel"; i++) await app.press("ArrowRight");
