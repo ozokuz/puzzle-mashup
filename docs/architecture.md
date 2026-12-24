@@ -145,7 +145,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `tetraRating.ts` | How Tetra rates a board: `WEIGHTS` for levels 1–3, `TACTICS` for levels 4 and 5. `rateForSpins` rates a board as if a T that is coming already filled the best T-spin slot, and `rateForFourWide` rates it as a 4-wide. They share one measurement of `heights` |
 | `blobPlanner.ts` | How Blob rates its boards. Every board on the way has a mood: `build`, `hurry` or `survive`. It decides which chains are worth setting off (`preference`), by their length and, for 3-chains, their size. Waiting garbage lands on the imagined board as soon as a pair pops nothing |
 | `capsulePlanner.ts` | How Capsule rates its boards, with all points in `WEIGHTS`. It also plays the garbage rows from `BoardView.incoming` in advance, one landing per capsule |
-| `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
+| `fusionPlanner.ts` | One basic planner for every combination: places pieces, a shifter in any of its shapes, keeps its colored tiles for a chain while the stack is low (`CHAIN_TILES`), uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. If nothing clears, it prepares a clear, evens out its columns, raises, looks for a clear over several swaps of any kind, or brings panels of a color closer together, in this order. With nothing useful left, it trades two panels only to keep moving. Garbage never counts as panels. Everything in a plan is relative to the cursor, which rises with the stack |
 
 - **In Swap, each board has its own `CpuPlayer`,** with its own planner and random stream, and only the active one is asked. After a swap it `lookAgain`s: whatever it had planned for the board is gone, and it thinks before the first input, as for a new piece. On the frame that a swap begins with, the CPU presses nothing, because the view still shows the old board. It looks at the other boards no more than that. Planners know nothing of Swap.
@@ -235,6 +235,9 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
+| `step9.ts` | The cases of `step-9` and `step-9-trial`, which differ only in their seeds |
+| `fusionUse.ts` | `FusionUse` counts fillers and shifters: placed, held, changed, and whether something cleared. `compareLengths` and `comparePlay` make the report's tables of round lengths, helpers and chains |
+| `parts.ts` | Plays a plan in parts and puts them together (`--part`, `--join`) |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
@@ -244,6 +247,8 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 
 - `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
+- `step-9` plays full Fusion, with fillers, shifters and many players. `step-9-trial` is the same on other seeds, for trying things out.
+- **A long plan can be played in parts,** on several machines too. Run `pnpm playtest <plan> --part 1/4 --out <folder>` and so on with the same code, collect the files in one folder, and run `pnpm playtest --join <folder>`. The report is byte for byte that of a single run. A missing part, or one with other cases, is refused.
 - `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.

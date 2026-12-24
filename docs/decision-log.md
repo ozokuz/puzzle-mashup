@@ -350,7 +350,7 @@ The values in #3's table (gravity, lock delay, repeat, next pieces, removing gar
 | --- | --- | --- |
 | Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
 | CPUs | Offered since ticket 20. A CPU keeps its seat and level when the match type changes. | `room/lobby.ts` |
-| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Shifting does nothing yet. | `input/bindings.ts` |
+| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Changing a shifter does something since ticket 43. | `input/bindings.ts` |
 | Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
 | Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
 
@@ -400,7 +400,7 @@ GDD 5.6 allows CPUs to be weaker at Fusion at first.
 | Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
 | Swapping | One swap at a time, only if it clears something at once, at least 30% of the meter is left, and it beats placing the piece (below) | `clearingSwaps`, `search` |
 | Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
-| Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |
+| Building chains on purpose | Not directly. The CPU takes the best clear it can see, and longer chains come from looking ahead. Since ticket 43 it also keeps its colored tiles while the stack is low. | `CHAIN_TILES` |
 
 ### Swap or place? (ticket 23)
 

@@ -303,6 +303,12 @@ function wantsRaise(view: BoardView, skill: CpuSkill, games: readonly GameMode[]
   return view.cells.every((tile, at) => tile === 0 || at < RAISE_HEIGHT * FUSION_WIDTH);
 }
 
+/**
+ * After a swap's clear, the piece in play takes no buttons until the board has settled. People see it by the chain's bar, which
+ * is full until then. A hold lost there would put another piece where this one was meant to go.
+ */
+const isSettling = ({ sharedChain }: BoardView) => sharedChain !== undefined && sharedChain.left === sharedChain.full;
+
 function steerCursor(view: BoardView, { x, y }: Extract<Plan, { kind: "swap" }>, presses: number): CpuInput | null {
   if (!view.swapMeter?.left || presses > STUCK_CURSOR_PRESSES) return null;
   const frozen = Button.FreezePiece;
@@ -371,6 +377,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     steer(view, plan, presses) {
       if (view.falling.length === 0 || view.clearing.length > 0) return WAIT;
       if (plan.kind === "swap") return steerCursor(view, plan, presses);
+      if (isSettling(view)) return WAIT;
       if (plan.first !== null && presses === 0) return tap(plan.first);
       const piece = pieceOf(view.falling);
       const { x, rotation } = poseOf(view.falling, piece);
