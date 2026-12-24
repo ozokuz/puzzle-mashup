@@ -228,8 +228,8 @@ function cpuTests(board: BoardSetup): void {
     expect(masks[0]).not.toBe(masks[1]);
   });
 
-  // If they built the same boards, their attacks would be equal and cancel. Fusion's CPUs have no preference against that.
-  test.skipIf(board.gameMode === "fusion").each([3, 5] as const)("garbage gets through between two CPUs of level %i", (level) => {
+  // If they built the same boards, their attacks would be equal and cancel.
+  test.each([3, 5] as const)("garbage gets through between two CPUs of level %i", (level) => {
     for (const seed of [1, 2, 3]) {
       const match = createMatch(versus(board, board), seed);
       const cpus = [0, 1].map((seat) => createCpu(board, level, seed, seat));

@@ -350,7 +350,7 @@ The values in #3's table (gravity, lock delay, repeat, next pieces, removing gar
 | --- | --- | --- |
 | Where Fusion is chosen | "Match type" at the top of the match setup. Each match type remembers its own games. Fusion isn't on the title screen's list for playing alone. | `lobbyScreen.ts`, `room/lobby.ts` |
 | CPUs | Offered since ticket 20. A CPU keeps its seat and level when the match type changes. | `room/lobby.ts` |
-| Bindings for later features | All of GDD 6's Fusion actions could be rebound from the start. Shifting has worked since #43. | `input/bindings.ts` |
+| Bindings for later features | All of GDD 6's Fusion actions can be rebound now. Changing a shifter does something since ticket 43. | `input/bindings.ts` |
 | Second keyboard profile | Y freezes the piece and N changes the shifter. Profiles saved by an older version use the defaults for Fusion. | `shared/profiles.ts` |
 | Match tuning in Fusion | Shows only Fusion's percentage and limit | `tuningScreen.ts` |
 
@@ -400,7 +400,7 @@ GDD 5.6 allows CPUs to be weaker at Fusion at first.
 | Levels | The same speeds, look-ahead and mistakes as in the other games. Hold and swapping start at level 2. | `levels.ts`, `fusionPlanner.ts` |
 | Swapping | One swap at a time, only if it clears something at once, at least 30% of the meter is left, and it beats placing the piece (below) | `clearingSwaps`, `search` |
 | Raising | From level 3, once no virus is left and the stack is at most 5 rows high | `wantsRaise` |
-| Building chains on purpose | Not yet. The CPU takes the best clear it can see, and longer chains come from looking ahead. | |
+| Building chains on purpose | Not directly. The CPU takes the best clear it can see, and longer chains come from looking ahead. Since ticket 43 it also keeps its colored tiles while the stack is low. | `CHAIN_TILES` |
 
 ### Swap or place? (ticket 23)
 
@@ -621,8 +621,7 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | How long does it count? | For a CPU's first 200 decisions. By then the boards differ, or a preference wouldn't help either. Following it all round long cost Modern Tetra about 2 to 3 of 100 rounds. | `PREFERRED_DECISIONS` |
 | Can it choose a losing move? | Only when every option loses | `cpu/beamSearch.ts` |
 | What does it cost? | About 2 of 100 rounds in Capsule and Modern Blob, against the same CPU without one. **The owner accepted that.** | |
-| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Not Fusion: its CPUs are out of scope in #58, so they press the same buttons as before, and equal ones on level 5 still mirror each other. | the planners |
-| Exactly equal ends in Fusion | It takes the end found first, as before. The other games take the option found first, and that alone changed one Fusion round in 55. | `cpu/beamSearch.ts`, `Limits` |
+| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Fusion's got it later, in [ticket 45](#ticket-45-step-9-playtest), because its CPUs were out of scope in #58. | the planners |
 | Two Tetra tests that rested on a few rounds | **The owner decided:** their numbers stay, but the average of 10 rounds has to reach them. Seeds count up from 1. Playing as usual after the opening is still checked in every round. Level 4's streaks averaged 2.9 over 80 rounds, and 3.2 without a preference, so the owner set 2.5 for it. Level 5 keeps 4. | `tetraSpins.test.ts`, `tetraOpener.test.ts` |
 | Tetra's 4-wide openings | Each CPU decides by its preference whether it opens with one, still in 25% of rounds. They aren't the same rounds as before. | `cpu/tetraPlanner.ts`, `Opener` |
 | Tetra's perfect clears and combos | Unchanged. They are chosen by what they send. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
@@ -1151,6 +1150,33 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 | Do Fusion boards need a cue of their own among other boards? | No. A match is Fusion for everyone or for nobody, so they never stand beside boards of a single game. | `boardOf` in `core/room/lobby.ts` |
 | How is a shifter marked? | A badge with two circling arrows on each of its blocks, the white outline, and its other shapes small beside it, the next one first. The small shapes are hidden while it is frozen, because it can't change then. Blocks under 6 pixels have no outline, which would hide the piece. | `drawHelperMark`, `drawShapesBeside` |
 | How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |
+
+## Ticket 45: Step 9 playtest
+
+The numbers are in the [step 9 report](reports/step-9/README.md).
+
+### Fusion CPUs
+
+Three flaws of the planner made rounds between equal CPUs much longer than they are now. All were fixed before anyone looked at Fusion's numbers, as #46 asks. Apart from the preferences, which are decided, this is **provisional** until the owner has seen how the CPUs play now.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Does a clear go on with a chain that is still running? | Yes, if the piece can lock before the chain's time is over at the level's usual speed. It then counts as the next link. Before, the planner counted every clear as a first link, and left clears that would have made a chain longer. In practice only levels 4 and 5 are fast enough. | `RunningChain` in `fusionPlanner.ts` |
+| And clears further ahead? | They still count as the first links of a new chain. Carrying the chain on through the look-ahead was no better in a small trial. Swaps don't count a running chain either: where the cursor is doesn't show until the piece is frozen. | `expand` |
+| Do Fusion's CPUs have a preference of their own? | **The owner decided on 24 December: yes,** like those of the other games. This is final. Without one, nothing landed in the first 3 minutes between two level 5 CPUs in 9 of 11 combinations. #58 had left Fusion out because its CPUs weren't in its scope. All numbers of this playtest are with preferences. | `fusionPlanner.ts` |
+| What does a CPU do while a swap's clear settles? | It waits. The board takes no buttons then, and a hold that was lost there put the wrong piece where another one was planned. People see it by the chain's bar, which stays full until then. | `isSettling` |
+| Tried and left out | Letting waiting garbage land in the look-ahead, and counting no room for full lines: neither won more rounds. Saving up for lines of three and four lost most rounds in Tetra + Blob. Seeing chains that one more tile would set off won 32 of 40 rounds, but costs much more thinking time, is more than a fix, and didn't bring Tetra + Blob under 5 minutes. | |
+
+### The playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which seeds? | From 9000001 for the record and from 9100001 for the trial, which plays the same cases. Used up while looking for causes: 9150001–9160030. | `tools/playtest/step9.ts` |
+| How many rounds per level step? | 100, half of them in each seat, and 400 for level 3 vs 2 in Tetra + Capsule. There both levels mostly lose to their own stack, and level 3 gets there sooner because it is faster. It won 27 of 40 rounds before the trial, 27 of 40 without raising, and 21 of 40 without looking ahead, so the look-ahead helps. | `CLOSE_STEP_ROUNDS` |
+| What are "many players"? | Four with different combinations, 12 with all levels, and one round with 99 | `fullFusion` |
+| Which rounds count for the length? | Those of #46's aim: both players with the same combination at the same level, 3 to 5 together, on one computer | `compareLengths` |
+| When has a helper cleared something? | If any clear came before the next piece, including one that a swap made in between | `FusionUse` |
+| How is a chain's length counted? | Once, by its last link: the links of one length less those one longer | `comparePlay` |
 
 ## Issue 50: The art of the four games
 

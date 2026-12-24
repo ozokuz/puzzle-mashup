@@ -11,10 +11,7 @@ export interface Candidate<Plan, Node> {
 }
 
 /** How far a search looks, and what decides where that finds no real difference. */
-export interface Limits extends Pick<CpuCharacter, "lookAhead" | "breadth"> {
-  /** "none" is for a game whose CPUs never have one. Of exactly equal ends, it takes the one found first. */
-  preference: CpuCharacter["preference"] | "none";
-}
+export type Limits = Pick<CpuCharacter, "lookAhead" | "breadth" | "preference">;
 
 /**
  * Scores less than this apart are about equally good, and there a CPU's own preference may decide. It is little in every
@@ -27,7 +24,7 @@ const PREFERENCE_STEPS = PREFERENCE_POINTS * 256;
 
 /** What a CPU likes about the placement at this place of the planner's list, in points. */
 const liking = (preference: Limits["preference"], index: number) =>
-  typeof preference === "number" ? (mixSeed(preference, index) % PREFERENCE_STEPS) / 256 : 0;
+  preference !== null ? (mixSeed(preference, index) % PREFERENCE_STEPS) / 256 : 0;
 
 /**
  * Looks several pieces ahead, following only the best few placements at each step. `expand` lists every
@@ -63,13 +60,11 @@ export function* beamSearch<Plan, Node>(
   }
   // The placement that leads to the best end comes first, and the rest stay in their first order. Only here does the
   // preference count, so it never keeps the search from finding something better.
-  let best = beam[0]?.first ?? 0;
-  if (preference !== "none") {
-    let most = -Infinity;
-    for (const [index, score] of reached) {
-      const total = score + first[index]!.preference;
-      if (total > most) [best, most] = [index, total];
-    }
+  let best = 0;
+  let most = -Infinity;
+  for (const [index, score] of reached) {
+    const total = score + first[index]!.preference;
+    if (total > most) [best, most] = [index, total];
   }
   const ranked = [...first.slice(best, best + 1), ...first.slice(0, best), ...first.slice(best + 1)];
   report?.(ranked.map((option) => {
