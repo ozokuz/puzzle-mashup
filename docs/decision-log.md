@@ -914,10 +914,12 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | --- | --- | --- |
 | **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 3 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
 | How many threads think? | Up to 6, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
-| When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. | `app/sim/simWorker.ts` |
+| When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
 | Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
 | Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
 | "A mix of all" games | CPUs take turns over every game and preset, or in Fusion over every combination | `cpusScreen.ts` |
 | Order of a long lobby (**provisional**) | With more than 4 seats, "Match" with readiness and start comes before the players, so that nobody scrolls past 99 rows to start | `ui/screens/lobbyScreen.ts` |
 | How does the host find who isn't ready? | "Readiness" counts them, and selecting it goes to the next one who isn't. "Start" names three. | `lobbyScreen.ts` |
 | When does a board become an outline? | Below 4 pixels per cell. The falling piece stays visible. | `render/boardRenderer.ts`, `OUTLINE_CELL` |
+| Who may change CPUs in bulk online? | Only the host. Guests' readiness is taken back, as after any change of the setup. | `net/lobbyActions.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 23 | `net/protocol.ts` |

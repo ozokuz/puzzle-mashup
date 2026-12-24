@@ -148,8 +148,9 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Nobody waits for a thread.** `CpuPlayer.buttons` answers at once. If an answer isn't there 3 frames before the CPU needs it, the simulation does that search itself, spread over those frames. If every thread is lost, it does the same work as with no threads at all.
 - **A planner may remember things only when `search` is called,** not while the generator runs. All searches of one planner go to one thread in order, and the simulation begins each of them too, without running it. That keeps both copies of the memory equal.
 - **Plans are copied between threads.** If a planner compares part of a plan by identity, as Tetra does with `shape`, `cpuThreads.ts` must put the original back (`withOwnShape`).
-- **Warming up** takes about half a second. The lobby starts the threads when a CPU gets a seat (`app.sim.prepareCpus()`), and a round waits up to 1.5 seconds for them before its first frame.
+- **Warming up** takes about half a second. The lobby starts the threads when a CPU gets a seat (`app.sim.prepareCpus()`, or `roomWorker.ts` by itself for an online host), and a round waits up to 1.5 seconds for them before its first frame.
 - **In the app,** `sim/cpuThreads.ts` starts up to 6 `cpuWorker.ts`, fewer on small machines. Answers are messages, so the simulation's worker must return to its event loop between frames.
+- **Online,** only the host's `roomWorker.ts` has threads, and hands them to `HostRoom` as `cpuThreads`. Guests get the CPUs' buttons like anyone else's. `tests/net/several/cpuThreads.test.ts` compares whole rooms, with a pause and a late spectator.
 - `tests/core/cpu/threads.test.ts` and `fusion/threads.test.ts` play the same rounds on 0 to 4 threads, with delayed and lost answers, and on real threads.
 
 ## Online play
@@ -209,7 +210,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. "Guests" in the lobby swaps one for the other, so no port is open before. Seats in `Room` are the lobby's, and `OnlineRoom.playRound` turns them into the round's. When another computer changes the lobby, screens get `onRoomChanged`.
 - **CPU seats:** `cpuLevels(setup)` gives a level or null per seat. CPUs are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
 - **The lobby's list:** up to four seats show all their rows. With more, each seat has one row that opens a card with the same rows (`seatRows` in `lobbyScreen.ts`). New setup rows go in `items`, and the list is made again when the seats change. In a long list, the players come after "Start", so that they are what scrolls.
-- **Many CPUs:** `ui/screens/cpusScreen.ts` changes them all with `setCpuCount` and `changeCpus` from `lobby.ts`.
+- **Many CPUs:** `ui/screens/cpusScreen.ts` changes them all with `setCpuCount` and `changeCpus` from `lobby.ts`. Online they are lobby actions, which only the host's computer may take.
 - **Local players:** `settings.localPlayers` has a device and profile for each, up to 8. A seat's `localPlayer` says which one plays there. `app.localPlayer(index)` adds one when its seat is new.
 - **Rounds:** `playScreen` plays any `RoundPlan`: who plays here, who may pause (`pausers`, also someone who only watches, with any device), a `spectator`'s menu for those who can't pause, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
 - **Scoring on screen:** `ui/scoring.ts` has the lobby's scoring rows and the line between rounds, `ui/standings.ts` the table, and `ui/score.ts` the captions and the choice between table and circles.

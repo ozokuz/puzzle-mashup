@@ -1,7 +1,14 @@
-import type { ThinkingMessage, ThreadLink } from "../../core/cpu/cpuThreads";
+import type { CpuThreads, ThinkingMessage, ThreadLink } from "../../core/cpu/cpuThreads";
 
 /** Enough even when 99 CPUs at the highest level get their first pieces on the same frame. */
 const MOST_THREADS = 6;
+
+/** The longest that a round waits for the threads of its CPUs to warm up. Later it starts without them. */
+const WARM_UP_MS = 1500;
+
+export function warmedUp(threads: CpuThreads): Promise<unknown> {
+  return Promise.race([threads.ready, new Promise((late) => setTimeout(late, WARM_UP_MS))]);
+}
 
 /** Workers that think for CPUs. Call it once from the worker that runs the match, and keep them. */
 export function startCpuThreads(): ThreadLink[] {

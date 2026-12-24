@@ -4,14 +4,11 @@ import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
 import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
-import { startCpuThreads } from "./cpuThreads";
+import { startCpuThreads, warmedUp } from "./cpuThreads";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
 import { HeldButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
-
-/** The longest that a round waits for the threads of its CPUs to warm up. Later it starts without them. */
-const WARM_UP_MS = 1500;
 
 let match: Match | null = null;
 /** The boards after the last frame, which is what the CPUs see too. */
@@ -95,7 +92,7 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       recordedChoices = [];
       sendFrame(match, []);
       if (!hasCpus) clock.start();
-      else void Promise.race([cpuThreads().ready, new Promise((late) => setTimeout(late, WARM_UP_MS))]).then(() => begin(started));
+      else void warmedUp(cpuThreads()).then(() => begin(started));
       break;
     }
     case "buttons":
