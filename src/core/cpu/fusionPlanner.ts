@@ -9,7 +9,7 @@ import { kindOf, placed, type FusionPiece } from "../fusion/fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "../fusion/fusionRules";
 import { swapCells } from "../fusion/fusionSwap";
 import type { GameMode } from "../gameModes";
-import { beamSearch, type Candidate, type Limits } from "./beamSearch";
+import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
 import { newPieceInPlay, tap, WAIT, type BestPlacement, type CpuInput, type CpuPlanner, type RatedPlan } from "./planner";
 
@@ -332,9 +332,6 @@ function rateSwaps(view: BoardView, swaps: readonly Swap[], placementScores: Rat
 
 const swapsAndHolds = ({ reach }: CpuSkill) => reach > 1;
 
-/** Fusion's CPUs have no preference of their own, so equal ones may still mirror each other. #58 leaves them as they were. */
-const limits = (skill: CpuSkill): Limits => ({ ...skill, preference: "none" });
-
 /**
  * Fusion's basic CPU, for any combination: it places pieces as in the single games, and with Panel
  * makes a swap when that clears something at once and the best placement is then better than without it, or every
@@ -345,14 +342,14 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
   return {
     // Raising and swapping change the board too, so it thinks again after them.
     decides: newPieceInPlay,
-    *search(view: BoardView, skill: CpuSkill, report) {
+    *search(view: BoardView, character, report) {
       const { root, afterHold } = searchRoots(view);
-      const mayHold = view.hold?.available && swapsAndHolds(skill);
+      const mayHold = view.hold?.available && swapsAndHolds(character);
       const placements = (cells: Uint8Array, gained: number) => [
         ...expand(games, { ...root, cells, gained }), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold) : []),
       ];
       const now = placements(root.cells, 0);
-      const swaps = swapsAndHolds(skill) ? clearingSwaps(view, games) : [];
+      const swaps = swapsAndHolds(character) ? clearingSwaps(view, games) : [];
       const [swap] = swaps;
       let swapOptions: RatedPlan<Plan>[] = [];
       if (swap) {
@@ -366,10 +363,10 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
           return [swap.plan];
         }
       }
-      const raises = wantsRaise(view, skill, games);
+      const raises = wantsRaise(view, character, games);
       const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
-        root, limits(skill), (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
+        root, character, (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
         report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...swapOptions])),
       );
       return plans.map(withRaise);
@@ -402,7 +399,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
         const search = beamSearch(
-          from, limits(skill), (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
+          from, { ...skill, preference: null }, (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
         );
         while (!search.next().done);
         return found ? { ...found, considered } : null;
