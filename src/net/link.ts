@@ -2,9 +2,9 @@ export const SILENCE_MS = 2000;
 
 /**
  * Characters that may wait to be sent. A connection that is too slow for the game would let them grow without end. The
- * most that is ever sent at once, 99 boards for somebody who enters a round, is far below it.
+ * most that is ever sent at once, 99 boards for somebody who enters a round, takes about 130,000.
  */
-export const MAX_BACKLOG = 2 * 1024 * 1024;
+export const MAX_BACKLOG = 1024 * 1024;
 
 /**
  * One connection between two computers, whatever carries it. Messages arrive whole and in order, or the

@@ -15,6 +15,7 @@ import { Notices } from "../notices";
 import { boardMarks, targetText } from "../targetDisplay";
 import type { Screen } from "../screen";
 import { pauseScreen, type PauseScreen } from "./pauseScreen";
+import { watchScreen } from "./watchScreen";
 
 /** How long the finished board stays in view before anything covers it. */
 const RESULTS_DELAY_MS = 900;
@@ -45,6 +46,8 @@ export interface RoundPlan {
   controls(seat: number): SeatControls;
   /** Whose pause input counts here. That includes someone who only watches. */
   pausers(): readonly Pauser[];
+  /** For somebody without a seat, who can't pause but wants a way out. `note` is what they wait for, if anything. */
+  spectator?: { controls(): SeatControls; note: string };
   /** How people here choose whom to attack. Left out where they can't. */
   targeting?: TargetingControls;
   /** Shown above the boards, one per seat. */
@@ -74,7 +77,7 @@ export interface Pauser {
 }
 
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
-export function playScreen(app: App, { play, people, pausers, controls, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
+export function playScreen(app: App, { play, people, pausers, controls, spectator, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
@@ -209,6 +212,7 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
       waiting,
       countdown,
+      ...(spectator ? [el("p", { class: "watching" }, "You are watching · Escape opens a menu")] : []),
     ),
     onOpen: () => {
       window.addEventListener("resize", place);
@@ -219,6 +223,9 @@ export function playScreen(app: App, { play, people, pausers, controls, targetin
       if (over) return;
       const pauser = pauserOf(press);
       if (pauser) return play.pause(pauser.seat);
+      if (spectator && (press.input === "Escape" || isPausePress(spectator.controls(), press))) {
+        return app.screens.push(watchScreen(app, spectator.note, quitLabel ?? "Quit to title"));
+      }
       if (!targeting) return;
       for (const seat of people) {
         // What someone else here plays with doesn't choose for this player too.

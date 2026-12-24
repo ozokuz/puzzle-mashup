@@ -228,6 +228,27 @@ dd {
   display: none;
 }
 
+/* Says it once, and then leaves the boards alone. */
+.watching {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  padding: 0.4rem 1.2rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--card);
+  border-radius: 0.8rem;
+  transform: translateX(-50%);
+  animation: fade-out 1s 6s forwards;
+}
+
+@keyframes fade-out {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 /* What the host reads out to a friend. */
 .invitation {
   padding: 0.35rem 0.9rem;

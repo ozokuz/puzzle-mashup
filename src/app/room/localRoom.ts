@@ -19,6 +19,8 @@ export class LocalRoom implements Room {
   readonly isHost = true;
   readonly computer = HOST_COMPUTER;
   readonly leaveLabel = "Title screen";
+  readonly watching = 0;
+  readonly waitingForSeat = 0;
   private current: Lobby;
 
   constructor(private readonly app: App) {

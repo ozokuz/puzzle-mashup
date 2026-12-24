@@ -27,7 +27,7 @@ import { titleScreen } from "./ui/screens/titleScreen";
 const LEAVE_MESSAGES: Record<LeaveReason, string> = {
   version: "The host has a different version of the game. Everyone needs the same one.",
   code: "That room code is wrong. Check it with the host.",
-  full: "The room is full.",
+  full: "The room is full. You may still get in as a spectator.",
   token: "The room has no place for you any more. Join again to get a new one.",
   removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",
@@ -198,7 +198,7 @@ export class App {
   }
 
   /** Tries to enter a room. The join screen stays until the lobby can be shown, and says what went wrong. */
-  async join(address: string, code: string): Promise<void> {
+  async join(address: string, code: string, watches: boolean): Promise<void> {
     const screen = this.screens.top as JoinScreen;
     const fail = (message: string) => {
       this.leaveOnlineRoom();
@@ -211,7 +211,7 @@ export class App {
     });
     this.onlineRoom = room;
     this.roomAddress = address;
-    room.join(code);
+    room.join(code, watches);
     const result = await window.desktop.joinRoom(address);
     if (this.onlineRoom !== room) return;
     if (result === "badAddress") fail("That isn't an address. It looks like 192.168.1.5 or 192.168.1.5:47600.");
