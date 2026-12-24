@@ -1,5 +1,8 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
+import {
+  boardsOfSeat, hostSeat, matchSetupOf, rememberedSetup, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SetupChanges,
+} from "../../core/room/lobby";
+import { activeBoard } from "../../core/swap";
 import { currentRound } from "../../core/room/series";
 import { LobbyForecast } from "../../net/lobbyForecast";
 import { absentSeats, mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
@@ -175,12 +178,18 @@ export class OnlineRoom implements Room {
     this.roundResult = null;
     const { players } = currentRound(series!);
     const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
-    const controls = (seat: number) => app.localControls(this.localPlayer(seat)!, boardOf(lobby, seat).gameMode);
-    const pausers = (): Pauser[] => [
-      ...own.map((seat) => ({ seat, controls: controls(seat), mayPause: mayPauseOnline(this.state!, seat) })),
+    const { swapFrames } = matchSetupOf(lobby, players);
+    const controls = (seat: number) => boardsOfSeat(lobby, seat).map((board) => app.localControls(this.localPlayer(seat)!, board.gameMode));
+    /** The game that a seat plays on a frame. */
+    const gameOn = (frame: number, seat: number) => {
+      const boards = boardsOfSeat(lobby, seat);
+      return boards[activeBoard(swapFrames, boards.length, frame)]!.gameMode;
+    };
+    const pausers = (frame: number): Pauser[] => [
+      ...own.map((seat) => ({ seat, controls: app.localControls(this.localPlayer(seat)!, gameOn(frame, seat)), mayPause: mayPauseOnline(this.state!, seat) })),
       // A host without a seat still runs the match.
       ...(isHost && this.hostSeat === null
-        ? [{ seat: NO_SEAT, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: mayPauseOnline(this.state!, NO_SEAT) }]
+        ? [{ seat: NO_SEAT, controls: app.soloControls(gameOn(frame, 0)), mayPause: mayPauseOnline(this.state!, NO_SEAT) }]
         : []),
     ];
     const play: RoundPlay = {
@@ -189,11 +198,13 @@ export class OnlineRoom implements Room {
         this.onPaused = onPaused;
       },
       setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
+      showOthers: (seats) => this.send({ type: "showOthers", seats }),
       chooseTarget: (seat, choice) => this.send({ type: "target", seat, choice }),
       pause: (seat) => this.act({ type: "pause", seat, paused: true }),
       resume: () => {
         if (this.state?.interruption?.needsHost) return this.act({ type: "resume" });
-        const pauser = pausers().find(({ mayPause }) => mayPause);
+        // Who it is doesn't depend on the frame, only what they press.
+        const pauser = pausers(0).find(({ mayPause }) => mayPause);
         if (pauser) this.act({ type: "pause", seat: pauser.seat, paused: false });
       },
       stop: () => {
@@ -209,7 +220,7 @@ export class OnlineRoom implements Room {
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
         pausers,
-        ...(own.length === 0 && !isHost ? { spectator: { controls: () => app.soloControls(boardOf(lobby, 0).gameMode), note: this.waitingForSeat > 0 ? "You get a seat once the match is over" : "" } } : {}),
+        ...(own.length === 0 && !isHost ? { spectator: { controls: (frame) => app.soloControls(gameOn(frame, 0)), note: this.waitingForSeat > 0 ? "You get a seat once the match is over" : "" } } : {}),
         captions: scoreCaptions(lobby, series!, own),
         quitLabel: this.leaveLabel,
         onOver: () => {
@@ -251,7 +262,7 @@ export class OnlineRoom implements Room {
     this.act({ type: "changeSetup", changes });
   }
 
-  chooseBoard(seat: number | "shared", board: BoardChoice): void {
+  chooseBoard(seat: number | "shared", board: PlayerChoice): void {
     this.act({ type: "choose", seat, board });
   }
 
@@ -285,6 +296,14 @@ export class OnlineRoom implements Room {
 
   canRemove(seat: number): boolean {
     return this.isHost || this.localPlayer(seat) !== null;
+  }
+
+  setCpuCount(count: number, added: CpuChanges): void {
+    this.act({ type: "setCpuCount", count, added });
+  }
+
+  changeCpus(changes: CpuChanges): void {
+    this.act({ type: "changeCpus", changes });
   }
 
   startMatch(): void {

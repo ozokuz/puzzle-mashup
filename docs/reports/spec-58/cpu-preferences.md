@@ -104,7 +104,7 @@ Both rested on a few fixed seeds, and failed on level 4 with a preference. The o
 - That the CPU plays as usual once its combo is over is still checked in every round, for all 10.
 - **The owner decided** to ask 2.5 of level 4 and to keep 4 at level 5.
 
-`tests/app/capsuleVsPanel.test.ts` waits for a fixed CPU round, which now lasts too long. It got seed 44 instead of 2, as after earlier changes. The new round takes 86 seconds.
+`tests/app/capsuleVsPanel.test.ts` waits for a fixed CPU round, which now lasts too long. It got seed 44 instead of 2, as after earlier changes. That round took 86 seconds. The seed has changed again since: see [issue-61.md](issue-61.md).
 
 ## Other checks
 

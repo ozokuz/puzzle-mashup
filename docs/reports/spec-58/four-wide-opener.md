@@ -130,7 +130,7 @@ With the higher limit for the second search from [issue-65.md](issue-65.md#a-hig
 | 5 vs 4 | 97.5% (91.3–99.3) | 92.5% (84.6–96.5) |
 
 - Seeds 5856400–5856479 for Modern and 5856480–5856559 for Classic.
-- **Classic is unchanged:** all five levels, and levels 1–3 on Modern, press the same buttons as at `a98a4fe`. 10 rounds each, seeds 1–10, the first two minutes.
+- **Classic is unchanged:** all five levels, and levels 1–3 on Modern, press the same buttons as at `a98a4fe`. 10 rounds each, seeds 1–10, the first two minutes. Measured on the branch up to `2b88c9c`, before [CPU preferences](cpu-preferences.md) were merged in `dfd596e`. With those, the buttons differ.
 - **The first input isn't later:** 9.00 frames on average at level 5 and 17.97 at level 4. The CPU of `3a76acf` needs 9.00 and 18.00 in the same rounds.
 - Not every opening gets its long combo. In 2 of the 5 level 4 rounds of the test, an early perfect clear or a short combo used it up first.
 

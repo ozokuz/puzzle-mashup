@@ -2,7 +2,7 @@ import { builtBoards, fusionBoards } from "../../../core/board";
 import { MAX_SEATS } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
-  boardOf, canAddSeat, canStart, cpuLevels, HOST_COMPUTER, LOBBY_MATCH_TYPES, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedBoard, type BoardChoice,
+  boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, HOST_COMPUTER, LOBBY_MATCH_TYPES, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
@@ -12,17 +12,21 @@ import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
 import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
+import { cpusScreen, cpusText } from "./cpusScreen";
+import { swapBoardsItem, swapIntervalItem } from "./swapBoardsScreen";
 import { menuCard } from "./menuCard";
 import { tuningScreen } from "./tuningScreen";
 
 /** With more seats than this, each gets a single row that opens a card with the rest. */
 const OPEN_SEATS = 4;
+/** The heading of the list. */
+const PLAYERS = "Players";
 /** How many names stand beside "Start". */
 const WAITING_SHOWN = 3;
 
@@ -36,7 +40,7 @@ const SEAT_CHOICES: Record<SeatChoice, string> = { person: "Person here", cpu: "
 const ABSENT = "Connection lost";
 /** The row that opens the room to guests or closes it. */
 const GUESTS_ITEM = "Guests";
-export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: "Players" };
+export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: PLAYERS };
 
 function isDefault(tuning: MatchTuning): boolean {
   return checksumPlain(tuning) === checksumPlain(DEFAULT_TUNING);
@@ -51,11 +55,18 @@ interface SeatRows {
   summary(seat: number): MenuItem;
 }
 
+/** One item for a board, and one that opens the list of them in Swap. Only the one for the match type is shown. */
+function gameItems(app: App, room: Room, seat: number | "shared"): MenuItem[] {
+  const isSwap = () => room.lobby.setup.matchType === "swap";
+  return [{ ...gameItem(room, seat), hidden: isSwap }, { ...swapBoardsItem(app, room, seat), hidden: () => !isSwap() }];
+}
+
+/** Any match type but Swap. */
 function gameItem(room: Room, seat: number | "shared"): MenuItem {
-  const board = () => (seat === "shared" ? sharedBoard(room.lobby) : boardOf(room.lobby, seat));
-  return choice("Game", () => boardName(board()), (direction) => {
+  const board = () => (seat === "shared" ? sharedChoice(room.lobby) : choiceOf(room.lobby, seat)) as BoardChoice;
+  return choice("Game", () => choiceName(board()), (direction) => {
     const built: BoardChoice[] = room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards();
-    const at = built.findIndex((other) => boardName(other) === boardName(board()));
+    const at = built.findIndex((other) => boardName(other) === choiceName(board()));
     room.chooseBoard(seat, cycle(built, at, direction));
   });
 }
@@ -133,7 +144,7 @@ function seatRows(app: App, room: Room): SeatRows {
       shown(forHost(level(seat)), () => isCpu(seat)),
       shown(input(seat), () => isHere(seat)),
       shown(profile(seat), () => isHere(seat)),
-      shown(forSeat(gameItem(room, seat)), () => !isShared()),
+      ...gameItems(app, room, seat).map((item) => shown(forSeat(item), () => !isShared() && !item.hidden!())),
       shown(forSeat(choice("Ready", () => readyText(seat), () => toggleReady(seat))), () => !isCpu(seat)),
       shown({
         label: "Remove",
@@ -149,7 +160,7 @@ function seatRows(app: App, room: Room): SeatRows {
     label: heading(seat),
     detail: () => {
       if (seat >= room.lobby.seats.length) return "";
-      const game = isShared() ? [] : [boardName(boardOf(room.lobby, seat))];
+      const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];
       if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
       return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
     },
@@ -202,7 +213,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const hasTargets = () => room.lobby.seats.length > 2;
   const inputsOf = (seat: number, player: number): LocalInputs => ({
     name: room.lobby.seats[seat]!.player.name,
-    controls: app.localControls(player, boardOf(room.lobby, seat).gameMode),
+    controls: boardsOfSeat(room.lobby, seat).map((board) => app.localControls(player, board.gameMode)),
     ...(hasTargets() ? { targeting: app.localTargeting(player) } : {}),
   });
   const refreshAround = () => {
@@ -210,13 +221,12 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       const player = room.localPlayer(seat);
       return player === null ? [] : [inputsOf(seat, player)];
     });
-    tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().map((seat) => boardOf(room.lobby, seat)));
+    tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().flatMap((seat) => boardsOfSeat(room.lobby, seat)));
     warning.textContent = room.online?.warning || overlapText(sharedAmong(here));
     // Only the host has one.
     invitation.textContent = room.online?.invitation ?? "";
-    hint.textContent = isLong()
-      ? "← → change, get ready or set a CPU's level · Select a player for the rest"
-      : "← → change · Select a profile to see and change its controls";
+    const forOne = room.lobby.setup.matchType === "swap" ? "Select a profile or games to see and change them" : "Select a profile to see and change its controls";
+    hint.textContent = isLong() ? "← → change, get ready or set a CPU's level · Select a player for the rest" : `← → change · ${forOne}`;
   };
 
   let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;
@@ -231,7 +241,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   };
   const adding = (): MenuItem[] => [
     {
-      heading: "Players",
+      heading: PLAYERS,
       label: "Add a player here",
       detail: () => (isWatching() ? "You are watching · Select to play" : `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`),
       dimmed: () => !canAddSeat(room.lobby, "person", room.computer),
@@ -244,7 +254,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       run: () => {
         // From the end, so that the others stay where they are.
         for (const seat of seats().reverse()) if (room.localPlayer(seat) !== null) room.removeSeat(seat);
-        menu.focusItem("Add a player here", "Players");
+        menu.focusItem("Add a player here", PLAYERS);
       },
     },
     {
@@ -254,6 +264,12 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       dimmed: () => !canAddSeat(room.lobby, "cpu"),
       adjust: (direction) => (newLevel = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(newLevel), direction)),
       run: () => room.addSeat(newLevel),
+    },
+    {
+      hidden: () => !room.isHost,
+      label: "CPU players",
+      detail: () => cpusText(room),
+      run: () => app.screens.push(cpusScreen(app, room)),
     },
     {
       hidden: () => !room.isHost,
@@ -280,6 +296,38 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     return room.isHost ? "" : "The host starts the match";
   };
 
+  /** A long list says how many are ready, and leads to those who aren't, one after another. */
+  let shownWaiting = -1;
+  const readiness: MenuItem = {
+    label: "Readiness",
+    detail: () => {
+      const ready = room.lobby.seats.filter((seat) => seat.ready).length;
+      return ready === room.lobby.seats.length ? "Everyone is ready" : `${ready} of ${room.lobby.seats.length} ready · Show who isn't`;
+    },
+    dimmed: () => room.lobby.seats.every((seat) => seat.ready),
+    run: () => {
+      const waiting = seats().filter((seat) => !room.lobby.seats[seat]!.ready);
+      shownWaiting = waiting.find((seat) => seat > shownWaiting) ?? waiting[0]!;
+      menu.focusItem(rows.heading(shownWaiting), PLAYERS);
+    },
+  };
+  const matchItems = (): MenuItem[] => {
+    const start: MenuItem = { label: "Start", detail: startText, dimmed: () => !room.isHost || !canStart(room.lobby), run: () => room.startMatch() };
+    const [first, ...others] = [...(isLong() ? [readiness] : []), start];
+    return [
+      { ...first!, heading: "Match" },
+      ...others,
+      { label: "Options", run: () => app.openOptions() },
+      { label: room.leaveLabel, run: () => app.showTitle() },
+    ];
+  };
+  const playerItems = (): MenuItem[] => {
+    const own = seats().flatMap((seat): MenuItem[] =>
+      isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
+    );
+    return [...adding(), mouse(), ...own];
+  };
+
   const items = (): MenuItem[] => [
     forHost(choice("Match type", () => MATCH_TYPE_NAMES[room.lobby.setup.matchType], (direction) =>
       room.changeSetup({ matchType: cycle(LOBBY_MATCH_TYPES, LOBBY_MATCH_TYPES.indexOf(room.lobby.setup.matchType), direction) }),
@@ -287,7 +335,8 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     forHost(choice("Game choice", () => (isShared() ? "Same for everyone" : "Each player picks"), () =>
       room.changeSetup({ selection: isShared() ? "perPlayer" : "shared" }),
     )),
-    { ...forHost(gameItem(room, "shared")), hidden: () => !isShared() },
+    ...gameItems(app, room, "shared").map((item) => ({ ...forHost(item), hidden: () => !isShared() || item.hidden!() })),
+    { ...forHost(swapIntervalItem(room)), hidden: () => room.lobby.setup.matchType !== "swap" },
     ...scoringItems(room),
     forHost(choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
       room.changeSetup({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),
@@ -303,20 +352,8 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
       run: () => app.screens.push(tuningScreen(app, room)),
     },
-    ...adding(),
-    mouse(),
-    ...seats().flatMap((seat): MenuItem[] =>
-      isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
-    ),
-    {
-      heading: "Match",
-      label: "Start",
-      detail: startText,
-      dimmed: () => !room.isHost || !canStart(room.lobby),
-      run: () => room.startMatch(),
-    },
-    { label: "Options", run: () => app.openOptions() },
-    { label: room.leaveLabel, run: () => app.showTitle() },
+    // A long list of players comes last, so that nobody has to go through it to start.
+    ...(isLong() ? [...matchItems(), ...playerItems()] : [...playerItems(), ...matchItems()]),
   ];
 
   /** What the list was made for. Another number of seats or another host needs a new one. */

@@ -5,9 +5,14 @@ import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import type { MatchPhase, MatchSetup } from "../../core/match";
 
 export type SimCommand =
+  /** There will be CPUs, so their threads can start. Sending it again does nothing. */
+  | { type: "prepareCpus" }
   /** `cpus` has one entry per seat: the level of the CPU that plays it, or null for a person. */
   | { type: "start"; setup: MatchSetup; seed: number; cpus: readonly (CpuLevel | null)[] }
-  | { type: "buttons"; seat: number; held: number }
+  /** One mask for each of the seat's boards, by that game's bindings. */
+  | { type: "buttons"; seat: number; held: readonly number[] }
+  /** The seats whose other boards are on the screen in Swap. Views of all others leave them out. */
+  | { type: "showOthers"; seats: readonly number[] }
   /** Counts from the next frame on. */
   | { type: "target"; seat: number; choice: TargetingChoice }
   | { type: "pause" }
@@ -62,7 +67,10 @@ export interface RoundPause {
 export interface RoundPlay {
   /** `onPaused` hears of every change, and gets null when play goes on. */
   start(onFrame: (frame: SimFrame) => void, onPaused: (pause: RoundPause | null) => void): void;
-  setButtons(seat: number, held: number): void;
+  /** One mask for each of the seat's boards, by that game's bindings. */
+  setButtons(seat: number, held: readonly number[]): void;
+  /** Only in Swap: the seats whose other boards are on the screen. Until then frames have everyone's. */
+  showOthers(seats: readonly number[]): void;
   /** What this seat's attacks go by from the next frame on. The choice must be one the seat can make. */
   chooseTarget(seat: number, choice: TargetingChoice): void;
   /** Takes effect, with a call of `onPaused`, at once or when the host agrees. */

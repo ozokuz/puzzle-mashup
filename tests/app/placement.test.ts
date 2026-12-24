@@ -125,10 +125,7 @@ test.each([10, 24, 45, 68, 99])("the final standings of %i players fit in the wi
   await app.screen("lobby");
   await app.prepare(...Array.from({ length: players }, (_, i) => (i === 5 ? EMPTY : full(20 - (i % 4)))));
   await app.fixSeed(1);
-  // From the top of the list, up goes around to its end.
-  await app.press("ArrowUp", "ArrowUp", "ArrowUp");
-  expect(await app.focusedItem()).toBe("Start");
-  await app.press("Enter");
+  await app.choose("Start");
   await onTop("match-results", 60_000);
   expect(await table()).toHaveLength(players);
   await inBothSizes(`standings-${players}`);

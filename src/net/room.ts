@@ -1,7 +1,7 @@
 import type { BoardView } from "../core/boardView";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
-import { hostSeat, type BoardChoice, type Lobby, type LobbySetup, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
+import { hostSeat, type CpuChanges, type Lobby, type LobbySetup, type PlayerChoice, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
 import type { TargetingChoice } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
@@ -87,7 +87,7 @@ export function absentSeats({ lobby, absent, kicked }: Pick<RoomState, "lobby" |
 
 /** Seats are the lobby's. A guest can act only for the people at their own computer. */
 export type RoomAction =
-  | { type: "choose"; seat: number | "shared"; player?: SeatPlayer; board: BoardChoice }
+  | { type: "choose"; seat: number | "shared"; player?: SeatPlayer; board: PlayerChoice }
   /** `setup` is the checksum of the setup that the person saw. Agreeing to an older one doesn't count, except for the host. */
   | ({ type: "ready"; ready: boolean; setup?: number } & ForSeat)
   /** `seat` is `NO_SEAT` for a host without one. */
@@ -99,6 +99,10 @@ export type RoomAction =
   /** The rest is for the host. */
   | { type: "changeSetup"; changes: SetupChanges }
   | ({ type: "setCpu"; level: CpuLevel | null } & ForSeat)
+  /** Adds CPUs like these, or removes the last ones, until there are this many. */
+  | { type: "setCpuCount"; count: number; added: CpuChanges }
+  /** Changes every CPU at once. */
+  | { type: "changeCpus"; changes: CpuChanges }
   /** After a long interruption, once everyone is back. */
   | { type: "resume" }
   /** Takes an absent player out of the match. */
@@ -130,7 +134,8 @@ export interface OnlineRoom {
   readonly isWaiting: boolean;
   /** Null where nobody can choose. */
   readonly targeting: RoomTargeting | null;
-  views(): BoardView[];
+  /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */
+  views(withOthers?: (seat: number) => boolean): BoardView[];
   takeEvents(): MatchEvent[];
   leave(): void;
 }
