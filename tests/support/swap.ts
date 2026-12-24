@@ -10,18 +10,16 @@ import { RECORDED_TUNING } from "./oldDefaults";
 
 export { boardsFor, gameSets, swapSeat };
 
+/** The percentages are those that the tests were written with, whatever the defaults are now, so that enough garbage waits through swaps. */
 export const swapSetup = (seats: readonly (readonly GameBoardSetup[])[], swapFrames: number): MatchSetup => ({
-  matchType: "swap", swapFrames, seats: seats.map(swapSeat),
+  matchType: "swap", swapFrames, seats: seats.map(swapSeat), tuning: RECORDED_TUNING,
 });
 
 export const game = (gameMode: GameMode, rows?: string[], pieces = "", rulePreset: RulePreset = "modern"): GameBoardSetup => ({
   gameMode, rulePreset, ...(rows && { start: { rows, pieces } }),
 });
 
-/**
- * Seats with several boards, by frame. The first seat is the one tests look at. The percentages are those that the tests
- * count with, whatever the defaults are now.
- */
+/** Seats with several boards, by frame. The first seat is the one tests look at. */
 export class SwapDriver {
   match: Match;
   readonly events: MatchEvent[] = [];
