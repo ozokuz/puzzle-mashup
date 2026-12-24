@@ -208,7 +208,7 @@ dd {
 /* It must not cover the middle of the boards, where the pieces are. */
 .countdown {
   position: absolute;
-  top: 12%;
+  top: 8%;
   left: 50%;
   display: flex;
   align-items: center;
