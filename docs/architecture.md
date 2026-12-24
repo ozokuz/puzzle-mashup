@@ -43,7 +43,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
-| `room/series.ts` | `MatchSeries`: the rounds, round wins and winners of one match. `currentRound` gives the next seed, `recordRound` adds a result |
+| `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result, `standings` gives the positions |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
@@ -67,6 +67,8 @@ Rules to keep:
 - **Speed is `context.speed`**, in tenths of normal: 10 for the first 3 minutes and up to 40.
 - **Rows count from the bottom.** Row 0 is the floor; rows from `visibleHeight` up are hidden.
 - **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
+- **A round tells every position, not only its winner.** `finish` in the `roundOver` event lists the players best first, in groups that share a position. `finishingGroups` makes it from the referee's eliminations.
+- **A round has seats only for those who play it.** In a tiebreak round these are the tied leaders. `currentRound(series).players` turns a round's seat into the lobby's, and `matchSetupOf(lobby, players)` makes the setup. The series and everything in a room count lobby seats; a `Match` and its events count their own.
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
@@ -158,6 +160,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. When another computer changes the lobby, screens get `onRoomChanged`.
 - **CPU seats:** `LobbySetup.cpus` holds a level or null per seat, set with `setCpu`. They are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
 - **Rounds:** `playScreen` plays any `RoundPlan`: who plays and may pause here, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
+- **Scoring on screen:** `ui/scoring.ts` has the lobby's scoring rows and the line between rounds, `ui/standings.ts` the table, and `ui/score.ts` the captions and the choice between table and circles.
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. An item with `beside` shares a row with the one before it, as Classic and Modern do on the title. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen. `characters` replaces the rows of keys.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. It shows the percentages of one rule preset at a time; which one isn't part of the setup. `ui/tuning.ts` words it, also for the summary that the lobby always shows.

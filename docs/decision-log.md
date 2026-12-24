@@ -617,3 +617,21 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Ticket 31: Placement
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which numbers can the host pick? | Wins 1–9 as before, a round limit of 1–20, and a target score of 5–300 in steps of 5 | `room/series.ts`, `SCORING_NUMBERS` |
+| **The default target score**, which GDD 5.3 doesn't give | 30 points. That is two first places on the 15-point curve, and at least four rounds with 8 players or fewer. | `DEFAULT_SCORING` |
+| When does a target score end the match? | After the round in which someone reaches it. Whoever then has the most points wins, not whoever got there first. | `recordRound` |
+| Does a tiebreak round give points? | No. It only decides the lead, so totals stay as they were. | `recordRound` |
+| Who stays in after a tiebreak round? | Its winner has won the match. If several fall together as the last ones, those play another. | `recordRound` |
+| Positions after a tiebreak | The winner is first. The others who were tied for the lead share second place, however long they lasted. | `standings` |
+| Do tiebreak rounds count toward the round limit? | No, they come after it | `recordRound` |
+| What do people watching a tiebreak round see? | Only the boards of those who play, in the large area if they are at this computer. Anyone who may pause still can. | `localRoom.ts` |
+| Players who are level in the standings | They share the position, and the next ones are skipped, as in a round | `standings` |
+| Setups saved before there was Placement | Their number of wins is kept. The mode follows the number of players, because nobody could have chosen it. | `readScoring` |
+| How long do standings show between rounds? | 4 seconds with three or more players or with Placement, and 2.2 as before for First-to between two | `roundResultScreen.ts` |
+| First-to with three or more players | Uses the same table, with round wins as the total. Two players keep their row of circles. | `ui/score.ts` |
+| Names in long standings | With more than 10 players there are several columns, and a CPU's level is left out to fit. Everyone stays in view without scrolling, even 99 at 960×600. | `ui/standings.ts` |
