@@ -73,17 +73,17 @@ test("the mouse belongs to the first local player until that is changed", () => 
 });
 
 test("the two default profiles share no input, because what one plays with doesn't choose targets for the other", () => {
-  const inputs = (name: string, profile: number) => ({ name, controls: { bindings: bindingsOf(DEFAULT_PROFILES[profile]!, "tetra"), devices: [keyboard] }, targeting: targeting(keyboard, profile) });
+  const inputs = (name: string, profile: number) => ({ name, controls: [{ bindings: bindingsOf(DEFAULT_PROFILES[profile]!, "tetra"), devices: [keyboard] }], targeting: targeting(keyboard, profile) });
   expect(sharedAmong([inputs("A", 0), inputs("B", 1)])).toEqual([]);
   // The GDD's own defaults for moving around the grid are what "Shared keyboard" plays with.
-  const second = inputs("B", 1).controls;
+  const second = inputs("B", 1).controls[0]!;
   for (const input of ["KeyI", "KeyJ", "KeyK", "KeyL"]) expect(isPlayPress(second, { device: "keyboard", input })).toBe(true);
   for (const input of ["Digit1", "Digit2", "Digit3", "Digit4"]) expect(isPlayPress(second, { device: "keyboard", input })).toBe(false);
   expect(isPlayPress(second, { device: "controller", pad: 0, input: "KeyI" })).toBe(false);
 });
 
 test("players who choose targets with the same keys share them, but not the mouse", () => {
-  const same = (name: string, profile: number) => ({ name, controls: { bindings: { keyboard: {}, controller: {} }, devices: [keyboard] }, targeting: targeting(keyboard, profile) });
+  const same = (name: string, profile: number) => ({ name, controls: [{ bindings: { keyboard: {}, controller: {} }, devices: [keyboard] }], targeting: targeting(keyboard, profile) });
   const [shared] = sharedAmong([same("A", 0), same("B", 0)]);
   expect(shared!.names).toEqual(["A", "B"]);
   expect([...shared!.inputs].sort()).toEqual(["Digit1", "Digit2", "Digit3", "Digit4", "KeyI", "KeyJ", "KeyK", "KeyL"]);

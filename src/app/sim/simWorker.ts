@@ -4,10 +4,11 @@ import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
 import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
+import { activeBoard, boardsOf } from "../../core/swap";
 import { startCpuThreads, warmedUp } from "./cpuThreads";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
-import { HeldButtons } from "./heldButtons";
+import { SeatButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
@@ -16,9 +17,11 @@ let views: BoardView[] = [];
 let paused = false;
 /** One per seat. People's seats have none. */
 let cpus: (Cpu | null)[] = [];
+/** Whose other boards are on the screen. Null until the screen has said so. */
+let othersShown: ReadonlySet<number> | null = null;
 /** Started once there are CPUs, and kept. */
 let threads: CpuThreads | undefined;
-let held: HeldButtons[] = [];
+let held: SeatButtons[] = [];
 let recorded: number[][] = [];
 /** What people chose since the last frame, by seat. The newest counts. */
 let chosen = new Map<number, TargetingChoice>();
@@ -39,19 +42,29 @@ function targetingOf(current: Match): Pick<SimFrame, "targeting"> {
   return { targeting: { targets, choices, attackers: cpus.map((cpu, seat) => (cpu ? [] : current.attackers(seat))) } };
 }
 
+/** In Swap, other boards take time to view, so only seats that show them have them. CPUs play without. */
+function viewsOf(current: Match): BoardView[] {
+  return current.views((seat) => othersShown?.has(seat) ?? true);
+}
+
+/** The board that a seat plays on the coming frame. */
+function activeOf({ setup, roundFrame }: Match, seat: number): number {
+  return activeBoard(setup.swapFrames, boardsOf(setup.seats[seat]!).length, roundFrame);
+}
+
 const clock = new FrameClock((due) => {
   if (!match) return;
   const current = match;
   const events: MatchEvent[] = [];
   try {
     for (let i = 0; i < due && current.phase === "playing"; i++) {
-      const buttons = held.map((own, seat) => cpus[seat]?.buttons(views[seat]!) ?? own.next());
+      const buttons = held.map((own, seat) => cpus[seat]?.buttons(views[seat]!) ?? own.next(activeOf(current, seat)));
       const targeting = [...chosen].map(([seat, choice]): TargetingInput => ({ seat, frame: current.roundFrame, choice }));
       chosen.clear();
       recorded.push(buttons);
       recordedChoices.push(...targeting);
       events.push(...current.step(buttons, [], targeting));
-      views = current.views();
+      views = viewsOf(current);
     }
     sendFrame(current, events);
   } catch (error) {
@@ -84,9 +97,10 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       const started = match;
       const hasCpus = data.cpus.some((level) => level !== null);
       cpus = createCpus(data.setup, data.cpus, data.seed, hasCpus ? cpuThreads() : undefined);
-      views = match.views();
+      othersShown = null;
+      views = viewsOf(match);
       paused = false;
-      held = data.setup.seats.map(() => new HeldButtons());
+      held = data.setup.seats.map((seat) => new SeatButtons(boardsOf(seat).length));
       recorded = [];
       chosen = new Map();
       recordedChoices = [];
@@ -97,6 +111,9 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
     }
     case "buttons":
       held[data.seat]?.set(data.held);
+      break;
+    case "showOthers":
+      othersShown = new Set(data.seats);
       break;
     case "target":
       if (match) chosen.set(data.seat, data.choice);

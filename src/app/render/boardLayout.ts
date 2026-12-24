@@ -13,6 +13,20 @@ export interface BoardSize {
   height: number;
 }
 
+/** What a seat has to show: its board, and in Swap the size of that one and of the player's others, the next one first. */
+export interface SeatBoards extends BoardSize {
+  others?: readonly BoardSize[];
+}
+
+/** In Swap, what stands above or beside a board: how long until the swap, the combo, and the other boards. */
+export interface SwapPlace {
+  clock: Box;
+  /** Null where only the clock is shown. */
+  combo: Box | null;
+  /** One per other board, the next one first. The place of the name above it, and the board's own as in `BoardPlace`. */
+  others: { name: Box; x: number; y: number; cell: number }[];
+}
+
 export interface BoardPlace {
   /** The board's top left corner, hidden rows included, and the pixels per cell. */
   x: number;
@@ -24,13 +38,17 @@ export interface BoardPlace {
   slot: Box;
   /** Where the name and score go. Null if no captions were asked for, or if there is no room to read one. */
   caption: Box | null;
+  /** What is left of the slot for the board and its sides, which stand in the middle of it. */
+  room: Box;
+  /** Null outside Swap, and where there is no room. The clock runs alike for everyone, so one of them is enough. */
+  swap: SwapPlace | null;
 }
 
 export interface LayoutRequest {
   width: number;
   height: number;
-  /** One per seat. */
-  boards: readonly BoardSize[];
+  /** One per seat. In Swap, a slot stays where it is whichever of the seat's boards is active. */
+  boards: readonly SeatBoards[];
   /** The seats that people at this computer play. They get the large area. */
   local: readonly number[];
   captions: boolean;
@@ -64,10 +82,22 @@ const NAME_WIDTH = 90;
 /** Their size where the enlarged boards can't grow. */
 const SHRUNK = 0.75;
 
+/** The part of a slot's height or width that Swap's clock, combo and other boards get. */
+const SWAP_ABOVE = 0.2;
+const SWAP_BESIDE = 0.2;
+/** Those above a board spread no wider than this many times their height. */
+const SWAP_SPREAD = 6;
+/** Height of the clock where no board has one beside it. */
+const CLOCK_HEIGHT = 30;
+
+type SwapSide = "above" | "beside";
+
 interface Grid {
   columns: number;
   rows: number;
   hasSides: boolean;
+  /** Where every board has its Swap part. Null without one. */
+  swapSide: SwapSide | null;
   /** The height in pixels of the smallest board. */
   size: number;
 }
@@ -80,12 +110,21 @@ export function placeBoards({ width, height, boards, local, captions, enlarged =
   const opponents = all.filter((seat) => !local.includes(seat));
   const put = (seats: readonly number[], area: Box, grid: Grid) =>
     putGrid(seats, area, grid, boards, captions).forEach((place, i) => (places[seats[i]!] = place));
-  const bestFor = (seats: readonly number[], areaWidth: number, sides: "always" | "ifRoom") =>
-    bestGrid(seats.map((seat) => boards[seat]!), areaWidth, height, captions, sides);
+  const bestFor = (seats: readonly number[], areaWidth: number, sides: "always" | "ifRoom", areaHeight = height) =>
+    bestGrid(seats.map((seat) => boards[seat]!), areaWidth, areaHeight, captions, sides);
 
   // Two players look at each other as equals, and without a player here nobody is more important.
   if (boards.length <= 2 || opponents.length === 0) put(all, { x: 0, y: 0, width, height }, bestFor(all, width, "always"));
-  else if (own.length === 0) put(all, { x: 0, y: 0, width, height }, bestFor(all, width, "ifRoom"));
+  else if (own.length === 0) {
+    const grid = bestFor(all, width, "ifRoom");
+    if (grid.hasSides || !boards[0]!.others) put(all, { x: 0, y: 0, width, height }, grid);
+    else {
+      // Whoever only watches still sees when everyone swaps.
+      const area = { x: 0, y: CLOCK_HEIGHT, width, height: height - CLOCK_HEIGHT };
+      put(all, area, bestFor(all, width, "ifRoom", area.height));
+      places[0] = { ...places[0]!, swap: places[0]!.swap ?? { clock: { x: width * 0.3, y: 4, width: width * 0.4, height: CLOCK_HEIGHT - 4 }, combo: null, others: [] } };
+    }
+  }
   else {
     const fair = bestFor(opponents, width * FAIR_SHARE, "ifRoom").size;
     let best: { ownGrid: Grid; grid: Grid; ownWidth: number } | null = null;
@@ -117,7 +156,7 @@ function enlarge(stand: (factor: number) => BoardPlace[], isEnlarged: readonly b
   if (isEnlarged.every((is) => is === isEnlarged[0])) return equal;
   for (const factor of ENLARGEMENTS) {
     // A neighbor in a higher row has room to grow as well, but then the enlarged board wouldn't stand out.
-    const places = stand(factor).map((place, i) => (isEnlarged[i] || place.cell <= equal[i]!.cell ? place : inSlot(place, boards[i]!, equal[i]!.cell)));
+    const places = stand(factor).map((place, i) => (isEnlarged[i] || place.cell <= equal[i]!.cell ? place : inRoom(place, boards[i]!, equal[i]!.cell)));
     const isFine = places.every((place, i) => {
       const before = equal[i]!;
       if (before.caption && (!place.caption || place.slot.width < Math.min(before.slot.width, NAME_WIDTH))) return false;
@@ -125,7 +164,7 @@ function enlarge(stand: (factor: number) => BoardPlace[], isEnlarged: readonly b
     });
     if (isFine) return places;
   }
-  return equal.map((place, i) => (isEnlarged[i] ? place : inSlot(place, boards[i]!, Math.max(1, Math.floor(place.cell * SHRUNK)))));
+  return equal.map((place, i) => (isEnlarged[i] ? place : inRoom(place, boards[i]!, Math.max(1, Math.floor(place.cell * SHRUNK)))));
 }
 
 export type Direction = "up" | "down" | "left" | "right";
@@ -171,23 +210,71 @@ function marginOf(slot: { height: number }, hasSides: boolean): number {
   return slot.height >= 200 ? 8 : slot.height >= CAPTION_SLOT ? 4 : 2;
 }
 
-/** The largest whole number of pixels per cell at which a board fits its slot. */
-function cellIn(slot: { width: number; height: number }, board: BoardSize, hasSides: boolean, captions: boolean): number {
-  const margin = marginOf(slot, hasSides) * 2;
-  const across = board.width + (hasSides ? SIDE_CELLS * 2 : 0);
-  return Math.max(1, Math.floor(Math.min((slot.height - captionHeight(slot, captions) - margin) / board.height, (slot.width - margin) / across)));
+/** How a slot is divided: its caption, Swap's part, and the room for the board and its sides. */
+function divide(slot: Box, { hasSides, swapSide }: Pick<Grid, "hasSides" | "swapSide">, captions: boolean): { caption: Box | null; swap: Box | null; room: Box } {
+  const captioned = captionHeight(slot, captions);
+  const margin = marginOf(slot, hasSides);
+  const inner: Box = { x: slot.x + margin, y: slot.y + captioned + margin, width: slot.width - margin * 2, height: slot.height - captioned - margin * 2 };
+  const caption = captioned > 0 ? { ...slot, height: captioned } : null;
+  if (!swapSide) return { caption, swap: null, room: inner };
+  if (swapSide === "above") {
+    const height = Math.round(inner.height * SWAP_ABOVE);
+    const width = Math.min(inner.width, height * SWAP_SPREAD);
+    const gap = Math.round(height * 0.08);
+    return {
+      caption,
+      swap: { x: inner.x + (inner.width - width) / 2, y: inner.y, width, height: height - gap },
+      room: { ...inner, y: inner.y + height, height: inner.height - height },
+    };
+  }
+  const width = Math.round(inner.width * SWAP_BESIDE);
+  return { caption, swap: { ...inner, x: inner.x + inner.width - width, width }, room: { ...inner, width: inner.width - width } };
+}
+
+/** The largest whole number of pixels per cell at which a board and its sides fit. */
+function cellIn(room: Box, board: BoardSize, hasSides: boolean): number {
+  return Math.max(1, Math.floor(Math.min(room.height / board.height, room.width / (board.width + (hasSides ? SIDE_CELLS * 2 : 0)))));
+}
+
+/** Clock, combo and other boards, in a row above the board or in a column beside it. */
+function placeSwap(area: Box, side: SwapSide, others: readonly BoardSize[]): SwapPlace {
+  const isRow = side === "above";
+  /** A part of the length, from one share to another. */
+  const part = (from: number, to: number): Box =>
+    isRow
+      ? { ...area, x: area.x + area.width * from, width: area.width * (to - from) }
+      : { ...area, y: area.y + area.height * from, height: area.height * (to - from) };
+  const [clockEnd, comboEnd] = isRow ? [0.24, 0.48] : [0.16, 0.32];
+  const share = (1 - comboEnd) / Math.max(1, others.length);
+  return {
+    clock: part(0, clockEnd),
+    combo: part(clockEnd, comboEnd),
+    others: others.map((board, i) => {
+      const box = part(comboEnd + share * i, comboEnd + share * (i + 1));
+      const name = { ...box, height: Math.max(8, Math.min(18, Math.round(box.height * 0.17))) };
+      const height = box.height - name.height - 4;
+      const fits = Math.min((box.width * 0.9) / board.width, height / board.height);
+      // Among a crowd of local players even one pixel per cell can be too much.
+      const cell = fits < 1 ? fits : Math.floor(fits);
+      return { name, x: Math.round(box.x + (box.width - board.width * cell) / 2), y: Math.round(box.y + name.height + 1), cell };
+    }),
+  };
 }
 
 /** Tries every number of columns, and takes the one whose smallest board is largest. */
-function bestGrid(boards: readonly BoardSize[], width: number, height: number, captions: boolean, sides: "always" | "ifRoom"): Grid {
+function bestGrid(seats: readonly SeatBoards[], width: number, height: number, captions: boolean, sides: "always" | "ifRoom"): Grid {
+  const boards = seats.flatMap((seat): BoardSize[] => [seat, ...(seat.others ?? [])]);
   const kinds = [...new Map(boards.map((board) => [`${board.width} ${board.height}`, board])).values()];
+  const isSwap = seats.some((seat) => seat.others);
   const search = (hasSides: boolean): Grid => {
-    let best: Grid = { columns: 1, rows: boards.length, hasSides, size: 0 };
-    for (let columns = 1; columns <= boards.length; columns++) {
-      const rows = Math.ceil(boards.length / columns);
-      const slot = { width: width / columns, height: height / rows };
-      const size = Math.min(...kinds.map((board) => cellIn(slot, board, hasSides, captions) * board.height));
-      if (size > best.size) best = { columns, rows, hasSides, size };
+    let best: Grid = { columns: 1, rows: seats.length, hasSides, swapSide: null, size: 0 };
+    for (const swapSide of hasSides && isSwap ? (["above", "beside"] as const) : [null]) {
+      for (let columns = 1; columns <= seats.length; columns++) {
+        const rows = Math.ceil(seats.length / columns);
+        const { room } = divide({ x: 0, y: 0, width: width / columns, height: height / rows }, { hasSides, swapSide }, captions);
+        const size = Math.min(...kinds.map((board) => cellIn(room, board, hasSides) * board.height));
+        if (size > best.size) best = { columns, rows, hasSides, swapSide, size };
+      }
     }
     return best;
   };
@@ -198,16 +285,14 @@ function bestGrid(boards: readonly BoardSize[], width: number, height: number, c
   return withSides.size >= bare.size * 0.6 && withSides.size >= 300 ? withSides : bare;
 }
 
-/** A board of this size in the middle of its slot, under the caption. */
-function inSlot({ hasSides, slot, caption }: Pick<BoardPlace, "hasSides" | "slot" | "caption">, board: BoardSize, cell: number): BoardPlace {
-  const above = caption?.height ?? 0;
+/** The same place with a board of this size in the middle of its room. */
+function inRoom(place: Omit<BoardPlace, "x" | "y" | "cell">, board: BoardSize, cell: number): BoardPlace {
+  const { room } = place;
   return {
-    x: Math.round(slot.x + (slot.width - board.width * cell) / 2),
-    y: Math.round(slot.y + above + (slot.height - above - board.height * cell) / 2),
+    ...place,
+    x: Math.round(room.x + (room.width - board.width * cell) / 2),
+    y: Math.round(room.y + (room.height - board.height * cell) / 2),
     cell,
-    hasSides,
-    slot,
-    caption,
   };
 }
 
@@ -224,7 +309,7 @@ const NO_EMPHASIS: Emphasis = { factor: 1, seats: new Set(), most: Infinity, mos
 
 /** A last row that isn't full stands in the middle. A row with an enlarged board is higher, and the others in it are narrower. */
 function putGrid(
-  seats: readonly number[], area: Box, { columns, rows, hasSides }: Grid, boards: readonly BoardSize[], captions: boolean,
+  seats: readonly number[], area: Box, { columns, rows, hasSides, swapSide }: Grid, boards: readonly SeatBoards[], captions: boolean,
   { factor, seats: enlarged, most, mostEnlarged }: Emphasis = NO_EMPHASIS,
 ): BoardPlace[] {
   const weightOf = (seat: number) => (enlarged.has(seat) ? factor : 1);
@@ -244,9 +329,9 @@ function putGrid(
       const slot = { x, y: top, width: weightOf(seat) * unitWidth, height };
       x += slot.width;
       const cap = factor > 1 && enlarged.has(seat) ? mostEnlarged : most;
-      const cell = Math.max(1, Math.min(cellIn(slot, board, hasSides, captions), Math.floor(cap / board.height)));
-      const caption = captionHeight(slot, captions);
-      return inSlot({ hasSides, slot, caption: caption > 0 ? { ...slot, height: caption } : null }, board, cell);
+      const { caption, swap, room } = divide(slot, { hasSides, swapSide }, captions);
+      const cell = Math.max(1, Math.min(cellIn(room, board, hasSides), Math.floor(cap / board.height)));
+      return inRoom({ hasSides, slot, caption, room, swap: swap && swapSide && placeSwap(swap, swapSide, board.others ?? []) }, board, cell);
     });
   });
 }

@@ -476,6 +476,7 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 | Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
 | A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
 | CPUs | Unchanged here. They expect rows since #62. | `capsulePlanner.ts` |
+| Where is the combo shown? | Beside the clock: the bonus of the last clear, and a bar with the time left. On small boards, at the top edge. | `boardRenderer.ts` |
 | Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 9 | `net/protocol.ts` |
 
 ## Issue 60: Panel's waits
@@ -668,16 +669,31 @@ A player rotates through 2–4 boards. What happens to garbage and clears across
 | --- | --- | --- |
 | When exactly is a swap? | At the start of a round frame that is a multiple of the interval. The frame before it is judged first, so a top-out on it counts, and a blocked board loses on the first frame of its turn. | `core/swap.ts` |
 | Boards that haven't had their turn | They stand still, with their first piece in place | `LeftBoard.busy` |
-| When does an untouched piece vanish? | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
-| Does a move, turn or drop without effect touch the piece? | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
+| When does an untouched piece vanish? (**provisional**) | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
+| Does a move, turn or drop without effect touch the piece? (**provisional**) | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
 | What about a piece that was moved and then held? | The piece that comes out is untouched | `stepBoard` |
 | When does the next piece appear? | On the first frame of the board's next turn, and buttons pressed on that frame already move it | `rest` in the boards' states |
-| **Raises in Capsule** | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
+| **Raises in Capsule** (**provisional**) | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
 | **Panel** | Neither the stack nor a raise moves, and a pause that a clear earned waits as well. Garbage that was already coming in lands. Time at the top goes on where it was. | `panelBoard.ts` |
 | Which board does garbage count for when it is sent? | The one the target plays on the frame of the attack | `core/referee.ts` |
 | By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
 | Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
 | A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |
+
+### In the app
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How are the games chosen? (**provisional**) | One row, "Games", shows them in order and opens a card with a place for each. Left and right change a place, and offer only games that no other place has. Selecting a game moves it one turn later. | `ui/screens/swapBoardsScreen.ts`, `core/room/swapChoice.ts` |
+| What does a new seat play? (**provisional**) | Tetra Modern, then Blob Modern | `DEFAULT_CHOICES` |
+| Which intervals can the host pick? (**provisional**) | 10 to 120 seconds in steps of 5 | `SWAP_INTERVALS` |
+| Where do the clock, combo and other boards go? (**provisional**) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
+| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.swap` |
+| And the other opponents? | Their active board, with the combo along its top edge. Their other boards aren't even worked out. | `boardRenderer.ts`, `drawSmallCombo`, `RoundPlay.showOthers` |
+| Who only watches many small boards? | One clock at the top of the window | `placeBoards` |
+| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. No sound yet: #49 brings Swap's music. | `drawWarning` |
+| Clear notices | They go with their board. What a board that was left still clears isn't announced over the active one. | `ui/notices.ts` |
+| Shared inputs in the lobby | Any two games of two players are compared, though some never meet, because their turns can differ in number | `sharedAmong` |
 
 ## Issue 39: Garbage and combos across boards
 

@@ -46,10 +46,10 @@ export interface SharedInputs {
   inputs: string[];
 }
 
-/** What a player of this computer uses. `targeting` is missing where there are no targets to choose. */
+/** What a player of this computer uses, for every game they play in the match. `targeting` is missing where there are no targets to choose. */
 export interface LocalInputs {
   name: string;
-  controls: SeatControls;
+  controls: SeatControls[];
   targeting?: SeatControls;
 }
 
@@ -61,7 +61,7 @@ export function sharedAmong(players: readonly LocalInputs[]): SharedInputs[] {
   return players.flatMap((a, i) =>
     players.slice(i + 1).flatMap((b): SharedInputs[] => {
       const inputs = [...new Set([
-        ...sharedInputs(a.controls, b.controls),
+        ...a.controls.flatMap((own) => b.controls.flatMap((other) => sharedInputs(own, other))),
         ...(a.targeting && b.targeting ? sharedInputs(a.targeting, b.targeting) : []),
       ])];
       return inputs.length > 0 ? [{ names: [a.name, b.name], inputs }] : [];

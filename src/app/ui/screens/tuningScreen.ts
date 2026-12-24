@@ -3,7 +3,7 @@ import { RULE_PRESETS, type BoardGame, type RulePreset } from "../../../core/gam
 import {
   DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES, type GarbageReceiver, type MatchTuning,
 } from "../../../core/tuning";
-import { boardOf } from "../../../core/room/lobby";
+import { boardsOfSeat } from "../../../core/room/lobby";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
@@ -19,7 +19,7 @@ export function tuningScreen(app: App, room: Room): Screen {
   const close = () => app.screens.pop();
   const games: BoardGame[] = room.lobby.setup.matchType === "fusion" ? ["fusion"] : [...new Set(builtBoards().map((board) => board.gameMode))];
 
-  const chosen = () => room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat).gameMode);
+  const chosen = () => room.lobby.seats.flatMap((_, seat) => boardsOfSeat(room.lobby, seat).map((board) => board.gameMode));
 
   /** Only what this screen shows, so everyone may change it. */
   const { selection, shared, seats } = room.lobby.setup;

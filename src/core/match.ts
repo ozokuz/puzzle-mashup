@@ -173,12 +173,13 @@ export class Match {
     return choices;
   }
 
-  view(seat: number): BoardView {
-    return viewSeat(this.seat(seat), this.rules[seat]!, this.roundFrame);
+  view(seat: number, withOthers = true): BoardView {
+    return viewSeat(this.seat(seat), this.rules[seat]!, this.roundFrame, withOthers);
   }
 
-  views(): BoardView[] {
-    return this.setup.seats.map((_, i) => this.view(i));
+  /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */
+  views(withOthers: (seat: number) => boolean = () => true): BoardView[] {
+    return this.setup.seats.map((_, i) => this.view(i, withOthers(i)));
   }
 
   /**

@@ -12,12 +12,16 @@ const canvas = document.querySelector("canvas")!;
 const renderer = new BoardRenderer(canvas, drawnAssets);
 let views: BoardView[] = [];
 
-/** Made once the first boards arrive. The window keeps its size. */
+/** Made when the first boards arrive, and in Swap whenever everyone swaps. The window keeps its size. */
 let places: BoardPlace[] = [];
+let placedFor: number | undefined;
 
 function drawAll(): void {
-  if (places.length !== views.length) {
-    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards: views, local: [0], captions: false });
+  const turn = views[0]?.swap?.active;
+  if (places.length !== views.length || turn !== placedFor) {
+    const boards = views.map(({ width, height, swap }) => ({ width, height, ...(swap && { others: swap.others }) }));
+    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false });
+    placedFor = turn;
   }
   renderer.draw({ views, notices: [], places });
 }
