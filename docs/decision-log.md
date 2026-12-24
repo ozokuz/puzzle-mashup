@@ -592,7 +592,7 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Which CPUs do this? | Levels 4 and 5 on Modern. Classic and levels 1 to 3 play exactly as before. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
+| Which CPUs do this? | Levels 4 and 5 on Modern. It changed nothing for Classic and levels 1 to 3: they pressed the same buttons as before up to `2b88c9c`. The CPU preferences, merged in `dfd596e`, changed them later. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
 | How does it find them? | A second search follows all the visible pieces, but only placements that clear a line or can still empty the board. It runs beside the usual search and stops with it, so the first input doesn't come later. | `cpu/tetraSequences.ts` |
 | How does it choose between them and quads or T-spins? | By attack units: what the plan sends, less 4 for every piece it takes and less the bonus of a back-to-back that it breaks. A perfect clear has to win by 20 and the start of a combo by 35, for the stack they use up. A combo in a 4-wide needs no such lead. | `worthOf`, `leastForCombo` |
 | When does it build a 4-wide? | Apart from an opening, only while garbage shows, and with a back-to-back of at most 3. Without these limits it won more often, but built almost nothing else, and #63 and #64 ask for quads and T-spins. | `TACTICS.fourWideStreak` |
