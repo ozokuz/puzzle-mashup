@@ -160,9 +160,8 @@ These replace ticket 8's temporary input choices.
 | Growing garbage strength | It multiplies the other scaling, so since #70 it counts for cancelling too. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
 | Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
 | Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
-| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `seat.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept in integers. #28 splits it when the opponents' boards differ. | `seat.ts` |
 | Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
-| More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
 
 ### Match tuning and display
 
@@ -504,7 +503,7 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What does opener protection do with a fraction? | A smaller attack sends nothing, but the fraction that scaling leaves still goes to the next attack. It was never part of what the attack cancels or sends. | `core/seat.ts`, `resolveAttack` |
 | What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
-| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
+| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee, which since #28 also picks the amount for the target. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
 
 ## Issue 61: The Panel CPU keeps playing
@@ -617,3 +616,22 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Issue 28: Rounds with any number of seats
+
+Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before. The app still offers two seats.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What does "the least garbage" count for Even?** | Units after scaling, as they are delivered, cancelled later or not. That is "received garbage" in the glossary. A receiver with a low percentage, such as Blob, therefore draws more attacks than one with a high percentage. Garbage that cancels out on the same frame or disappears with its receiver doesn't count. | `core/referee.ts` |
+| When is a target chosen? | At the start of the round, and after every frame that delivered garbage or eliminated someone. All attacks of a frame go by the targets from before it. | `core/targeting.ts` |
+| What if the target falls on the frame of the attack? | The garbage disappears, like any for an eliminated player. The next attack goes to someone else. | `judgeFrame` |
+| How does an attack cancel garbage from several games? | Oldest first. Each piece uses up the share of the attack that it costs by its own sender's percentage, and by pieces if both play Capsule. The rest of the share goes to the target by the target's percentage. | `core/attack.ts` |
+| How exact is that share? | Between garbage of the same percentage it is exact. From one percentage to another it is rounded up to the next hundred-millionth of a unit, so nobody loses a unit to it. | `AttackShare` |
+| **Where do fractions go when opponents' boards differ?** | The seat can't know what sending leaves over, because that depends on the target. So the referee keeps that for the sender's next sent attack, and the seat keeps what cancelling leaves. An attack that gets through takes the seat's fraction along. Nothing is lost, but a fraction left by sending can't cancel. If all opponents have the same percentage, there is one remainder as before. | `seat.ts`, `referee.ts` |
+| When is an attack "smaller" for opener protection? | When it can't cancel everything that waits, whoever sent it. It then cancels as much once more, and nothing is sent. | `resolveAttack` |
+| Can small rests from different senders land together? | Yes, as rests from one sender always could. Until then each keeps its sender. | `core/garbage.ts`, `takeGarbage` |
+| Panel, with garbage from Panel and from others waiting | Up to 4 rows from the others land, and everything from Panel players. Panel garbage doesn't wait behind garbage that is over the limit. | `takeGarbage` |
+| Waiting garbage of an eliminated player | It isn't shown any more | `viewSeat` |
+| Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 14, because a repaired board now says who sent its garbage | `net/protocol.ts` |

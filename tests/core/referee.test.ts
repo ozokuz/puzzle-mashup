@@ -1,14 +1,43 @@
 // GDD 9.2 and #3: each computer runs its own seat, and one referee orders garbage and eliminations.
 import { expect, test } from "vitest";
 import { createMatch, type MatchSetup } from "../../src/core/match";
-import { seedsForSeat } from "../../src/core/random";
+import { refereeSeed, seedsForSeat } from "../../src/core/random";
 import { createReferee, judgeFrame } from "../../src/core/referee";
 import { UNIT } from "../../src/core/attack";
 import { createSeat, scheduleGarbage, seatRules, stepSeat, type SeatReport } from "../../src/core/seat";
 import { Button } from "../support/drive";
-import { EMPTY_TETRA, QUAD } from "../support/versus";
+import { FOUR_LINES } from "../support/capsule";
+import { panelSetup } from "../support/panel";
+import { EMPTY_TETRA, QUAD, start, TWO_CHAIN } from "../support/versus";
 
 const setup: MatchSetup = { matchType: "versus", seats: [{ board: QUAD }, { board: EMPTY_TETRA }] };
+test("five seats of different games played apart give the same boards, targets and end as a match", () => {
+  const five: MatchSetup = { ...setup, seats: [QUAD, TWO_CHAIN, start("capsule", FOUR_LINES, "RBYRBYRR"), panelSetup(["RRRGGG", "BBBYYY"]), EMPTY_TETRA].map((board) => ({ board })) };
+  const seats = five.seats.map(({ board }, i) => createSeat(board, seedsForSeat(5, 0, i)));
+  const rules = seats.map((_, i) => seatRules(five, i));
+  const referee = createReferee(five, refereeSeed(5, 0));
+  const match = createMatch(five, 5);
+  const senders = new Set<number>();
+  let winners: readonly number[] | null = null;
+  for (let frame = 0; !winners; frame++) {
+    // Capsule turns first, then everyone drops now and again until the boards are full.
+    const buttons = seats.map((_, i) => (frame === 0 ? [Button.RotateCw, 0, Button.RotateCcw, 0, 0][i]! : frame % 30 === 2 ? Button.HardDrop : 0));
+    match.step(buttons);
+    // A seat that is out has no report.
+    const reports = seats.map((seat, i) => (seat.toppedOutFrame < 0 ? stepSeat(seat, rules[i]!, frame, buttons[i]!, () => {}) : undefined));
+    const ruling = judgeFrame(referee, five, frame, reports);
+    for (const delivery of ruling.deliveries) {
+      senders.add(delivery.from!);
+      scheduleGarbage(seats[delivery.seat]!, delivery);
+    }
+    winners = ruling.winners;
+  }
+  // The others spend their attacks on what waits for them.
+  expect([...senders].sort()).toEqual([2, 3]);
+  expect(match.winners).toEqual(winners);
+  expect(match.save().state.round).toMatchObject({ seats, referee });
+});
+
 /** A report of one attack on a Modern Tetra player, or of none. */
 const report = (parts: number[] = [], toppedOut = false): SeatReport => ({
   attacks: parts.length > 0 ? [{ "tetra modern": parts.map((units) => units * UNIT) }] : [], toppedOut, stack: { rows: 0, of: 20 },
