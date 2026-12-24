@@ -465,7 +465,7 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
 - Viruses are original creatures. Linked capsule halves are visibly joined.
 - Clear notices are outlined text on the board, without a background box.
 - Synthesized sound effects at first.
-- One original music track per game that intensifies when the player is in danger, added after the gameplay works.
+- Original music tracks that intensify when the player is in danger, added after the gameplay works. Options has three song lists: Calm and Battle with four tracks each, and Random with all of them, which is the default. Each round plays one random track of the chosen list from start to end, through Swap's changes of board too.
 
 The owner may later replace shapes and sounds with externally generated assets, so both must be easy to swap out.
 

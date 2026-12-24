@@ -136,3 +136,10 @@ _Avoid_: player, spectator
 **Kick**: the host's removal of a player from the match roster.
 
 **Player profile**: a named, locally stored set of bindings.
+
+## Music
+
+**Track**: one piece of music, which plays for a whole round. It has a base layer, and a danger layer that fades in when a player is in danger.
+
+**Song list**: the tracks that a round's music is picked from: Calm, Battle or Random, which has all of them.
+_Avoid_: playlist
