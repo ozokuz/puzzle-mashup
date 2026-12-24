@@ -1,6 +1,7 @@
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, net, protocol } from "electron";
+import { serveProfileFiles } from "./profileFiles";
 import { serveRooms } from "./roomBridge";
 import { SettingsStore } from "./settingsStore";
 
@@ -10,6 +11,10 @@ const PAGE = "app://game/index.html";
 // Tests give every launch its own folder.
 const userData = process.env.PUZZLE_MASHUP_USER_DATA;
 if (userData) app.setPath("userData", userData);
+
+// Tests keep discovery inside this computer: "127.0.0.1:20000" is the only network and the port.
+const [discoveryHost, discoveryPort] = process.env.PUZZLE_MASHUP_DISCOVERY?.split(":") ?? [];
+const discovery = discoveryHost ? { interfaces: () => [discoveryHost], port: Number(discoveryPort) } : {};
 
 // A real origin, unlike file://, lets the page start module workers.
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -40,8 +45,12 @@ function openWindow(settings: SettingsStore): void {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
 
+  const rooms = serveRooms(ipcMain, window.webContents, () => settings.get().findableOnLan, discovery);
   ipcMain.handle("settings:load", () => settings.get());
-  ipcMain.handle("settings:save", (_event, changes: unknown) => settings.update(changes));
+  ipcMain.handle("settings:save", (_event, changes: unknown) => {
+    settings.update(changes);
+    rooms.settingsChanged();
+  });
   ipcMain.handle("window:toggle-fullscreen", () => {
     const fullscreen = !window.isFullScreen();
     window.setFullScreen(fullscreen);
@@ -49,9 +58,9 @@ function openWindow(settings: SettingsStore): void {
     return fullscreen;
   });
   ipcMain.handle("app:quit", () => app.quit());
-  const leaveRooms = serveRooms(ipcMain, window.webContents);
-  window.on("close", leaveRooms);
-  app.on("before-quit", leaveRooms);
+  serveProfileFiles(ipcMain, window, settings);
+  window.on("close", rooms.leave);
+  app.on("before-quit", rooms.leave);
   void window.loadURL(PAGE);
 }
 

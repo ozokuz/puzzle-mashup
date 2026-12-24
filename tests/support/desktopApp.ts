@@ -20,6 +20,9 @@ export function temporaryUserData(): { folder: string; remove(): void } {
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
 }
 
+/** Room discovery stays inside this computer, apart from other test runs. */
+export const DISCOVERY = { host: "127.0.0.1", port: 20_000 + (process.pid % 10_000) };
+
 /** One layer of a track that started to play. Every track has its own length. */
 export interface MusicLoop {
   seconds: number;
@@ -45,12 +48,12 @@ export class DesktopApp {
     page.on("requestfailed", (request) => this.errors.push(`Failed to load ${request.url()}`));
   }
 
-  static async launch(userData: string): Promise<DesktopApp> {
+  static async launch(userData: string, discovery = DISCOVERY): Promise<DesktopApp> {
     const electron = await _electron.launch({
       executablePath: createRequire(import.meta.url)("electron") as string,
       // Nobody wants to hear the tests. The app itself doesn't notice.
       args: ["--mute-audio", ROOT],
-      env: { ...(process.env as Record<string, string>), PUZZLE_MASHUP_USER_DATA: userData },
+      env: { ...(process.env as Record<string, string>), PUZZLE_MASHUP_USER_DATA: userData, PUZZLE_MASHUP_DISCOVERY: `${discovery.host}:${discovery.port}` },
     });
     try {
       const app = new DesktopApp(electron, await electron.firstWindow());
@@ -60,6 +63,14 @@ export class DesktopApp {
       await electron.close();
       throw error;
     }
+  }
+
+  /** Answers the system's file dialogs with this path from now on, or cancels them. Swapped from outside, so the app has no such switch. */
+  async answerFileDialogs(path: string | null): Promise<void> {
+    await this.electron.evaluate(({ dialog }, path) => {
+      dialog.showSaveDialog = async () => ({ canceled: path === null, filePath: path ?? "" });
+      dialog.showOpenDialog = async () => ({ canceled: path === null, filePaths: path === null ? [] : [path] });
+    }, path);
   }
 
   /** Waits for a screen to be on show. */

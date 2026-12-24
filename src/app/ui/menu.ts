@@ -15,6 +15,8 @@ export interface MenuItem {
   dimmed?(): boolean;
   /** Stands to the right of the item before it. Left and right go between the two. */
   beside?: boolean;
+  /** Names the item in lists that change by themselves, so that focus stays on it. */
+  key?: string;
   /** Left and right change a value. */
   adjust?(direction: -1 | 1): void;
 }
@@ -55,8 +57,11 @@ export class Menu {
     new ResizeObserver(() => this.showFocused()).observe(this.element);
   }
 
-  /** Replaces the whole list. Focus stays at the same place in it. */
+  /** Replaces the whole list. Focus stays on the item with the same key, or else at the same place. */
   setItems(items: readonly MenuItem[]): void {
+    const key = this.items[this.focused]?.key;
+    const kept = key === undefined ? -1 : items.findIndex((item) => item.key === key);
+    if (kept >= 0) this.focused = kept;
     this.items = items;
     this.element.replaceChildren();
     this.rows = items.map((item, i) => {

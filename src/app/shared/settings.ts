@@ -18,6 +18,8 @@ export interface Settings {
   profiles: Profile[];
   /** What each local player plays with. Seats say which of them they belong to. The first also counts when playing alone. */
   localPlayers: LocalPlayer[];
+  /** Whether this computer's open rooms announce themselves on the local network (GDD 9.1). */
+  findableOnLan: boolean;
   /** The local player who has the mouse, counted from 0 (GDD 6.3). */
   mousePlayer: number;
 }
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tuningDefaultsVersion: DEFAULTS_VERSION,
   profiles: DEFAULT_PROFILES,
   localPlayers: readLocalPlayers(null, DEFAULT_PROFILES),
+  findableOnLan: false,
   mousePlayer: 0,
 };
 
@@ -45,6 +48,7 @@ export function readSettings(raw: unknown): Settings {
     tuningDefaultsVersion: DEFAULTS_VERSION,
     profiles,
     localPlayers: readLocalPlayers(source.localPlayers, profiles),
+    findableOnLan: source.findableOnLan === true,
     mousePlayer: Number.isInteger(mousePlayer) && (mousePlayer as number) >= 0 && (mousePlayer as number) < MAX_LOCAL_PLAYERS ? (mousePlayer as number) : 0,
   };
 }

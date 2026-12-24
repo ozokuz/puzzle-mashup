@@ -313,9 +313,15 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   };
   const matchItems = (): MenuItem[] => {
     const start: MenuItem = { label: "Start", detail: startText, dimmed: () => !room.isHost || !canStart(room.lobby), run: () => room.startMatch() };
-    const [first, ...others] = [...(isLong() ? [readiness] : []), start];
+    const findable: MenuItem = {
+      ...choice("Show on LAN", () => (app.settings.findableOnLan ? `On, as ${room.online?.name || "a room"}` : "Off"), () =>
+        app.saveSettings({ findableOnLan: !app.settings.findableOnLan }),
+      ),
+      hidden: () => !room.isHost || !room.online,
+    };
+    const [first, ...others] = [findable, ...(isLong() ? [readiness] : []), start];
     return [
-      { ...first!, heading: "Match" },
+      { ...first, heading: "Match" },
       ...others,
       { label: "Options", run: () => app.openOptions() },
       { label: room.leaveLabel, run: () => app.showTitle() },

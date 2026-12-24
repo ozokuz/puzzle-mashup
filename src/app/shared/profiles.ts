@@ -1,6 +1,6 @@
 import { Button, type ButtonName } from "../../core/buttons";
 import { fields } from "../../core/plainData";
-import { BINDING_SETS, DEFAULT_BINDINGS, TARGETING_ACTIONS, type Action, type Bindings, type BindingSet } from "../input/bindings";
+import { BINDING_SETS, DEFAULT_BINDINGS, MOUSE_INPUTS, TARGETING_ACTIONS, type Action, type Bindings, type BindingSet } from "../input/bindings";
 import { CONTROLLER_INPUTS } from "../input/controllers";
 import type { DeviceKind } from "../input/device";
 
@@ -19,6 +19,8 @@ export const MAX_INPUTS = 8;
 export const MAX_NAME_LENGTH = 16;
 /** Used by the app itself, on every screen. */
 const RESERVED_KEYS = ["Escape", "F11"];
+/** Left to the system, so `Keyboard` never reports them. Right Alt is missing here, because as AltGr it is reported. */
+const UNREPORTED_KEYS = ["ControlLeft", "ControlRight", "AltLeft", "MetaLeft", "MetaRight"];
 
 const ACTIONS: readonly Action[] = [...(Object.keys(Button) as ButtonName[]), "Pause", ...TARGETING_ACTIONS];
 const DEVICE_KINDS: readonly DeviceKind[] = ["keyboard", "controller"];
@@ -53,10 +55,12 @@ const SECOND_TARGETING: ActionInputs = {
   PickRight: ["KeyG"],
 };
 
+const SHARED_KEYBOARD_ID = "p2";
+
 /** What a new player starts with: the GDD's defaults, and an ordinary profile already rebound for a friend at the same keyboard. */
 export const DEFAULT_PROFILES: Profile[] = [
   { id: "p1", name: "Standard", changes: {} },
-  { id: "p2", name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: set === "targeting" ? SECOND_TARGETING : SECOND_KEYBOARD }])) },
+  { id: SHARED_KEYBOARD_ID, name: "Shared keyboard", changes: Object.fromEntries(BINDING_SETS.map((set) => [set, { keyboard: set === "targeting" ? SECOND_TARGETING : SECOND_KEYBOARD }])) },
 ];
 
 /** The binding sets a player can change now. */
@@ -106,14 +110,15 @@ function withInputs(profile: Profile, set: BindingSet, device: DeviceKind, actio
 
 export function isBindable(device: DeviceKind, input: string): boolean {
   if (device === "controller") return (CONTROLLER_INPUTS as readonly string[]).includes(input);
-  return /^\w{1,32}$/.test(input) && !RESERVED_KEYS.includes(input);
+  return /^\w{1,32}$/.test(input) && !RESERVED_KEYS.includes(input) && !UNREPORTED_KEYS.includes(input);
 }
 
-/** Adds a profile with the default bindings at the end. */
-export function createProfile(profiles: readonly Profile[], name: string): Profile[] {
+/** Adds a profile at the end, with the default bindings unless it brings changes. */
+export function createProfile(profiles: readonly Profile[], name: string, changes: Profile["changes"] = {}): Profile[] {
   let number = profiles.length + 1;
-  while (profiles.some(({ id }) => id === `p${number}`)) number++;
-  return [...profiles, { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes: {} }];
+  // The id of the ready-made "Shared keyboard" stays free, so that reading saved profiles never takes a new one for it.
+  while (profiles.some(({ id }) => id === `p${number}`) || `p${number}` === SHARED_KEYBOARD_ID) number++;
+  return [...profiles, { id: `p${number}`, name: freeName(profiles, name) || `Profile ${number}`, changes }];
 }
 
 /** An empty name keeps the old one. */
@@ -140,7 +145,7 @@ export function freeName(profiles: readonly Profile[], wanted: string): string {
 
 /** "Shared keyboard" was saved without targeting keys before there was targeting. The defaults would clash with its own keys. */
 function withSecondTargeting(id: string, changes: Profile["changes"]): Profile["changes"] {
-  const isReadyMade = id === "p2" && changes.tetra?.keyboard?.Left?.join() === SECOND_KEYBOARD.Left!.join();
+  const isReadyMade = id === SHARED_KEYBOARD_ID && changes.tetra?.keyboard?.Left?.join() === SECOND_KEYBOARD.Left!.join();
   return isReadyMade && !changes.targeting ? { ...changes, targeting: { keyboard: SECOND_TARGETING } } : changes;
 }
 
@@ -156,14 +161,28 @@ export function readProfiles(raw: unknown): Profile[] {
   return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
 }
 
-function readChanges(raw: unknown): Profile["changes"] {
-  return pick(BINDING_SETS, raw, (set) =>
-    pick(DEVICE_KINDS, set, (actions, device) =>
-      pick(ACTIONS, actions, (inputs) =>
-        Array.isArray(inputs) ? [...new Set(inputs)].filter((i) => typeof i === "string" && isBindable(device, i)).slice(0, MAX_INPUTS) : [],
-      ),
-    ),
+/** Reads rebound actions from untrusted JSON, for every binding set the app knows. */
+export function readChanges(raw: unknown): Profile["changes"] {
+  return pick(BINDING_SETS, raw, (devices, set) =>
+    pick(DEVICE_KINDS, devices, (actions, device) => {
+      const own = pick(knownActions(set, device), actions, (inputs) => readInputs(set, device, inputs));
+      // Pausing always keeps an input, so without a usable one it follows the defaults.
+      if (own.Pause?.length === 0) delete own.Pause;
+      return own;
+    }),
   );
+}
+
+/** A binding set may have actions that are no board's buttons. */
+function knownActions(set: BindingSet, device: DeviceKind): Action[] {
+  return [...new Set([...ACTIONS, ...(DEFAULT_BINDINGS[set] ? actionsOf(set, device) : [])])];
+}
+
+function readInputs(set: BindingSet, device: DeviceKind, raw: unknown): string[] {
+  // Mouse buttons do nothing outside targeting, where they could leave an action without an input that works.
+  const isUseful = (input: string) => isBindable(device, input) && (set === "targeting" || !(MOUSE_INPUTS as readonly string[]).includes(input));
+  const inputs: unknown[] = Array.isArray(raw) ? raw : [];
+  return [...new Set(inputs)].filter((input) => typeof input === "string" && isUseful(input)).slice(0, MAX_INPUTS) as string[];
 }
 
 /** The known fields of an untrusted object, each read by `read`. */

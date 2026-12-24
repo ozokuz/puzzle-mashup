@@ -1207,3 +1207,37 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
+
+## Issue 47: Profile files
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What is in a file? | A format name, version 1, and the profile's name and rebound actions, as JSON. Its id isn't, because it only counts on its own computer. | `shared/profileFile.ts` |
+| Do actions that were never rebound go along? | No. They follow the defaults of the app that imports, as in saved profiles. Two versions with different defaults can differ there. | `writeProfileFile` |
+| When does the version rise? | When an older app would misread the file. A new binding set or action doesn't raise it: an older app leaves out what it doesn't know. | `VERSION` |
+| Refuse or repair? | A wrong shape anywhere refuses the whole file. Inputs, actions and binding sets that the app doesn't know are left out. | `readProfileFile` |
+| An action whose inputs were all left out | It has none, as in saved profiles. Pausing follows the defaults instead, because it must keep one. | `shared/profiles.ts`, `readChanges` |
+| Ctrl, Left Alt and Meta | Now refused in files and saved profiles too. The keyboard never reports them, so they could not work. Right Alt stays, because some layouts report it as AltGr. | `isBindable` |
+| Largest file | 512 KiB, several times the largest profile | `MAX_PROFILE_FILE_BYTES` |
+| How is a file told from others? | By its content. Its name ends in `.json`, and the import dialog can also show all files. | `main/profileFiles.ts` |
+| Where are the commands? | Import is in the list of profiles, export in a profile's own menu. A message says how it went, and the new name if the old one was taken. | `ui/screens/profileFileScreens.ts` |
+| While the file dialog is open | The game ignores input, so a controller can't change anything behind it. An online match goes on. | `waitForFile` |
+| What if a match starts meanwhile? | How it went is shown on the first menu after the match, never during it | `ScreenStack.pushOutsidePlay` |
+| Which id does a new profile get? | Never that of the ready-made "Shared keyboard", even if that one was deleted. Otherwise, reading saved profiles could give it other targeting keys. | `createProfile` |
+| Who uses an imported profile? | Nobody, until a player picks it | `profileFileScreens.ts` |
+
+## Ticket 48: Finding rooms on the LAN
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What is a room called?** | "Room" and three random digits, new for each room. The computer's, user's or profile's name could tell strangers who is playing. The lobby shows the name to the host, who can pass it on. Hosts can't choose one yet. | `main/roomBridge.ts`, `randomName` |
+| What does an announcement hold? | The game, a random id, the version, the name and the address. Never the code. | `net/discovery.ts` |
+| How do computers find each other? | The host sends to a multicast group every second, and guests listen. The number is 47600, as for rooms. Routers don't pass it on, and most VPNs don't carry it, so friends on a VPN still type the address. | `net/node/discovery.ts` |
+| When is a room gone? | After 4 seconds of silence. There is no goodbye, because anyone could fake one. | `MISSED_ANNOUNCEMENTS` |
+| Which rooms announce themselves? | Every room that listens for guests, also when it is full or playing. A guest is then told that it is full, as with a typed address. | `roomBridge.ts`, `updateAnnouncement` |
+| Where is the host's option? | In the lobby of a room that is open to others. It isn't part of the match setup, so changing it clears nobody's readiness. | `lobbyScreen.ts` |
+| Where does a guest search? | On a screen of its own, opened from the join screen. Only that screen searches. | `ui/screens/roomSearchScreen.ts` |
+| Rooms of another version | Listed with "Different version", and can't be picked | `roomSearchScreen.ts` |
+| A room heard over several networks | Listed once, with the address heard first | `searchRooms` |
+| Announcements that lie | An address must be the sender's own, so nobody can send guests to a third computer. Anyone on the network can still announce a false room. | `readAnnouncement` |
+| Floods | At most 50 rooms, 4 from one address. Rooms already listed stay. The list changes at most 4 times per second. | `MAX_ROOMS`, `MAX_ROOMS_PER_SENDER` |
