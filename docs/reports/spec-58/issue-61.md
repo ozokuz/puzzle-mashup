@@ -111,7 +111,7 @@ Found while tuning #68, and measured against `57a986b`. `flatten` carried a pane
 
 ### A clear that needs room first
 
-The gap of 2.75 seconds above came from the CPU. Modern against Tetra, level 5, seed 6834010, frame 4451: on `RBB...` with a blue panel above the left one, moving the right blue panel one further and then the middle one lets the upper one drop between them. The CPU only knew plans that carry panels straight into a line, or one panel to where it drops, so it waited. **From level 3 on it now tries every order of swaps** when it would otherwise wait or shuffle panels: up to its `reach`, 24 boards per frame as before, and at most 480 boards, which is 20 frames. The clear has to add to what is already going to happen.
+The gap of 2.75 seconds above came from the CPU. Modern against Tetra, level 5, seed 6834010, frame 4451: on `RBB...` with a blue panel above the left one, moving the right blue panel one further and then the middle one lets the upper one drop between them. The CPU only knew plans that carry panels straight into a line, or one panel to where it drops, so it waited. **From level 3 on it now tries every order of swaps** when it would otherwise wait or shuffle panels: up to its `reach`, 24 boards per frame as before, and at most 480 boards, which was 20 frames. That limit is much lower now, see [below](#a-short-search-again). The clear has to add to what is already going to happen.
 
 | Level 5, 40 rounds each, seeds 6838000–6838039 | Gaps over 2 s | With something useful to do for over 2 s | Gaps of 0.5 s or more |
 | --- | --- | --- | --- |
@@ -129,12 +129,45 @@ The gap of 2.75 seconds above came from the CPU. Modern against Tetra, level 5, 
 | Classic | 96.5% (93–98.3%) | 92% (87.4–95%) | 96.5% (93–98.3%) | 95% (91–97.3%) |
 | Modern | 90.5% (85.6–93.8%) | 81.5% (75.5–86.3%) | 88.5% (83.3–92.2%) | 88.5% (83.3–92.2%) |
 
+### A short search again
+
+The search for a clear that needs room made some decisions take up to 24 frames, while level 5 thinks for 6 to 10. The board had often changed by then. **Now all searches of a decision together take at most 6 frames,** with 24 boards per frame as before. `gather` runs first, because it is short, and the search over several swaps gets the rest.
+
+| Level 5, Panel vs Panel, seeds 6844100–6844105 | `66c824d`, Classic / Modern | Now |
+| --- | --- | --- |
+| Decisions that searched for over 6 frames | 728 of 13,201 / 822 of 12,176 | **0 of 12,735 / 0 of 12,834** |
+| Longest search | 24 / 24 frames | **6 / 6** |
+| Average search | 2.45 / 2.57 frames | 1.89 / 1.92 |
+| Computing time per frame of search, average | 0.28 / 0.28 ms | 0.26 / 0.29 ms |
+| The same, 99th percentile | 0.92 / 0.96 ms | 0.96 / 0.96 ms |
+
+- **It finds fewer of these clears in one go:** in a trial on 473 boards where 480 boards were enough, 100 boards found 264. The CPU looks again at its next decision, and no useful chance stayed open for longer than 0.75 seconds.
+- **Also fixed:** on `R...YY` under garbage, no two different panels lie side by side, so there was nothing to trade and the CPU stood still. It now moves one panel. Like the trades, this doesn't help. The calm test on seed 6100035 needed it.
+
+| Level 5, 40 rounds each, seeds 6842000–6842039 | Gaps over 2 s | With something useful to do for over 2 s | Longest useful stretch | Gaps of 0.5 s or more |
+| --- | --- | --- | --- | --- |
+| Classic, Panel vs Panel | 5 | **0** | 0.50 s | 2.4% |
+| Modern, Panel vs Panel | 17 | **0** | 0.75 s | 4.2% |
+| Classic, against Tetra | 0 | **0** | – | 1.4% |
+| Modern, against Tetra | 16 | **0** | 0.50 s | 4.6% |
+
+**Against `66c824d`,** 400 rounds each, seeds 6842100–6842499: 205 won on Classic (51.2%, 46.4–56.1) and 224 on Modern (56.0%, 51.1–60.8). So it isn't weaker.
+
+**Levels,** `pnpm playtest panel --case level --rounds 200 --seed 6843000`: 400 rounds per step, 200 in each seat, without a rule problem.
+
+| Higher level's wins | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
+| --- | --- | --- | --- | --- |
+| Classic | 95% (92.4–96.7%) | 96.5% (94.2–97.9%) | 95% (92.4–96.7%) | 98.3% (96.4–99.1%) |
+| Modern | 93% (90.1–95.1%) | 85.3% (81.4–88.4%) | 89.3% (85.8–91.9%) | 91.8% (88.6–94.1%) |
+
+**Also run:** `pnpm test`, with 1,300 passed and 22 skipped, and the app tests `panel.test.ts` and `capsuleVsPanel.test.ts`. Seed 280 still gives a round of 67 seconds.
+
 ## Side effects
 
 - **Rounds take longer,** because CPUs survive more. In Panel vs Panel at level 5, seeds 6152001–6152040, 40 rounds took 194 instead of 58 minutes of play for both players together on Classic, and 188 instead of 61 on Modern: about 2.4 minutes per round instead of 0.7. Lower levels take longest: level 3 against 2 on Modern has a median of 5:21. #67 and #68 have to measure Panel's matchups again.
 - **Capsule vs Panel on Classic at level 3 got much longer.** The shortest round of seeds 1–40 takes 130 seconds, and none of seeds 41–220 ends within 100. The app test uses seed 14, the one with 130.
 - **Opener protection is 23 swaps instead of 18.** `pnpm opener-swaps`, seeds 1–40: the other games' 14 placements take 1033 frames, in which level 3 swaps 23 times (15–32). `PROTOCOL_VERSION` is 12.
-- **Thinking:** a search takes 1.38 frames on average at level 5, before 1.16, and at most 5. Level 5 thinks for at least 6, so the first press isn't delayed. One frame of search takes 0.24 ms on average, before 0.15.
+- **Thinking:** a search takes 1.9 frames on average at level 5 and at most 6. Level 5 thinks for at least 6, so the first press isn't delayed. One frame of search takes 0.26 ms on average on Classic and 0.29 ms on Modern. See [the measurements](#a-short-search-again).
 
 ## Seeds
 

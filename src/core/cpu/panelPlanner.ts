@@ -37,12 +37,28 @@ const LOW_STACK = 4;
 const RAISE_LIMIT = 11;
 /** A raise for more panels, although there is something to clear, stays below this. */
 const EAGER_RAISE_LIMIT = 9;
-/** Boards on the way to a clear that are looked at per frame. Each costs about as much as a few whole plans. */
-const STEPS_PER_FRAME = 6;
-/** The most boards that the search for a clear over several swaps looks at. */
-const SLIDE_BOARDS = 480;
+/** A board on the way to a clear costs about as much as this many others. */
+const STEP_COST = 4;
+/** The most frames for one decision: the least that level 5 thinks for, so its first press never waits for the search. */
+const DECISION_FRAMES = 6;
 /** Frames until panels have dropped, before the next swap can use them. */
 const DROP_FRAMES = 16;
+
+/** Counts the boards of one decision over all its searches. */
+class Effort {
+  private boards = 0;
+  private readonly most = DECISION_FRAMES * BOARDS_PER_FRAME - 1;
+
+  isEnough(cost = 1): boolean {
+    return this.boards + cost > this.most;
+  }
+
+  /** Returns whether this frame's share is used up. Then yield. */
+  spend(cost = 1): boolean {
+    this.boards += cost;
+    return this.boards % BOARDS_PER_FRAME < cost;
+  }
+}
 
 const cellAt = (x: number, y: number) => y * PANEL_WIDTH + x;
 
@@ -258,19 +274,19 @@ function swapped(cells: Uint8Array, swaps: readonly Spot[]): Uint8Array {
 /**
  * The fewest swaps, up to `reach`, that make a clear, whichever panels they move. It looks at every order of swaps,
  * so it also finds what `waysOf` leaves out, such as making room for a panel to drop. Only the swaps up to the first
- * drop come back, because the rest has to wait for it. The clear has to add to what happens `anyway`.
+ * drop come back, because the rest has to wait for it. The clear has to add to what happens `anyway`. It gives up
+ * when this decision has looked at enough boards.
  */
-function* slide(cells: Uint8Array, reach: number, chain: number, anyway: Outcome): Generator<void, Spot[] | null> {
+function* slide(cells: Uint8Array, reach: number, chain: number, anyway: Outcome, effort: Effort): Generator<void, Spot[] | null> {
   if (hasLine(cells)) return null;
   const seen = new Set([cells.join()]);
-  let boards = 0;
   let edge: { cells: Uint8Array; swaps: Spot[]; drops: boolean }[] = [{ cells, swaps: [], drops: false }];
   for (let depth = 1; depth <= reach && edge.length > 0; depth++) {
     const next: typeof edge = [];
     for (const from of edge) {
       for (const [spot] of waysOf(from.cells, 1)) {
-        if (boards === SLIDE_BOARDS) return null;
-        if (++boards % BOARDS_PER_FRAME === 0) yield;
+        if (effort.isEnough()) return null;
+        if (effort.spend()) yield;
         const after = swapped(from.cells, [spot!]);
         const before = after.slice();
         settle(after);
@@ -308,12 +324,12 @@ function scatter(cells: Uint8Array): number {
  * the garbage between them has gone. It always lowers `scatter`, so by itself it can't go back and forth. It takes
  * nothing from what happens `anyway`.
  */
-function* gather(cells: Uint8Array, chain: number, anyway: Outcome): Generator<void, Spot | null> {
+function* gather(cells: Uint8Array, chain: number, anyway: Outcome, effort: Effort): Generator<void, Spot | null> {
   let best: Spot | null = null;
   let least = scatter(cells);
-  let boards = 0;
   for (const swaps of waysOf(cells, 1)) {
-    if (++boards % BOARDS_PER_FRAME === 0) yield;
+    if (effort.isEnough()) break;
+    if (effort.spend()) yield;
     const after = swapped(cells, swaps);
     settle(after);
     const left = scatter(after);
@@ -327,18 +343,14 @@ function* gather(cells: Uint8Array, chain: number, anyway: Outcome): Generator<v
 }
 
 /**
- * The nearest two panels to trade when nothing at all is useful. It doesn't help: it only keeps the CPU from
- * standing still. The next decision may well trade them back.
+ * The nearest two panels to trade when nothing at all is useful, or one to move if no two can trade. It doesn't
+ * help: it only keeps the CPU from standing still. The next decision may well undo it.
  */
 function pastime(cells: Uint8Array, cursor: Spot): Spot | null {
-  let nearest: Spot | null = null;
+  const spots = [...waysOf(cells, 1)].map(([spot]) => spot!);
+  const trades = spots.filter(({ x, y }) => isPanel(cells[cellAt(x, y)]!) && isPanel(cells[cellAt(x + 1, y)]!));
   const distance = ({ x, y }: Spot) => Math.abs(x - cursor.x) + Math.abs(y - cursor.y);
-  for (const [spot] of waysOf(cells, 1)) {
-    const at = cellAt(spot!.x, spot!.y);
-    if (!isPanel(cells[at]!) || !isPanel(cells[at + 1]!)) continue;
-    if (!nearest || distance(spot!) < distance(nearest)) nearest = spot!;
-  }
-  return nearest;
+  return (trades.length > 0 ? trades : spots).sort((a, b) => distance(a) - distance(b))[0] ?? null;
 }
 
 /** Moves the cursor to each spot in turn and swaps there. */
@@ -387,8 +399,9 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
   const anyway = playOut(cells.slice(), chain);
   /** Includes a match that the last swap has made and that the board hasn't noticed yet. */
   const isBusy = isClearing || anyway.panels > 0;
-  let boards = 0;
+  const effort = new Effort();
   for (const swaps of waysOf(cells, skill.reach)) {
+    if (effort.isEnough()) break;
     const after = swapped(cells, swaps);
     const outcome = playOut(after, chain);
     const panels = outcome.panels - anyway.panels;
@@ -396,13 +409,13 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
     const digs = skill.reach > 1 && outcome.garbage > anyway.garbage;
     const value = panels + units * UNIT_VALUE + (digs ? GARBAGE_VALUE : 0);
     if (panels > 0 && value > 0) add(swaps, value);
-    if (++boards % BOARDS_PER_FRAME === 0) yield;
+    if (effort.spend()) yield;
   }
   // Nothing clears yet: drop a panel so that the next plan clears.
   if (options.length === 0 && anyway.panels === 0 && skill.reach > 2) {
-    let steps = 0;
     for (const drop of dropsOf(cells)) {
-      if (++steps % STEPS_PER_FRAME === 0) yield;
+      if (effort.isEnough(STEP_COST)) break;
+      if (effort.spend(STEP_COST)) yield;
       const after = swapped(cells, drop.swaps);
       settle(after);
       const swaps = leastSwaps(after, skill.reach);
@@ -425,11 +438,9 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
     if (even) plans.push(pressesFor(cursor, even));
     else if (!isBusy && raised <= RAISE_LIMIT) plans.push([Button.Raise]);
     else {
-      let swaps = skill.reach > 2 ? yield* slide(cells, skill.reach, chain, anyway) : null;
-      if (!swaps) {
-        const swap = (yield* gather(cells, chain, anyway)) ?? (isBusy ? null : pastime(cells, cursor));
-        swaps = swap && [swap];
-      }
+      // `gather` first, because it is short and `slide` takes all the time that is left.
+      const swap = (yield* gather(cells, chain, anyway, effort)) ?? (isBusy ? null : pastime(cells, cursor));
+      const swaps = (skill.reach > 2 ? yield* slide(cells, skill.reach, chain, anyway, effort) : null) ?? (swap && [swap]);
       // Nothing to do: look again a little later.
       plans.push(swaps ? pressesFor(cursor, swaps) : [0]);
     }
