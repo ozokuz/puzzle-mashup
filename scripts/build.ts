@@ -39,7 +39,10 @@ await Promise.all([
   }),
   build({
     ...shared,
-    entryPoints: { app: `${app}/app.ts`, simWorker: `${app}/sim/simWorker.ts`, roomWorker: `${app}/sim/roomWorker.ts`, styles: `${app}/ui/styles.css` },
+    entryPoints: {
+      app: `${app}/app.ts`, simWorker: `${app}/sim/simWorker.ts`, roomWorker: `${app}/sim/roomWorker.ts`,
+      cpuWorker: `${app}/sim/cpuWorker.ts`, styles: `${app}/ui/styles.css`,
+    },
     outdir: `${dist}/renderer`,
     platform: "browser",
     format: "esm",

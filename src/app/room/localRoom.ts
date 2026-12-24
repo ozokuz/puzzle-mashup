@@ -1,7 +1,7 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import {
-  addSeat, boardOf, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu, setReady,
-  type BoardChoice, type Lobby, type SetupChanges,
+  addSeat, boardOf, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, HOST_COMPUTER, hostSeat, matchSetupOf, mayPause, removeSeat, scoringOf, setCpu,
+  setCpuCount, setReady, type BoardChoice, type CpuChanges, type Lobby, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
 import type { App } from "../app";
@@ -25,6 +25,7 @@ export class LocalRoom implements Room {
 
   constructor(private readonly app: App) {
     this.current = createLobby(app.settings.lobbySetup);
+    this.prepareCpus();
   }
 
   get lobby(): Lobby {
@@ -70,6 +71,14 @@ export class LocalRoom implements Room {
     this.update(removeSeat(this.current, seat));
   }
 
+  setCpuCount(count: number, added: CpuChanges): void {
+    this.update(setCpuCount(this.current, count, added));
+  }
+
+  changeCpus(changes: CpuChanges): void {
+    this.update(changeCpus(this.current, changes));
+  }
+
   isAbsent(): boolean {
     return false;
   }
@@ -83,6 +92,11 @@ export class LocalRoom implements Room {
     const changed = lobby.setup !== this.current.setup;
     this.current = lobby;
     if (changed) this.app.saveSettings({ lobbySetup: lobby.setup });
+    this.prepareCpus();
+  }
+
+  private prepareCpus(): void {
+    if (cpuLevels(this.current.setup).some((level) => level !== null)) this.app.sim.prepareCpus();
   }
 
   startMatch(): void {
