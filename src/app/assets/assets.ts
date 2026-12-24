@@ -1,3 +1,5 @@
+import type { GameMode } from "../../core/gameModes";
+
 /**
  * The replaceable asset layer. Everything else asks for looks by tile id or role and never draws
  * shapes itself, so another set (images, generated art) can be passed in from app.ts instead.
@@ -27,6 +29,16 @@ export type SoundName =
  */
 export type SoundSource = (context: BaseAudioContext, output: AudioNode, level: number) => void;
 
+/** One track, played over and over. */
+export interface MusicTrack {
+  calm: AudioBuffer;
+  /** Fades in over `calm` in danger, so it must be as long. Without it, `calm` gets louder instead. */
+  danger?: AudioBuffer;
+}
+
+/** Makes or loads a track. Asked once, when it is first needed. */
+export type MusicSource = (context: BaseAudioContext) => Promise<MusicTrack>;
+
 export interface AssetSet {
   /** Paints one tile into a size × size square at 0,0. */
   drawTile(context: CanvasRenderingContext2D, tile: number, size: number): void;
@@ -53,4 +65,5 @@ export interface AssetSet {
   };
   font: string;
   sounds: Record<SoundName, SoundSource>;
+  music: Record<GameMode, MusicSource>;
 }

@@ -3,6 +3,7 @@ import type { Press } from "../../input/device";
 import { escapeMayPause, heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
 import type { RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
+import { musicMood } from "../../sound/musicMood";
 import { el } from "../dom";
 import { Notices } from "../notices";
 import type { Screen } from "../screen";
@@ -71,6 +72,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
   const onPaused = (by: number | null) => {
     if (paused === (by !== null)) return;
     paused = by !== null;
+    app.music.setPaused(paused);
     if (by === null) {
       app.screens.returnTo(screen);
       sendButtons();
@@ -78,6 +80,13 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
     }
     const resume = pausers.some(mayPause) ? () => play.resume() : null;
     app.screens.push(pauseScreen(app, { isPause, resume, title: pausedBy?.(by) ?? "Paused", ...(quitLabel ? { quitLabel } : {}) }));
+  };
+
+  const playMusic = ({ views, waiting }: SimFrame) => {
+    const mood = over ? null : musicMood(views, people);
+    if (!mood) return app.music.stop();
+    app.music.play(mood);
+    app.music.setPaused(paused || waiting === true);
   };
 
   const onFrame = (frame: SimFrame) => {
@@ -108,6 +117,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
         overTimer = setTimeout(() => onOver(event.winners, summary), RESULTS_DELAY_MS);
       }
     }
+    playMusic(frame);
   };
 
   const screen: Screen = {
@@ -127,6 +137,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
     onClose: () => {
       clearTimeout(overTimer);
       play.stop();
+      app.music.stop();
       app.views = [];
       app.notices = [];
     },

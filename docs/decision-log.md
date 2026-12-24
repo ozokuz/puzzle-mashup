@@ -66,7 +66,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | --- | --- | --- |
 | "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
 | Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
-| What Options holds | Fullscreen, and player profiles since ticket 9. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
+| What Options holds | Fullscreen, player profiles since ticket 9, and a music volume since #49. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
 | Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
 | Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
 | A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |
@@ -617,3 +617,24 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Issue 49: Music
+
+Nobody has judged how the music sounds. Tests only measure that it plays, loops, gets louder and stops.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| The tracks | Tetra: D minor, 132 beats per minute. Blob: F major, swung, 112. Capsule: C minor with half steps, 120. Panel: A major, 144. Each has 16 bars, 27–34 seconds. | `assets/synthMusic.ts` |
+| How music intensifies | A second layer fades in over the first: drums, a faster bass and a fast run of notes. Speed and pitch stay. | `synthMusic.ts` |
+| Stack height | Rows from the bottom up to the first empty one, so pieces still in the air don't count | `sound/musicMood.ts` |
+| Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicMood.ts` |
+| When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicMood.ts` |
+| How fast it changes | Two thirds of the way in 0.6 seconds | `sound/musicPlayer.ts` |
+| A local player who has topped out | No longer in danger. If it was the first one, their track goes on. | `musicMood.ts` |
+| Nobody at this computer plays | The first board picks the track, and every board counts for danger | `musicMood.ts` |
+| Fusion's first chosen game | The first in the setup's list, which always has the order Tetra, Blob, Capsule, Panel. `BoardView.fusionGames` shows the list. | `musicMood.ts` |
+| Waiting for the other computer | Pauses the music too, because play stands still | `ui/screens/playScreen.ts` |
+| Between rounds and in menus | No music. Each round starts its track from the beginning. | `playScreen.ts` |
+| Volume | 0 (off) to 10, at first 6. While it is off, no track is made. | `shared/settings.ts` |
+| A file without a danger layer | Plays at 60% while calm and gets louder | `musicPlayer.ts` |
+| A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
