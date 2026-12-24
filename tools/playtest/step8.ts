@@ -1,7 +1,7 @@
 import type { GameBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { GameMode } from "../../src/core/gameModes";
-import { boardsOf, SWAP_SECONDS } from "../../src/core/swap";
+import { SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import type { PlaytestCase } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
@@ -19,13 +19,57 @@ export const INTERVALS = [SWAP_SECONDS.least, SWAP_SECONDS.normal, SWAP_SECONDS.
 const STEP_ROUNDS = 100;
 /** In the trial, to find the steps that are close. */
 const TRIAL_STEP_ROUNDS = 40;
-/** Steps nearer to 50%, where 100 rounds could miss a real lead. */
-const CLOSE_STEPS: { games: string; seconds: number; higher: CpuLevel; rounds: number }[] = [];
+/**
+ * Steps nearer to 50%, where 100 rounds could miss a real lead: 400 for those under 75% in the trial, 200 for those under 85%.
+ * Each is the set of games in the order of `gameSets`, the interval and the higher level.
+ */
+export const CLOSE_STEPS: Record<number, string[]> = {
+  400: [
+    "blob+capsule 120 s, level 2",
+    "blob+panel 10 s, level 4",
+    "capsule+panel 120 s, level 5",
+    "tetra+blob 10 s, level 2",
+    "tetra+blob+capsule 10 s, level 2",
+    "tetra+blob+capsule+panel 10 s, level 5",
+    "tetra+blob+capsule+panel 120 s, level 5",
+  ],
+  200: [
+    "blob+capsule 10 s, level 4",
+    "blob+capsule 10 s, level 5",
+    "blob+capsule 30 s, level 4",
+    "blob+panel 10 s, level 2",
+    "blob+panel 10 s, level 5",
+    "blob+panel 30 s, level 2",
+    "blob+panel 30 s, level 5",
+    "blob+panel 120 s, level 2",
+    "capsule+panel 10 s, level 5",
+    "capsule+panel 120 s, level 4",
+    "tetra+blob 10 s, level 4",
+    "tetra+blob 30 s, level 2",
+    "tetra+blob 120 s, level 2",
+    "tetra+capsule 30 s, level 2",
+    "tetra+capsule 120 s, level 2",
+    "tetra+panel 10 s, level 2",
+    "tetra+panel 10 s, level 5",
+    "tetra+panel 120 s, level 2",
+    "tetra+panel 120 s, level 4",
+    "blob+capsule+panel 10 s, level 5",
+    "blob+capsule+panel 30 s, level 4",
+    "tetra+blob+capsule 30 s, level 2",
+    "tetra+capsule+panel 10 s, level 2",
+    "tetra+blob+capsule+panel 10 s, level 2",
+    "tetra+blob+capsule+panel 10 s, level 4",
+    "tetra+blob+capsule+panel 30 s, level 2",
+    "tetra+blob+capsule+panel 120 s, level 2",
+    "tetra+blob+capsule+panel 120 s, level 4",
+  ],
+};
 
 const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
 
 function stepRounds(games: readonly GameMode[], seconds: number, higher: CpuLevel): number {
-  return CLOSE_STEPS.find((step) => step.games === games.join("+") && step.seconds === seconds && step.higher === higher)?.rounds ?? STEP_ROUNDS;
+  const step = `${games.join("+")} ${seconds} s, level ${higher}`;
+  return Number(Object.entries(CLOSE_STEPS).find(([, steps]) => steps.includes(step))?.[0] ?? STEP_ROUNDS);
 }
 
 /**
@@ -86,10 +130,3 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
     ...everySet((games) => [one(pair(games, 0), SWAP_SECONDS.least, "online, poor link, CPU level 4", cpu(4), 4, { link: links.poor })]),
   ];
 }
-
-/**
- * Whether a CPU of level 1 to 3 has Modern Tetra among its boards. #58 decided on those last, so the record plays these cases
- * last. Filter the finished plan with it, so that the seeds stay the same.
- */
-export const hasLowModernTetra = ({ match, players }: PlaytestCase): boolean => players.some((player, seat) =>
-  player.kind === "cpu" && player.level <= 3 && boardsOf(match.seats[seat]!).some((board) => board.gameMode === "tetra" && board.rulePreset === "modern"));

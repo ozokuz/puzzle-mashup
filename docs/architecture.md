@@ -286,7 +286,7 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
 
-`step-7` and `step-8` can also be played in two halves, for when CPUs of level 1 to 3 at Modern Tetra are finished later. `step-7-settled` has the cases without one, and `step-7-modern-tetra` the rest, with the same seeds. The same goes for `step-8-settled` and `step-8-modern-tetra`:
+`step-7` can also be played in two halves, for when CPUs of level 1 to 3 at Modern Tetra are finished later. `step-7-settled` has the cases without one, and `step-7-modern-tetra` the rest, with the same seeds:
 
 ```sh
 pnpm playtest step-7-settled --part 1/6 --out test-results/step-7-settled          # about 9 minutes each on 4 threads
