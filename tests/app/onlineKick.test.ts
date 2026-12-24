@@ -80,6 +80,32 @@ test("the host kicks both players of a lost computer, wins the match, and they c
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
+test("a kicked guest who comes back while the others play on watches, and has a menu", async () => {
+  const cable = await join(1);
+  await host.choose("Add a player here");
+  await guest.choose("Ready", FIRST);
+  await host.choose("Ready", HOST_SEAT);
+  await host.choose("Ready", "Player 3 (you)");
+  await shows(host, "Start", undefined, "");
+  await host.choose("Start");
+  await Promise.all([top(host, "play"), top(guest, "play")]);
+  await expect.poll(() => guest.page.locator(".watching").isVisible()).toBe(false);
+  cable.cut();
+  await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);
+  await host.choose("Kick Player 2");
+  await top(host, "play");
+  cable.mend();
+  await top(guest, "play", 8000);
+  await expect.poll(() => guest.page.locator(".watching").isVisible()).toBe(true);
+  await guest.press("Escape");
+  await top(guest, "watch");
+  expect(await items(guest)).toEqual(["Back to the match", "Options", "Leave the room"]);
+  expect(await host.topScreen()).toBe("play");
+  await guest.choose("Leave the room");
+  await top(guest, "title");
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
 test("with the option on, nothing pauses, and whoever comes back plays the next round", async () => {
   const cable = await join(1);
   expect(await detail(guest, OPTION)).toBe("Pauses the round");

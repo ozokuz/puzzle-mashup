@@ -220,7 +220,7 @@ export class OnlineRoom implements Room {
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
         pausers,
-        ...(own.length === 0 && !isHost ? { spectator: { controls: (frame) => app.soloControls(gameOn(frame, 0)), note: this.waitingForSeat > 0 ? "You get a seat once the match is over" : "" } } : {}),
+        ...(isHost ? {} : { spectator: { isWatching: () => own.every((seat) => this.state!.kicked.includes(seat)), controls: (frame) => app.soloControls(gameOn(frame, 0)), note: this.waitingForSeat > 0 ? "You get a seat once the match is over" : "" } }),
         captions: scoreCaptions(lobby, series!, own),
         quitLabel: this.leaveLabel,
         onOver: () => {

@@ -47,8 +47,8 @@ export interface RoundPlan {
   controls(seat: number): readonly SeatControls[];
   /** Whose pause input counts here on a frame of the round. That includes someone who only watches. */
   pausers(frame: number): readonly Pauser[];
-  /** For somebody without a seat, who can't pause but wants a way out. `note` is what they wait for, if anything. */
-  spectator?: { controls(frame: number): SeatControls; note: string };
+  /** For somebody who may only watch: they can't pause but want a way out. `note` is what they wait for, if anything. */
+  spectator?: { isWatching(): boolean; controls(frame: number): SeatControls; note: string };
   /** How people here choose whom to attack. Left out where they can't. */
   targeting?: TargetingControls;
   /** Shown above the boards, one per seat. */
@@ -93,6 +93,9 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
   const secondsLeft = el("strong");
   const countdown = el("div", { class: "countdown", role: "timer", hidden: "" }, "Play goes on in", secondsLeft);
+  const watching = el("p", { class: "watching" }, "You are watching · Escape opens a menu");
+  /** Someone can be put out in the middle of a round. */
+  const showWatching = () => (watching.hidden = !spectator?.isWatching());
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
@@ -178,6 +181,7 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
   let pauseShown: PauseScreen | null = null;
   /** Also when someone at another computer pauses or resumes, or loses the connection. */
   const onPaused = (pause: RoundPause | null) => {
+    showWatching();
     countdown.hidden = !pause?.countdown;
     secondsLeft.textContent = String(pause?.countdown ?? "");
     if (pause && !pause.countdown) {
@@ -188,7 +192,6 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
     if (!pauseShown) return;
     pauseShown = null;
     app.screens.returnTo(screen);
-    sendButtons();
   };
 
   /** Beyond two players only those here are heard, and whoever goes out. */
@@ -238,10 +241,11 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
       waiting,
       countdown,
-      ...(spectator ? [el("p", { class: "watching" }, "You are watching · Escape opens a menu")] : []),
+      watching,
     ),
     onOpen: () => {
       window.addEventListener("resize", place);
+      showWatching();
       play.start(onFrame, onPaused);
     },
     onNav: () => {}, // menu commands share buttons with play, such as a controller's B
@@ -249,7 +253,7 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
       if (over) return;
       const pauser = pauserOf(press);
       if (pauser) return play.pause(pauser.seat);
-      if (spectator && (press.input === "Escape" || isPausePress(spectator.controls(summary.frames), press))) {
+      if (spectator?.isWatching() && (press.input === "Escape" || isPausePress(spectator.controls(summary.frames), press))) {
         return app.screens.push(watchScreen(app, spectator.note, quitLabel ?? "Quit to title"));
       }
       if (!targeting) return;
@@ -266,6 +270,8 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
       chooseTarget(seat, mouseActions(targeting.controls(seat), input), app.pointer);
     },
     onHeldChanged: sendButtons,
+    // A button let go under another screen isn't held any more.
+    onReturn: sendButtons,
     onClose: () => {
       clearTimeout(overTimer);
       play.stop();
