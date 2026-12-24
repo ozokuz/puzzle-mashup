@@ -307,52 +307,48 @@ class Opener {
   }
 }
 
-interface TetraPlanner extends CpuPlanner<Placement> {
-  search(...args: [...Parameters<CpuPlanner<Placement>["search"]>, Opener?]): Generator<void, Placement[]>;
-}
-
-/** For one CPU in one round, because it remembers the 4-wide that the round may open with. */
+/**
+ * For one CPU in one round, because it remembers the 4-wide that the round may open with. Levels 1 to 3, and Classic,
+ * use straight drops only. Holding counts as looking ahead.
+ */
 export function newTetraPlanner(): CpuPlanner<Placement> {
   const opener = new Opener();
-  return { ...tetraPlanner, search: (view, skill, report, before) => tetraPlanner.search(view, skill, report, before, opener) };
+  return {
+    decides: newPieceInPlay,
+    search(view, skill, report, before) {
+      const rules = TETRA_RULES[view.rulePreset!];
+      // Beyond the pieces that show, it can only expect any piece, and only once.
+      const lookAhead = skill.tactics ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
+      const breadth = skill.tactics ? skill.breadth * WIDER : skill.breadth;
+      const expand: Expand = (node) => (node.queue.length > 0 ? expandWithTactics(node, rules) : expectAnyPiece(node, rules));
+      const limits = { lookAhead, breadth, preference: skill.preference };
+      const root = readBoard(view, lookAhead);
+      // The board shows a combo only from its second clear on, but a person knows of the first.
+      if (skill.tactics && root.combo === 0 && before && hasJustCleared(before, view)) root.combo = 1;
+      root.opening = opener.goesOn(root, skill.preference);
+      if (skill.tactics && rules.bonuses) return searchWithSequences(root, limits, expand, report);
+      const expandAny = skill.tactics ? expand : (node: Node) => expandTidily(node, rules);
+      return beamSearch<Placement, Node>(root, limits, expandAny, report, BOARDS_PER_FRAME[view.rulePreset!]);
+    },
+    steer(view, plan, presses) {
+      const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);
+      if (presses >= STUCK_PRESSES) return drop;
+      // The hold must come first. Afterwards it isn't available, so this is the piece the plan is for.
+      if (plan.hold && view.hold?.available) return tap(Button.Hold);
+      if (!plan.straight) {
+        const button = nextPress(plan, readRows(view, scratch), pieceOf(view.falling), view.falling);
+        if (button === null) return null;
+        return button === Button.SoftDrop ? hold(button) : tap(button);
+      }
+      if (shapeText(view.falling) !== plan.shape.text) {
+        return tap(plan.shape.rotation === 3 ? Button.RotateCcw : Button.RotateCw);
+      }
+      const column = Math.min(...view.falling.map(({ x }) => x));
+      if (column !== plan.column) return tap(column < plan.column ? Button.Right : Button.Left);
+      return drop;
+    },
+    describe: ({ hold: first, shape, column, row, spin, straight }) => ({
+      kind: "place", first: first ? "hold" : null, x: column, y: row, rotation: shape.rotation, spin, straight,
+    }),
+  };
 }
-
-/** Levels 1 to 3, and Classic, use straight drops only. Holding counts as looking ahead. */
-const tetraPlanner: TetraPlanner = {
-  decides: newPieceInPlay,
-  search(view, skill, report, before, opener) {
-    const rules = TETRA_RULES[view.rulePreset!];
-    // Beyond the pieces that show, it can only expect any piece, and only once.
-    const lookAhead = skill.tactics ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
-    const breadth = skill.tactics ? skill.breadth * WIDER : skill.breadth;
-    const expand: Expand = (node) => (node.queue.length > 0 ? expandWithTactics(node, rules) : expectAnyPiece(node, rules));
-    const limits = { lookAhead, breadth, preference: skill.preference };
-    const root = readBoard(view, lookAhead);
-    // The board shows a combo only from its second clear on, but a person knows of the first.
-    if (skill.tactics && root.combo === 0 && before && hasJustCleared(before, view)) root.combo = 1;
-    root.opening = opener?.goesOn(root, skill.preference) ?? false;
-    if (skill.tactics && rules.bonuses) return searchWithSequences(root, limits, expand, report);
-    const expandAny = skill.tactics ? expand : (node: Node) => expandTidily(node, rules);
-    return beamSearch<Placement, Node>(root, limits, expandAny, report, BOARDS_PER_FRAME[view.rulePreset!]);
-  },
-  steer(view, plan, presses) {
-    const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);
-    if (presses >= STUCK_PRESSES) return drop;
-    // The hold must come first. Afterwards it isn't available, so this is the piece the plan is for.
-    if (plan.hold && view.hold?.available) return tap(Button.Hold);
-    if (!plan.straight) {
-      const button = nextPress(plan, readRows(view, scratch), pieceOf(view.falling), view.falling);
-      if (button === null) return null;
-      return button === Button.SoftDrop ? hold(button) : tap(button);
-    }
-    if (shapeText(view.falling) !== plan.shape.text) {
-      return tap(plan.shape.rotation === 3 ? Button.RotateCcw : Button.RotateCw);
-    }
-    const column = Math.min(...view.falling.map(({ x }) => x));
-    if (column !== plan.column) return tap(column < plan.column ? Button.Right : Button.Left);
-    return drop;
-  },
-  describe: ({ hold: first, shape, column, row, spin, straight }) => ({
-    kind: "place", first: first ? "hold" : null, x: column, y: row, rotation: shape.rotation, spin, straight,
-  }),
-};
