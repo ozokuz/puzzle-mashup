@@ -635,3 +635,22 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Waiting garbage of an eliminated player | It isn't shown any more | `viewSeat` |
 | Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 14, because a repaired board now says who sent its garbage | `net/protocol.ts` |
+
+## Issue 38: Swap
+
+A player rotates through 2–4 boards. Garbage isn't recalculated at a swap yet; that is #39.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When exactly is a swap? | At the start of a round frame that is a multiple of the interval. The frame before it is judged first, so a top-out on it counts, and a blocked board loses on the first frame of its turn. | `core/swap.ts` |
+| Boards that haven't had their turn | They stand still, with their first piece in place | `LeftBoard.busy` |
+| When does an untouched piece vanish? | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
+| Does a move, turn or drop without effect touch the piece? | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
+| What about a piece that was moved and then held? | The piece that comes out is untouched | `stepBoard` |
+| When does the next piece appear? | On the first frame of the board's next turn, and buttons pressed on that frame already move it | `rest` in the boards' states |
+| **Raises in Capsule** | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
+| **Panel** | Neither the stack nor a raise moves, and a pause that a clear earned waits as well. Garbage that was already coming in lands. Time at the top goes on where it was. | `panelBoard.ts` |
+| Which board does garbage count for when it is sent? | The one the target plays on the frame of the attack | `core/referee.ts` |
+| By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
+| Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
+| A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |

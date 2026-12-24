@@ -34,8 +34,9 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | File | Holds |
 | --- | --- |
 | `match.ts` | `Match`, the main interface: `createMatch(setup, seed)`, `step(buttons, garbage)`, `view`, `checksum`, `save`, `restoreMatch` |
-| `seat.ts` | One player's board and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
+| `seat.ts` | One player's board, or in Swap all their boards, and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
 | `attack.ts` | Scaling. `AttackShare` is an attack on its way through waiting garbage from several games. `wholeUnits` rounds and keeps the fraction |
+| `swap.ts` | Swap: the clock (`activeBoard`), a seat's boards (`boardsOf`), what a match may ask for (`checkBoards`), and leaving one board for another (`swapTo`) |
 | `referee.ts` | Everything between players. `judgeFrame` takes every living seat's report for one frame and returns garbage deliveries, who fell and the winners. `RefereeState.eliminations` lists who fell on which frame, together or not |
 | `targeting.ts` | `chooseTargets`: who each player's next attack goes to |
 | `tuning.ts` | `MatchTuning`, the five settings of GDD 3.5 with both 3.2 tables, by the receiver's rule preset. `matchupPercent` and `setMatchup` read and change a percentage, Fusion's single one included. Also the values a host can pick, and `readTuning` for untrusted data |
@@ -73,6 +74,16 @@ Rules to keep:
 - **A `Match` plays one round.** `MatchSeries` strings rounds into the match the players see.
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
+
+### Swap
+
+`matchType: "swap"` gives each `SeatSetup` 1–3 `otherBoards` after its `board`, and the match its `swapFrames`.
+
+- **The active board follows from the round frame**, so nothing has to be sent and pauses hold it back. A swap happens at the start of a frame. What happened on the frame before it, such as a top-out, is already decided.
+- **`SeatState.board` is always the active board's state.** The others are in `SeatState.swap.left`. A seat stays one plain value, so saving, restoring, checksums and repair cover all its boards. Seats without Swap have no such field, and keep their checksums.
+- **A board knows that it was left by `context.left`.** It then finishes what it was doing and brings in no piece, garbage, row or raise. When `BoardModule.activity` says "rest", the seat stops playing it. The seat keeps track of whether the piece in play was touched, by the board's events and soft drop.
+- **Events carry `board`,** because a board that was left still clears and attacks. `BoardView` shows the active board, and `BoardView.swap` the clock and the others.
+- **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys.
 
 ## Fusion
 
@@ -243,7 +254,7 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 
 ## Tests
 
-- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end.
+- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end. `SwapDriver` in `tests/support/swap.ts` plays Swap seats, and can swap on any frame. `tests/core/swapSets/` plays every set of games.
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. Capsule: `RYB` are viruses, `ryb` single halves, `123` left halves whose partner is the letter to the right, and `456` bottom halves whose partner is above; `CapsuleDriver` is in `tests/support/capsule.ts`. Without `start`, a Capsule board gets random viruses. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
