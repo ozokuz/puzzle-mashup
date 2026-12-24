@@ -5,9 +5,10 @@ import { createCpus, type CpuThreads } from "../core/cpu/cpuThreads";
 import type { MatchEvent } from "../core/events";
 import {
   addSeat, canAddSeat, canStart, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
-  type SeatPlayer,
+  type PlayerChoice, type SeatPlayer,
 } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, recordRound, type MatchSeries } from "../core/room/series";
+import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
 import type { TargetingChoice } from "../core/targeting";
 import type { Link } from "./link";
@@ -477,8 +478,8 @@ export class HostRoom implements OnlineRoom {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
   }
 
-  views(): BoardView[] {
-    return this.play?.views() ?? [];
+  views(withOthers?: (seat: number) => boolean): BoardView[] {
+    return this.play?.views(withOthers) ?? [];
   }
 
   takeEvents(): MatchEvent[] {
@@ -506,11 +507,17 @@ function lobbyActionOf(message: GuestMessage, computer: number): LobbyAction | n
   const whose = { seat: -1, player: { kind: "person", computer, localPlayer: message.player } } as const;
   if (message.type === "removePlayer") return { type: "removeSeat", ...whose };
   if (message.type === "ready") return { type: "ready", ...whose, ready: message.ready, setup: message.setup };
+  const board = choiceIn(message);
+  return board && { type: "choose", ...whose, board };
+}
+
+function choiceIn(message: Extract<GuestMessage, { type: `choose${string}` }>): PlayerChoice | null {
+  if (message.type === "chooseSwap") return readSwapChoice({ boards: message.boards.map(([gameMode, rulePreset]) => ({ gameMode, rulePreset })) }) ?? null;
   const board: BoardChoice =
     message.type === "choose" ? { gameMode: message.gameMode, rulePreset: message.rulePreset } : { gameMode: "fusion", games: message.games };
   try {
     boardModule(board);
-    return { type: "choose", ...whose, board };
+    return board;
   } catch {
     return null;
   }

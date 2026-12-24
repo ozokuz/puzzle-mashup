@@ -117,9 +117,12 @@ dt {
   font-weight: 800;
   background: #342d6b;
   border-radius: 0.75rem;
+  white-space: nowrap;
 }
 
 .menu-item small {
+  white-space: normal;
+  text-align: right;
   font-size: 0.95rem;
   font-weight: 400;
   opacity: 0.8;

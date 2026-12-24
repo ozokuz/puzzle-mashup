@@ -836,12 +836,12 @@ export class OnlineRound {
     return seatChecksum(this.seats[seat]!, this.rules[seat]!);
   }
 
-  view(seat: number): BoardView {
-    return viewSeat(this.seats[seat]!, this.rules[seat]!, this.played[seat]!);
+  view(seat: number, withOthers = true): BoardView {
+    return viewSeat(this.seats[seat]!, this.rules[seat]!, this.played[seat]!, withOthers);
   }
 
-  views(): BoardView[] {
-    return this.seats.map((_, seat) => this.view(seat));
+  views(withOthers: (seat: number) => boolean = () => true): BoardView[] {
+    return this.seats.map((_, seat) => this.view(seat, withOthers(seat)));
   }
 
   /** What happened on all boards since the last call. */

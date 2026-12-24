@@ -21,7 +21,7 @@ function rig() {
   const pads = [0, 1].map((pad): InputDevice => ({ kind: "controller", pad, isDown: (i) => down.has(`${pad}:${i}`), releaseAll: () => {} }));
   const devices = [keyboard, ...pads];
   const on = (device: Parameters<typeof controlsFor>[0], profile = standard) => controlsFor(device, bindingsOf(profile, "tetra"), devices);
-  return { down, on };
+  return { down, devices, on };
 }
 
 test("the ready-made second profile shares no key with any game's defaults", () => {
@@ -94,7 +94,7 @@ test("settings from when Options had a sound volume still load, without it", () 
 
 test("the lobby warns about shared inputs among any of the players here", () => {
   const { on } = rig();
-  const warn = (...controls: ReturnType<typeof on>[]) => overlapText(sharedAmong(controls.map((own, i) => ({ name: `Player ${i + 1}`, controls: own }))));
+  const warn = (...controls: ReturnType<typeof on>[]) => overlapText(sharedAmong(controls.map((own, i) => ({ name: `Player ${i + 1}`, controls: [own] }))));
   expect(warn(on("keyboard"), on("keyboard", second), on("controller1"), on("controller2"))).toBe("");
   expect(warn(on("controller1"), on("keyboard", second), on("controller1"))).toMatch(/^⚠ Player 1 and Player 3 share /);
   const three = warn(on("keyboard"), on("keyboard"), on("keyboard"), on("controller1"));
@@ -115,4 +115,17 @@ test("a new local player gets a controller that nobody holds, or else the keyboa
   const added = withLocalPlayer([two[0]!, { ...two[1]!, device: "controller1" }], 3, DEFAULT_PROFILES, plugged("controller1", "controller2"));
   expect(added.map((player) => player.device)).toEqual(["keyboard", "controller1", "controller2", "keyboard"]);
   expect(withLocalPlayer(two, 1, DEFAULT_PROFILES, plugged())).toEqual(two);
+});
+
+test("in Swap the lobby looks at every game the two will play, not only the first ones", () => {
+  const { devices } = rig();
+  const pair = (gameMode: "tetra" | "capsule") => {
+    const own = bindingsOf(standard, gameMode);
+    // Only this game has the extra key.
+    return controlsFor("keyboard", gameMode === "capsule" ? { ...own, keyboard: { ...own.keyboard, Hold: ["F9"] } } : own, devices);
+  };
+  const other = controlsFor("keyboard", { ...bindingsOf(second, "tetra"), keyboard: { ...bindingsOf(second, "tetra").keyboard, Hold: ["F9"] } }, devices);
+  const shared = (...games: ("tetra" | "capsule")[]) => sharedAmong([{ name: "A", controls: games.map(pair) }, { name: "B", controls: [other] }]);
+  expect(shared("tetra")).toEqual([]);
+  expect(shared("tetra", "capsule")).toEqual([{ names: ["A", "B"], inputs: ["F9"] }]);
 });

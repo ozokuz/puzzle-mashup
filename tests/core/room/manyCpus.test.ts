@@ -2,8 +2,9 @@
 import { expect, test } from "vitest";
 import { builtBoards, fusionBoards } from "../../../src/core/board";
 import {
-  boardOf, canStart, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, DEFAULT_LOBBY_SETUP, matchSetupOf, mostCpus, readLobbySetup, setCpu, setCpuCount, setReady,
+  boardOf, boardsOfSeat, canStart, changeCpus, changeSetup, chooseBoard, cpuLevels, createLobby, DEFAULT_LOBBY_SETUP, matchSetupOf, mostCpus, readLobbySetup, setCpu, setCpuCount, setReady,
 } from "../../../src/core/room/lobby";
+import { swapChoices } from "../../../src/core/room/swapChoice";
 
 const ready = () => setReady(setReady(createLobby(), 0, true), 1, true);
 const levels = (lobby: ReturnType<typeof createLobby>) => cpuLevels(lobby.setup);
@@ -56,4 +57,17 @@ test("CPUs take turns over the games they are given, in either match type", () =
   expect(matchSetupOf(back)).toEqual(matchSetupOf(lobby));
   expect(boardOf(chooseBoard(back, 0, boards[3]!), 2)).toEqual(boardOf(lobby, 2));
   expect(DEFAULT_LOBBY_SETUP.seats).toHaveLength(2);
+});
+
+test("in Swap, CPUs take turns over every set of games", () => {
+  const sets = swapChoices();
+  expect(sets).toHaveLength(11);
+  expect(new Set(sets.map(({ boards }) => boards.map(({ gameMode }) => gameMode).join())).size).toBe(11);
+  const lobby = setCpuCount(changeSetup(createLobby(), { matchType: "swap" }), 13, { boards: sets });
+  expect(lobby.seats.slice(2).map((_, i) => boardsOfSeat(lobby, i + 2))).toEqual([...sets, sets[0], sets[1]].map((set) => set!.boards));
+  expect(readLobbySetup(JSON.parse(JSON.stringify(lobby.setup)))).toEqual(lobby.setup);
+  const two = changeCpus(lobby, { boards: [sets[0]!] });
+  expect(boardsOfSeat(two, 14)).toEqual(sets[0]!.boards);
+  // Their games for Versus are still there.
+  expect(boardOf(changeSetup(two, { matchType: "versus" }), 14)).toEqual(boardOf(createLobby(), 0));
 });
