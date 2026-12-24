@@ -131,12 +131,16 @@ export function manyPlayers(seed: number, links: Record<"good" | "average" | "po
 }
 
 /**
- * Whether a CPU of level 1 to 3 plays Modern Tetra in it. #58 decided on those last, so the record plays these cases last.
+ * Whether #58's last changes touch it, so that the record plays it last: a CPU of level 1 to 3 at Modern Tetra, or an
+ * attack from Tetra on Modern Capsule or from Capsule on Modern Tetra. The attacker's preset doesn't matter.
  * Filter the finished plan with it, so that the seeds stay the same.
  */
-export function hasLowModernTetra({ match, players }: PlaytestCase): boolean {
-  return players.some((player, seat) => {
-    const { board } = match.seats[seat]!;
+export function waitsForModernTetra({ match, players }: PlaytestCase): boolean {
+  const boards = match.seats.map(({ board }) => board);
+  const has = (game: string, preset?: RulePreset) => boards.some((board) => board.gameMode === game && (!preset || ("rulePreset" in board && board.rulePreset === preset)));
+  const hasLowTetra = players.some((player, seat) => {
+    const board = boards[seat]!;
     return player.kind === "cpu" && player.level <= 3 && board.gameMode === "tetra" && board.rulePreset === "modern";
   });
+  return hasLowTetra || (has("capsule", "modern") && has("tetra")) || (has("tetra", "modern") && has("capsule"));
 }

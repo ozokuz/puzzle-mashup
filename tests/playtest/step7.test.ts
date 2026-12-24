@@ -103,7 +103,7 @@ describe("parts", () => {
 
 describe("the plan in two halves, for CPUs that aren't final yet", () => {
   const settled = PLANS["step-7-settled"]!();
-  const waiting = PLANS["step-7-modern-tetra"]!();
+  const waiting = PLANS["step-7-waiting"]!();
   const played = (name: string, cases: typeof plan) => ({
     plan: name, cases,
     rounds: cases.map((c) => Array.from({ length: c.rounds }, (_, i): ReportedRound => ({ seed: c.firstSeed + i, outcome: "finished", winners: [0], frames: i, checksum: c.firstSeed + i, seats: [] }))),
@@ -115,17 +115,24 @@ describe("the plan in two halves, for CPUs that aren't final yet", () => {
     for (const test of plan) expect(own).toContainEqual(test);
   });
 
-  test("keeps every CPU of level 1 to 3 at Modern Tetra for the second half, and nothing else", () => {
-    const has = ({ match, players }: (typeof plan)[number]) =>
-      players.some((player, seat) => player.kind === "cpu" && player.level <= 3 && describeBoard(match.seats[seat]!.board) === "tetra modern");
-    expect(settled.filter(has)).toEqual([]);
-    expect(waiting.filter((test) => !has(test))).toEqual([]);
-    expect(waiting.length).toBeGreaterThan(0);
+  /** By hand from the matchup table, which goes by the receiver's preset. */
+  const boardsOf = ({ match }: (typeof plan)[number]) => match.seats.map(({ board }) => describeBoard(board));
+  const plays = (test: (typeof plan)[number], game: string) => boardsOf(test).some((board) => board.startsWith(`${game} `));
+  const hasLowTetra = (test: (typeof plan)[number]) => boardsOf(test).some((board, seat) => board === "tetra modern" && [1, 2, 3].includes((test.players[seat] as { level?: number }).level ?? 0));
+  const hasChangedMatchup = (test: (typeof plan)[number]) =>
+    (boardsOf(test).includes("capsule modern") && plays(test, "tetra")) || (boardsOf(test).includes("tetra modern") && plays(test, "capsule"));
+
+  test("keeps what #58 still changed for the second half: weak CPUs at Modern Tetra, and Modern Tetra with Capsule", () => {
+    expect(settled.filter((test) => hasLowTetra(test) || hasChangedMatchup(test)).map(({ name }) => name)).toEqual([]);
+    expect(waiting.filter((test) => !hasLowTetra(test) && !hasChangedMatchup(test)).map(({ name }) => name)).toEqual([]);
+    expect(waiting.some((test) => hasLowTetra(test) && !hasChangedMatchup(test))).toBe(true);
+    expect(waiting.some((test) => !hasLowTetra(test) && hasChangedMatchup(test))).toBe(true);
+    expect(settled.some(({ match }) => match.matchType === "versus")).toBe(true);
   });
 
   test("gives the report of a single run, whichever half comes first", () => {
     const whole = played("step-7", plan);
-    const halves = [played("step-7-modern-tetra", waiting), played("step-7-settled", settled)];
+    const halves = [played("step-7-waiting", waiting), played("step-7-settled", settled)];
     expect(combine("step-7", plan, halves)).toEqual(whole);
     expect(combine("step-7", plan, halves.reverse())).toEqual(whole);
   });

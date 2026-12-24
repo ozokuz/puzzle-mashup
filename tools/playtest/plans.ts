@@ -5,7 +5,7 @@ import type { LinkQuality } from "../../src/net/simulatedLink";
 import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import type { PlayerSpec } from "./players";
-import { hasLowModernTetra, manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
+import { manyPlayers, RECORD_SEED, TRIAL_SEED, waitsForModernTetra } from "./step7";
 
 /** Every game mode and preset of the given games that exists today. */
 const boards = (...gameModes: string[]): BoardSetup[] => builtBoards().filter((b) => gameModes.includes(b.gameMode));
@@ -184,9 +184,9 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   },
   /** Three to 99 players, on one computer and online. */
   "step-7": () => manyPlayers(RECORD_SEED, LINKS),
-  /** Its two halves, which `--join` puts together: the cases without a level 1 to 3 CPU at Modern Tetra, and those with one. */
-  "step-7-settled": () => PLANS["step-7"]!().filter((test) => !hasLowModernTetra(test)),
-  "step-7-modern-tetra": () => PLANS["step-7"]!().filter(hasLowModernTetra),
+  /** Its two halves, which `--join` puts together: the cases that #58's last changes don't touch, and those that wait for them. */
+  "step-7-settled": () => PLANS["step-7"]!().filter((test) => !waitsForModernTetra(test)),
+  "step-7-waiting": () => PLANS["step-7"]!().filter(waitsForModernTetra),
   /** The same cases with other seeds and one in ten rounds, to find mistakes before the record. */
   "step-7-trial": () => manyPlayers(TRIAL_SEED, LINKS, 10),
 };
