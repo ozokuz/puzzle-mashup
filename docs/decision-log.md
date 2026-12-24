@@ -616,6 +616,8 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | Does it change the CPU's other random choices? | No. It is read from a copy of the stream, so mistakes and thinking times are drawn as before, and Panel's CPU plays exactly as before. | `cpu/cpuPlayer.ts` |
 | What does it change? | Which first placement the CPU takes, when several lead to about equally good boards. It counts only after the search, so the search still finds the same boards. | `cpu/beamSearch.ts` |
 | How close is "about equally good"? | Less than 4 points apart, in every game. 12 broke the mirroring faster, but changed what CPUs did on prepared boards more often. | `PREFERENCE_POINTS` |
+| How long does it count? | For a CPU's first 200 decisions. By then the boards differ, or a preference wouldn't help either. Following it all round long cost Modern Tetra about 2 to 3 of 100 rounds. | `PREFERRED_DECISIONS` |
 | Can it choose a losing move? | Only when every option loses | `cpu/beamSearch.ts` |
-| Which games? | Tetra, Blob and Capsule, on every level, by the same code. FUSION_CHOICE | the planners |
+| Which games? | Tetra, Blob, Capsule and Fusion, on every level, by the same code. Fusion's equal level 5 CPUs mirrored each other too, and `step-6` still passes. Panel's CPUs differ without it. | the planners |
+| Tetra's 4-wide openings | Each CPU decides by its preference whether it opens with one, still in 25% of rounds. They aren't the same rounds as before. | `cpu/tetraPlanner.ts`, `Opener` |
 | Tetra's perfect clears and combos | Unchanged. They are chosen by what they send. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
