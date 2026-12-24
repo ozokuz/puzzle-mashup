@@ -49,6 +49,11 @@ canvas,
   background: rgb(14 12 34 / 0.6);
 }
 
+/* A long one, such as several players who lost the connection, takes two lines in a small window. */
+.overlay h2 {
+  text-align: center;
+}
+
 .card {
   display: flex;
   flex-direction: column;
