@@ -40,7 +40,8 @@ export class DesktopApp {
   static async launch(userData: string, discovery = DISCOVERY): Promise<DesktopApp> {
     const electron = await _electron.launch({
       executablePath: createRequire(import.meta.url)("electron") as string,
-      args: [ROOT],
+      // Nobody wants to hear the tests. The app itself doesn't notice.
+      args: ["--mute-audio", ROOT],
       env: { ...(process.env as Record<string, string>), PUZZLE_MASHUP_USER_DATA: userData, PUZZLE_MASHUP_DISCOVERY: `${discovery.host}:${discovery.port}` },
     });
     try {
@@ -150,6 +151,56 @@ export class DesktopApp {
       scope.tones = 0;
       return heard;
     });
+  }
+
+  /** Starts the page again with something listening to all music, for `music()`. */
+  async listenToMusic(): Promise<void> {
+    await this.page.addInitScript(() => {
+      const analysers = new Map<BaseAudioContext, AnalyserNode>();
+      const heard = { starts: 0, analysers, context: null as BaseAudioContext | null };
+      const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+      AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+        if (to instanceof AudioDestinationNode) {
+          const analyser = new AnalyserNode(this.context, { fftSize: 32_768 });
+          analysers.set(this.context, analyser);
+          connect.call(this, analyser);
+        }
+        return connect.call(this, to);
+      } as typeof AudioNode.prototype.connect;
+      // Only music loops.
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when) {
+        if (this.loop) {
+          heard.starts++;
+          heard.context = this.context;
+        }
+        start.call(this, when);
+      };
+      Object.assign(window, { heardMusic: heard });
+    });
+    await this.page.reload();
+    await this.screen("title");
+  }
+
+  /** How loud the music is on its way to the speakers over the next seconds, 0 when it stands still, and how many loops have started. */
+  async music(seconds = 0.7): Promise<{ loudness: number; starts: number }> {
+    // The analyser hears the last two thirds of a second.
+    const powers: number[] = [];
+    let starts = 0;
+    for (let i = 0; i < Math.round(seconds / 0.7); i++) {
+      await this.page.waitForTimeout(700);
+      const now = await this.page.evaluate(() => {
+        type Heard = { starts: number; analysers: Map<BaseAudioContext, AnalyserNode>; context: BaseAudioContext | null };
+        const { starts, analysers, context } = (window as unknown as { heardMusic: Heard }).heardMusic;
+        if (context?.state !== "running") return { power: 0, starts };
+        const samples = new Float32Array(32_768);
+        analysers.get(context)!.getFloatTimeDomainData(samples);
+        return { power: samples.reduce((sum, value) => sum + value * value, 0) / samples.length, starts };
+      });
+      powers.push(now.power);
+      starts = now.starts;
+    }
+    return { loudness: Math.sqrt(powers.reduce((sum, power) => sum + power, 0) / powers.length), starts };
   }
 
   /** The focused menu item's text on the top screen. There must be exactly one, inside the window. */

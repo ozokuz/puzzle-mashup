@@ -500,6 +500,7 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     cells: Array.from({ length: units }, (_, i) => ({ x: i % FUSION_WIDTH, y: Math.floor(i / FUSION_WIDTH), tile: Tile.BlobGarbage })),
   }),
   view: (state) => ({
+    fusionGames: state.games,
     width: FUSION_WIDTH,
     height: FUSION_HEIGHT,
     visibleHeight: FUSION_VISIBLE_HEIGHT,

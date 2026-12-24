@@ -2,6 +2,7 @@ import { Tile } from "../../core/tiles";
 import { CAPSULE_TILE_COLORS, capsuleTile, colorOf, Form, formOf, isCapsuleTile } from "../../core/capsule/capsuleCells";
 import { isPanel, isPanelGarbage, JOINED } from "../../core/panel/panelCells";
 import type { AssetSet, Color } from "./assets";
+import { SYNTH_MUSIC } from "./music";
 import { SYNTH_SOUNDS } from "./synthSounds";
 
 /** Shapes drawn in code: bright and flat (GDD 8). */
@@ -384,4 +385,5 @@ export const drawnAssets: AssetSet = {
   },
   font: "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif",
   sounds: SYNTH_SOUNDS,
+  music: SYNTH_MUSIC,
 };
