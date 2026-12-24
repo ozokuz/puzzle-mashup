@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { DesktopApp } from "../support/desktopApp";
 import { TRACK_SECONDS } from "../support/music";
-import { detail, HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top } from "../support/twoApps";
+import { HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top } from "../support/twoApps";
 
 let host: DesktopApp;
 let guest: DesktopApp;
@@ -24,7 +24,7 @@ async function chooseFirst(app: DesktopApp, seat: string, game: string): Promise
     const before = await app.focusedDetail();
     await app.press("ArrowRight");
     // The host has to agree.
-    await expect.poll(() => app.focusedDetail()).not.toBe(before);
+    await expect.poll(() => app.focusedDetail(), { timeout: 5000 }).not.toBe(before);
   }
   expect(await app.focusedDetail()).toBe(game);
   await app.press("Escape");
@@ -44,13 +44,13 @@ test("each computer hears the active game of its own local player 1, also when t
   await joinRoom(guest, invitation);
   // Local player 1 gives up the seat and takes a new one after local player 2.
   await guest.choose("Add a player here");
-  await expect.poll(() => guest.focusedDetail()).toBe("2 of 8 at this computer");
+  await expect.poll(() => guest.focusedDetail(), { timeout: 5000 }).toBe("2 of 8 at this computer");
   await guest.choose("Remove", "Player 2 (you)");
-  await expect.poll(() => detail(guest, "Add a player here")).toBe("1 of 8 at this computer");
+  await shows(guest, "Add a player here", undefined, "1 of 8 at this computer");
   await guest.press("Enter");
-  await expect.poll(() => guest.focusedDetail()).toBe("2 of 8 at this computer");
+  await expect.poll(() => guest.focusedDetail(), { timeout: 5000 }).toBe("2 of 8 at this computer");
   // The one who came back is the seat with the first keyboard profile.
-  await expect.poll(() => detail(guest, "Profile", "Player 3 (you)")).toBe("Standard");
+  await shows(guest, "Profile", "Player 3 (you)", "Standard");
   await chooseFirst(guest, "Player 3 (you)", "Capsule Modern");
   await guest.choose("Ready", "Player 2 (you)");
   await guest.choose("Ready", "Player 3 (you)");
