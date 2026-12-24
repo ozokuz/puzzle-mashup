@@ -1009,7 +1009,7 @@ These settle how the playtest judges Swap. They change no rule and no number of 
 | Do both players of a level step have the same games? | Yes, in the same order and on the same presets, so that only the level differs. The set starts with another game at each interval. | `step8.ts` |
 | And equal CPUs? | Each has the set in another order, so that different games meet | `step8.ts` |
 | Which seeds? | From 8000001 for the record and from 8100001 for the trial, which has the same cases with fewer rounds. #40 used 4000001 onwards. | `RECORD_SEED`, `TRIAL_SEED` |
-| In which order is the record played? | Cases with a CPU of level 1 to 3 on Tetra Modern come last, as a plan of their own, because #58 may still change those CPUs. They are chosen from the finished plan, so all seeds and rounds are fixed beforehand all the same. | `step8.ts`, `hasLowModernTetra` |
+| How many rounds has a level step? | 100, but 400 where the higher level won under 75% of the trial's rounds and 200 where it won under 85%. The trial had 30 rounds of each step, on the final CPUs and percentages. So a real lead gives an interval above 50%, and a missing one still fails. | `STEP_ROUNDS`, `CLOSE_STEPS` |
 | What counts as a swap combo in the report? | One that got at least 25%, which the first clear on another board gives. Each is counted once for every bonus it reached. | `swapUse.ts` |
 | Does it matter for passing how often swap combos happen, or which games win? | No. It is reported, and the owner judges it. | `report.ts` |
 

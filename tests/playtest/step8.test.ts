@@ -1,12 +1,11 @@
 // #41: the step 8 plan, and what its report says about swaps and swap combos.
 import { describe, expect, test } from "vitest";
-import { describeBoard } from "../../src/core/board";
 import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { boardsOf } from "../../src/core/swap";
-import { combine } from "../../tools/playtest/combine";
 import { PLANS } from "../../tools/playtest/plans";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
 import { roundTasks } from "../../tools/playtest/pool";
+import { CLOSE_STEPS } from "../../tools/playtest/step8";
 import { buildReport, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
 import type { Counters } from "../../tools/playtest/stats";
 import { boardsFor, gameSets, swapMatch } from "../../tools/playtest/swapSets";
@@ -48,6 +47,13 @@ describe("the plan", () => {
     }
   });
 
+  test("gives more rounds to every step that was close in the trial", () => {
+    const rounds = new Map<number, number>();
+    for (const test of pairs.filter((own) => levelsOf(own)[0]! > levelsOf(own)[1]!)) rounds.set(test.rounds * 2, (rounds.get(test.rounds * 2) ?? 0) + 1);
+    const close = Object.entries(CLOSE_STEPS).map(([count, steps]) => [Number(count), steps.length] as const);
+    expect(rounds).toEqual(new Map([...close, [100, 33 * 4 - close.reduce((sum, [, steps]) => sum + steps, 0)]]));
+  });
+
   test("plays rounds of 3 to 99 players with every interval", () => {
     const crowds = plan.filter(({ players }) => players.length > 2);
     for (const seconds of [10, 30, 120]) {
@@ -79,30 +85,6 @@ describe("the plan", () => {
     const record = seeds(plan);
     expect([...seeds(trial)].filter((seed) => record.has(seed))).toEqual([]);
     expect(roundTasks(trial).length).toBeLessThan(roundTasks(plan).length / 2);
-  });
-});
-
-describe("the plan in two halves, for CPUs that aren't final yet", () => {
-  const settled = PLANS["step-8-settled"]!();
-  const waiting = PLANS["step-8-modern-tetra"]!();
-  const isLate = (test: PlaytestCase) => test.match.seats.some((seat, i) => {
-    const player = test.players[i]!;
-    return player.kind === "cpu" && player.level < 4 && boardsOf(seat).some((board) => describeBoard(board) === "tetra modern");
-  });
-
-  test("keeps every CPU of level 1 to 3 on Modern Tetra for the second half, with the same seeds", () => {
-    expect(settled).toEqual(plan.filter((test) => !isLate(test)));
-    expect(waiting).toEqual(plan.filter(isLate));
-    expect(waiting.length).toBeGreaterThan(0);
-  });
-
-  test("gives the report of a single run", () => {
-    const played = (name: string, cases: PlaytestCase[]) => ({
-      plan: name, cases,
-      rounds: cases.map((c) => Array.from({ length: c.rounds }, (_, i): ReportedRound => ({ seed: c.firstSeed + i, outcome: "finished", winners: [0], frames: 1, checksum: c.firstSeed + i, seats: [] }))),
-    });
-    expect(combine("step-8", plan, [played("b", waiting), played("a", settled)])).toEqual(played("step-8", plan));
-    expect(() => combine("step-8", plan, [played("a", settled)])).toThrow("is missing");
   });
 });
 
