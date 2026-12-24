@@ -1,9 +1,9 @@
 import { boardKind, wholeUnits } from "./attack";
 import { sumOf, takeFrom, type GarbageDelivery } from "./garbage";
 import type { MatchSetup } from "./match";
-import { createStream } from "./random";
+import { createStream, mixSeed } from "./random";
 import type { SeatReport } from "./seat";
-import { chooseTargets, type TargetingState } from "./targeting";
+import { choose, chooseTargets, rememberAttackers, type TargetingChoice, type TargetingState } from "./targeting";
 import { DEFAULT_TUNING } from "./tuning";
 
 /** Players who fell on the same frame. */
@@ -38,9 +38,12 @@ export function createReferee(setup: MatchSetup, seed: number): RefereeState {
   const perSeat = (value: number) => setup.seats.map(() => value);
   const state: RefereeState = {
     alive: setup.seats.map(() => true),
+    choices: setup.seats.map(() => "even"),
     received: perSeat(0),
+    lastAttackers: perSeat(-1),
     targets: perSeat(-1),
     tieStream: createStream(seed),
+    randomStream: createStream(mixSeed(seed, 1)),
     fractions: perSeat(0),
     eliminations: [],
   };
@@ -51,7 +54,8 @@ export function createReferee(setup: MatchSetup, seed: number): RefereeState {
 /**
  * Judges one frame from every living seat's report. All attacks go by the targets from before the frame, so the
  * order of the seats makes no difference. `nextFrame` is the first frame a seat hasn't played yet, for receivers
- * that are ahead: garbage is never stamped earlier than that.
+ * that are ahead: garbage is never stamped earlier than that. `choices` has what players chose on this frame, by
+ * seat. It counts from the next attack on.
  */
 export function judgeFrame(
   state: RefereeState,
@@ -59,6 +63,7 @@ export function judgeFrame(
   frame: number,
   reports: readonly (SeatReport | undefined)[],
   nextFrame: (seat: number) => number = () => frame + 1,
+  choices: ReadonlyMap<number, TargetingChoice> = new Map(),
 ): Ruling {
   const tuning = setup.tuning ?? DEFAULT_TUNING;
   const before = state.alive.flatMap((alive, seat) => (alive ? [seat] : []));
@@ -75,7 +80,7 @@ export function judgeFrame(
     const kind = boardKind(setup.seats[to]!.board);
     const { units, fraction } = wholeUnits(reported.flatMap((amounts) => amounts[kind]!), state.fractions[seat]!);
     state.fractions[seat] = fraction;
-    attacks.set(seat, { to, parts: units });
+    if (sumOf(units) > 0) attacks.set(seat, { to, parts: units });
   }
 
   for (const [seat, attack] of attacks) {
@@ -86,9 +91,11 @@ export function judgeFrame(
     answer.parts = takeFrom(answer.parts, cancelled);
   }
 
+  const attackersOf = new Map<number, number[]>();
   const ruling: Ruling = { deliveries: [], sent: [], eliminated, winners: null };
   for (const [seat, { to, parts }] of attacks) {
-    if (!state.alive[to]) continue;
+    if (!state.alive[to] || sumOf(parts) === 0) continue;
+    attackersOf.set(to, [...(attackersOf.get(to) ?? []), seat]);
     const effective = Math.max(frame + 1, nextFrame(to));
     const readyFrame = Math.max(frame + tuning.travelFrames, effective);
     for (const units of parts) {
@@ -98,7 +105,14 @@ export function judgeFrame(
       ruling.deliveries.push({ seat: to, from: seat, units, frame: effective, readyFrame });
     }
   }
-  if (eliminated.length > 0 || ruling.deliveries.length > 0) chooseTargets(state);
+
+  for (const [seat, attackers] of attackersOf) rememberAttackers(state, seat, attackers);
+  // In the order of the seats, whatever order they came in.
+  for (const seat of state.alive.keys()) if (choices.has(seat)) choose(state, seat, choices.get(seat)!);
+  // Stacks can grow on any frame. Everything else that decides a target is here.
+  if (eliminated.length > 0 || attacks.size > 0 || choices.size > 0 || state.choices.includes("eliminations")) {
+    chooseTargets(state, { attacked: state.alive.map((_, seat) => attacks.has(seat)), stacks: reports.map((report) => report?.stack) });
+  }
 
   // The last player standing wins. Alone, play goes on until the top-out. Falling together is a shared win.
   const standing = before.filter((seat) => state.alive[seat]);

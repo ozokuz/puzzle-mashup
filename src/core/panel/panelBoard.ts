@@ -5,7 +5,7 @@ import type { RulePreset } from "../gameModes";
 import { UNITS_PER_ROW } from "../garbage";
 import { createStream, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { chainUnits, comboBlocks } from "./panelAttack";
 import { garbageTile, isPanel, isPanelGarbage, matchedCells } from "./panelCells";
 import {
@@ -503,6 +503,11 @@ export const panelBoard: GameModule<PanelState> = {
     });
     return { width: PANEL_WIDTH, height: y, cells };
   },
+  // A block at rest can reach higher than the cells do.
+  stackHeight: ({ tiles, blocks }) => ({
+    rows: Math.max(rowsUsed(tiles.map((tile) => (isPanel(tile) ? tile : Tile.Empty)), PANEL_WIDTH), ...blocks.map(({ y, height, entering }) => (entering ? 0 : y + height))),
+    of: PANEL_VISIBLE_HEIGHT,
+  }),
   view(state) {
     const cells = Uint8Array.from(state.tiles);
     const clearing: PlacedTile[] = [];
