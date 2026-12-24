@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../../src/core/board";
 import { Button } from "../../../src/core/buttons";
-import { createCpu } from "../../../src/core/cpu/cpuPlayer";
+import { createCpu, type CpuDecision } from "../../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, type CpuLevel } from "../../../src/core/cpu/levels";
 import type { RulePreset } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
@@ -74,6 +74,12 @@ describe.each(["classic", "modern"] as const)("under garbage in %s", (preset) =>
     expect(played.of("panelsCleared")).not.toEqual([]);
   });
 
+  // From seed 6100035 on Modern. Nothing can clear, and no two different panels lie side by side.
+  test("level 5 keeps moving when no two panels can trade places", () => {
+    const { presses } = cpuAt(5, preset, [...Array<string>(11).fill("######"), "R...YY"]).playFrames(60);
+    expect(presses.some(({ buttons }) => buttons & Button.Swap)).toBe(true);
+  });
+
   test.each(CPU_LEVELS)("level %i doesn't raise when that would bring garbage to the top", (level) => {
     const { presses } = cpuAt(level, preset, [...Array<string>(9).fill("######"), "RGBYRG", "GBYRGB"]).playFrames(200);
     expect(presses.filter(({ buttons }) => buttons & Button.Raise)).toEqual([]);
@@ -99,6 +105,33 @@ describe.each(["classic", "modern"] as const)("two CPUs of level 5 in %s", (rule
     expect(longest).toBeLessThanOrEqual(120);
   });
 });
+
+// Level 5 thinks for at least 6 frames. A longer search holds up its first press, and the board changes meanwhile.
+test.each([
+  { rulePreset: "classic", seed: 6840001 }, { rulePreset: "classic", seed: 6840002 },
+  { rulePreset: "modern", seed: 1 }, { rulePreset: "modern", seed: 6840001 },
+] as const)("two CPUs of level 5 in $rulePreset make every decision within 6 frames, seed $seed", ({ rulePreset, seed }) => {
+  const board: BoardSetup = { gameMode: "panel", rulePreset };
+  const match = createMatch({ matchType: "versus", seats: [{ board }, { board }] }, seed);
+  const open: ({ decision: CpuDecision; since: number } | null)[] = [null, null];
+  const cpus = [0, 1].map((seat) => createCpu(board, 5, seed, seat, (decision) => (open[seat] = { decision, since: match.roundFrame })));
+  let decisions = 0;
+  let longest = 0;
+  while (match.phase === "playing") {
+    const views = match.views();
+    const buttons = cpus.map((cpu, seat) => cpu.buttons(views[seat]!));
+    open.forEach((current, seat) => {
+      if (!current) return;
+      longest = Math.max(longest, match.roundFrame - current.since);
+      if (current.decision.chosen === null) return;
+      decisions++;
+      open[seat] = null;
+    });
+    match.step(buttons);
+  }
+  expect(decisions).toBeGreaterThan(100);
+  expect(longest).toBeLessThanOrEqual(6);
+}, 30_000);
 
 // Between deciding on a raise and pressing it, the stack can rise or garbage can arrive. Both happen on these seeds.
 test.each([{ rulePreset: "classic", seed: 6155007 }, { rulePreset: "modern", seed: 6155003 }] as const)("two CPUs of level 3 in $rulePreset never raise into the top row", ({ rulePreset, seed }) => {
