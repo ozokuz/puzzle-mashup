@@ -489,8 +489,8 @@ The numbers before and after are in the [report](reports/spec-58/issue-60.md).
 | A clear of three beside a chain that isn't a link of it | Adds no pause, like any plain clear | `clearMatches` |
 | **What counts as a press during a clear or chain** | Pressing the button anew. One still held from the row that caused the clear doesn't, or a long press would bring a second row. A button held until the clear is over raises then, as before. | `rise` |
 | Several presses during one clear | One row | `rise` |
-| **A raise under way when a clear starts** | It goes on after the clear. Before, it was dropped. Otherwise a press just before a clear would be lost and one just after its start wouldn't. | `rise` |
-| **A raise after a clear, and the pause of a combo or chain** | The raise ends the pause, like any raise, even if the clear has just earned it. That holds for a raise pressed during the clear and for one that was already under way when it started. So a player who raises just before a combo gets no pause from it. | `rise` |
+| **A raise under way when a clear starts** | It is dropped, as before, and the clear keeps the pause it earns. Decided by the owner. Only a press during the clear or chain is remembered. | `clearMatches` |
+| **A raise after a clear, and the pause of a combo or chain** | A raise pressed during the clear or chain ends the pause, like any raise, even if the clear has just earned it. | `rise` |
 | Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
 | The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 10 | `net/protocol.ts` |
