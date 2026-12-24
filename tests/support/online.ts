@@ -1,4 +1,5 @@
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
+import type { CpuThreads } from "../../src/core/cpu/cpuThreads";
 import type { CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import type { MatchSetup } from "../../src/core/match";
@@ -167,9 +168,10 @@ export class RoomTable {
   private seeds = 100;
   private tokens = 0;
 
-  constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality | readonly LinkQuality[] = { delay: 0, jitter: 0 }) {
+  constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality | readonly LinkQuality[] = { delay: 0, jitter: 0 }, cpuThreads?: CpuThreads) {
     this.host = new HostRoom({
       setup: { ...hostAlone(), ...setup }, code: "ABCD", randomSeed: () => this.seeds++, newToken: () => `secret ${this.tokens++}`, onState: (state) => this.hostStates.push(state),
+      ...(cpuThreads ? { cpuThreads: () => cpuThreads } : {}),
     });
   }
 

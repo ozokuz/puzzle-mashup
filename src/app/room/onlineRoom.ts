@@ -1,5 +1,5 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
+import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type CpuChanges, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
 import { currentRound } from "../../core/room/series";
 import { LobbyForecast } from "../../net/lobbyForecast";
 import { absentSeats, mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
@@ -285,6 +285,14 @@ export class OnlineRoom implements Room {
 
   canRemove(seat: number): boolean {
     return this.isHost || this.localPlayer(seat) !== null;
+  }
+
+  setCpuCount(count: number, added: CpuChanges): void {
+    this.act({ type: "setCpuCount", count, added });
+  }
+
+  changeCpus(changes: CpuChanges): void {
+    this.act({ type: "changeCpus", changes });
   }
 
   startMatch(): void {
