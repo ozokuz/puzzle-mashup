@@ -9,7 +9,7 @@ A matchup percentage says how much of an attack arrives, for each pair of games.
 - **Your wishes:** Capsule vs Capsule sends less, but only by 8% on Classic and 18% on Modern. Blob's percentage rose in 6 of 8 cases. In Modern Blob vs Blob and Blob vs Capsule, that wish went before the target: rounds last about 50 seconds. Blob vs Blob is the only matchup that met every target before and doesn't now.
 - **What still misses:** those two by length, and six by wins, five of them with Tetra. Tetra's CPU gains more from level 3 to 5 than the others, and one percentage has to serve every level. Most miss only at level 3 or 5. Modern Tetra vs Capsule is the only one that also misses over all three levels, where Tetra wins 67%.
 
-**To decide.** Each has a proposal in place, and more options are [below](#what-you-can-choose). Apart from the 10%, the numbers under "Otherwise" are from smaller runs.
+**To decide after playing.** The game has a provisional value for each of these for now, and more options are [below](#what-you-can-choose). Apart from the 10%, the numbers under "Otherwise" are from smaller runs.
 
 | Question | In the game now | Otherwise |
 | --- | --- | --- |
@@ -337,7 +337,18 @@ Levels 4 and 5 and Classic play as before. More is in [issue 63](../spec-58/issu
 
 ## CPU levels
 
-> **To fill in with the balance commit:** `step-5`, the level checks of all four games. It is still open for Tetra's fix (`0015297`) too.
+**Every level still clearly beats the one below it,** for all four games on both presets. This is the higher level's share of the rounds in `step-5`, with the final percentages. Tetra and Capsule played 80 rounds per step, Blob and Panel 200.
+
+| Game | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
+| --- | --- | --- | --- | --- |
+| Classic Tetra | 78.8% | 95% | 95% | 92.5% |
+| Modern Tetra | 83.8% | 100% | 100% | 100% |
+| Classic Blob | 67.5% | 99% | 77% | 80.5% |
+| Modern Blob | 79.5% | 99.5% | 94% | 98.5% |
+| Classic Panel | 90.5% | 93.5% | 95.5% | 99% |
+| Modern Panel | 93.5% | 82% | 89% | 94.5% |
+| Classic Capsule | 87.5% | 98.8% | 97.5% | 91.3% |
+| Modern Capsule | 91.3% | 98.8% | 100% | 100% |
 
 ## Seeds
 
@@ -374,4 +385,13 @@ Not every seed inside a range was used.
 
 The final run had no problems: no round crashed, broke a rule check, replayed differently or went over 30 minutes.
 
-> **To fill in with the balance commit:** typecheck, `pnpm test`, `pnpm test:app`, `pnpm playtest step-5` and `pnpm playtest step-6`. For Tetra's fix (`0015297`), everything but `step-5` and `step-6` has passed so far.
+On `600d9b8`, after which only this report changed:
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck` | Passed |
+| `pnpm test`, in five parts | 1,326 passed. 22 skipped: they check for mirroring in Fusion, whose CPUs have no preferences. |
+| `pnpm test:app` | 38 passed |
+| `pnpm playtest step-4` | Passed, 960 rounds |
+| `pnpm playtest step-5` | Passed, 6,848 rounds |
+| `pnpm playtest step-6` | Passed, 2,836 rounds |
