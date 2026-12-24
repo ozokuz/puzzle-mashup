@@ -209,26 +209,26 @@ These replace ticket 8's temporary input choices.
 | Attacks and top-outs on the same frame | Compared by round frame, not by when they arrive. A top-out one frame later wins, even if the host hears of it first. | `onlineRound.ts`, `judge` |
 | Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
 | Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
-| A computer that gets ahead of the other | Skips every 15th frame until level, or every 3rd when 30 or more ahead. This keeps garbage from arriving ever later after a stall. | `onlineRound.ts`, `holdsBack` |
+| A computer that gets ahead of the other | Skips a frame now and again until level. This keeps garbage from arriving ever later after a stall. [Issue 33](#issue-33-online-with-several-guests) has the numbers. | `onlineRound.ts`, `holdsBack` |
 | Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
 
 ### Rooms
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| How a room is opened to others | "Host" opens the lobby. Setting player 2 to "Online friend" starts listening and shows the address and code. Players who only play here never open a port. | `ui/screens/lobbyScreen.ts` |
+| How a room is opened to others | "Host" opens the lobby. "Guests" in it starts listening and shows the address and code, since [Issue 33](#issue-33-online-with-several-guests). Players who only play here never open a port. | `ui/screens/lobbyScreen.ts` |
 | Whether the room is online again next time | No. The setup is remembered, but the host opens the room anew. | `room/localRoom.ts` |
 | Port | 47600, or any free one if it is taken. The address shows a port only when it isn't 47600. | `net/address.ts` |
 | Address shown | Every IPv4 address of the computer, since only the players know which network or VPN they share | `net/node/sockets.ts` |
 | Room code | 4 letters without I and O, new for each room. Capitals don't matter when typing it. | `room/onlineRoom.ts` |
-| Names | "Player 1" and "Player 2", as offline, with "(you)" for the own seat. Profile names aren't sent. | `core/room/lobby.ts` |
-| Device and profile online | A guest uses their first local player's. The host keeps those of their seat. | `net/hostRoom.ts`, `freshLobby` |
+| Names | By place in the list, as offline, with "(you)" for the own seats. Profile names aren't sent. | `core/room/lobby.ts` |
+| Device and profile online | Each local player's own, as offline | `app.localPlayer` |
 | Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
-| Removing a guest | Only by closing the room. Kicking comes with step 7. | `lobbyScreen.ts`, `playedBy` |
+| Removing a guest | "Remove" in the lobby, since [Issue 33](#issue-33-online-with-several-guests) | `net/hostRoom.ts`, `removeSeat` |
 | Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
 | Resuming | Anyone who may pause may also resume. It closes any Options screen that is open on the other computer. | `ui/screens/playScreen.ts`, `onPaused` |
-| "Only the host pauses" with a CPU in the host's seat | Online the host can still pause, so the guest can't | `core/room/lobby.ts`, `mayPauseOnline` |
-| A malformed or impossible message | Ends the connection, and the room goes on | `net/hostRoom.ts`, `drop` |
+| "Only the host pauses" when the host has no seat | Online the host can still pause, so the guests can't | `net/room.ts`, `mayPauseOnline` |
+| A malformed or impossible message | Ends that connection, and the room goes on | `net/hostRoom.ts`, `receive` |
 | WebSocket library | `ws`, since Node has no WebSocket server of its own | `net/node/sockets.ts` |
 
 ## Ticket 14: Online play on poor connections
@@ -238,10 +238,10 @@ These replace ticket 8's temporary input choices.
 | **Which copy counts when a board differs** | The host's, played again from its record of inputs and garbage. So damage on either computer is repaired, and a guest can't send a made-up board. | `net/onlineRound.ts`, `fellOut` |
 | Attacks that a damaged copy has already sent | They stay. Only frames the host hasn't judged yet are judged by the repaired board. | `onlineRound.ts`, `playAgain` |
 | What a player sees of a repair | Only the corrected board. What they played since then is played again on it, so no time is lost. | `onlineRound.ts`, `adopt` |
-| A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveInputs` |
+| A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveFromGuest` |
 | **When a silent connection counts as lost** | After 10 seconds without an answer. From 5 seconds on, play waits and says so. GDD 5.4 pauses at once and lets players return, which comes with step 7. | `net/node/sockets.ts`, `MAX_MISSED_PINGS` |
 | Words for leaving and losing the connection | Different ones. Closing the game's window counts as losing it, because no goodbye is sent. | `app/room/onlineRoom.ts`, `app/app.ts` |
-| Someone who connects and says nothing | Cut off after 5 seconds. At most 16 connections are open at once. | `sockets.ts`, `ServerLimits` |
+| Someone who connects and says nothing | Cut off after 5 seconds. At most 16 such callers are connected at once. | `sockets.ts`, `ServerLimits` |
 | Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
 | Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
 
@@ -679,7 +679,7 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
 | Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
 | Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
-| When can a friend join online? | Only while the lobby has two seats, until #33 | `lobbyScreen.ts`, `playedBy` |
+| When can a friend join online? | Whenever the room is open to guests, since [Issue 33](#issue-33-online-with-several-guests) | `lobbyScreen.ts`, `GUESTS_ITEM` |
 
 ### Match
 
@@ -692,7 +692,27 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
 | Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
 | Order in the score | Most round wins first, then by seat | `ui/score.ts` |
-| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` is 15. | `net/protocol.ts` |
+| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
+
+## Ticket 31: Placement
+
+All of these are **provisional** until the owner has seen them.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which numbers can the host pick? | Wins 1–9 as before, a round limit of 1–20, and a target score of 5–300 in steps of 5 | `room/series.ts`, `SCORING_NUMBERS` |
+| **The default target score**, which GDD 5.3 doesn't give | 30 points. That is two first places on the 15-point curve, and at least four rounds with 8 players or fewer. | `DEFAULT_SCORING` |
+| When does a target score end the match? | After the round in which someone reaches it. Whoever then has the most points wins, not whoever got there first. | `recordRound` |
+| Does a tiebreak round give points? | No. It only decides the lead, so totals stay as they were. | `recordRound` |
+| Who stays in after a tiebreak round? | Its winner has won the match. If several fall together as the last ones, those play another. | `recordRound` |
+| Positions after a tiebreak | The winner is first. The others who were tied for the lead share second place, however long they lasted. | `standings` |
+| Do tiebreak rounds count toward the round limit? | No, they come after it | `recordRound` |
+| What do people watching a tiebreak round see? | Only the boards of those who play, in the large area if they are at this computer. Anyone who may pause still can. | `localRoom.ts` |
+| Players who are level in the standings | They share the position, and the next ones are skipped, as in a round | `standings` |
+| Setups saved before there was Placement | Their number of wins is kept. The mode follows the number of players, because nobody could have chosen it. | `readScoring` |
+| How long do standings show between rounds? | 4 seconds with three or more players or with Placement, and 2.2 as before for First-to between two | `roundResultScreen.ts` |
+| First-to with three or more players | Uses the same table, with round wins as the total. Two players keep their row of circles. | `ui/score.ts` |
+| Names in long standings | With more than 10 players there are several columns, and a CPU's level is left out to fit. Everyone stays in view without scrolling, even 99 at 960×600. | `ui/standings.ts` |
 
 ## Issue 30: Targeting
 
@@ -732,6 +752,46 @@ Choices marked **(provisional)** wait for the owner.
 | How often do sizes change? | At most twice a second, or at once when a player here chooses. The frames and corners always change at once. | `playScreen.ts`, `RESIZE_FRAMES` |
 | A target or attacker at the same computer | Marked, but not enlarged, because local boards are the largest already | `boardLayout.ts` |
 
+## Issue 33: Online with several guests
+
+Choices marked **(provisional)** wait for the owner.
+
+### Rooms
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does the host open the room? | "Guests" in the lobby. Selecting it again closes the room, and says how many players that sends away. | `lobbyScreen.ts`, `GUESTS_ITEM` |
+| Which seat does a guest get? | A new one at the end. Nobody has to free one first, but whoever sat here to wait for a friend has to be removed. | `net/hostRoom.ts`, `greet` |
+| **Can somebody join during a match? (provisional)** | No. They hear that a match is on. #36 lets them in as spectators. | `greet`, reason `playing` |
+| **What if a guest removes their last player? (provisional)** | It isn't offered. They leave the room instead, until there are spectators. | `app/room/onlineRoom.ts`, `canRemove` |
+| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. | `hostRoom.ts`, `removeSeat` |
+| **Are guests' seats remembered? (provisional)** | No, only the host's players and CPUs. Before, a guest's seat became one for a person at the host's computer, which made up to 8 players that nobody had asked for. | `core/room/lobby.ts`, `rememberedSetup` |
+| Can the host choose or get ready for a guest? | No. They can only remove them. | `hostRoom.ts`, `act` |
+| Who paused? | Everyone reads the player's name, or "the host" | `onlineRoom.ts`, `pausedBy` |
+| A guest who is lost during a match | Ends it for everyone, as before. #34 and #35 change that. | `hostRoom.ts`, `loseGuest` |
+
+### Rounds
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does a guest get? | One message with everything new: garbage, the other seats' inputs, who is out, targets and checksums. Nothing is sent per seat. | `net/protocol.ts`, `play` |
+| **How often? (provisional)** | 60 times per second up to 8 players, 30 up to 16, 20 up to 24, and 15 beyond. A round of 99 then shows others up to 50 ms later, and most of its bytes are inputs instead of headers. Own boards never wait. | `net/onlineRound.ts`, `ticksPerMessage` |
+| When is a frame judged? | Once every seat that isn't out has played it. Whoever is out holds up nothing, even if their computer falls silent. | `onlineRound.ts`, `judge` |
+| **Who counts as ahead? (provisional)** | A computer that was ahead during a whole second, going by its smallest lead. A single late message says nothing, and one poor connection doesn't slow the others. | `onlineRound.ts`, `Peer` |
+| **A guest whose computer itself stood still for a moment (provisional)** | The host skips a frame now and again until they are level, and so does everyone else, as between two before. A slow connection alone never causes it. | `onlineRound.ts`, `holdsBack` |
+| How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
+| Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
+| Do older versions play along? | No. The messages of a round are new, so `PROTOCOL_VERSION` is 17. | `net/protocol.ts` |
+
+### Limits
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How many guests? (provisional)** | 198 computers: 99 with a player each and as many that watch. The GDD sets no limit for spectators. | `protocol.ts`, `MAX_GUESTS` |
+| Do callers take guests' places? | No. 16 may be connected without having said anything, on top of the guests. | `net/node/sockets.ts`, `ServerLimits` |
+| A guest who floods the host with messages | Put out after about 1,200 more than play needs. That is 10 seconds of catching up after a gap. | `ServerLimits`, `messagesAhead` |
+| Message size | A guest's have at most 8 KB. A host's have at most 256 KB, because a full lobby and a whole board are long. | `protocol.ts` |
+
 ## Ticket 42: Fillers in Fusion
 
 | Question | Choice | Where |
@@ -744,7 +804,7 @@ Choices marked **(provisional)** wait for the owner.
 | How do they turn? | Two Tetra blocks turn and kick like a capsule, and two panels trade places. Turning one block changes nothing, but counts as a turn for the lock delay, like turning an O. | `ONE_BLOCK`, `TWO_BLOCKS` |
 | Opener protection | A filler counts as a placement | `core/seat.ts` |
 | CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 16, together with step 7 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 18, together with step 7 | `net/protocol.ts` |
 
 ## Ticket 43: Shifters in Fusion
 
@@ -759,7 +819,7 @@ Choices marked **(provisional)** wait for the owner.
 | How is it recognized? | A white outline, with its other shapes small beside it, the next one first. Ticket 44 has the final look. | `boardRenderer.ts` |
 | Sound | The one for turning | `matchSounds.ts` |
 | CPUs | At every level, all shapes are options like any other placement | `fusionPlanner.ts`, `Shapes` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 16, together with step 7 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 18, together with step 7 | `net/protocol.ts` |
 
 ### Why CPUs lost to random buttons in Blob + Panel
 

@@ -25,9 +25,11 @@ import { playAlone } from "./ui/screens/soloResultsScreen";
 import { titleScreen } from "./ui/screens/titleScreen";
 
 const LEAVE_MESSAGES: Record<LeaveReason, string> = {
-  version: "The host has a different version of the game. You both need the same one.",
+  version: "The host has a different version of the game. Everyone needs the same one.",
   code: "That room code is wrong. Check it with the host.",
   full: "The room is full.",
+  playing: "A match is on in that room. Try again when it is over.",
+  removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",
   hostLost: "The connection to the host was lost.",
   hostBroke: "The connection to the host failed.",
@@ -161,7 +163,7 @@ export class App {
     new LocalRoom(this).openLobby(focus);
   }
 
-  /** Opens the lobby to a friend at another computer. */
+  /** Opens the lobby with the last setup to guests at other computers. */
   hostOnline(): void {
     this.leaveOnlineRoom();
     this.onlineRoom = new OnlineRoom(this, true, () => {});

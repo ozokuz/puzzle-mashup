@@ -1,7 +1,7 @@
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import { OnlineRound } from "../../src/net/onlineRound";
-import { readGuestMessage, readHostMessage, type RoundMessage } from "../../src/net/protocol";
+import { readGuestMessage, readHostMessage, writeMessage, type GuestRoundMessage, type HostRoundMessage } from "../../src/net/protocol";
 import { createSimulatedLink, type LinkQuality } from "../../src/net/simulatedLink";
 import type { FrameCheck } from "./invariants";
 import { createPlayer } from "./players";
@@ -31,19 +31,21 @@ interface Hooks {
 function run({ setup, seed, link: quality }: Pick<OnlineRecording, "setup" | "seed" | "link">, frameLimit: number, hooks: Hooks): [OnlineRound, OnlineRound] {
   const link = createSimulatedLink(quality, seed);
   const make = (side: Side) =>
-    new OnlineRound({ setup, seed, round: 1, ownSeat: side, isHost: side === 0, send: (message) => link.ends[side].send(JSON.stringify(message)) });
+    new OnlineRound({
+      setup, seed, round: 1, owners: SIDES, computer: side, ...(side === 0 ? { guests: [1] } : {}), send: (message) => link.ends[side].send(writeMessage(message)),
+    });
   const rounds: [OnlineRound, OnlineRound] = [make(0), make(1)];
   for (const side of SIDES) {
     link.ends[side].onMessage = (text) => {
       // What a real room reads and refuses.
-      const message = (side === 0 ? readGuestMessage(text) : readHostMessage(text)) as RoundMessage | null;
-      if (!message || !rounds[side].receive(message)) throw new Error(`Refused: ${text.slice(0, 200)}`);
+      const message = (side === 0 ? readGuestMessage(text) : readHostMessage(text)) as HostRoundMessage | GuestRoundMessage | null;
+      if (!message || !rounds[side].receive(message, 1 - side)) throw new Error(`Refused: ${text.slice(0, 200)}`);
     };
   }
   const views = SIDES.map((side) => rounds[side].view(side));
   const own: MatchEvent[][] = [[], []];
   let drained = 0;
-  while (drained < DRAIN_TICKS && rounds[0].ownFrame < frameLimit) {
+  while (drained < DRAIN_TICKS && rounds[0].frame < frameLimit) {
     if (rounds.every((round) => round.winners)) drained++;
     link.tick();
     for (const side of SIDES) {

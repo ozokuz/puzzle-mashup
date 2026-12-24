@@ -101,4 +101,5 @@ export type MatchEvent =
   | (SeatEvent & { seat: number })
   /** Garbage set off for another seat, scaled and after same-frame cancelling. */
   | { type: "garbageSent"; seat: number; to: number; units: number }
-  | { type: "roundOver"; winners: number[] };
+  /** `finish` is everyone who played, best first and in groups that share a position. */
+  | { type: "roundOver"; winners: number[]; finish: number[][] };
