@@ -9,8 +9,8 @@ export interface Answer {
 
 /** Does a CPU's searches somewhere else. */
 export interface ThinkingHelper {
-  /** Starts a search, with what the planner's `search` takes. */
-  ask(view: BoardView, character: CpuCharacter, before: BoardView | null): Asked;
+  /** Starts a search, with what the planner's `search` takes. The CPU wants to act in `framesLeft` frames. */
+  ask(view: BoardView, character: CpuCharacter, before: BoardView | null, framesLeft: number): Asked;
 }
 
 /** A search that a helper was asked for. */
@@ -19,10 +19,12 @@ export interface Asked {
   answer(): Answer | null;
   /** Called at most once, when the search begins here after all. Only for measuring. */
   onLate?(): void;
+  /** Called at most once: the answer isn't needed any more. */
+  forget?(): void;
 }
 
 /** With this many frames left, the CPU stops relying on its helper and starts on the search itself. */
-const SPARE_FRAMES = 3;
+const SPARE_FRAMES = 2;
 
 /**
  * One decision's search. By the rules of `CpuPlanner` it does one step per frame, and a CPU may use its plans only
@@ -58,7 +60,10 @@ export class Thought {
 
   /** The plans if the search has ended by now, for a CPU that has to know. */
   settle(): unknown[] | null {
-    if (!this.asked?.answer()) this.workUpTo(this.frames);
+    if (!this.asked?.answer()) {
+      this.workUpTo(this.frames);
+      if (!this.own) this.asked?.forget?.();
+    }
     return this.known();
   }
 
@@ -72,7 +77,9 @@ export class Thought {
       if (this.steps === 0) this.asked?.onLate?.();
       const { done, value } = this.search.next();
       this.steps++;
-      if (done) this.own = { plans: value, steps: this.steps };
+      if (!done) continue;
+      this.own = { plans: value, steps: this.steps };
+      this.asked?.forget?.();
     }
   }
 }
