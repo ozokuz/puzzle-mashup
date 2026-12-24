@@ -11,9 +11,10 @@ import { choiceFor, mouseActions, targetingActions, type Point } from "../../inp
 import { EffectTimeline } from "../../render/boardEffects";
 import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
+import { pickTrack } from "../../shared/songLists";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds, playSwapSounds } from "../../sound/matchSounds";
-import { musicMood, tracksOf } from "../../sound/musicMood";
+import { musicMood } from "../../sound/musicMood";
 import { el } from "../dom";
 import { RoundNumbers } from "../roundNumbers";
 import { Notices } from "../notices";
@@ -191,10 +192,12 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     app.screens.returnTo(screen);
   };
 
+  /** One for the whole round, whatever is played and whatever Options says meanwhile. */
+  const track = pickTrack(app.settings.songList);
   const playMusic = ({ views, waiting }: SimFrame) => {
     const mood = over ? null : musicMood(views, people);
     if (!mood) return app.music.stop();
-    app.music.play(mood);
+    app.music.play(track, mood);
     app.music.setPaused(paused || waiting === true);
   };
 
@@ -208,7 +211,6 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame, frame.views);
     effects.add(frame.events, frame.frame);
-    if (isFirst) app.music.prepare(tracksOf(frame.views, people));
     playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
     const seats = frame.views.length;
     app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effects.at(frame.frame, seats) };

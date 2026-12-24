@@ -1,16 +1,16 @@
-import type { GameMode } from "../../core/gameModes";
+import { TRACKS, type TrackName } from "../shared/songLists";
 import type { MusicSource } from "./assets";
 import type { TrackSamples } from "./synthMusic";
 
-/** The original track of a game, made in a worker so that play goes on meanwhile. */
-function synthTrack(gameMode: GameMode): MusicSource {
+/** An original track, made in a worker so that play goes on meanwhile. */
+function synthTrack(name: TrackName): MusicSource {
   return async (context) => {
     const worker = new Worker("musicWorker.js", { type: "module" });
     try {
       const samples = await new Promise<TrackSamples>((done, fail) => {
         worker.onmessage = ({ data }: MessageEvent<TrackSamples>) => done(data);
         worker.onerror = (event) => fail(new Error(event.message));
-        worker.postMessage({ gameMode, rate: context.sampleRate });
+        worker.postMessage({ name, rate: context.sampleRate });
       });
       const buffer = (layer: Float32Array<ArrayBuffer>) => {
         const made = context.createBuffer(1, layer.length, context.sampleRate);
@@ -24,16 +24,11 @@ function synthTrack(gameMode: GameMode): MusicSource {
   };
 }
 
-export const SYNTH_MUSIC: Record<GameMode, MusicSource> = {
-  tetra: synthTrack("tetra"),
-  blob: synthTrack("blob"),
-  capsule: synthTrack("capsule"),
-  panel: synthTrack("panel"),
-};
+export const SYNTH_MUSIC = Object.fromEntries(TRACKS.map((name) => [name, synthTrack(name)])) as Record<TrackName, MusicSource>;
 
 /**
  * A track from an audio file, to use in place of one above. Import the file to get its address:
- * `import tetra from "./files/tetra.ogg"`. A second file of the same length may hold what is added
+ * `import march from "./files/march.ogg"`. A second file of the same length may hold what is added
  * in danger. Without it, the one file gets louder.
  */
 export function fileTrack(calm: string, danger?: string): MusicSource {
