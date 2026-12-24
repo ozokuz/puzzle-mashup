@@ -617,3 +617,19 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Issue 47: Profile files
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What is in a file? | A format name, version 1, and the profile's name and rebound actions, as JSON. Its id isn't, because it only counts on its own computer. | `shared/profileFile.ts` |
+| Do actions that were never rebound go along? | No. They follow the defaults of the app that imports, as in saved profiles. Two versions with different defaults can differ there. | `writeProfileFile` |
+| When does the version rise? | When an older app would misread the file. A new binding set or action doesn't raise it: an older app leaves out what it doesn't know. | `VERSION` |
+| Refuse or repair? | A wrong shape anywhere refuses the whole file. Inputs, actions and binding sets that the app doesn't know are left out. | `readProfileFile` |
+| An action whose inputs were all left out | It has none, as in saved profiles. Pausing follows the defaults instead, because it must keep one. | `shared/profiles.ts`, `readChanges` |
+| Ctrl, Left Alt and Meta | Now refused in files and saved profiles too. The keyboard never reports them, so they could not work. Right Alt stays, because some layouts report it as AltGr. | `isBindable` |
+| Largest file | 512 KiB, several times the largest profile | `MAX_PROFILE_FILE_BYTES` |
+| How is a file told from others? | By its content. Its name ends in `.json`, and the import dialog can also show all files. | `main/profileFiles.ts` |
+| Where are the commands? | Import is in the list of profiles, export in a profile's own menu. A message says how it went, and the new name if the old one was taken. | `ui/screens/profileFileScreens.ts` |
+| While the file dialog is open | The game ignores input, so a controller can't change anything behind it. An online match goes on. | `waitForFile` |
+| Who uses an imported profile? | Nobody, until a player picks it | `profileFileScreens.ts` |
