@@ -103,7 +103,7 @@ export class ScoringRules {
     };
     same("Points", series.points, this.points);
     same("Round wins", series.roundWins, this.wins);
-    same("Out of the match", series.kicked, byNumber(this.out));
+    same("Out of the match", series.outOfMatch, byNumber(this.out));
     same("Winners", byNumber(series.winners), byNumber(this.winners));
     same("Tied for the lead", this.isOver ? [] : byNumber(series.tied), this.tied);
   }
