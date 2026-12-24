@@ -45,7 +45,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `addSeat`, `removeSeat`, `setCpu`, `setReady`, `canStart`, `matchSetupOf`. See [Seats in the lobby](#seats-in-the-lobby) |
-| `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result, `dropPlayers` takes players out between rounds, `standings` gives the positions |
+| `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result and ends a tie that three tiebreak rounds can't decide, `dropPlayers` takes players out between rounds, `standings` gives the positions |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |

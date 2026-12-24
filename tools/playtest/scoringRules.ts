@@ -23,6 +23,8 @@ export class ScoringRules {
   private readonly out = new Set<number>();
   private counted = 0;
   private tied: number[] = [];
+  /** Tiebreak rounds in a row that everyone in them lost together. */
+  private undecided = 0;
   private winners: number[] = [];
 
   constructor(private readonly choices: ScoringChoices, private readonly seats: number) {
@@ -61,6 +63,7 @@ export class ScoringRules {
     }
     if (!isTiebreak) this.counted++;
     for (const seat of out) this.out.add(seat);
+    this.undecided = isTiebreak && finish.length === 1 ? this.undecided + 1 : 0;
     this.decide(finish, isTiebreak ? finish[0]! : null);
   }
 
@@ -89,7 +92,7 @@ export class ScoringRules {
     const staying = (leaders ?? []).filter((seat) => !this.out.has(seat));
     const most = Math.max(...roster.map((seat) => this.points[seat]!));
     const first = staying.length > 0 ? staying : roster.filter((seat) => this.points[seat] === most);
-    if (first.length === 1 || choices.tie === "shared") this.winners = byNumber(first);
+    if (first.length === 1 || choices.tie === "shared" || this.undecided >= 3) this.winners = byNumber(first);
     else this.tied = byNumber(first);
   }
 
