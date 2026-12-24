@@ -24,7 +24,7 @@ export interface Placement {
 /** How the rounds of one match decide it. */
 export type Scoring = FirstTo | Placement;
 
-/** What the host picks in the lobby. Everything is kept while it doesn't count, so changing the mode and back loses nothing. */
+/** What the host picks in the lobby. Everything is kept while it doesn't count, so changing the scoring mode and back loses nothing. */
 export interface ScoringChoices {
   /** Null follows the number of players. */
   mode: Scoring["mode"] | null;

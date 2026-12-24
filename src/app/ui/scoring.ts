@@ -4,12 +4,12 @@ import type { Room } from "../room/room";
 import { choice, cycle, readOnly, type MenuItem } from "./menu";
 import { joinNames } from "./names";
 
-const MODE_NAMES: Record<Scoring["mode"], string> = { firstTo: "First-to", placement: "Placement" };
+const SCORING_MODE_NAMES: Record<Scoring["mode"], string> = { firstTo: "First-to", placement: "Placement" };
 const SCHEDULE_NAMES: Record<PointSchedule, string> = { playerCount: "Player count", curve15: "15-point curve" };
 /** Players named between two rounds. */
 const TIED_SHOWN = 4;
 
-/** The lobby's rows for GDD 5.3. Only those that count for the present mode are shown. */
+/** The lobby's rows for GDD 5.3. Only those that count for the present scoring mode are shown. */
 export function scoringItems(room: Room): MenuItem[] {
   const choices = () => room.lobby.setup.scoring;
   const scoring = () => scoringOf(room.lobby.setup);
@@ -30,7 +30,7 @@ export function scoringItems(room: Room): MenuItem[] {
     return now.mode === "placement" ? follow(choices().schedule !== null, SCHEDULE_NAMES[now.schedule]) : "";
   };
   return [
-    row(choice("Scoring", () => follow(choices().mode !== null, MODE_NAMES[scoring().mode]), (direction) =>
+    row(choice("Scoring", () => follow(choices().mode !== null, SCORING_MODE_NAMES[scoring().mode]), (direction) =>
       set({ mode: cycle(modes, modes.indexOf(choices().mode), direction) }),
     ), () => true),
     number("First to", "wins", "win", () => !isPlacement()),
