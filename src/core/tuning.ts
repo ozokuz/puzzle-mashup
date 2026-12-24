@@ -35,9 +35,9 @@ export const DEFAULT_TUNING: MatchTuning = {
       panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
     },
     modern: {
-      tetra: { tetra: 100, blob: 15, capsule: 20, panel: 40 },
+      tetra: { tetra: 100, blob: 15, capsule: 25, panel: 40 },
       blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
-      capsule: { tetra: 175, blob: 90, capsule: 200, panel: 170 },
+      capsule: { tetra: 200, blob: 90, capsule: 200, panel: 170 },
       panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
     },
   },
