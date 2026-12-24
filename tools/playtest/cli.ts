@@ -8,7 +8,6 @@ import { wholeNumber } from "../wholeNumber";
 import { compareMatchups } from "./balance";
 import { combine } from "./combine";
 import { compareGroups } from "./crowds";
-import { combine } from "./combine";
 import { checkFrame } from "./invariants";
 import { join as joinParts, partOf, splitRounds, type PlayedPart } from "./parts";
 import { chooseCases, PLANS } from "./plans";
