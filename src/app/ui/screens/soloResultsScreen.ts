@@ -13,7 +13,7 @@ export function playAlone(app: App, board: BoardSetup): void {
   const controls = () => app.soloControls(board.gameMode);
   app.screens.show(
     playScreen(app, {
-      play: app.sim.round({ matchType: "versus", seats: [{ board }] }, randomSeed(), [null]),
+      play: app.sim.round({ matchType: "versus", seats: [{ board, handling: app.localHandling(0) }] }, randomSeed(), [null]),
       people: [0],
       controls: () => [controls()],
       pausers: () => [{ seat: 0, controls: controls(), mayPause: true }],
