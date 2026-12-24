@@ -1,5 +1,6 @@
 import type { App } from "../../app";
 import { el } from "../dom";
+import { MAX_MUSIC_VOLUME } from "../../shared/settings";
 import { Menu } from "../menu";
 import type { Screen } from "../screen";
 import { profilesScreen } from "./profilesScreen";
@@ -16,6 +17,13 @@ export function optionsScreen(app: App): Screen {
         detail: () => (app.settings.fullscreen ? "On" : "Off"),
         run: toggleFullscreen,
         adjust: toggleFullscreen,
+      },
+      {
+        label: "Music volume",
+        detail: () => (app.settings.musicVolume === 0 ? "Off" : `${app.settings.musicVolume} of ${MAX_MUSIC_VOLUME}`),
+        // Goes around, so that a mouse can reach every volume.
+        run: () => app.setMusicVolume((app.settings.musicVolume + 1) % (MAX_MUSIC_VOLUME + 1)),
+        adjust: (direction) => app.setMusicVolume(Math.min(MAX_MUSIC_VOLUME, Math.max(0, app.settings.musicVolume + direction))),
       },
       { label: "Player profiles", detail: "Controls", run: () => app.screens.push(profilesScreen(app)) },
       { label: "Back", run: close },

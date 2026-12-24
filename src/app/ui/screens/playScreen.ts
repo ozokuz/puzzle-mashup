@@ -12,7 +12,8 @@ import { EffectTimeline } from "../../render/boardEffects";
 import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
-import { playMatchSounds } from "../../sound/matchSounds";
+import { playMatchSounds, playSwapSounds } from "../../sound/matchSounds";
+import { musicMood, tracksOf } from "../../sound/musicMood";
 import { el } from "../dom";
 import { Notices } from "../notices";
 import { boardMarks, targetText } from "../targetDisplay";
@@ -167,10 +168,14 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     }
   };
 
+  let paused = false;
   let pauseShown: PauseScreen | null = null;
   /** Also when someone at another computer pauses or resumes, loses the connection or is kicked. */
   const onPaused = (pause: RoundPause | null) => {
     watching.hidden = !isWatching();
+    // It goes on after a countdown.
+    paused = pause !== null;
+    app.music.setPaused(paused);
     countdown.hidden = !pause?.countdown;
     secondsLeft.textContent = String(pause?.countdown ?? "");
     if (pause && !pause.countdown) {
@@ -183,6 +188,13 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     app.screens.returnTo(screen);
   };
 
+  const playMusic = ({ views, waiting }: SimFrame) => {
+    const mood = over ? null : musicMood(views, people);
+    if (!mood) return app.music.stop();
+    app.music.play(mood);
+    app.music.setPaused(paused || waiting === true);
+  };
+
   /** Beyond two players only those here are heard, and whoever goes out. */
   const isHeard = (event: MatchEvent) =>
     people.length === 0 || app.boards.views.length <= 2 || event.type === "toppedOut" || ("seat" in event && people.includes(event.seat));
@@ -193,6 +205,8 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame, frame.views);
     effects.add(frame.events, frame.frame);
+    if (isFirst) app.music.prepare(tracksOf(frame.views, people));
+    playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
     const seats = frame.views.length;
     app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effects.at(frame.frame, seats) };
     if (isFirst) sizes = turnSizes(frame.views);
@@ -223,6 +237,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
         overTimer = setTimeout(() => onOver(event.finish, summary), RESULTS_DELAY_MS);
       }
     }
+    playMusic(frame);
   };
 
   const screen: Screen = {
@@ -269,6 +284,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     onClose: () => {
       clearTimeout(overTimer);
       play.stop();
+      app.music.stop();
       window.removeEventListener("resize", place);
       app.boards = EMPTY_SCENE;
     },

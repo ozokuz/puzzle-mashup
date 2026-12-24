@@ -1,4 +1,7 @@
+import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
+import { FRAMES_PER_SECOND } from "../../core/longRounds";
+import { SWAP_WARNING_FRAMES } from "../../core/swap";
 import type { SoundPlayer } from "./soundPlayer";
 
 /** From this link on, a chain sounds bigger. */
@@ -37,3 +40,25 @@ export function playMatchSounds(player: SoundPlayer, events: readonly MatchEvent
   if (has("pieceRotated") || has("pieceShifted")) player.play("rotate");
   if (has("pieceMoved")) player.play("move");
 }
+
+/**
+ * In Swap, the last seconds of each turn and the swap itself, for the people here only. `before` and `views`
+ * are what they saw last and see now.
+ */
+export function playSwapSounds(
+  player: Pick<SoundPlayer, "play">,
+  events: readonly MatchEvent[],
+  before: readonly BoardView[],
+  views: readonly BoardView[],
+  people: readonly number[],
+): void {
+  if (events.some((event) => event.type === "swapped" && people.includes(event.seat))) player.play("gameSwap");
+  // Everyone here swaps at the same moment, so anyone still playing will do.
+  const seat = people.find((own) => views[own]?.alive);
+  if (seat === undefined) return;
+  const [last, now] = [secondsToSwap(before[seat]), secondsToSwap(views[seat])];
+  if (now < last && now > 0 && now * FRAMES_PER_SECOND <= SWAP_WARNING_FRAMES) player.play("swapWarning", SWAP_WARNING_FRAMES / FRAMES_PER_SECOND - now);
+}
+
+/** Begun seconds, as the warning on the board counts them. */
+const secondsToSwap = (view: BoardView | undefined) => Math.ceil((view?.swap?.framesLeft ?? 0) / FRAMES_PER_SECOND);
