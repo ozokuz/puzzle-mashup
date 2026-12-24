@@ -182,7 +182,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `lobbyForecast.ts` | `LobbyForecast`: the lobby with the presses that the room hasn't answered yet |
 | `protocol.ts` | Every message with its fields and limits, `PROTOCOL_VERSION`, and `readGuestMessage` / `readHostMessage`, which return null for anything malformed |
 | `link.ts`, `simulatedLink.ts` | `Link`, a connection. The simulated one has delay, jitter and hiccups in ticks, can be `cut` or go silent, and repeats exactly |
-| `address.ts`, `node/sockets.ts` | Typed addresses; the WebSocket server and client as `Link`s |
+| `address.ts`, `node/interfaces.ts`, `node/sockets.ts` | Typed addresses; this computer's own; the WebSocket server and client as `Link`s |
 | `discovery.ts`, `node/discovery.ts` | What a room announces on the local network, and `readAnnouncement`, which refuses anything else; `announceRoom` and `searchRooms` |
 
 - **Computers and seats.** The host's computer is number 0 and guests count from 1, with the lowest free number for a newcomer. `SeatPlayer.computer` says who has which seat. A computer may have several seats, or none. The host's plays all CPUs. Everyone is connected only to the host.
