@@ -1013,3 +1013,29 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 | Do Fusion boards need a cue of their own among other boards? | No. A match is Fusion for everyone or for nobody, so they never stand beside boards of a single game. | `boardOf` in `core/room/lobby.ts` |
 | How is a shifter marked? | A badge with two circling arrows on each of its blocks, the white outline, and its other shapes small beside it, the next one first. The small shapes are hidden while it is frozen, because it can't change then. Blocks under 6 pixels have no outline, which would hide the piece. | `drawHelperMark`, `drawShapesBeside` |
 | How is a filler marked? | A small plus on each of its blocks while it is in play, next or held. Once it has landed, its blocks are ordinary ones. | `drawHelperMark` |
+
+## Ticket 45: Step 9 playtest
+
+The numbers are in the [step 9 report](reports/step-9/README.md).
+
+### Fusion CPUs
+
+Three flaws of the planner made rounds between equal CPUs much longer than they are now. All were fixed before anyone looked at Fusion's numbers, as #46 asks. **Provisional** until the owner has seen how the CPUs play now.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Does a clear go on with a chain that is still running? | Yes, if the piece can lock before the chain's time is over at the level's usual speed. It then counts as the next link. Before, the planner counted every clear as a first link, and left clears that would have made a chain longer. In practice only levels 4 and 5 are fast enough. | `RunningChain` in `fusionPlanner.ts` |
+| And clears further ahead? | They still count as the first links of a new chain. Carrying the chain on through the look-ahead was no better in a small trial. Swaps don't count a running chain either: where the cursor is doesn't show until the piece is frozen. | `expand` |
+| Do Fusion's CPUs have a preference of their own? | Yes, now like those of the other games. Without one, nothing landed in the first 3 minutes between two level 5 CPUs in 9 of 11 combinations. #58 had left Fusion out because its CPUs weren't in its scope. | `fusionPlanner.ts` |
+| What does a CPU do while a swap's clear settles? | It waits. The board takes no buttons then, and a hold that was lost there put the wrong piece where another one was planned. People see it by the chain's bar, which stays full until then. | `isSettling` |
+| Tried and left out | Letting waiting garbage land in the look-ahead, and counting no room for full lines: neither won more rounds. Saving up for lines of three and four lost most rounds in Tetra + Blob. Seeing chains that one more tile would set off won 32 of 40 rounds, but costs much more thinking time, is more than a fix, and didn't bring Tetra + Blob under 5 minutes. | |
+
+### The playtest
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which seeds? | From 9000001 for the record and from 9100001 for the trial, which plays the same cases. Used up while looking for causes: 9150001–9160030. | `tools/playtest/step9.ts` |
+| What are "many players"? | Four with different combinations, 12 with all levels, and one round with 99 | `fullFusion` |
+| Which rounds count for the length? | Those of #46's aim: both players with the same combination at the same level, 3 to 5 together, on one computer | `compareLengths` |
+| When has a helper cleared something? | If any clear came before the next piece, including one that a swap made in between | `FusionUse` |
+| How is a chain's length counted? | Once, by its last link: the links of one length less those one longer | `comparePlay` |
