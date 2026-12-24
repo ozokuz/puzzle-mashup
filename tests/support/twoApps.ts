@@ -1,12 +1,12 @@
 import { expect } from "vitest";
-import { DesktopApp, temporaryUserData } from "./desktopApp";
+import { DesktopApp, DISCOVERY, temporaryUserData } from "./desktopApp";
 
 export const HOST_SEAT = "Player 1 (host, you)";
 
 /** Two copies of the app, each with its own user data. */
-export async function launchTwo(): Promise<{ host: DesktopApp; guest: DesktopApp; close(): Promise<void> }> {
+export async function launchTwo(discovery = DISCOVERY): Promise<{ host: DesktopApp; guest: DesktopApp; close(): Promise<void> }> {
   const folders = [temporaryUserData(), temporaryUserData()];
-  const [host, guest] = await Promise.all([DesktopApp.launch(folders[0]!.folder), DesktopApp.launch(folders[1]!.folder)]);
+  const [host, guest] = await Promise.all([DesktopApp.launch(folders[0]!.folder, discovery), DesktopApp.launch(folders[1]!.folder, discovery)]);
   return {
     host,
     guest,

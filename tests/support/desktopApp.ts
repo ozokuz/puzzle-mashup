@@ -18,6 +18,9 @@ export function temporaryUserData(): { folder: string; remove(): void } {
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
 }
 
+/** Room discovery stays inside this computer, apart from other test runs. */
+export const DISCOVERY = { host: "127.0.0.1", port: 20_000 + (process.pid % 10_000) };
+
 /** One running copy of the built app. Input goes through the automation driver, so window focus doesn't matter. */
 export class DesktopApp {
   /** Console errors, page errors and failed loads. Tests expect none. */
@@ -34,11 +37,11 @@ export class DesktopApp {
     page.on("requestfailed", (request) => this.errors.push(`Failed to load ${request.url()}`));
   }
 
-  static async launch(userData: string): Promise<DesktopApp> {
+  static async launch(userData: string, discovery = DISCOVERY): Promise<DesktopApp> {
     const electron = await _electron.launch({
       executablePath: createRequire(import.meta.url)("electron") as string,
       args: [ROOT],
-      env: { ...(process.env as Record<string, string>), PUZZLE_MASHUP_USER_DATA: userData },
+      env: { ...(process.env as Record<string, string>), PUZZLE_MASHUP_USER_DATA: userData, PUZZLE_MASHUP_DISCOVERY: `${discovery.host}:${discovery.port}` },
     });
     try {
       const app = new DesktopApp(electron, await electron.firstWindow());

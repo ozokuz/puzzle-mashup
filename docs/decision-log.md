@@ -617,3 +617,19 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Ticket 48: Finding rooms on the LAN
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What is a room called?** | "Room" and three random digits, new for each room. The computer's, user's or profile's name could tell strangers who is playing. The lobby shows the name to the host, who can pass it on. Hosts can't choose one yet. | `main/roomBridge.ts`, `randomName` |
+| What does an announcement hold? | The game, a random id, the version, the name and the address. Never the code. | `net/discovery.ts` |
+| How do computers find each other? | The host sends to a multicast group every second, and guests listen. The number is 47600, as for rooms. Routers don't pass it on, and most VPNs don't carry it, so friends on a VPN still type the address. | `net/node/discovery.ts` |
+| When is a room gone? | After 4 seconds of silence. There is no goodbye, because anyone could fake one. | `MISSED_ANNOUNCEMENTS` |
+| Which rooms announce themselves? | Every room that listens for guests, also when it is full or playing. A guest is then told that it is full, as with a typed address. | `roomBridge.ts`, `updateAnnouncement` |
+| Where is the host's option? | In the lobby of a room that is open to others. It isn't part of the match setup, so changing it clears nobody's readiness. | `lobbyScreen.ts` |
+| Where does a guest search? | On a screen of its own, opened from the join screen. Only that screen searches. | `ui/screens/roomSearchScreen.ts` |
+| Rooms of another version | Listed with "Different version", and can't be picked | `roomSearchScreen.ts` |
+| A room heard over several networks | Listed once, with the address heard first | `searchRooms` |
+| Announcements that lie | An address must be the sender's own, so nobody can send guests to a third computer. Anyone on the network can still announce a false room. | `readAnnouncement` |
+| Floods | At most 50 rooms, 4 from one address. Rooms already listed stay. The list changes at most 4 times per second. | `MAX_ROOMS`, `MAX_ROOMS_PER_SENDER` |

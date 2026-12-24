@@ -186,6 +186,17 @@ test("without a usable network a search says so, and announcing does nothing", a
   expect(lists).toEqual([null]);
 });
 
+test("a search that finds its port taken says so, and tries again", async () => {
+  const other = await new Promise<Socket>((done) => {
+    const socket = createSocket("udp4");
+    socket.bind(options.port!, () => done(socket));
+  });
+  const { lists } = search();
+  await until(() => lists, [null]);
+  other.close();
+  await until(() => lists.at(-1), []);
+});
+
 test("a network that comes up later is used from then on", async () => {
   let up = false;
   const interfaces = () => (up ? [LOOPBACK] : []);

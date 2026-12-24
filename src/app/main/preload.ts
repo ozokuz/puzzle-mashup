@@ -9,6 +9,15 @@ const bridge: DesktopBridge = {
   hostRoom: () => ipcRenderer.invoke("room:host"),
   joinRoom: (address) => ipcRenderer.invoke("room:join", address),
   closeRoom: () => ipcRenderer.invoke("room:close"),
+  searchRooms: (onRooms) => {
+    ipcRenderer.removeAllListeners("search:rooms");
+    ipcRenderer.on("search:rooms", (_event, rooms) => onRooms(rooms));
+    return ipcRenderer.invoke("search:start");
+  },
+  stopSearch: () => {
+    ipcRenderer.removeAllListeners("search:rooms");
+    return ipcRenderer.invoke("search:stop");
+  },
 };
 
 contextBridge.exposeInMainWorld("desktop", bridge);

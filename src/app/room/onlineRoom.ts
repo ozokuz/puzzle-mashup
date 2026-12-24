@@ -28,7 +28,7 @@ export function randomCode(): string {
  * shows the screens that go with it, and passes on what people do.
  */
 export class OnlineRoom implements Room {
-  readonly online: { invitation: string | null; warning: string } = { invitation: null, warning: "" };
+  readonly online: { invitation: string | null; name: string; warning: string } = { invitation: null, name: "", warning: "" };
   private readonly worker = new Worker("roomWorker.js", { type: "module" });
   private state: RoomState | null = null;
   private onFrame: ((frame: SimFrame) => void) | null = null;
@@ -61,6 +61,7 @@ export class OnlineRoom implements Room {
     if (result.ok) {
       const where = result.addresses.length > 0 ? result.addresses.join("  or  ") : "no network found";
       this.online.invitation = `Address  ${where}\nRoom code  ${code}`;
+      this.online.name = result.name;
     } else {
       this.online.invitation = null;
       this.online.warning = "This computer couldn't open a room. Try again, or restart the game.";

@@ -28,6 +28,8 @@ export interface Room {
   readonly online?: {
     /** How to join, for the host to pass on. */
     invitation: string | null;
+    /** What a search on the local network calls the room, for the host. Empty until it is open. */
+    name: string;
     /** Something went wrong. Empty if nothing did. */
     warning: string;
   };

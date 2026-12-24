@@ -3,6 +3,7 @@ import { CODE_LENGTH } from "../../room/onlineRoom";
 import { el } from "../dom";
 import { Menu } from "../menu";
 import type { Screen } from "../screen";
+import { roomSearchScreen } from "./roomSearchScreen";
 import { textEntryScreen } from "./textEntryScreen";
 
 const ADDRESS_KEYS = ["1234567890", "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ.:-_"];
@@ -61,6 +62,18 @@ export function joinScreen(app: App): JoinScreen {
           connecting = true;
           void app.join(address, code);
         }),
+      },
+      {
+        label: "Search the LAN",
+        dimmed: () => connecting,
+        run: change(() =>
+          app.screens.push(
+            roomSearchScreen(app, (found) => {
+              address = found;
+              menu.focusItem("Room code", "");
+            }),
+          ),
+        ),
       },
       { label: "Back", run: () => app.showTitle() },
     ],

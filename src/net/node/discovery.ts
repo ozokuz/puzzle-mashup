@@ -7,7 +7,7 @@ import { PROTOCOL_VERSION } from "../protocol";
 
 /** A multicast group for private use. Routers don't pass it on, so it stays on the local network. */
 export const DISCOVERY_GROUP = "239.255.47.60";
-/** Rooms are UDP here and TCP there, so the same number is free for both. */
+/** Announcements are UDP and rooms are TCP, so both can have the same number. */
 const DISCOVERY_PORT = DEFAULT_PORT;
 const ANNOUNCE_MS = 1000;
 /** A room is gone after this many announcements that didn't come. */

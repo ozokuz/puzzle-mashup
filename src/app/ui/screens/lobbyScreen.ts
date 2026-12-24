@@ -161,6 +161,12 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       ]),
       {
         heading: "Match",
+        ...choice("Show on LAN", () => (app.settings.findableOnLan ? `On, as ${room.online?.name || "a room"}` : "Off"), () =>
+          app.saveSettings({ findableOnLan: !app.settings.findableOnLan }),
+        ),
+        hidden: () => !room.isHost || !room.online,
+      },
+      {
         label: "Start",
         detail: () => (!canStart(room.lobby) ? `Waiting for ${waitingFor()}` : room.isHost ? "" : "The host starts the match"),
         dimmed: () => !room.isHost || !canStart(room.lobby),
