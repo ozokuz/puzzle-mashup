@@ -1,5 +1,5 @@
 import type { CpuLevel } from "../../core/cpu/levels";
-import type { BoardChoice, Lobby, SetupChanges } from "../../core/room/lobby";
+import type { BoardChoice, CpuChanges, Lobby, SetupChanges } from "../../core/room/lobby";
 
 /** Who plays in one of the host's seats: someone at their computer or a CPU. */
 export type SeatChoice = "person" | "cpu";
@@ -26,6 +26,10 @@ export interface Room {
   /** Adds a person here with null, or for the host a CPU of this level. */
   addSeat(level: CpuLevel | null): void;
   removeSeat(seat: number): void;
+  /** Adds CPUs like these, or removes the last ones, until there are this many. */
+  setCpuCount(count: number, added: CpuChanges): void;
+  /** Changes every CPU at once. */
+  changeCpus(changes: CpuChanges): void;
   /** Whoever plays here has lost the connection, and can come back. */
   isAbsent(seat: number): boolean;
   /** For the host: how many computers are here without a seat. */

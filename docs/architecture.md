@@ -133,6 +133,8 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 | File in `src/core/cpu/` | Holds |
 | --- | --- |
+| `cpuThreads.ts` | `createCpus` makes a round's CPUs. With `CpuThreads`, other threads do their searches; each of those runs a `ThinkingThread`. See [CPU threads](#cpu-threads) |
+| `thought.ts` | `Thought`: one decision's search, done here or by a helper |
 | `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth, mistake chance and whether the CPU uses the strongest tactics (`tactics`), the same for every game |
 | `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding, and the CPU's own preference. `PLANNERS` lists the games |
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
@@ -155,6 +157,17 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Watching never changes play.** `createCpu` takes an optional observer, which gets a `CpuDecision` when a decision starts; the CPU fills it in once it has chosen. Whatever only a tool needs, such as Fusion's `bestPlacements`, is worked out only with an observer, without the CPU's random stream and without frames of its search.
 - **Two equal CPUs choose differently.** They are dealt the same pieces, so with equal choices their attacks would be equal and cancel. Each CPU has a `preference`, one number for the whole round from its own random stream. `beamSearch` turns it into up to `PREFERENCE_POINTS` for each first placement and adds them only at the end, to the best score that the placement led to. It counts for a CPU's first `PREFERRED_DECISIONS` decisions, until the boards differ, and is null after that. A planner gets this by passing the `preference` on. Tetra's `Opener` also decides by it. Panel's planner doesn't use it, because its CPUs differ without it. Fusion's passes `"none"`, so its CPUs play as they did before preferences, and equal ones can still mirror each other.
 - **To add a game,** write a planner with `report` and `describe`, and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/support/cpu.ts` and its files to `tests/core/cpu/`, `tests/core/pairings/` and `tests/net/pairs/`.
+
+### CPU threads
+
+- **Threads never change play.** A search takes as many frames as it has steps, wherever it runs. A thread runs all steps at once and sends the plans with the number of steps. `Thought` keeps them until the frame on which the search would have ended.
+- **Nobody waits for a thread.** `CpuPlayer.buttons` answers at once. If an answer isn't there 3 frames before the CPU needs it, the simulation does that search itself, spread over those frames. If every thread is lost, it does the same work as with no threads at all.
+- **A planner may remember things only when `search` is called,** not while the generator runs. All searches of one planner go to one thread in order, and the simulation begins each of them too, without running it. That keeps both copies of the memory equal.
+- **Plans are copied between threads.** If a planner compares part of a plan by identity, as Tetra does with `shape`, `cpuThreads.ts` must put the original back (`withOwnShape`).
+- **Warming up** takes about half a second. The lobby starts the threads when a CPU gets a seat (`app.sim.prepareCpus()`, or `roomWorker.ts` by itself for an online host), and a round waits up to 1.5 seconds for them before its first frame.
+- **In the app,** `sim/cpuThreads.ts` starts up to 6 `cpuWorker.ts`, fewer on small machines. Answers are messages, so the simulation's worker must return to its event loop between frames.
+- **Online,** only the host's `roomWorker.ts` has threads, and hands them to `HostRoom` as `cpuThreads`. Guests get the CPUs' buttons like anyone else's. `tests/net/several/cpuThreads.test.ts` compares whole rooms, with a pause and a late spectator.
+- `tests/core/cpu/threads.test.ts` and `fusion/threads.test.ts` play the same rounds on 0 to 4 threads, with delayed and lost answers, and on real threads.
 
 ## Online play
 
@@ -203,7 +216,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
 - **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `HeldButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed, buttons and targeting choices.
-- **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices, effects and places. Boards use flat colors when cells are tiny, or on Fusion boards `drawSmallTile`, which keeps the games apart.
+- **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices, effects and places. Boards use flat colors when cells are tiny, or on Fusion boards `drawSmallTile`, which keeps the games apart. Below 4 pixels per cell the stack is only an outline (`stackOutline.ts`), in every game.
 - **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins and when the window changes, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves. `enlarged` gives opponents more of the grid without changing anyone's place or hiding anyone.
 - **Targeting:** `SimFrame.targeting` has every seat's target and choice, and whose garbage waits for the people here. Without it, as between two players, nothing is shown or taken. `input/targetPicker.ts` turns a press or click into a choice, `RoundPlay.chooseTarget` hands it to the match, and `ui/targetDisplay.ts` works out the marks and words. `seatAt` and `seatBeside` in `boardLayout.ts` find boards on the screen.
 - **Menus** are HTML above the canvas.
@@ -219,7 +232,8 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
 - **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. "Guests" in the lobby swaps one for the other, so no port is open before. Seats in `Room` are the lobby's, and `OnlineRoom.playRound` turns them into the round's. When another computer changes the lobby, screens get `onRoomChanged`.
 - **CPU seats:** `cpuLevels(setup)` gives a level or null per seat. CPUs are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
-- **The lobby's list:** up to four seats show all their rows. With more, each seat has one row that opens a card with the same rows (`seatRows` in `lobbyScreen.ts`). New setup rows go in `items`, and the list is made again when the seats change.
+- **The lobby's list:** up to four seats show all their rows. With more, each seat has one row that opens a card with the same rows (`seatRows` in `lobbyScreen.ts`). New setup rows go in `items`, and the list is made again when the seats change. In a long list, the players come after "Start", so that they are what scrolls.
+- **Many CPUs:** `ui/screens/cpusScreen.ts` changes them all with `setCpuCount` and `changeCpus` from `lobby.ts`. Online they are lobby actions, which only the host's computer may take.
 - **Local players:** `settings.localPlayers` has a device and profile for each, up to 8. A seat's `localPlayer` says which one plays there. `app.localPlayer(index)` adds one when its seat is new.
 - **Rounds:** `playScreen` plays any `RoundPlan`: who plays here, who may pause (`pausers`, also someone who only watches, with any device), a `spectator`'s menu for those who can't pause, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
 - **Scoring on screen:** `ui/scoring.ts` has the lobby's scoring rows and the line between rounds, `ui/standings.ts` the table, and `ui/score.ts` the captions and the choice between table and circles.
@@ -294,7 +308,11 @@ In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for
 
 ## Benchmark
 
-`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed|swap` (mixed takes turns over every built game and preset, swap over every set of games, with a swap every 10 seconds), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed|swap` (mixed takes turns over every built game and preset, swap over every set of games, with a swap every 10 seconds), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`.
+
+`--cpus 1`–`5`, `mixed` (all levels in turns) or `all` (each of those, one after another) plays live CPUs instead, which send each other real garbage. With them, `--lineup fusion` takes turns over every combination. In Node all thinking is on the simulation's thread. In the app it runs on the CPU threads as in play, and the report counts the frames that the simulation missed and the answers that came late. A level takes about 30 seconds with `--seconds 12`.
+
+Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
 
 ## Adding a game mode
 

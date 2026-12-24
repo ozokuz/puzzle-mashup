@@ -1,6 +1,7 @@
 import type { BoardView } from "../core/boardView";
 import { boardModule } from "../core/board";
-import { createSeatCpu, type Cpu } from "../core/cpu/cpuPlayer";
+import type { Cpu } from "../core/cpu/cpuPlayer";
+import { createCpus, type CpuThreads } from "../core/cpu/cpuThreads";
 import type { MatchEvent } from "../core/events";
 import {
   addSeat, canAddSeat, canStart, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
@@ -23,6 +24,8 @@ export interface HostRoomOptions {
   /** A new secret that nobody can guess, up to 64 characters long. */
   newToken(): string;
   onState(state: RoomState): void;
+  /** Asked at the start of every round with CPUs. Without it they think in the simulation. Play is the same either way. */
+  cpuThreads?(): CpuThreads;
 }
 
 /** GDD 5.4: from 5 seconds on, the host resumes. Counted from the pause. */
@@ -420,13 +423,10 @@ export class HostRoom implements OnlineRoom {
     const { number, seed, players } = currentRound(series);
     const round = this.state.round + 1;
     const setup = matchSetupOf(lobby, players);
-    const levels = cpuLevels(lobby.setup);
-    this.cpus = new Map(
-      players.flatMap((seat, i): [number, Cpu][] => {
-        const level = levels[seat] ?? null;
-        return level === null ? [] : [[i, createSeatCpu(setup.seats[i]!, level, seed, i)]];
-      }),
-    );
+    const everyLevel = cpuLevels(lobby.setup);
+    const levels = players.map((seat) => everyLevel[seat] ?? null);
+    const threads = levels.some((level) => level !== null) ? this.options.cpuThreads?.() : undefined;
+    this.cpus = new Map(createCpus(setup, levels, seed, threads).flatMap((cpu, seat): [number, Cpu][] => (cpu ? [[seat, cpu]] : [])));
     this.play = new OnlineRound({
       setup, seed, round, owners: players.map((seat) => computerOf(lobby.setup.seats[seat]!.player)), computer: HOST_COMPUTER, guests: [...this.guests.keys()],
       send: (message, to) => this.guests.get(to)?.link?.send(writeMessage(message)),

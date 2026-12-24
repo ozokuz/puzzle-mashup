@@ -4,6 +4,7 @@ import type { AssetSet, Color } from "../assets/assets";
 import type { BoardEffects } from "./boardEffects";
 import type { BoardPlace } from "./boardLayout";
 import { SpriteBatch } from "./spriteBatch";
+import { columnTops } from "./stackOutline";
 
 const WHITE: Color = [1, 1, 1, 1];
 const GHOST: Color = [1, 1, 1, 0.3];
@@ -16,12 +17,16 @@ const TILE_PIXELS = 64;
 /** Below this many pixels per cell, tiles are flat colors, or on a Fusion board small signs of their game. */
 const DETAIL_CELL = 10;
 /** Below this, the outline of a piece would hide the piece. */
-const OUTLINE_CELL = 6;
+const PIECE_OUTLINE_CELL = 6;
 /** A limit counts as low from this part on. */
 const LOW = 0.25;
 /** A row of crushed tiles that wait above a board is at most this large, in cells. */
 const WAITING_TILE = 0.7;
 const FRAMES_PER_SECOND = 60;
+/** Below this, the stack is only an outline: single tiles can't be told apart any more. */
+const OUTLINE_CELL = 4;
+/** The stack inside its outline. */
+const STACK_SHADE = 0.45;
 /** Thickness of the bridge between joined tiles, in cells. */
 const JOIN = 0.56;
 /** Width of waiting garbage, in cells. */
@@ -145,7 +150,8 @@ export class BoardRenderer {
     // A rising stack stands a little above its place, and the next row shows below it.
     const bottom = y + view.height * cell - this.drawRising(view, x, y + view.height * cell, cell, line);
     if (cell >= DETAIL_CELL) this.joins(view, x, bottom, cell);
-    for (let i = 0; i < view.cells.length; i++) {
+    if (cell < OUTLINE_CELL) this.drawOutline(view, x, bottom, cell);
+    for (let i = 0; i < view.cells.length && cell >= OUTLINE_CELL; i++) {
       const tile = view.cells[i]!;
       if (tile === 0) continue;
       const [left, top] = [x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell];
@@ -169,7 +175,7 @@ export class BoardRenderer {
     if (view.alive) {
       // With a cursor over a falling piece, the piece is frozen, and its ghost would only cover what can be swapped.
       const isFrozen = view.cursor !== undefined && view.falling.length > 0;
-      if (!isFrozen) this.tiles(view.ghost, x, bottom, cell, GHOST, isFusion);
+      if (!isFrozen && cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, GHOST, isFusion);
       this.tiles(view.falling, x, bottom, cell, WHITE, isFusion);
       if (view.fallingHelper) this.markHelper(view.fallingHelper, view.falling, x, bottom, cell, WHITE);
       // A frozen shifter can't change.
@@ -228,7 +234,7 @@ export class BoardRenderer {
   }
 
   private markHelper(helper: HelperKind, cells: readonly PlacedTile[], x: number, bottom: number, cell: number, tint: Color): void {
-    if (helper === "shifter" && cell >= OUTLINE_CELL) this.outline(cells, x, bottom, cell, tint);
+    if (helper === "shifter" && cell >= PIECE_OUTLINE_CELL) this.outline(cells, x, bottom, cell, tint);
     if (cell < DETAIL_CELL) return;
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawHelperMark(context, helper, TILE_PIXELS);
     for (const c of cells) this.overlay(`helper ${helper}`, paint, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint);
@@ -299,6 +305,23 @@ export class BoardRenderer {
       this.tiles(piece.cells, left, centerY + (piece.height * cell) / 2, cell, tint, true);
       left += (piece.width + SHAPE_GAP) * cell;
     }
+  }
+
+  /** The stack as one shape with a bright edge, for the smallest boards. */
+  private drawOutline(view: BoardView, x: number, bottom: number, cell: number): void {
+    const [red, green, blue] = this.assets.colors.label;
+    const edge: Color = [red, green, blue, 1];
+    const tops = columnTops(view);
+    tops.forEach((top, i) => {
+      if (top === 0) return;
+      const [left, y] = [x + i * cell, bottom - top * cell];
+      this.batch.rect(left, y, cell, top * cell, [red, green, blue, STACK_SHADE]);
+      this.batch.rect(left, y, cell, 1, edge);
+      // The sides that stand out over the neighbors.
+      const over = (neighbor: number | undefined) => Math.max(0, top - (neighbor ?? top)) * cell;
+      this.batch.rect(left, y, 1, over(tops[i - 1]), edge);
+      this.batch.rect(left + cell - 1, y, 1, over(tops[i + 1]), edge);
+    });
   }
 
   private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number, color: Color): void {

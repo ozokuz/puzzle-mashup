@@ -15,6 +15,11 @@ export class SimClient {
     this.worker.onerror = (event) => console.error(`Simulation worker failed: ${event.message}`);
   }
 
+  /** Call it when a CPU gets a seat, so that its round starts at once. */
+  prepareCpus(): void {
+    this.send({ type: "prepareCpus" });
+  }
+
   /** A round with everyone at this computer. `cpus` has a CPU's level or null per seat. */
   round(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[]): RoundPlay {
     let onPaused = (_pause: RoundPause | null) => {};
