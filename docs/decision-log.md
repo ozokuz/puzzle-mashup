@@ -551,6 +551,7 @@ Results are in the [report](reports/spec-58/issue-63.md).
 | Where is the well? | Wherever the stack is lowest, with a small bonus at a wall. So the hole of a garbage row becomes the well as well. | `cpu/tetraRating.ts`, `rateForQuads` |
 | When is there danger? | When the stack and the waiting rows together are higher than 14 rows, or 8 while any garbage shows. Then every clear is welcome. **[Start]** | `TACTICS.safeHeight` |
 | Waiting garbage | The CPU lets the visible rows land and be cancelled while it looks ahead. It assumes the default limit, 8 rows today, because the board doesn't show a host's own limit. | `cpu/tetraPlanner.ts`, `LANDING_ROWS` |
+| **A placement that loses, looked at further ahead** | At levels 4 and 5 it stays lost, and losing later is better, as in Capsule since #62. Before, the next piece's score hid the loss, and garbage that had no room was forgotten. Level 3 keeps its search: on 16,691 boards the same change made no difference. | `expandWithTactics`, `expectAnyPiece` |
 | How far do levels 4 and 5 look ahead? | One piece further than in other games, and along twice as many boards. They follow 3 or 4 boards per frame, so the first input doesn't come later. **[Start]** | `tetraPlanner.ts`, `WIDER`, `BOARDS_PER_FRAME` |
 | Looking past Classic's only next piece | The CPU averages over all seven pieces. It knows no more than a person, but doesn't count on the piece it needs. | `expectAnyPiece` |
 | Same numbers for both presets? | Yes. Both were tuned and ended close together. | `TACTICS` |
@@ -931,7 +932,7 @@ Classic and Modern are tuned separately, with the rules and CPUs of #58. The tar
 
 **The receiver's preset alone picks the table** (#67), so the tables below are for a Classic and for a Modern receiver, whatever the sender plays. They were tuned with both players on the same preset. Mixed presets are neither tuned nor judged.
 
-The numbers in the tables are from tuning: wins at levels 3 / 4 / 5, or a median over the three levels. The chosen values were confirmed in 100 rounds per level. Values next to them often had fewer. **Modern Tetra vs Capsule was chosen again** after Tetra's levels 1 to 3 learned to dig (#63), from 60 rounds per level.
+In the tables, wins are at levels 3 / 4 / 5 and medians over the three levels together. Numbers for the old and new values are from the final run, with 200 rounds per level. Those for other values are from tuning, with fewer rounds. **Modern Tetra vs Capsule was chosen again** after Tetra's levels 1 to 3 learned to dig (#63), from a scan of 60 rounds per level.
 
 ### Classic
 
@@ -939,19 +940,19 @@ Tetra → Blob (35%), Tetra → Capsule (75%) and Tetra → Tetra (100%) stay.
 
 | Sender → receiver | Old | New | Reason |
 | --- | --- | --- | --- |
-| Blob → Tetra | 45% | 50% | Blob should send more. The median is 1:01, and Tetra wins only 13% at level 3, as before (14%). |
+| Blob → Tetra | 45% | 50% | Blob should send more. The median is 1:04, and Tetra wins only 18% at level 3, about as before (17%). |
 | Blob → Blob | 10% | 15% | Blob should send more. It meets the length, with little room: 1:04. |
-| Blob → Capsule | 33% | 45% | Blob should send more, and it won only 15% |
-| Capsule → Blob | 60% | 45% | The same. Together, wins are at 55% and the median at 1:38. |
+| Blob → Capsule | 33% | 45% | Blob should send more, and it won only 17% |
+| Capsule → Blob | 60% | 45% | The same. Together, wins are at 56% and the median at 1:33. |
 | Blob → Panel | 10% | 20% | Blob should send more, and it won no round |
-| Panel → Blob | 40% | 10% | Blob needs this to survive: 78 / 53 / 33% in 4:15. Panel's attacks count for little here. |
-| Capsule → Tetra | 200% | 175% | The smallest step that brings Tetra above 35% together (38%). Level 3 still misses: 0 / 36 / 77%. |
+| Panel → Blob | 40% | 10% | Blob needs this to survive: 73 / 63 / 33% in 4:04. Panel's attacks count for little here. |
+| Capsule → Tetra | 200% | 175% | The smallest step that brought Tetra above 35% together (now 37%). Level 3 still misses: 1 / 31 / 80%. |
 | Capsule → Capsule | 275% | 240% | Capsule should send less. 230% took 5:02, 240% takes 4:48. |
-| Capsule → Panel | 40% | 150% | Capsule won under 1% |
-| Panel → Capsule | 60% | 45% | The same. Wins are at 51% together, but levels 3 and 5 miss: 89 / 58 / 6%. |
+| Capsule → Panel | 40% | 150% | Capsule won 1% |
+| Panel → Capsule | 60% | 45% | The same. Wins are at 51% together, but levels 3 and 5 miss: 86 / 60 / 8%. |
 | Tetra → Panel | 25% | 120% | Tetra won no round. Old values took three quarters of its attack away. |
-| Panel → Tetra | 100% | 90% | The same. Tetra now wins 25 / 64 / 60% in 2:13, inside every target. |
-| Panel → Panel | 50% | 70% | Panel's CPU survives longer. 50% took over 5 minutes at every level, 70% takes 4:08 / 3:47 / 3:35. |
+| Panel → Tetra | 100% | 90% | The same. Tetra now wins 35 / 51 / 57% in 2:16, inside every target. |
+| Panel → Panel | 50% | 70% | Panel's CPU survives longer. 50% took over 5 minutes at every level, 70% takes 4:06 / 3:58 / 3:41. |
 
 ### Modern
 
@@ -959,27 +960,27 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 
 | Sender → receiver | Old | New | Reason |
 | --- | --- | --- | --- |
-| Tetra → Blob | 35% | 15% | Tetra won 75%, in 27 seconds |
-| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:14 now. Tetra won 5 / 49 / 97%, and no pair tried met both levels 3 and 5. Since it digs, it wins 14% at level 3. |
-| Blob → Blob | 10% | 12% | Blob should send more. **The length misses: 0:48.** |
-| Capsule → Blob | 60% | 90% | Blob won 87%. Wins are even now, but **the length misses: 0:50.** |
+| Tetra → Blob | 35% | 15% | Tetra won 77%, in 27 seconds |
+| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:32 now. Tetra wins 14 / 48 / 98%, and no pair tried met both levels 3 and 5. |
+| Blob → Blob | 10% | 12% | Blob should send more. **This gives up the length: 0:50.** 10% meets it, exactly at the limit: 1:00. |
+| Capsule → Blob | 60% | 90% | Blob won 86%. Wins are even now, but **the length misses: 0:51.** It was 0:54 before. |
 | Blob → Panel | 10% | 25% | Blob should send more, and it won 1% |
-| Panel → Blob | 40% | 35% | Together with the last one: 62 / 47 / 32% in 1:24 |
-| Tetra → Capsule | 75% | 25% | Tetra won 97%. Now it wins 20 / 70 / 100% in 4:42, so only level 5 misses. At 20%, rounds took over 5 minutes, and at 30% Tetra won 74% together. |
+| Panel → Blob | 40% | 35% | Together with the last one: 56 / 46 / 35% in 1:20 |
+| Tetra → Capsule | 75% | 25% | Tetra won 99%. In the scan, 25% missed only level 5, with 63% together. **In the final run it misses more:** 20 / 82 / 99%, 67% together, in 4:59. It wasn't chosen again on the final seeds. At 20%, rounds took over 5 minutes in the scan, and at 30% Tetra won 74% together. |
 | Capsule → Capsule | 275% | 200% | Capsule should send less. 185% took 5 minutes, 200% takes 4:38. |
 | Capsule → Panel | 40% | 170% | Capsule won no round |
-| Panel → Capsule | 60% | 50% | Together with the last one: 66 / 43 / 32% in 4:09 |
-| Tetra → Panel | 25% | 40% | At 25% Tetra won 5% at level 3 and 31% together, in 5:54 |
-| Panel → Tetra | 100% | 120% | Balances the last one: 13 / 64 / 77% in 4:29. Since Tetra digs, it wins 27% at level 3, which meets the target. 170% against 65% had rounds of 0:45 at level 5. |
-| Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:35 / 3:41 / 2:43 |
+| Panel → Capsule | 60% | 50% | Together with the last one: 66 / 46 / 40% in 3:41 |
+| Tetra → Panel | 25% | 40% | At 25% Tetra won 9% at level 3 and 33% together, in 6:06 |
+| Panel → Tetra | 100% | 120% | Balances the last one: 22 / 74 / 81% in 4:51. Level 5 misses by one round of 200. 170% against 65% had rounds of 0:45 at level 5. |
+| Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:39 / 3:57 / 3:09 |
 
 ### Choices
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| **Which of the owner's wishes went before a target?** | "Blob sends more", in two Modern matchups. Blob vs Blob stays at 12%, though 8% would meet the length. Blob → Capsule stays at 33%, though 20% against 75% meets every target, because Blob would send about a third less per minute. | `DEFAULT_TUNING` |
-| Where does Blob not send more? | Modern Blob → Tetra went down to 30%, because rounds were far too short. Blob still sends more there per minute (137 instead of 108), because it lives longer. In Modern Blob vs Capsule it sends less (110 instead of 139). | `DEFAULT_TUNING` |
-| Did "Capsule vs Capsule sends less" cost a target? | No. But each player sends only 7% less per minute on Classic and 17% on Modern. 200% on Classic would send 12% less, with a median of 5:38. | `DEFAULT_TUNING` |
+| **Which of the owner's wishes went before a target?** | "Blob sends more", in two Modern matchups. Blob vs Blob went from 10% to 12%, though 10% meets the length. Blob → Capsule stays at 33%, though 20% against 75% meets every target, because Blob would send about a third less per minute. | `DEFAULT_TUNING` |
+| Where does Blob not send more? | Modern Blob → Tetra went down to 30%, because rounds were far too short. Blob still sends more there per minute (139 instead of 117), because it lives longer. In Modern Blob vs Capsule it sends less (107 instead of 145). | `DEFAULT_TUNING` |
+| Did "Capsule vs Capsule sends less" cost a target? | No. But each player sends only 8% less per minute on Classic and 18% on Modern. In a run of 100 rounds per level, 200% on Classic sent 12% less, with a median of 5:38. | `DEFAULT_TUNING` |
 | Why do levels 3 and 5 miss so often? | CPUs of one level gain differently from level to level (#53), and one percentage counts for all levels | – |
 | Which saved tuning moves to the new defaults? | Any saved before this that equals the first defaults or those of #56 and #67 in every value. One changed value keeps them all, for both presets. | `renewTuning`, `DEFAULTS_VERSION`, now 4 |
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |

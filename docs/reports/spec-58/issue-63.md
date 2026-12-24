@@ -86,6 +86,24 @@ Levels 3 to 5 together, with each level counting the same. Levels 4 and 5 don't 
 | Level 3 vs 2 | 100% | 98.1–100 | the same |
 | Level 4 vs 3 | 100% | 98.1–100 | the same |
 
+## Losing moves
+
+Added after the review of the pull request. Levels 4 and 5 forgot a loss when they looked further ahead, so they could take a move that loses at once although another one didn't. Two causes had the same effect: garbage with no room, and a stack where the next piece appears. **Now a lost board stays lost.**
+
+The old CPU played both seats, and both versions chose on every board it met. 24 rounds per row, 12 against Tetra and 12 against Capsule, seeds 7200000–7200011, with the percentages of #68 (`a1c3a4b`). The planner of Tetra is the same there.
+
+| Preset, level | Decisions | Losing move chosen before | After | Rounds lost right after it, of all lost before |
+| --- | --- | --- | --- | --- |
+| Modern 5 | 18,309 | 8 | 0 | 8 of 12 |
+| Modern 4 | 12,450 | 6 | 0 | 6 of 15 |
+| Classic 5 | 12,989 | 6 | 0 | 6 of 15 |
+| Classic 4 | 8,707 | 4 | 0 | 2 of 18 |
+
+- **Little else changes:** 25 of these 52,455 decisions differ, and 24 of them are the losing moves above.
+- **Almost only against Tetra:** one of the 22 lost rounds was against Capsule.
+- **Level 3 is unchanged.** The same fix made no difference in its 16,691 decisions.
+- **The results above are from before this fix.** These counts don't show how many more rounds it wins.
+
 ## Changed expectations
 
 | Test | At first | Later in the branch | Now |
