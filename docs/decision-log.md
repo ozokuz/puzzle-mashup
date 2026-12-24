@@ -670,6 +670,8 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 
 ## Ticket 31: Placement
 
+All of these are **provisional** until the owner has seen them.
+
 | Question | Choice | Where |
 | --- | --- | --- |
 | Which numbers can the host pick? | Wins 1–9 as before, a round limit of 1–20, and a target score of 5–300 in steps of 5 | `room/series.ts`, `SCORING_NUMBERS` |

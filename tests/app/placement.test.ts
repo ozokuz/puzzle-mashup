@@ -10,6 +10,10 @@ import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 const DOOMED: PreparedBoard = { rows: Array.from({ length: 20 }, () => "....ZZ...."), pieces: "OO" };
 /** The same, some seconds later. */
 const LOW: PreparedBoard = { rows: DOOMED.rows.slice(5), pieces: "OO" };
+/** Rows that can't be cleared from above. The higher, the sooner it is over. */
+const full = (height: number): PreparedBoard => ({
+  rows: Array.from({ length: height }, (_, i) => (i % 2 === 0 ? "ZZZ.ZZZZZZ" : "ZZZZZZ.ZZZ")), pieces: "OO",
+});
 const EMPTY: PreparedBoard = { rows: [] };
 
 let userData: ReturnType<typeof temporaryUserData>;
@@ -119,10 +123,13 @@ test.each([10, 24, 45, 68, 99])("the final standings of %i players fit in the wi
   app = await DesktopApp.launch(userData.folder);
   await app.choose("Host");
   await app.screen("lobby");
-  await app.prepare(...Array.from({ length: players }, (_, i) => (i === 5 ? EMPTY : i % 3 === 0 ? LOW : DOOMED)));
+  await app.prepare(...Array.from({ length: players }, (_, i) => (i === 5 ? EMPTY : full(20 - (i % 4)))));
   await app.fixSeed(1);
-  await app.choose("Start");
-  await onTop("match-results", 80_000);
+  // From the top of the list, up goes around to its end.
+  await app.press("ArrowUp", "ArrowUp", "ArrowUp");
+  expect(await app.focusedItem()).toBe("Start");
+  await app.press("Enter");
+  await onTop("match-results", 60_000);
   expect(await table()).toHaveLength(players);
   await inBothSizes(`standings-${players}`);
   expect(app.errors).toEqual([]);
