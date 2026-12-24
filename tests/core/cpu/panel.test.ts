@@ -6,7 +6,7 @@ import { CPU_LEVELS, type CpuLevel } from "../../../src/core/cpu/levels";
 import type { RulePreset } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
 import { CpuAlone, testCpu } from "../../support/cpu";
-import { panelSetup } from "../../support/panel";
+import { panelSetup, printPanels } from "../../support/panel";
 
 testCpu("panel");
 
@@ -46,6 +46,32 @@ describe.each(["classic", "modern"] as const)("under garbage in %s", (preset) =>
     // Two colors only twice, so nothing can clear.
     const played = cpuAt(level, preset, ["######", "######", "######", "######", "######", "######", "R.....", "G.....", "B.....", "Y....."]).playFrames(90);
     expect(played.of("panelsSwapped")).not.toEqual([]);
+  });
+
+  // Like seed 6831300, on which the CPU swapped the two left panels of the upper row to and fro until it lost.
+  // Moving the red panel of the row second from below one to the left makes a clear.
+  test.each([3, 4, 5] as const)("level %i makes a clear instead of trading panels that lie between garbage", (level) => {
+    const played = cpuAt(level, preset, ["######", "######", "######", "######", "GRYRYG", "######", "######", "R....Y", "G..B.R", "B.RR.G"]).playFrames(200);
+    expect(played.of("panelsCleared")).not.toEqual([]);
+  });
+
+  test.each([3, 4, 5] as const)("level %i brings panels of a color together while nothing can clear and it can't raise", (level) => {
+    const alone = cpuAt(level, preset, [...Array<string>(10).fill("######"), "RGYB.R"]);
+    const isTogether = () => /RR/.test(printPanels(alone.view).at(-1)!);
+    alone.playUntil(() => isTogether() || alone.match.roundFrame >= 1200);
+    expect(isTogether()).toBe(true);
+  });
+
+  // Seed 6834012, on which the CPU waited for 3.5 seconds.
+  test.each([4, 5] as const)("level %i finds a clear that takes several drops", (level) => {
+    const played = cpuAt(level, preset, ["..####", "#####.", ".####.", "######", "######", ".#####", "###...", "Y.RGY.", "######", ".G...G", "YR..RG"]).playFrames(240);
+    expect(played.of("panelsCleared")).not.toEqual([]);
+  });
+
+  // From seed 6834010 against Tetra. The blue panel at the right moves one further, then the middle one, and the upper one drops between.
+  test.each([3, 4, 5] as const)("level %i makes room for a panel to drop into a line", (level) => {
+    const played = cpuAt(level, preset, [...Array<string>(9).fill("######"), ".B###.", "RBB..."]).playFrames(150);
+    expect(played.of("panelsCleared")).not.toEqual([]);
   });
 
   test.each(CPU_LEVELS)("level %i doesn't raise when that would bring garbage to the top", (level) => {
