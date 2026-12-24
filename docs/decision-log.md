@@ -1123,3 +1123,4 @@ Only the display changed. All of this is **provisional** until the owner has see
 | Menus | The title is written on the games' own tiles, every card has a band of the four games' colors, and items about games show their icons | `drawn/logo.ts`, `ui/gameArt.ts` |
 | Swap's clock and combo | On round plates like the other things beside a board. The icons on a Games row are in the order of play. | `drawSwapMeter` in `render/boardRenderer.ts` |
 | Outlined stacks under 4 pixels | In the color of the game's frame with a lighter edge, instead of the same gray in every game | `drawOutline`, `OUTLINE_LIGHT` |
+| Tiles of 4 to 9 pixels | Panel's mark is a shade of the panel's color, and Capsule's rim takes on some of the color under 8 pixels. The eye mixes all pixels of such a tile, and white and dark marks made two panels as close as 3.3. Now no two mixed colors of a game are closer than 8. | `drawn/smallTiles.ts`, `tests/app/artLook.test.ts` |

@@ -4,6 +4,9 @@ import { build } from "esbuild";
 import { afterEach, expect, test } from "vitest";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
+/** Clearly more than what can just be seen, for tiles so small that the eye mixes all their pixels. */
+const MIXED_APART = 8;
+
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
   await close?.();
@@ -37,6 +40,8 @@ test("every game at every size, also with a kind of color blindness, and drawing
   }
   const differences = await app.page.evaluate("smallestDifferences()") as { game: string; size: number; by: number }[];
   console.log(differences.map(({ game, size, by }) => `${game} ${size}px ${by.toFixed(1)}`).join(", "));
+  // Under 4 pixels stacks are outlines. From 10 on, colors are seen side by side with their signs instead of mixed, and tests/render/colors.test.ts keeps them apart.
+  for (const { game, size, by } of differences) if (size >= 4 && size < 10) expect(by, `${game} at ${size} pixels`).toBeGreaterThan(MIXED_APART);
   await app.page.evaluate("drawSheet()");
   for (const type of ["deuteranopia", "none"] as const) {
     await vision.send("Emulation.setEmulatedVisionDeficiency", { type });

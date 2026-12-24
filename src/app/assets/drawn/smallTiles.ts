@@ -21,7 +21,8 @@ export function drawSmallTile(c: Context, tile: number, size: number): void {
   else if (tile === Tile.BlobGarbage) block(0.2, color, 0.1);
   else if (tile in PANELS) {
     block(0.05, color);
-    block(0.34, SIGN_COLORS[PANELS[tile]!]);
+    // A shade of the color itself: white and dark signs would make colors alike at a size where the eye mixes them.
+    block(0.34, "rgb(0 0 0 / 0.45)");
   } else if (tile in BLOBS) block(0.03, color, 0.47);
   else if (isCapsuleTile(tile) && formOf(tile) === Form.Virus) {
     c.strokeStyle = color;
@@ -41,13 +42,20 @@ export function drawSmallTile(c: Context, tile: number, size: number): void {
   } else if (isCapsuleTile(tile)) {
     const sides = openSides(formOf(tile));
     const isLinked = sides.includes(1);
-    const line = Math.max(1, Math.round(size * 0.18));
+    const line = Math.max(1, Math.floor(size * 0.18));
     const [left, top, right, bottom] = sides.map((isOpen) => (isOpen ? 0 : line)) as [number, number, number, number];
     if (isLinked) {
       c.fillStyle = "#ffffff";
       c.fillRect(0, 0, size, size);
     } else block(0.02, "#ffffff", 0.3);
     c.fillStyle = color;
+    // On the smallest tiles most of a half is rim, which therefore takes on some of the color.
+    if (size < 8) {
+      c.globalAlpha = 0.5;
+      if (isLinked) c.fillRect(0, 0, size, size);
+      else block(0.02, color, 0.3);
+      c.globalAlpha = 1;
+    }
     c.fillRect(left, top, size - left - right, size - top - bottom);
   } else {
     block(0, color);

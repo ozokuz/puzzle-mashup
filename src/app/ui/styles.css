@@ -135,6 +135,16 @@ dt {
   height: 1.5rem;
 }
 
+/* Three or more leave the words little room. */
+.game-icons:has(> :nth-child(3)) {
+  gap: 0.1rem;
+}
+
+.game-icons:has(> :nth-child(3)) .game-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
 .game-icons + small {
   margin-left: -0.4rem;
 }
