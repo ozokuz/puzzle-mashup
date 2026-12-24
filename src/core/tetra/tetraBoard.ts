@@ -7,7 +7,7 @@ import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { scoreClear, type TetraStreaks } from "./tetraAttack";
 import { isLastKick, kicksFor } from "./tetraKicks";
 import { TETRA_LETTERS, TETRA_PIECES } from "./tetraPieces";
@@ -355,6 +355,7 @@ export const tetraBoard: GameModule<TetraState> = {
       tile === Tile.Empty ? [] : [{ x: i % TETRA_WIDTH, y: Math.floor(i / TETRA_WIDTH), tile }],
     ),
   }),
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, TETRA_WIDTH), of: TETRA_VISIBLE_HEIGHT }),
   view(state) {
     const f = state.falling;
     const { holdGhostHardDrop, nextShown } = rulesOf(state);

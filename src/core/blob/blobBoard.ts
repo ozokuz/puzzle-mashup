@@ -5,7 +5,7 @@ import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { columnHeight, garbageBeside, pop, poppingGroups, settle } from "./blobCells";
 import {
   BLOB_HEIGHT, BLOB_RULES, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDTH, LINK_FRAMES, SETTLE_FRAMES,
@@ -330,6 +330,7 @@ export const blobBoard: GameModule<BlobState> = {
       x: i % BLOB_WIDTH, y: Math.floor(i / BLOB_WIDTH), tile: Tile.BlobGarbage,
     })),
   }),
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, BLOB_WIDTH), of: BLOB_VISIBLE_HEIGHT }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling, falling: f } = state;

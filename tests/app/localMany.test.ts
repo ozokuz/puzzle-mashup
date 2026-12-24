@@ -58,6 +58,10 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   expect(await detailOf("CPU level", "Player 3")).toBe("1 of 5");
   await app.choose("Add a CPU");
 
+  // Three or more play for points unless the host wants round wins.
+  await app.focus("Scoring");
+  await app.press("ArrowRight");
+  expect(await app.focusedDetail()).toBe("First-to");
   await app.focus("First to");
   await app.press("ArrowLeft");
   expect(await app.focusedDetail()).toBe("2 wins");
@@ -128,6 +132,8 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   await pick("Game choice");
   await go("Game");
   while ((await app.focusedDetail()) !== "Tetra Classic") await app.pressPad("DpadRight");
+  await go("Scoring");
+  await app.pressPad("DpadRight");
   await go("First to");
   await app.pressPad("DpadLeft", "DpadLeft");
   await go("Add a CPU");

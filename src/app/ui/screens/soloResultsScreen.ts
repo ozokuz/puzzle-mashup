@@ -17,7 +17,7 @@ export function playAlone(app: App, board: BoardSetup): void {
       people: [0],
       controls,
       pausers: () => [{ seat: 0, controls: controls(), mayPause: true }],
-      onOver: (_winners, summary) => app.screens.push(soloResultsScreen(app, board, summary)),
+      onOver: (_finish, summary) => app.screens.push(soloResultsScreen(app, board, summary)),
     }),
   );
 }

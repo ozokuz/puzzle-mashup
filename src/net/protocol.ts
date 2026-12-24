@@ -1,4 +1,7 @@
 import { ALL_BUTTONS } from "../core/buttons";
+import { MAX_SEATS } from "../core/match";
+import { MAX_LOCAL_PLAYERS } from "../core/room/lobby";
+import type { TargetingChoice } from "../core/targeting";
 import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
 
 /**
@@ -6,18 +9,22 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 19;
 
-/** Longer messages are refused unread. */
-export const MAX_MESSAGE_LENGTH = 64 * 1024;
-/** Frames in one `inputs` message. */
+/** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
+export const MAX_MESSAGE_LENGTH = 256 * 1024;
+/** The same for a guest, who never has much to say. */
+export const MAX_GUEST_MESSAGE_LENGTH = 8 * 1024;
+/** Frames in one `play` message from a guest. */
 export const MAX_INPUT_FRAMES = 60;
 export const MAX_CODE_LENGTH = 12;
+/** Guests' computers in one room: 99 with a player each, and as many that only watch. */
+export const MAX_GUESTS = 198;
 
 const MAX_FRAME = 60 * 60 * 60 * 24;
 const UINT32 = 0xffff_ffff;
 
-type Check<T> = (value: unknown) => value is T;
+type Check<T> = ((value: unknown) => value is T) & { ifMissing?: () => T };
 type Shape = Record<string, Check<any>>;
 type Fields<S extends Shape> = { [K in keyof S]: S[K] extends Check<infer T> ? T : never };
 type MessageOf<T extends Record<string, Shape>> = { [K in keyof T]: { type: K } & Fields<T[K]> }[keyof T];
@@ -30,68 +37,108 @@ const list = <T>(item: Check<T>, min: number, max: number): Check<T[]> => (v): v
 const flag: Check<boolean> = (v): v is boolean => typeof v === "boolean";
 const object: Check<object> = (v): v is object => v !== null && typeof v === "object" && !Array.isArray(v);
 
-const seat = integer(0, 98);
+/** True with the first message to a guest that shows what came of its latest request about the lobby. Each gets one answer. */
+const answered: Check<boolean> = Object.assign((v: unknown): v is boolean => flag(v), { ifMissing: () => false });
+/** A list that is left out while it is empty. */
+const sparse = <T>(item: Check<T>, max: number): Check<T[]> => Object.assign((v: unknown): v is T[] => list(item, 0, max)(v), { ifMissing: () => [] });
+/** Fields in a fixed order, without their names. */
+const row = <T extends unknown[]>(...checks: { [K in keyof T]: Check<T[K]> }): Check<T> => (v): v is T =>
+  Array.isArray(v) && v.length === checks.length && checks.every((check, i) => check(v[i]));
+
+const seat = integer(0, MAX_SEATS - 1);
 const frame = integer(0, MAX_FRAME);
 /** Counts every round played in the room, so messages from an earlier one can be told apart. */
 const round = integer(1, UINT32);
+/** Which of the people at the guest's computer. Seats would shift when someone else's is removed. */
+const player = integer(0, MAX_LOCAL_PLAYERS - 1);
+const checksum = integer(0, UINT32);
+/** A word or a seat. `isTargetingChoice` says whether the seat can make it. */
+const choice: Check<TargetingChoice> = (v): v is TargetingChoice => text(20)(v) || seat(v);
 
-const BOTH_WAYS = {
-  /**
-   * What a seat did on consecutive frames, from the computer that plays it. `garbage` says, per frame,
-   * how many of the host's deliveries took effect at its start. `lead` is how many frames the sender's
-   * own seat is ahead of the newest one it knows of the other's.
-   */
-  inputs: {
-    round, seat, from: frame,
-    buttons: list(integer(0, ALL_BUTTONS), 1, MAX_INPUT_FRAMES),
-    garbage: list(integer(0, 1000), 1, MAX_INPUT_FRAMES),
-    lead: integer(-MAX_FRAME, MAX_FRAME),
-  },
-  /** A seat's board after `frame` frames, to find boards that fell out of step. */
-  checksum: { round, seat, frame, value: integer(0, UINT32) },
+/** A seat, and then what it did, as `inputCode.ts` writes it. */
+const inputs = (max: number): Check<[seat: number, ...code: number[]]> => {
+  const numbers = list(integer(-1000, Math.max(ALL_BUTTONS, MAX_SEATS)), 3, max);
+  return (v): v is [number, ...number[]] => numbers(v) && seat(v[0]);
 };
 
+/** The seat's board after everything else in the message, to find boards that fell out of step. */
+const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SEATS);
+
 const FROM_GUEST = {
-  ...BOTH_WAYS,
   /** Always the first message. Must stay readable for every later version, so that it can say why it refuses. */
   hello: { version: integer(0, UINT32), code: text(MAX_CODE_LENGTH) },
-  choose: { gameMode: oneOf<GameMode>(...GAME_MODES), rulePreset: oneOf<RulePreset>("classic", "modern") },
+  /** One more person at the guest's computer wants to play. */
+  addPlayer: {},
+  removePlayer: { player },
+  choose: { player, gameMode: oneOf<GameMode>(...GAME_MODES), rulePreset: oneOf<RulePreset>("classic", "modern") },
   /** The same in a Fusion match. */
-  chooseFusion: { games: list(oneOf<GameMode>(...GAME_MODES), 2, GAME_MODES.length) },
+  chooseFusion: { player, games: list(oneOf<GameMode>(...GAME_MODES), 2, GAME_MODES.length) },
   /** `setup` is the checksum of the setup the guest saw. Agreeing to an older one doesn't count. */
-  ready: { ready: flag, setup: integer(0, UINT32) },
-  /** The guest's copy of the host's board differed from its checksum at `frame`. Asks for `state`. */
-  outOfStep: { round, seat, frame },
+  ready: { player, ready: flag, setup: checksum },
   /** Asks the host, who answers everyone with `paused`. */
-  pause: { paused: flag },
+  pause: { player, paused: flag },
+  /**
+   * What the guest's seats did on `frames` frames in a row, starting with `from`. `knows` is how many frames the
+   * host had played, as far as the guest had heard when it played the last of these. So it also shows which garbage had arrived.
+   */
+  play: {
+    round, from: frame, frames: integer(1, MAX_INPUT_FRAMES), knows: frame,
+    inputs: list(inputs(1 + 3 * MAX_INPUT_FRAMES), 1, MAX_LOCAL_PLAYERS),
+    targeting: sparse(row<[seat: number, frame: number, choice: TargetingChoice]>(seat, frame, choice), MAX_LOCAL_PLAYERS * MAX_INPUT_FRAMES),
+    checks,
+  },
+  /** The guest's copy of a board differed from the host's checksum at `frame`. Asks for `state`. */
+  outOfStep: { round, seat, frame },
 };
 
 const FROM_HOST = {
-  ...BOTH_WAYS,
-  refused: { reason: oneOf("version", "code", "full") },
-  /** The room is in the lobby, and this is how it looks. The first one means the guest is in. */
-  lobby: { setup: object, ready: list(flag, 2, 2) },
+  refused: { reason: oneOf("version", "code", "full", "playing") },
+  /** The guest is in, and this is the number of their computer. `lobby` follows. */
+  welcome: { computer: integer(1, MAX_GUESTS) },
+  /** The room is in the lobby, and this is how it looks. */
+  lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
+  /** Only readiness has changed. */
+  ready: { ready: list(flag, 0, MAX_SEATS), answered },
+  /** A request about the lobby changed nothing. */
+  unchanged: {},
+  /** The host has removed the last player of this guest. */
+  removed: {},
   /** Play this round of the match with this seed. Number 1 begins a match. */
-  round: { round, matchSeed: integer(0, UINT32), number: integer(1, 1000) },
-  /** Garbage in the order the host decided. It takes effect at `frame`, or at once if that has been played. */
-  garbage: { round, seat, units: integer(1, 1_000_000), frame, readyFrame: frame },
+  round: { round, matchSeed: checksum, number: integer(1, 1000) },
+  /**
+   * Everything that has happened since the last one, in one message for each guest. It counts in this order:
+   * garbage as the host decided it, which takes effect at `frame` or at once if that has been played; what every
+   * seat but the guest's own did; who is out; and who aims at whom, where that changed.
+   */
+  play: {
+    round,
+    /** How many frames the host has played, and how many it has had from this guest. */
+    clock: frame, heard: frame,
+    garbage: sparse(row<[to: number, from: number, units: number, frame: number, readyFrame: number]>(seat, seat, integer(1, 1_000_000), frame, frame), 10_000),
+    inputs: sparse(inputs(4000), MAX_SEATS),
+    out: sparse(seat, MAX_SEATS),
+    targets: sparse(row<[seat: number, target: number]>(seat, integer(-1, MAX_SEATS - 1)), MAX_SEATS),
+    choices: sparse(row<[seat: number, choice: TargetingChoice]>(seat, choice), MAX_SEATS),
+    checks,
+  },
   /** A seat's whole board after `frame` frames. Sent only when the two copies of it differed. */
   state: { round, seat, frame, state: object },
-  paused: { round, paused: flag, by: seat },
-  roundOver: { round, winners: list(seat, 0, 2) },
+  /** `by` is a seat of the lobby, or `NO_SEAT` for a host who has none. */
+  paused: { round, paused: flag, by: integer(-1, MAX_SEATS - 1) },
+  /** Everyone who played, best first and in groups that share a position. */
+  roundOver: { round, finish: list(list(seat, 1, MAX_SEATS), 1, MAX_SEATS) },
 };
 
 export type GuestMessage = MessageOf<typeof FROM_GUEST>;
 export type HostMessage = MessageOf<typeof FROM_HOST>;
-/** What the two copies of a round tell each other. */
-export type RoundMessage =
-  | Extract<HostMessage, { type: "inputs" | "checksum" | "garbage" | "state" | "roundOver" }>
-  | Extract<GuestMessage, { type: "outOfStep" }>;
+/** What the copies of a round tell each other. Only the host sends `HostRoundMessage`s. */
+export type HostRoundMessage = Extract<HostMessage, { type: "play" | "state" | "roundOver" }>;
+export type GuestRoundMessage = Extract<GuestMessage, { type: "play" | "outOfStep" }>;
 export type RefusalReason = Extract<HostMessage, { type: "refused" }>["reason"];
 
 /** Null for anything that isn't a well-formed message. Unknown fields are dropped. */
-function read<T>(shapes: Record<string, Shape>, raw: string): T | null {
-  if (typeof raw !== "string" || raw.length > MAX_MESSAGE_LENGTH) return null;
+function read<T>(shapes: Record<string, Shape>, raw: string, longest: number): T | null {
+  if (typeof raw !== "string" || raw.length > longest) return null;
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -103,11 +150,18 @@ function read<T>(shapes: Record<string, Shape>, raw: string): T | null {
   if (typeof source.type !== "string" || !Object.hasOwn(shapes, source.type)) return null;
   const message: Record<string, unknown> = { type: source.type };
   for (const [name, check] of Object.entries(shapes[source.type]!)) {
-    if (!check(source[name])) return null;
-    message[name] = source[name];
+    const value = source[name] ?? check.ifMissing?.();
+    if (!check(value)) return null;
+    message[name] = value;
   }
   return message as T;
 }
 
-export const readGuestMessage = (raw: string): GuestMessage | null => read(FROM_GUEST, raw);
-export const readHostMessage = (raw: string): HostMessage | null => read(FROM_HOST, raw);
+export const readGuestMessage = (raw: string): GuestMessage | null => read(FROM_GUEST, raw, MAX_GUEST_MESSAGE_LENGTH);
+export const readHostMessage = (raw: string): HostMessage | null => read(FROM_HOST, raw, MAX_MESSAGE_LENGTH);
+
+/** The other way. `play` leaves out its empty lists, and most of them are. */
+export function writeMessage(message: GuestMessage | HostMessage): string {
+  if (message.type !== "play") return JSON.stringify(message);
+  return JSON.stringify(Object.fromEntries(Object.entries(message).filter(([, value]) => !Array.isArray(value) || value.length > 0)));
+}

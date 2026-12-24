@@ -282,3 +282,26 @@ test("with attacks from every game at once, each unit is accounted for, and swap
   expect(totals.cancelled).toBeGreaterThan(100);
   expect(totals.trips).toBeGreaterThan(500);
 });
+
+describe("targeting (GDD 5.2)", () => {
+  test("garbage that comes to nothing on the active board has no attacker, until a board where it counts", () => {
+    const d = give(new SwapDriver([RECEIVER, SENDER]), { units: 1, arrives: 1 });
+    expect(d.match.attackers(0)).toEqual([1]);
+    // A unit at 25% is less than one on a Panel board.
+    d.swapNow(3).frames(1);
+    expect([waiting(d), d.match.attackers(0)]).toEqual([0, []]);
+    d.swapNow(4).frames(1);
+    expect([waiting(d), d.match.attackers(0)]).toEqual([1, [1]]);
+  });
+
+  test("Eliminations goes by the board that is active, whatever the others look like", () => {
+    const tetra = (rows: number) => game("tetra", Array<string>(rows).fill("####.#####"), "OOOO");
+    const blob = (rows: number) => game("blob", Array.from({ length: rows }, (_, i) => (i % 2 === 0 ? "R....." : "G.....")), "RGBYRGBYRGBY");
+    const d = new SwapDriver([[TETRA, BLOB], [tetra(1), blob(8)], [tetra(6), blob(1)]]);
+    d.match.step([], [], [{ seat: 0, frame: 0, choice: "eliminations" }]);
+    d.frames(1);
+    expect(d.match.targets[0]).toBe(2);
+    d.swapNow(1).frames(2);
+    expect(d.match.targets[0]).toBe(1);
+  });
+});

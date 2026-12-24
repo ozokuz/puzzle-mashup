@@ -3,6 +3,7 @@ import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
+import type { StackHeight } from "./targeting";
 import { blobBoard } from "./blob/blobBoard";
 import { fusionBoard } from "./fusion/fusionBoard";
 import { fusionCombinations } from "./fusion/fusionRules";
@@ -80,6 +81,8 @@ export interface BoardModule<State = unknown, Setup extends BoardSetup = BoardSe
   view(state: State, setup: Setup): Omit<BoardView, "gameMode" | "rulePreset" | "waitingGarbage" | "incoming" | "alive">;
   /** For Swap. Fusion has none, because it is never one of several boards. */
   activity?(state: State): Activity;
+  /** Up to the highest cell at rest. A piece in play and garbage on its way in don't count. */
+  stackHeight(state: State): StackHeight;
   /** How a piece of garbage looks while it waits. */
   garbageShape(garbage: WaitingGarbage): PiecePreview;
   /**

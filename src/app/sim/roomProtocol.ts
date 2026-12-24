@@ -1,4 +1,5 @@
 import type { LobbySetup } from "../../core/room/lobby";
+import type { TargetingChoice } from "../../core/targeting";
 import type { LeaveReason, RoomAction, RoomState } from "../../net/room";
 import type { SimFrame } from "./simProtocol";
 
@@ -8,8 +9,10 @@ export type RoomCommand =
   /** A new connection, whose port is in the message's `ports`. */
   | { type: "link" }
   | { type: "act"; action: RoomAction }
-  /** What the person at this computer holds. */
-  | { type: "buttons"; held: number }
+  /** What someone at this computer holds, by seat of the round. */
+  | { type: "buttons"; seat: number; held: number }
+  /** Counts from the next frame on. */
+  | { type: "target"; seat: number; choice: TargetingChoice }
   | { type: "leave" };
 
 export type RoomMessage =

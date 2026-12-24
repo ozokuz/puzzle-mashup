@@ -1,17 +1,21 @@
+import type { GarbageDelivery } from "../../src/core/garbage";
+import type { TargetingInput } from "../../src/core/targeting";
 import { createMatch, type Match } from "../../src/core/match";
-import { deliveriesByFrame, type Recording } from "../playtest/recording";
+import { byFrame, type Recording } from "../playtest/recording";
 import { timing, type SimulationResult } from "./results";
 
 /** Replays a recording frame by frame, timing each part. */
 export class TimedReplay {
   readonly match: Match;
-  private readonly due: ReturnType<typeof deliveriesByFrame>;
+  private readonly garbage: Map<number, GarbageDelivery[]>;
+  private readonly targeting: Map<number, TargetingInput[]>;
   private readonly steps: number[] = [];
   private readonly viewings: number[] = [];
 
   constructor(private readonly recording: Recording) {
     this.match = createMatch(recording.setup, recording.seed);
-    this.due = deliveriesByFrame(recording.garbage);
+    this.garbage = byFrame(recording.garbage);
+    this.targeting = byFrame(recording.targeting ?? []);
   }
 
   get finished(): boolean {
@@ -21,7 +25,7 @@ export class TimedReplay {
   frame(): ReturnType<Match["views"]> {
     const frame = this.match.roundFrame;
     const start = performance.now();
-    this.match.step(this.recording.buttons[frame]!, this.due.get(frame));
+    this.match.step(this.recording.buttons[frame]!, this.garbage.get(frame), this.targeting.get(frame));
     const stepped = performance.now();
     const views = this.match.views();
     this.steps.push(stepped - start);

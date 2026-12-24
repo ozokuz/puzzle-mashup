@@ -1,10 +1,12 @@
 import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
 import { drawnAssets } from "./assets/drawnAssets";
+import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
 import { Keyboard } from "./input/keyboard";
 import { controlsFor, isConnected, type SeatControls } from "./input/seatControls";
+import type { Point } from "./input/targetPicker";
 import { BoardRenderer, EMPTY_SCENE, type BoardScene } from "./render/boardRenderer";
 import type { LeaveReason } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
@@ -23,9 +25,11 @@ import { playAlone } from "./ui/screens/soloResultsScreen";
 import { titleScreen } from "./ui/screens/titleScreen";
 
 const LEAVE_MESSAGES: Record<LeaveReason, string> = {
-  version: "The host has a different version of the game. You both need the same one.",
+  version: "The host has a different version of the game. Everyone needs the same one.",
   code: "That room code is wrong. Check it with the host.",
   full: "The room is full.",
+  playing: "A match is on in that room. Try again when it is over.",
+  removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",
   hostLost: "The connection to the host was lost.",
   hostBroke: "The connection to the host failed.",
@@ -39,6 +43,8 @@ export class App {
   readonly devices: readonly InputDevice[];
   /** What the canvas shows. */
   boards: BoardScene = EMPTY_SCENE;
+  /** Where the mouse was last seen. */
+  pointer: Point = { x: -1, y: -1 };
   private onlineRoom: OnlineRoom | null = null;
 
   constructor(
@@ -69,6 +75,12 @@ export class App {
       renderer.draw(this.boards);
       requestAnimationFrame(draw);
     };
+    window.addEventListener("pointermove", ({ clientX: x, clientY: y }) => (this.pointer = { x, y }));
+    window.addEventListener("pointerdown", ({ clientX: x, clientY: y, button }) => {
+      this.pointer = { x, y };
+      const input = MOUSE_INPUTS[button];
+      if (input) this.screens.top?.onMouse?.(input);
+    });
     window.addEventListener("message", ({ data, source, ports }) => {
       if (data !== ROOM_LINK || source !== window || !ports[0]) return;
       if (this.onlineRoom) this.onlineRoom.addConnection(ports[0]);
@@ -124,6 +136,18 @@ export class App {
     return controlsFor(device, bindingsOf(this.profile(profileId), gameMode), this.devices);
   }
 
+  /** The same for choosing targets, which is bound alike in every game. */
+  localTargeting(index: number): SeatControls {
+    const { device, profileId } = this.localPlayer(index);
+    return controlsFor(device, bindingsOf(this.profile(profileId), "targeting"), this.devices);
+  }
+
+  /** Which of these local players has the mouse: its owner, or the first one if the owner isn't among them. */
+  mouseOwner(players: readonly number[]): number {
+    const { mousePlayer } = this.settings;
+    return players.includes(mousePlayer) ? mousePlayer : (players[0] ?? 0);
+  }
+
   /** Someone playing alone can use every device, with the first player's profile. */
   soloControls(gameMode: BoardGame): SeatControls {
     return { ...this.localControls(0, gameMode), devices: this.devices };
@@ -139,7 +163,7 @@ export class App {
     new LocalRoom(this).openLobby(focus);
   }
 
-  /** Opens the lobby to a friend at another computer. */
+  /** Opens the lobby with the last setup to guests at other computers. */
   hostOnline(): void {
     this.leaveOnlineRoom();
     this.onlineRoom = new OnlineRoom(this, true, () => {});

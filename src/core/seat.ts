@@ -13,6 +13,7 @@ import { checksumPlain } from "./plainData";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
 import { activeBoard, boardsOf, comboFramesLeft, countClear, noCombo, swapTo, type SwapCombo, type SwapState } from "./swap";
 import { measureGarbage, piecesInSwap, takeInSwap } from "./swapGarbage";
+import type { StackHeight } from "./targeting";
 import { DEFAULT_TUNING, openerActions } from "./tuning";
 
 /**
@@ -78,6 +79,8 @@ export interface SeatReport {
   /** What is left of each attack after cancelling its own waiting garbage. */
   attacks: SeatAttack[];
   toppedOut: boolean;
+  /** At the end of the frame, for Eliminations. */
+  stack: StackHeight;
 }
 
 export interface SeatAttack {
@@ -149,7 +152,7 @@ export function stepSeat(
   buttons: number,
   emit: (event: SeatEvent) => void,
 ): SeatReport {
-  const report: SeatReport = { attacks: [], toppedOut: false };
+  const report: SeatReport = { attacks: [], toppedOut: false, stack: { rows: 0, of: 1 } };
   if (seat.toppedOutFrame >= 0) return report;
   if (seat.scheduled.length > 0) {
     const nobody = rules.soleOpponent === null ? {} : { from: rules.soleOpponent };
@@ -162,6 +165,7 @@ export function stepSeat(
   const { swap } = seat;
   if (!swap) {
     stepBoard(seat, seat.board, rules.boards, 0, frame, buttons, null, emit, report);
+    report.stack = boardModule(rules.boards[0]!.board).stackHeight(seat.board);
     return report;
   }
 
@@ -180,6 +184,8 @@ export function stepSeat(
     left.touched = stepBoard(seat, left.state, rules.boards, i, frame, 0, left, emit, report);
     left.busy = boardModule(board).activity!(left.state) !== "rest";
   }
+  // Only the active board says how close a player is to the end.
+  report.stack = boardModule(rules.boards[next]!.board).stackHeight(seat.board);
   return report;
 }
 
@@ -288,6 +294,11 @@ function mapTables(tables: Record<string, AttackTable>, amountsFor: (table: Atta
 /** Garbage takes effect on its stamped frame, which the seat hasn't played yet. */
 export function scheduleGarbage(seat: SeatState, { units, frame, readyFrame = frame, ...origin }: Omit<GarbageDelivery, "seat">): void {
   seat.scheduled.push({ units, frame, readyFrame, ...originOf(origin) });
+}
+
+/** Whose garbage waits for this seat or will reach it, each once. In Swap some may come to nothing on the active board, which doesn't count. */
+export function attackersOf({ waiting, scheduled }: SeatState): number[] {
+  return [...new Set([...waiting, ...scheduled].flatMap(({ from, units }) => (from === undefined || units === 0 ? [] : [from])))].sort((a, b) => a - b);
 }
 
 /**
