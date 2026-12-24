@@ -3,34 +3,21 @@ import { describe, expect, test } from "vitest";
 import type { GameBoardSetup } from "../../../src/core/board";
 import { createCpu } from "../../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
-import type { MatchEvent } from "../../../src/core/events";
 import { RULE_PRESETS } from "../../../src/core/gameModes";
 import { createMatch } from "../../../src/core/match";
-
 import { BLOB_WIDTH } from "../../../src/core/blob/blobRules";
 import { pop, poppingGroups } from "../../../src/core/blob/blobCells";
 import { createStream, nextInt } from "../../../src/core/random";
 import { Tile } from "../../../src/core/tiles";
+import { CpuAlone } from "../../support/cpu";
 
-type Event<T extends MatchEvent["type"]> = Extract<MatchEvent, { type: T }>;
-
-/** Plays one Blob CPU alone. Garbage arrives before its first pair. Stops after this many pairs, or when it loses. */
-function play(board: GameBoardSetup, level: CpuLevel, pairs: number, garbage = 0, seed = 1) {
-  const match = createMatch({ matchType: "versus", seats: [{ board }] }, seed);
-  const cpu = createCpu(board, level, seed, 0);
-  const events: MatchEvent[] = [];
-  const of = <T extends MatchEvent["type"]>(type: T) => events.filter((event): event is Event<T> => event.type === type);
-  let settled = false;
-  // It decides when a pair appears, so the garbage has to be there before it looks.
-  if (garbage > 0) match.step([0], [{ seat: 0, units: garbage, frame: 0 }]);
-  while (match.phase === "playing" && !settled) {
-    events.push(...match.step([cpu.buttons(match.view(0))]));
-    settled = of("pieceLocked").length === pairs && match.view(0).falling.length > 0;
-  }
-  const pops = of("blobsPopped");
+/** Plays one Blob CPU alone, for this many pairs. */
+function play(board: GameBoardSetup, level: CpuLevel, pairs: number, garbage = 0) {
+  const cpu = new CpuAlone(board, level, { garbage }).playPieces(pairs);
+  const pops = cpu.of("blobsPopped");
   // A chain ends where the next one starts from 1 again.
   const chains = pops.flatMap(({ chain }, i) => (pops[i + 1] && pops[i + 1]!.chain > chain ? [] : [chain]));
-  return { chains, blobs: pops.reduce((sum, { blobs }) => sum + blobs, 0), alive: match.view(0).alive };
+  return { chains, blobs: pops.reduce((sum, { blobs }) => sum + blobs, 0), alive: cpu.view.alive };
 }
 
 const setups = RULE_PRESETS.flatMap((rulePreset) => ([4, 5] as const).map((level) => ({ rulePreset, level })));

@@ -1,34 +1,18 @@
 // #65: strong Tetra CPUs take perfect clears and long combos on Modern.
 import { describe, expect, test } from "vitest";
-import type { MatchEvent } from "../../../src/core/events";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
-import { createCpu } from "../../../src/core/cpu/cpuPlayer";
-import { createMatch } from "../../../src/core/match";
+import { CpuAlone, type AloneOptions, type TetraClear } from "../../support/cpu";
 
 const LEVELS: CpuLevel[] = [4, 5];
-type Clear = Extract<MatchEvent, { type: "linesCleared" }>;
 
-const placementOf = (clears: (Clear | null)[]) => clears.findIndex((clear) => clear !== null) + 1;
-const longestCombo = (clears: (Clear | null)[]) => Math.max(...clears.map((clear) => clear?.combo ?? 0));
+const placementOf = (clears: (TetraClear | null)[]) => clears.findIndex((clear) => clear !== null) + 1;
+const longestCombo = (clears: (TetraClear | null)[]) => Math.max(...clears.map((clear) => clear?.combo ?? 0));
 
 const times = (count: number, row: string) => Array.from({ length: count }, () => row);
 
-/** What each placement of a CPU that plays alone cleared. `garbage` units wait from the start, and two rows come every so many frames. */
-function play(level: CpuLevel, rows: string[], pieces: string, placements: number, { seed = 1, garbage = 0, garbageEvery = 0 } = {}): (Clear | null)[] {
-  const board = { gameMode: "tetra" as const, rulePreset: "modern" as const, start: { rows, pieces } };
-  const match = createMatch({ matchType: "versus", seats: [{ board }] }, seed);
-  const cpu = createCpu(board, level, seed, 0);
-  const clears: (Clear | null)[] = [];
-  let deliveries = garbage > 0 ? [{ seat: 0, units: garbage, frame: 0 }] : [];
-  let buttons = 0;
-  while (clears.length < placements && match.phase === "playing") {
-    const events = match.step([buttons], deliveries);
-    const frame = match.roundFrame;
-    deliveries = garbageEvery > 0 && frame % garbageEvery === 0 ? [{ seat: 0, units: 12, frame }] : [];
-    if (events.some(({ type }) => type === "pieceLocked")) clears.push(events.find((event) => event.type === "linesCleared") ?? null);
-    buttons = cpu.buttons(match.view(0));
-  }
-  return clears;
+/** What each placement of a CPU that plays alone cleared. */
+function play(level: CpuLevel, rows: string[], pieces: string, placements: number, options?: AloneOptions): (TetraClear | null)[] {
+  return new CpuAlone({ gameMode: "tetra", rulePreset: "modern", start: { rows, pieces } }, level, options).clears(placements);
 }
 
 describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
