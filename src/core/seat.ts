@@ -1,8 +1,8 @@
 import { AttackShare, attackTable, boardKind, tableForNobody, UNIT, wholeUnits, type AttackAmounts, type AttackTable } from "./attack";
 import { boardModule, type BoardContext, type BoardSetup } from "./board";
-import type { BoardView } from "./boardView";
+import type { BoardView, SwapView } from "./boardView";
 import { Button } from "./buttons";
-import type { SeatEvent } from "./events";
+import type { BoardEvent, SeatEvent } from "./events";
 import {
   acceptGarbage, dropSpent, GARBAGE_SHAPES, inLandingOrder, originOf, piecesWaiting, takeGarbage, totalUnits, type GarbageDelivery,
   type GarbageOrigin, type SentAttack, type WaitingGarbage,
@@ -11,7 +11,7 @@ import { speedAt, strengthAt } from "./longRounds";
 import type { MatchSetup, SeatSetup } from "./match";
 import { checksumPlain } from "./plainData";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
-import { activeBoard, boardsOf, swapTo, type SwapState } from "./swap";
+import { activeBoard, boardsOf, comboFramesLeft, countClear, noCombo, swapTo, type SwapCombo, type SwapState } from "./swap";
 import { measureGarbage, piecesInSwap, takeInSwap } from "./swapGarbage";
 import { DEFAULT_TUNING, openerActions } from "./tuning";
 
@@ -33,7 +33,10 @@ export interface SeatState {
    * the referee can scale what is sent, and keeps what that leaves over.
    */
   fraction: number;
-  /** Pieces locked so far, or swaps in Panel, for opener protection. */
+  /**
+   * Pieces locked so far, or swaps in Panel, for opener protection. In Swap over all boards, by
+   * `BoardRules.openerShare`.
+   */
   placements: number;
   /** Round frame of the top-out, or -1. */
   toppedOutFrame: number;
@@ -64,8 +67,10 @@ export interface BoardRules {
   landingLimit: number;
   /** GDD 3.3: no limit in Panel vs Panel. */
   isUnlimited(garbage: WaitingGarbage): boolean;
-  /** Placements, or swaps in Panel. */
-  openerPlacements: number;
+  /** Opener protection lasts until `placements` is above this. */
+  openerLimit: number;
+  /** What one placement, or swap in Panel, adds to it. 1 without Swap. */
+  openerShare: number;
 }
 
 /** What a seat did on one frame that concerns others. */
@@ -89,6 +94,13 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
   const opponents = setup.seats.flatMap((_, other) => (other === seat ? [] : [other]));
   const nobody = tableForNobody(tuning);
   const senderOf = ({ from, fromBoard = 0 }: GarbageOrigin) => (from === undefined ? undefined : boardsOf(setup.seats[from]!)[fromBoard]);
+  const { openerPlacements } = tuning;
+  const openerSwaps = openerActions(tuning, "panel");
+  const openerRules = (game: BoardSetup["gameMode"]) => {
+    if (setup.swapFrames === undefined) return { openerLimit: openerActions(tuning, game), openerShare: 1 };
+    // So that all of the placements use up as much as all of the swaps, in whole numbers.
+    return { openerLimit: openerPlacements * openerSwaps, openerShare: game === "panel" ? openerPlacements : openerSwaps };
+  };
   const boardRules = (board: BoardSetup): BoardRules => {
     const tables = Object.fromEntries(setup.seats.flatMap(boardsOf).map((other) => [boardKind(other), attackTable(tuning, board.gameMode, other)]));
     const tablesByKind = Object.fromEntries(opponents.flatMap((other) => kinds[other]!.map((kind) => [kind, tables[kind]!])));
@@ -105,7 +117,7 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
       sharedTable: rest.every((table) => table.sameGame === first.sameGame && table.strength === first.strength) ? first : null,
       landingLimit: tuning.landingLimits[board.gameMode],
       isUnlimited: (garbage) => board.gameMode === "panel" && tableOf(garbage).sameGame,
-      openerPlacements: openerActions(tuning, board.gameMode),
+      ...openerRules(board.gameMode),
     };
   };
   return {
@@ -119,7 +131,7 @@ export function createSeat(setup: SeatSetup, seeds: BoardSeeds): SeatState {
   const [board, ...others] = boardsOf(setup).map((each) => boardModule(each).create(each, seeds));
   return {
     board,
-    ...(setup.otherBoards && { swap: { active: 0, left: [null, ...others.map((state) => ({ state, touched: false, busy: false }))], touched: false, ignored: 0 } }),
+    ...(setup.otherBoards && { swap: { active: 0, left: [null, ...others.map((state) => ({ state, touched: false, busy: false }))], touched: false, ignored: 0, combo: noCombo(others.length + 1) } }),
     scheduled: [],
     waiting: [],
     garbageStream: createStream(seeds.garbage),
@@ -171,6 +183,9 @@ export function stepSeat(
   return report;
 }
 
+/** What a swap combo counts. Each link of a chain is one. */
+const CLEARS: ReadonlySet<BoardEvent["type"]> = new Set<BoardEvent["type"]>(["linesCleared", "blobsPopped", "capsulesCleared", "panelsCleared"]);
+
 /**
  * Plays one frame on one of the seat's boards. `left` is set when it isn't the active one: no garbage lands on it
  * then, but its attacks count. Returns whether the player has touched the piece that is in play afterwards.
@@ -199,7 +214,8 @@ function stepBoard(
     left,
     emit(event) {
       emit(event);
-      if (event.type === (board.gameMode === "panel" ? "panelsSwapped" : "pieceLocked")) seat.placements++;
+      if (event.type === (board.gameMode === "panel" ? "panelsSwapped" : "pieceLocked")) seat.placements += rules.openerShare;
+      if (seat.swap && CLEARS.has(event.type)) countClear(seat.swap.combo, index, frame);
       if (event.type === "pieceMoved" || event.type === "pieceRotated" || event.type === "hardDropped") touched = true;
       if (event.type === "pieceHeld") touched = false;
       if (event.type === "pieceLocked") locked = true;
@@ -209,7 +225,8 @@ function stepBoard(
       }
       if (event.type === "attack") {
         const { units, sameGame } = event;
-        const attack: SentAttack = { units, ...(sameGame && { sameGame }), growth: strengthAt(frame) };
+        const bonus = seat.swap?.combo.bonuses[index] ?? 0;
+        const attack: SentAttack = { units, ...(sameGame && { sameGame }), growth: (strengthAt(frame) * (100 + bonus)) / 100 };
         const amounts = resolveAttack(seat, seatBoards, index, attack, emit);
         if (amounts) report.attacks.push({ board: index, amounts, attack });
       }
@@ -235,7 +252,7 @@ function resolveAttack(
   attack: SentAttack,
   emit: (event: SeatEvent) => void,
 ): AttackAmounts | null {
-  const { tableOf, tablesByKind, sharedTable, openerPlacements } = seatBoards[index]!;
+  const { tableOf, tablesByKind, sharedTable, openerLimit } = seatBoards[index]!;
   const { swap } = seat;
   const strike = () => new AttackShare(attack, seat.fraction);
   const cancel = (by: AttackShare) =>
@@ -244,7 +261,7 @@ function resolveAttack(
   let cancelled = cancel(share);
   const isSmaller = totalUnits(seat.waiting) > 0;
   // Opener protection: it cancels as much once more, and nothing is sent.
-  if (isSmaller && seat.placements <= openerPlacements && openerPlacements > 0) cancelled += cancel(strike());
+  if (isSmaller && seat.placements <= openerLimit && openerLimit > 0) cancelled += cancel(strike());
   if (!swap) dropSpent(seat.waiting);
   if (cancelled > 0) emit({ type: "garbageCancelled", units: cancelled });
   seat.fraction = share.fraction;
@@ -292,8 +309,8 @@ export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, fra
   const { board: setup, landingLimit } = boards[swap?.active ?? 0]!;
   const module = boardModule(setup);
   const alive = seat.toppedOutFrame < 0;
-  // Nothing lands on a board that is out any more.
   const waiting = swap ? piecesInSwap(seat.waiting, boards, swap.active) : seat.waiting;
+  // Nothing lands on a board that is out any more.
   const incoming = !alive ? [] : module.incoming?.(seat.board, inLandingOrder(waiting, frame), landingLimit, frame)
     ?? piecesWaiting(waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((piece) => ({ ...piece, shape: module.garbageShape(piece) }));
   return {
@@ -306,6 +323,7 @@ export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, fra
         active: swap.active,
         framesLeft: activeBoard(swapFrames, boards.length, frame) === swap.active ? swapFrames! - (frame % swapFrames!) : 0,
         interval: swapFrames!,
+        combo: comboView(swap.combo, frame),
         others: boards.slice(1).map((_, i) => {
           const at = (swap.active + 1 + i) % boards.length;
           return viewBoard(boards[at]!.board, swap.left[at]!.state);
@@ -313,6 +331,11 @@ export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, fra
       },
     }),
   };
+}
+
+function comboView(combo: SwapCombo, frame: number): SwapView["combo"] {
+  const framesLeft = comboFramesLeft(combo, frame);
+  return combo.bonus > 0 && framesLeft > 0 ? { bonusPercent: combo.bonus, framesLeft } : null;
 }
 
 function viewBoard(setup: BoardSetup, state: unknown): BoardView {

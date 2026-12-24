@@ -36,7 +36,8 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `match.ts` | `Match`, the main interface: `createMatch(setup, seed)`, `step(buttons, garbage)`, `view`, `checksum`, `save`, `restoreMatch` |
 | `seat.ts` | One player's board, or in Swap all their boards, and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
 | `attack.ts` | Scaling. `AttackShare` is an attack on its way through waiting garbage from several games. `wholeUnits` rounds and keeps the fraction |
-| `swap.ts` | Swap: the clock (`activeBoard`), a seat's boards (`boardsOf`), what a match may ask for (`checkBoards`), and leaving one board for another (`swapTo`) |
+| `swap.ts` | Swap: the clock (`activeBoard`), a seat's boards (`boardsOf`), what a match may ask for (`checkBoards`), leaving one board for another (`swapTo`), and the swap combo (`countClear`) |
+| `swapGarbage.ts` | Waiting garbage in Swap: how much of each attack is left, and what that is on the active board |
 | `referee.ts` | Everything between players. `judgeFrame` takes every living seat's report for one frame and returns garbage deliveries, who fell and the winners. `RefereeState.eliminations` lists who fell on which frame, together or not |
 | `targeting.ts` | `chooseTargets`: who each player's next attack goes to |
 | `tuning.ts` | `MatchTuning`, the five settings of GDD 3.5 with both 3.2 tables, by the receiver's rule preset. `matchupPercent` and `setMatchup` read and change a percentage, Fusion's single one included. Also the values a host can pick, and `readTuning` for untrusted data |
@@ -83,6 +84,8 @@ Rules to keep:
 - **`SeatState.board` is always the active board's state.** The others are in `SeatState.swap.left`. A seat stays one plain value, so saving, restoring, checksums and repair cover all its boards. Seats without Swap have no such field, and keep their checksums.
 - **A board knows that it was left by `context.left`.** It then finishes what it was doing and brings in no piece, garbage, row or raise. When `BoardModule.activity` says "rest", the seat stops playing it. The seat keeps track of whether the piece in play was touched, by the board's events and soft drop.
 - **Events carry `board`,** because a board that was left still clears and attacks. `BoardView` shows the active board, and `BoardView.swap` the clock and the others.
+- **Waiting garbage keeps its `attack` at original strength, its `fromBoard`, and what is `left` of it** in parts of a unit, measured by the board in `forBoard`. `units` is only what that comes to on the active board, and can be 0 while something is left. Boards still get plain pieces: `takeInSwap` offers them, and takes what they used off `left`. A delivery carries the same fields, and every copy of the receiver's board needs them.
+- **The swap combo is in `SwapState.combo`,** counted from the boards' clear events. Its bonus is part of the attack's `growth`, so it applies before cancelling. `BoardView.swap.combo` shows the bonus and the frames left.
 - **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys.
 
 ## Fusion

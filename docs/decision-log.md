@@ -638,7 +638,7 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 
 ## Issue 38: Swap
 
-A player rotates through 2–4 boards. Garbage isn't recalculated at a swap yet; that is #39.
+A player rotates through 2–4 boards. What happens to garbage and clears across them is under [issue 39](#issue-39-garbage-and-combos-across-boards).
 
 | Question | Choice | Where |
 | --- | --- | --- |
@@ -654,3 +654,26 @@ A player rotates through 2–4 boards. Garbage isn't recalculated at a swap yet;
 | By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
 | Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
 | A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |
+
+## Issue 39: Garbage and combos across boards
+
+Waiting garbage fits the active game after every swap, and clears on different boards make a swap combo. Only Swap has any of this. Versus and Fusion rounds play as before.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does waiting garbage keep? | The attack before any percentage, the sender's board at that time, and how much is left. A swap changes none of these, only how many units they come to. | `core/swapGarbage.ts` |
+| How exact is it? | To a hundred-millionth of a unit, rounded up. That is done only when something lands or is cancelled, never at a swap. | `leftOn`, `takeInSwap` |
+| **What about fractions of waiting garbage?** | They aren't shown and can't land, but they stay. Fractions of all waiting attacks add up, oldest first, so ten attacks of a quarter unit count for two. Another board can make whole units of the same fraction. | `measureGarbage` |
+| And fractions left by sending? | They go to the sender's next attack, as in every match type. They were never sent, so a swap by the target doesn't change them. | `judgeFrame` |
+| Garbage on its way, or sent on the last frame of a turn | It counts for the board that is active when it arrives, and again after each swap | `stepSeat` |
+| Same-game garbage | Decided by the sender's board then and the receiver's board now. A Panel combo that is several blocks on Panel is one attack on any other board, and several blocks again when Panel is back. | `piecesInSwap` |
+| Attacks sent in Swap | Each is one delivery and one `garbageSent`, also a Panel combo of several blocks | `judgeFrame` |
+| Garbage from nobody, in tests and playtests | The same number of units on every board | `leftOn` |
+| **Does the clear that starts a swap combo get a bonus? (provisional)** | Yes, 25%, and the most is reached with the fourth clear after the first. The GDD says each further clear sends 25% more, and in its example the Blob pop after the quad is one. #39 can also be read as giving the bonus only from the clear after that. | `core/swap.ts`, `countClear` |
+| When is a clear in time? | Up to and including 300 round frames after the last clear, whichever board that was on. Pauses don't count. | `comboFramesLeft` |
+| Clears on one board only | They never start a combo, but the last of them can be what a clear on another board follows | `countClear` |
+| Which bonus does an attack get that comes after its clears, as in Capsule and at the end of a Panel chain? | That of the last clear on its own board. A clear elsewhere in between doesn't add to it. | `SwapCombo.bonuses` |
+| Clears without an attack | They count like any others | `CLEARS` |
+| Opener protection | A placement on any board uses up 1/14 of it and a Panel swap 1/23, by default. It lasts until more than all of it is used. | `seatRules`, `openerRules` |
+| Chains that hold back their garbage | Nothing to do: #25 tried it and didn't adopt it, so garbage of a chain on a board that was left is sent with each link, as always | [Issue 24](#issue-24-versus-balance) |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` was raised | `net/protocol.ts` |

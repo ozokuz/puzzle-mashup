@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { Button } from "../../src/core/buttons";
 import type { GarbageDelivery, SentAttack } from "../../src/core/garbage";
+import { restoreMatch } from "../../src/core/match";
 import { createStream, nextInt } from "../../src/core/random";
 import { CALM } from "../support/panel";
-import { boardsFor, game, SwapDriver } from "../support/swap";
+import { game, SwapDriver } from "../support/swap";
 
 const TETRA = game("tetra", [], "OOOOOOOO");
 const BLOB = game("blob", [], "RGBYRGBYRGBY");
@@ -232,4 +233,52 @@ test("however often players swap, nothing is lost or gained", () => {
   expect(totals.landed).toBeGreaterThan(300);
   expect(totals.cancelled).toBeGreaterThan(100);
   expect(totals.checks).toBeGreaterThan(5000);
+});
+
+test("with attacks from every game at once, each unit is accounted for, and swapping there and back changes nothing", () => {
+  const totals = { trips: 0, landed: 0, cancelled: 0, sent: 0 };
+  for (let seed = 1; seed <= 45; seed++) {
+    const random = createStream(seed);
+    const boards = BUSY.slice(0, 3);
+    const d = new SwapDriver([boards, SENDER], 1 + nextInt(random, 30), { openerPlacements: 0 });
+    for (let i = 0; i < 1000 && d.view().alive; i++) {
+      const frame = d.match.roundFrame;
+      const turn = Math.floor(frame / d.interval);
+      const deliveries: GarbageDelivery[] = [];
+      if (nextInt(random, 30) === 0) {
+        const [fromBoard, units] = [nextInt(random, 4), 1 + nextInt(random, 6)];
+        const attack = { units: 2 * units, ...(fromBoard >= 2 && { sameGame: fromBoard === 2 ? [units] : [units, units] }), growth: 1000 + nextInt(random, 5) * 250 };
+        deliveries.push({ seat: 0, from: 1, fromBoard, forBoard: turn % 3, units, frame, readyFrame: frame + 20 * nextInt(random, 3), attack });
+        totals.sent += units;
+      }
+      const isSwap = frame > 0 && frame % d.interval === 0;
+      let expected = d.view().waitingGarbage + deliveries.reduce((sum, { units }) => sum + units, 0);
+      const events = d.match.step([[0, Button.HardDrop, Button.Left, Button.Right][nextInt(random, 4)]!], deliveries);
+      for (const event of events) {
+        if (!("seat" in event) || event.seat !== 0 || (event.type !== "garbageLanded" && event.type !== "garbageCancelled")) continue;
+        expected -= event.units;
+        totals[event.type === "garbageLanded" ? "landed" : "cancelled"] += event.units;
+      }
+      if (!d.view().alive) break;
+      const { waitingGarbage, incoming } = d.view();
+      if (!isSwap && waitingGarbage !== expected) throw new Error(`Seed ${seed}, frame ${frame}: ${waitingGarbage} units wait, not ${expected}`);
+      if (incoming.some(({ units }) => units <= 0)) throw new Error(`Seed ${seed}, frame ${frame}: an empty piece`);
+
+      // On a copy: once around, one frame on each board.
+      if (nextInt(random, 10) > 0) continue;
+      const saved = d.match.save();
+      saved.setup.swapFrames = 1;
+      saved.state.round.frame = 3000 + (turn % 3) + 1;
+      for (const waiting of saved.state.round.seats[0]!.waiting) waiting.readyFrame = LONG;
+      const copy = restoreMatch(saved);
+      const around = [0, 1, 2].flatMap(() => copy.step([]));
+      if (around.some((event) => event.type === "garbageCancelled" || event.type === "roundOver")) continue;
+      if (copy.view(0).waitingGarbage !== waitingGarbage) throw new Error(`Seed ${seed}, frame ${frame}: the way around made ${waitingGarbage} into ${copy.view(0).waitingGarbage}`);
+      totals.trips++;
+    }
+  }
+  expect(totals.sent).toBeGreaterThan(1000);
+  expect(totals.landed).toBeGreaterThan(300);
+  expect(totals.cancelled).toBeGreaterThan(100);
+  expect(totals.trips).toBeGreaterThan(500);
 });
