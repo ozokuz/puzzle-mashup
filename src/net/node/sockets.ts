@@ -1,11 +1,11 @@
 import { networkInterfaces } from "node:os";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_PORT, formatAddress, type Address } from "../address";
-import type { Link } from "../link";
+import { SILENCE_MS, type Link } from "../link";
 import { MAX_GUEST_MESSAGE_LENGTH, MAX_GUESTS, MAX_MESSAGE_LENGTH } from "../protocol";
 
 const CONNECT_TIMEOUT_MS = 5000;
-const PING_MS = 1000;
+const PING_MS = 250;
 
 export interface ServerLimits {
   /** A computer that connects has this long to say who it is. */
@@ -42,7 +42,7 @@ function floodGate({ messagesPerSecond, messagesAhead }: ServerLimits): () => bo
 }
 
 /** After this many pings without any sign of life the connection counts as lost. */
-export const MAX_MISSED_PINGS = 10;
+export const MAX_MISSED_PINGS = SILENCE_MS / PING_MS;
 
 function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = () => true): Link {
   let closedHere = false;
@@ -79,8 +79,11 @@ function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = (
     // 1006 means that no goodbye came.
     if (!closedHere) link.onClose(code === 1006);
   });
-  // "close" always follows, and that is what counts.
-  socket.on("error", () => {});
+  // "close" always follows. A connection that breaks says no more than that, but a message that is too long, or isn't
+  // one, is refused like any other bad message.
+  socket.on("error", ({ code }: NodeJS.ErrnoException) => {
+    if (!closedHere && code?.startsWith("WS_ERR_")) link.onMessage("");
+  });
   return link;
 }
 

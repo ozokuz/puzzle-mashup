@@ -4,6 +4,9 @@ import type { Link } from "../../net/link";
 import { connectTo, openRoomServer, type RoomServer } from "../../net/node/sockets";
 import type { HostResult, JoinResult, PortClosed } from "../shared/bridge";
 
+/** A try that began while the network was down can hang for long after it is back. */
+const RETURN_TIMEOUT_MS = 1500;
+
 /**
  * Sockets live here, and rooms live in the page's worker. Every connection gets its own port to the page.
  * On a port, text is a message. A `PortClosed` or null means that the link is closed.
@@ -49,13 +52,13 @@ export function serveRooms(ipc: IpcMain, page: WebContents): void {
       return { ok: false };
     }
   });
-  ipc.handle("room:join", async (_event, typed: unknown): Promise<JoinResult> => {
+  ipc.handle("room:join", async (_event, typed: unknown, isReturn: unknown): Promise<JoinResult> => {
     const own = ++request;
     await close();
     const address = typeof typed === "string" ? parseAddress(typed) : null;
     if (!address) return "badAddress";
     try {
-      const link = await connectTo(address);
+      const link = await connectTo(address, isReturn === true ? RETURN_TIMEOUT_MS : undefined);
       if (own !== request) {
         link.close();
         return "cancelled";

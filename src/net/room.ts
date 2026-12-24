@@ -22,14 +22,22 @@ export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: num
 
 /** A guest is gone. For the host. */
 export interface RoomNotice {
-  /** They left, their connection broke off, or they sent something that no working game sends. */
-  what: "left" | "lost" | "broke";
+  /** They left, or they sent something that no working game sends. */
+  what: "left" | "broke";
   /** The names their players had. */
   players: string[];
 }
 
 /** Why a guest is no longer in the room, or never was. */
 export type LeaveReason = RefusalReason | "removed" | "hostLeft" | "hostLost" | "hostBroke";
+
+/** A lost connection keeps everyone from playing. */
+export interface Interruption {
+  /** It lasted so long that only the host can resume, once everyone is back. */
+  needsHost: boolean;
+  /** Seconds until play goes on, or null while it waits for someone. */
+  countdown: number | null;
+}
 
 /** Everything a screen shows of a room. Every computer has one, and parts of it are replaced, never changed. */
 export interface RoomState {
@@ -43,7 +51,20 @@ export interface RoomState {
   round: number;
   /** The seat in the lobby that paused, `NO_SEAT` for a host without one, or null. */
   pausedBy: number | null;
+  /** Play stands still while this or `pausedBy` is set. */
+  interruption: Interruption | null;
+  /** Guests' computers that have lost their connection. Their seats wait for them. */
+  absent: readonly number[];
+  /** This guest's own connection is gone, and it is trying to get back. The rest is as it was then. */
+  cutOff: boolean;
   notice: RoomNotice | null;
+}
+
+export const isPaused = ({ pausedBy, interruption }: Pick<RoomState, "pausedBy" | "interruption">) => pausedBy !== null || interruption !== null;
+
+/** The seats whose computer has lost its connection. */
+export function absentSeats({ lobby, absent }: Pick<RoomState, "lobby" | "absent">): number[] {
+  return lobby.setup.seats.flatMap(({ player }, seat) => (player.kind === "person" && absent.includes(player.computer) ? [seat] : []));
 }
 
 /** Seats are the lobby's. A guest can act only for the people at their own computer. */
@@ -59,6 +80,8 @@ export type RoomAction =
   /** The rest is for the host. */
   | { type: "changeSetup"; changes: SetupChanges }
   | { type: "setCpu"; seat: number; level: CpuLevel | null }
+  /** After a long interruption, once everyone is back. */
+  | { type: "resume" }
   /** Also a rematch. */
   | { type: "startMatch" }
   | { type: "nextRound" }

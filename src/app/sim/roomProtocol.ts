@@ -18,5 +18,7 @@ export type RoomCommand =
 export type RoomMessage =
   | { type: "state"; state: RoomState }
   | SimFrame
+  /** A guest's connection broke. Wants a new `link`. */
+  | { type: "cutOff" }
   | { type: "ended"; reason: LeaveReason }
   | { type: "crash"; message: string };

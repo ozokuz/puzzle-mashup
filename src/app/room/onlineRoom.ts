@@ -48,6 +48,7 @@ export class OnlineRoom implements Room {
       if (this.closed) return;
       if (data.type === "state") this.show(data.state);
       else if (data.type === "frame") this.onFrame?.(data);
+      else if (data.type === "cutOff") void app.reconnect(this);
       else if (data.type === "ended") this.onEnd(data.reason, this.state !== null);
       else console.error(`Room crashed: ${data.message}`);
     };
@@ -233,5 +234,5 @@ export class OnlineRoom implements Room {
 function noticeText({ what, players }: RoomNotice): string {
   const names = joinNames(players, NOTICE_NAMES);
   if (what === "left") return `${names} left the room.`;
-  return `The connection to ${names} ${what === "lost" ? "was lost" : "failed"}.`;
+  return `The connection to ${names} failed.`;
 }

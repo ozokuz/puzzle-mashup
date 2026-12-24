@@ -9,7 +9,7 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -39,6 +39,8 @@ const object: Check<object> = (v): v is object => v !== null && typeof v === "ob
 
 /** A list that is left out while it is empty. */
 const sparse = <T>(item: Check<T>, max: number): Check<T[]> => Object.assign((v: unknown): v is T[] => list(item, 0, max)(v), { ifMissing: () => [] });
+/** Null, or left out. */
+const maybe = <T>(item: Check<T>): Check<T | null> => Object.assign((v: unknown): v is T | null => v === null || item(v), { ifMissing: () => null });
 /** Fields in a fixed order, without their names. */
 const row = <T extends unknown[]>(...checks: { [K in keyof T]: Check<T[K]> }): Check<T> => (v): v is T =>
   Array.isArray(v) && v.length === checks.length && checks.every((check, i) => check(v[i]));
@@ -62,9 +64,31 @@ const inputs = (max: number): Check<[seat: number, ...code: number[]]> => {
 /** The seat's board after everything else in the message, to find boards that fell out of step. */
 const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SEATS);
 
+/** Garbage on its way: whose, how much, and the first frames on which it counts and can land. */
+const garbage = sparse(row<[to: number, from: number, units: number, frame: number, readyFrame: number]>(seat, seat, integer(1, 1_000_000), frame, frame), 10_000);
+
+/** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
+const token = text(64);
+
+const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
+/** Why play stands still, if it does. */
+const PAUSE = {
+  /** The seat of the lobby that paused, `NO_SEAT` for a host who has none, or null. */
+  pausedBy: maybe(integer(-1, MAX_SEATS - 1)),
+  /** Somebody was lost, and play hasn't gone on since. */
+  interrupted: flag,
+  /** It took so long that only the host can resume. */
+  needsHost: flag,
+  /** Seconds until play goes on by itself. */
+  countdown: maybe(integer(1, 10)),
+};
+
 const FROM_GUEST = {
-  /** Always the first message. Must stay readable for every later version, so that it can say why it refuses. */
-  hello: { version: integer(0, UINT32), code: text(MAX_CODE_LENGTH) },
+  /**
+   * Always the first message. Must stay readable for every later version, so that it can say why it refuses.
+   * With the token from `welcome` a computer that lost its connection gets its seats back.
+   */
+  hello: { version: integer(0, UINT32), code: text(MAX_CODE_LENGTH), token: maybe(token) },
   /** One more person at the guest's computer wants to play. */
   addPlayer: {},
   removePlayer: { player },
@@ -90,9 +114,16 @@ const FROM_GUEST = {
 };
 
 const FROM_HOST = {
-  refused: { reason: oneOf("version", "code", "full", "playing") },
-  /** The guest is in, and this is the number of their computer. `lobby` follows. */
-  welcome: { computer: integer(1, MAX_GUESTS) },
+  refused: { reason: oneOf("version", "code", "full", "playing", "token") },
+  /** The guest is in, and this is the number of their computer. `lobby` follows, or during a match `match`. */
+  welcome: { computer: integer(1, MAX_GUESTS), token },
+  /** The guests' computers that have lost their connection and can come back. */
+  absent: { computers: absent },
+  /**
+   * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
+   * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
+   */
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS) },
   /** Only readiness has changed. */
@@ -110,17 +141,20 @@ const FROM_HOST = {
     round,
     /** How many frames the host has played, and how many it has had from this guest. */
     clock: frame, heard: frame,
-    garbage: sparse(row<[to: number, from: number, units: number, frame: number, readyFrame: number]>(seat, seat, integer(1, 1_000_000), frame, frame), 10_000),
+    garbage,
     inputs: sparse(inputs(4000), MAX_SEATS),
     out: sparse(seat, MAX_SEATS),
     targets: sparse(row<[seat: number, target: number]>(seat, integer(-1, MAX_SEATS - 1)), MAX_SEATS),
     choices: sparse(row<[seat: number, choice: TargetingChoice]>(seat, choice), MAX_SEATS),
     checks,
   },
-  /** A seat's whole board after `frame` frames. Sent only when the two copies of it differed. */
-  state: { round, seat, frame, state: object },
-  /** `by` is a seat of the lobby, or `NO_SEAT` for a host who has none. */
-  paused: { round, paused: flag, by: integer(-1, MAX_SEATS - 1) },
+  /**
+   * A seat's whole board after `frame` frames. Sent when the two copies of it differed, and after `match`. Only then
+   * does it have `pending`: garbage that the host has sent and the seat hasn't let in.
+   */
+  state: { round, seat, frame, state: object, pending: garbage },
+  /** Whenever any of it changes. */
+  paused: { round, ...PAUSE },
   /** Everyone who played, best first and in groups that share a position. */
   roundOver: { round, finish: list(list(seat, 1, MAX_SEATS), 1, MAX_SEATS) },
 };

@@ -1,5 +1,6 @@
 import { createStream, nextInt } from "../core/random";
-import type { Link } from "./link";
+import { FRAMES_PER_SECOND } from "../core/match";
+import { SILENCE_MS, type Link } from "./link";
 
 export interface LinkQuality {
   /** One way, in ticks. */
@@ -15,7 +16,14 @@ export interface SimulatedLink {
   tick(): void;
   /** The connection breaks. Whatever was on its way is gone, and both sides notice. */
   cut(): void;
+  /**
+   * Nothing gets through any more, as when a cable is pulled. After `SILENCE_MS` both sides notice. If it ends before
+   * that, everything arrives late.
+   */
+  silence(isSilent: boolean): void;
 }
+
+const SILENCE_TICKS = (SILENCE_MS / 1000) * FRAMES_PER_SECOND;
 
 /**
  * Two ends of a pretend connection. Time passes only with `tick`, so tests and playtests repeat exactly.
@@ -26,6 +34,8 @@ export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, see
   const queues: { at: number; text: string | null }[][] = [[], []];
   let now = 0;
   let closed = false;
+  let isSilent = false;
+  let quiet = 0;
 
   const deliver = (to: number) => {
     const queue = queues[to]!;
@@ -43,7 +53,7 @@ export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, see
       closed = true;
       queues[1 - to] = [];
     }
-    if (delay + jitter === 0) deliver(to);
+    if (delay + jitter === 0 && !isSilent) deliver(to);
   };
   const end = (index: number): Link => ({
     send: (text) => put(1 - index, text),
@@ -52,18 +62,27 @@ export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, see
     onClose: () => {},
   });
   const ends: [Link, Link] = [end(0), end(1)];
+  const cut = () => {
+    if (closed) return;
+    closed = true;
+    for (const queue of queues) queue.length = 0;
+    for (const end of ends) end.onClose(true);
+  };
   return {
     ends,
     tick() {
       now++;
+      if (isSilent) {
+        if (++quiet >= SILENCE_TICKS) cut();
+        return;
+      }
       deliver(0);
       deliver(1);
     },
-    cut() {
-      if (closed) return;
-      closed = true;
-      for (const queue of queues) queue.length = 0;
-      for (const end of ends) end.onClose(true);
+    cut,
+    silence(silent) {
+      isSilent = silent;
+      quiet = 0;
     },
   };
 }

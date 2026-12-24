@@ -123,6 +123,35 @@ export function createSeries(seats: number, scoring: Scoring, seed: number): Mat
   return { scoring: { ...scoring }, seed: seed >>> 0, rounds: [], roundWins: perSeat(), points: perSeat(), tied: [], winners: [] };
 }
 
+/** Reads a series that another computer sent. Null if there can't be one like it with this many seats. */
+export function readSeries(raw: unknown, seats: number): MatchSeries | null {
+  const { scoring, seed, rounds, roundWins, points, tied, winners } = fields(raw);
+  const known = readMatchScoring(scoring);
+  const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+  const isPerSeat = (value: unknown): value is number[] => Array.isArray(value) && value.length === seats && value.every(isCount);
+  const areSeats = (value: unknown): value is number[] =>
+    Array.isArray(value) && new Set(value).size === value.length && value.every((seat) => isCount(seat) && seat < seats);
+  if (!known || !isCount(seed) || seed > 0xffff_ffff || !Array.isArray(rounds) || !isPerSeat(roundWins) || !isPerSeat(points) || !areSeats(tied) || !areSeats(winners)) return null;
+  const results: RoundResult[] = [];
+  for (const entry of rounds) {
+    const { finish, points: gained, isTiebreak } = fields(entry);
+    if (!Array.isArray(finish) || finish.length === 0 || !finish.every((group) => areSeats(group) && group.length > 0) || !areSeats(finish.flat())) return null;
+    if (!isPerSeat(gained) || typeof isTiebreak !== "boolean") return null;
+    results.push({ finish, points: gained, isTiebreak });
+  }
+  return { scoring: known, seed, rounds: results, roundWins, points, tied, winners };
+}
+
+function readMatchScoring(raw: unknown): Scoring | null {
+  const { mode, wins, schedule, end, count, tie } = fields(raw);
+  const isNumber = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
+  if (mode === "firstTo") return isNumber(wins) ? { mode, wins } : null;
+  const known = POINT_SCHEDULES.find((own) => own === schedule);
+  if (mode !== "placement" || !known || !isNumber(count)) return null;
+  if ((end !== "rounds" && end !== "points") || (tie !== "tiebreak" && tie !== "shared")) return null;
+  return { mode, schedule: known, end, count, tie };
+}
+
 /** The round to play next. */
 export function currentRound({ seed, rounds, roundWins, tied }: MatchSeries): NextRound {
   const isTiebreak = tied.length > 0;

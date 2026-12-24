@@ -10,6 +10,7 @@ import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer, type Serv
 import type { LeaveReason } from "../../src/net/room";
 import { hostAlone } from "../support/online";
 
+const newToken = () => crypto.randomUUID();
 let server: RoomServer | null = null;
 afterEach(async () => {
   await server?.close();
@@ -19,7 +20,7 @@ afterEach(async () => {
 async function openRoom(limits?: Partial<ServerLimits>): Promise<HostRoom> {
   const room = new HostRoom({
     setup: { ...hostAlone({ gameMode: "blob", rulePreset: "modern" }), scoring: { ...DEFAULT_SCORING, wins: 1 } },
-    code: "ABCD", randomSeed: () => 21, onState: () => {},
+    code: "ABCD", randomSeed: () => 21, newToken, onState: () => {},
   });
   server = await openRoomServer((link) => room.accept(link), 0, limits);
   return room;
@@ -28,7 +29,7 @@ async function openRoom(limits?: Partial<ServerLimits>): Promise<HostRoom> {
 async function join(code = "ABCD"): Promise<{ guest: GuestRoom; ended: LeaveReason[] }> {
   const link = await connectTo({ host: "127.0.0.1", port: server!.port });
   const ended: LeaveReason[] = [];
-  return { guest: new GuestRoom({ link, code, onState: () => {}, onEnd: (reason) => ended.push(reason) }), ended };
+  return { guest: new GuestRoom({ link, code, onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => {} }), ended };
 }
 
 const until = (done: () => boolean) => expect.poll(done, { timeout: 5000, interval: 5 }).toBe(true);
@@ -117,7 +118,7 @@ test("someone who connects and says nothing is hung up on", async () => {
 });
 
 test("tries at the room code from one address have to wait for each other", async () => {
-  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, newToken, onState: () => {} });
   server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 150 });
   const started = performance.now();
   const tries = await Promise.all(["AAAA", "BBBB", "CCCC", "ABCD"].map((code) => join(code)));
@@ -147,7 +148,7 @@ test("callers who say nothing take no places from guests", async () => {
 });
 
 test("more than thirty guests are in one room at once", async () => {
-  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, newToken, onState: () => {} });
   server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 0 });
   const joined: Awaited<ReturnType<typeof join>>[] = [];
   for (let i = 0; i < 32; i++) {

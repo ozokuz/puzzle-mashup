@@ -29,11 +29,15 @@ const LEAVE_MESSAGES: Record<LeaveReason, string> = {
   code: "That room code is wrong. Check it with the host.",
   full: "The room is full.",
   playing: "A match is on in that room. Try again when it is over.",
+  token: "The room has no place for you any more. Join again to get a new one.",
   removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",
   hostLost: "The connection to the host was lost.",
   hostBroke: "The connection to the host failed.",
 };
+
+/** Between two tries to get back into a room. The host's computer lets each address try twice per second. */
+const RETRY_MS = 700;
 
 /** Wires the parts together. Screens get this and nothing global. */
 export class App {
@@ -174,6 +178,20 @@ export class App {
     this.screens.show(joinScreen(this));
   }
 
+  /** The address of the room that this computer has joined. */
+  private roomAddress = "";
+
+  /** Goes on trying until there is a connection to the same room again, or the room is left. */
+  async reconnect(room: OnlineRoom): Promise<void> {
+    const isWanted = () => this.onlineRoom === room;
+    while (isWanted()) {
+      const started = performance.now();
+      if ((await window.desktop.joinRoom(this.roomAddress, true)) === "connected") return;
+      // An attempt can fail at once.
+      await new Promise((done) => setTimeout(done, RETRY_MS - (performance.now() - started)));
+    }
+  }
+
   /** Tries to enter a room. The join screen stays until the lobby can be shown, and says what went wrong. */
   async join(address: string, code: string): Promise<void> {
     const screen = this.screens.top as JoinScreen;
@@ -187,6 +205,7 @@ export class App {
       else fail(reason === "hostLeft" || reason === "hostLost" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
     });
     this.onlineRoom = room;
+    this.roomAddress = address;
     room.join(code);
     const result = await window.desktop.joinRoom(address);
     if (this.onlineRoom !== room) return;

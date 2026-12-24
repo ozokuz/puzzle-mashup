@@ -1,45 +1,10 @@
 // GDD 5.1, 5.3, 5.4 and 9.1: a room with several guests, some with more than one player, from the lobby to the results.
 import { describe, expect, test } from "vitest";
-import { createCpu } from "../../../src/core/cpu/cpuPlayer";
-import { boardOf } from "../../../src/core/room/lobby";
 import { currentRound, DEFAULT_SCORING } from "../../../src/core/room/series";
-import { NO_SEAT, type OnlineRoom } from "../../../src/net/room";
-import { Button } from "../../support/drive";
+import { NO_SEAT } from "../../../src/net/room";
 import { hostAlone, RoomTable } from "../../support/online";
 import { GOOD, modern, POOR } from "../../support/severalGuests";
-
-const nothing = () => 0;
-
-/** What everyone in the room must see alike. */
-function shared({ state }: Pick<OnlineRoom, "state">) {
-  const { phase, lobby, series, round, pausedBy } = state!;
-  return { phase, setup: lobby.setup, ready: lobby.seats.map((seat) => seat.ready), names: lobby.seats.map((seat) => seat.player.name), series, round, pausedBy };
-}
-function expectAgreement(table: RoomTable): void {
-  for (const [i, guest] of table.guests.entries()) expect(shared(guest), `guest ${i + 1}`).toEqual(shared(table.host));
-}
-const kinds = ({ state }: Pick<OnlineRoom, "state">) => state!.lobby.seats.map((seat) => seat.player.kind);
-
-/** The host, a guest with two players, and a guest with one. */
-function threeComputers(setup = {}, quality: ConstructorParameters<typeof RoomTable>[1] = GOOD) {
-  const table = new RoomTable(setup, quality);
-  const first = table.join();
-  table.wait(40);
-  first.guest.act({ type: "addSeat", level: null });
-  table.wait(40);
-  const second = table.join();
-  table.wait(40);
-  return { table, first, second };
-}
-function start(table: RoomTable): void {
-  table.ready();
-  table.host.act({ type: "startMatch" });
-}
-/** Everyone at rest for a while. */
-function run(table: RoomTable, ticks: number): void {
-  let i = 0;
-  table.play(Array(99).fill(nothing), () => i++ >= ticks);
-}
+import { expectSameRoom as expectAgreement, kinds, playRound, run, shared, start, threeComputers } from "../../support/severalRooms";
 
 describe("the lobby", () => {
   test("guests add and take out players at their own computer, and everyone sees it", () => {
@@ -125,24 +90,6 @@ describe("the lobby", () => {
 });
 
 describe("a match", () => {
-  /** Plays a round with CPUs, whose boards are filled one after another in this order. Whoever isn't named plays on. */
-  function playRound(table: RoomTable, order: readonly number[]): void {
-    const { lobby, series } = table.host.state;
-    const { players, seed } = currentRound(series!);
-    const buttons = players.map((seat, i) => {
-      const { player } = lobby.setup.seats[seat]!;
-      const room = player.kind === "person" && player.computer > 0 ? table.guests[player.computer - 1]! : table.host;
-      const cpu = createCpu(boardOf(lobby, seat), 3, seed, i);
-      const falls = order.indexOf(seat);
-      return () => {
-        const { frame } = room;
-        if (falls >= 0 && frame >= 300 + 240 * falls) return frame % 2 === 0 ? Button.HardDrop | Button.Raise : 0;
-        return cpu.buttons(room.views()[i]!);
-      };
-    });
-    table.play(buttons, () => [table.host, ...table.guests].every((room) => room.state!.phase !== "playing"));
-  }
-
   test.each([["good", GOOD], ["poor", POOR], ["mixed", [GOOD, POOR]]] as const)("of Placement ends alike everywhere over %s connections", (_name, quality) => {
     const { table, first, second } = threeComputers({ scoring: { ...DEFAULT_SCORING, rounds: 2 } }, quality);
     first.guest.act({ type: "choose", seat: 1, board: modern("blob") });
@@ -188,7 +135,7 @@ describe("a match", () => {
     expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [1] } });
   });
 
-  test("nobody comes in while it is on, and a guest who is lost ends it for all", () => {
+  test("nobody new comes in while it is on, and a guest who leaves ends it for all", () => {
     const { table, first, second } = threeComputers();
     start(table);
     run(table, 50);
@@ -196,9 +143,9 @@ describe("a match", () => {
     run(table, 20);
     expect(late.ended).toEqual(["playing"]);
     table.guests.pop();
-    second.cut();
+    second.guest.leave();
     run(table, 20);
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "lost", players: ["Player 4"] } });
+    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "left", players: ["Player 4"] } });
     expect(shared(first.guest)).toEqual(shared(table.host));
     expect(kinds(first.guest)).toEqual(["remote", "local", "local"]);
     expect(table.join().ended).toEqual([]);

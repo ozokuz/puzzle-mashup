@@ -225,19 +225,6 @@ describe("bad data during a match", () => {
 });
 
 describe("leaving during a match", () => {
-  test("a guest whose connection breaks ends it, and somebody else can join", () => {
-    const { table, ended, cut } = playing();
-    cut();
-    expect(ended).toEqual(["hostLost"]);
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "lost" } });
-    expect(table.host.state.lobby.seats).toHaveLength(1);
-    expect(table.host.views()).toEqual([]);
-    const { guest } = table.join();
-    table.wait(20);
-    expect(guest.state!.phase).toBe("lobby");
-    expect(table.host.state.notice).toBeNull();
-  });
-
   test("a guest who leaves is reported as such", () => {
     const { table, guest } = playing();
     guest.leave();
