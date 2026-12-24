@@ -1,7 +1,7 @@
 import type { GameBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { GameMode } from "../../src/core/gameModes";
-import { SWAP_SECONDS } from "../../src/core/swap";
+import { boardsOf, SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import type { PlaytestCase } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
@@ -26,11 +26,8 @@ const TRIAL_STEP_ROUNDS = 40;
 export const CLOSE_STEPS: Record<number, string[]> = {
   400: [
     "blob+capsule 120 s, level 2",
-    "blob+panel 10 s, level 4",
-    "capsule+panel 120 s, level 5",
     "tetra+blob 10 s, level 2",
     "tetra+blob+capsule 10 s, level 2",
-    "tetra+blob+capsule+panel 10 s, level 5",
     "tetra+blob+capsule+panel 120 s, level 5",
   ],
   200: [
@@ -38,12 +35,14 @@ export const CLOSE_STEPS: Record<number, string[]> = {
     "blob+capsule 10 s, level 5",
     "blob+capsule 30 s, level 4",
     "blob+panel 10 s, level 2",
+    "blob+panel 10 s, level 4",
     "blob+panel 10 s, level 5",
     "blob+panel 30 s, level 2",
     "blob+panel 30 s, level 5",
     "blob+panel 120 s, level 2",
-    "capsule+panel 10 s, level 5",
+    "capsule+panel 30 s, level 5",
     "capsule+panel 120 s, level 4",
+    "capsule+panel 120 s, level 5",
     "tetra+blob 10 s, level 4",
     "tetra+blob 30 s, level 2",
     "tetra+blob 120 s, level 2",
@@ -52,13 +51,11 @@ export const CLOSE_STEPS: Record<number, string[]> = {
     "tetra+panel 10 s, level 2",
     "tetra+panel 10 s, level 5",
     "tetra+panel 120 s, level 2",
-    "tetra+panel 120 s, level 4",
-    "blob+capsule+panel 10 s, level 5",
-    "blob+capsule+panel 30 s, level 4",
     "tetra+blob+capsule 30 s, level 2",
     "tetra+capsule+panel 10 s, level 2",
     "tetra+blob+capsule+panel 10 s, level 2",
     "tetra+blob+capsule+panel 10 s, level 4",
+    "tetra+blob+capsule+panel 10 s, level 5",
     "tetra+blob+capsule+panel 30 s, level 2",
     "tetra+blob+capsule+panel 120 s, level 2",
     "tetra+blob+capsule+panel 120 s, level 4",
@@ -129,4 +126,22 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
       one(pair(games, turn), seconds, `online, ${quality} link, CPU level 2`, cpu(2), quality === "poor" ? 4 : 1, { link })))),
     ...everySet((games) => [one(pair(games, 0), SWAP_SECONDS.least, "online, poor link, CPU level 4", cpu(4), 4, { link: links.poor })]),
   ];
+}
+
+/** Attacks whose percentages the owner may still change: from a game to a board. The receiver's preset chooses the percentage. */
+const OPEN_PERCENTAGES: { from: GameMode; to: GameBoardSetup }[] = [
+  { from: "tetra", to: { gameMode: "capsule", rulePreset: "modern" } },
+  { from: "blob", to: { gameMode: "blob", rulePreset: "modern" } },
+  { from: "blob", to: { gameMode: "capsule", rulePreset: "modern" } },
+  { from: "capsule", to: { gameMode: "capsule", rulePreset: "classic" } },
+];
+
+/**
+ * Whether such an attack can happen between any two players. The record plays these cases last, so that only they are repeated
+ * after a change. Filter the finished plan with it, so that the seeds stay the same.
+ */
+export function hasOpenPercentage({ match }: PlaytestCase): boolean {
+  const boards = match.seats.map(boardsOf);
+  return OPEN_PERCENTAGES.some(({ from, to }) => boards.some((senders, seat) => senders.some(({ gameMode }) => gameMode === from) &&
+    boards.some((receivers, other) => other !== seat && receivers.some((board) => board.gameMode === to.gameMode && board.rulePreset === to.rulePreset))));
 }

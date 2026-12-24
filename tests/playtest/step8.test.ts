@@ -2,6 +2,8 @@
 import { describe, expect, test } from "vitest";
 import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { boardsOf } from "../../src/core/swap";
+import { DEFAULT_TUNING, matchupPercent, setMatchup, type GarbageGame, type GarbageReceiver, type MatchTuning } from "../../src/core/tuning";
+import { combine } from "../../tools/playtest/combine";
 import { PLANS } from "../../tools/playtest/plans";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
 import { roundTasks } from "../../tools/playtest/pool";
@@ -85,6 +87,34 @@ describe("the plan", () => {
     const record = seeds(plan);
     expect([...seeds(trial)].filter((seed) => record.has(seed))).toEqual([]);
     expect(roundTasks(trial).length).toBeLessThan(roundTasks(plan).length / 2);
+  });
+});
+
+describe("the plan in two halves, for percentages that aren't final yet", () => {
+  const settled = PLANS["step-8-settled"]!();
+  const waiting = PLANS["step-8-waiting"]!();
+  const percent = (tuning: MatchTuning, test: PlaytestCase) => test.match.seats.flatMap((own, seat) => test.match.seats.flatMap((other, i) => (i === seat ? [] :
+    boardsOf(own).flatMap((from) => boardsOf(other).map((to) => matchupPercent(tuning, from.gameMode as GarbageGame, to as GarbageReceiver))))));
+
+  test("keeps exactly the cases that a change of those percentages can touch for the second half, with the same seeds", () => {
+    let changed = DEFAULT_TUNING;
+    for (const [preset, sender, gameMode] of [["modern", "tetra", "capsule"], ["modern", "blob", "blob"], ["modern", "blob", "capsule"], ["classic", "capsule", "capsule"]] as const) {
+      changed = setMatchup(changed, sender, { gameMode, rulePreset: preset }, 1);
+    }
+    const isLate = (test: PlaytestCase) => percent(changed, test).join() !== percent(DEFAULT_TUNING, test).join();
+    expect(settled).toEqual(plan.filter((test) => !isLate(test)));
+    expect(waiting).toEqual(plan.filter(isLate));
+    expect(settled.length).toBeGreaterThan(0);
+    expect(waiting.length).toBeGreaterThan(0);
+  });
+
+  test("gives the report of a single run", () => {
+    const played = (name: string, cases: PlaytestCase[]) => ({
+      plan: name, cases,
+      rounds: cases.map((c) => Array.from({ length: c.rounds }, (_, i): ReportedRound => ({ seed: c.firstSeed + i, outcome: "finished", winners: [0], frames: 1, checksum: c.firstSeed + i, seats: [] }))),
+    });
+    expect(combine("step-8", plan, [played("b", waiting), played("a", settled)])).toEqual(played("step-8", plan));
+    expect(() => combine("step-8", plan, [played("a", settled)])).toThrow("is missing");
   });
 });
 

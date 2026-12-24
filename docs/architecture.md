@@ -294,7 +294,15 @@ pnpm playtest step-7-waiting --part 1/2 --out test-results/step-7-waiting       
 pnpm playtest step-7 --join test-results/step-7-settled --join test-results/step-7-waiting
 ```
 
-`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that nothing else did.
+`step-8` can also be played in two halves, for when some percentages may still change. `step-8-waiting` has the cases where those count (`OPEN_PERCENTAGES`), and `step-8-settled` the rest, with the same seeds:
+
+```sh
+pnpm playtest step-8-settled --part 1/12 --out test-results/step-8-settled
+pnpm playtest step-8-waiting --part 1/6 --out test-results/step-8-waiting
+pnpm playtest step-8 --join test-results/step-8-settled --join test-results/step-8-waiting
+```
+
+`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that nothing did that the settled cases use.
 
 ## Inspecting rounds
 

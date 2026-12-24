@@ -154,6 +154,9 @@ test("a controller alone sets up shared games and plays Swap, and the setup is f
   await go("Played by", GUEST);
   await right();
   expect(await app.focusedDetail()).toBe("CPU");
+  // This player hardly moves, and has to live until the second swap.
+  await go("CPU level", GUEST);
+  await turnTo("1 of 5", () => app.pressPad("DpadLeft"));
   await go("Controls", HOST);
   await turnTo("Controller 1", right);
   await go("Ready", HOST);
