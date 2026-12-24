@@ -514,7 +514,7 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | Question | Choice | Where |
 | --- | --- | --- |
 | What counts as panels to work with | The panels in each column. Garbage counts only for how close the stack is to the top. | `cpu/panelPlanner.ts`, `panelHeights` |
-| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. | `search` |
+| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either, it brings panels of a color closer together** (`gather`). With nothing useful left at all, it trades the nearest two panels, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
 | How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
 | Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
 | Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |

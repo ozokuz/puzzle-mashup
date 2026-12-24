@@ -225,6 +225,8 @@ function flatten(cells: Uint8Array, heights: readonly number[]): Spot[] | null {
     const edges = heights.flatMap((height, x) => (height <= highest - FLAT ? [x] : []));
     for (const to of edges.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))) {
       const swaps = carry(from, to, y);
+      // If a panel is there already, because garbage lies between them, the two would only trade places, again and again.
+      if (cells[cellAt(to, y)] !== Tile.Empty) continue;
       if (swaps.every(({ x }) => isFree(cells, x, y) && isFree(cells, x + 1, y))) return swaps;
     }
   }
@@ -249,6 +251,56 @@ function swapped(cells: Uint8Array, swaps: readonly Spot[]): Uint8Array {
     [after[at], after[at + 1]] = [after[at + 1]!, after[at]!];
   }
   return after;
+}
+
+/** How far the panels of each color are, sideways, from standing in one column: 0 when every color does. */
+function scatter(cells: Uint8Array): number {
+  let sum = 0;
+  for (let color: number = Tile.PanelRed; color <= Tile.PanelPurple; color++) {
+    const columns: number[] = [];
+    for (let x = 0; x < PANEL_WIDTH; x++) for (let at = x; at < cells.length; at += PANEL_WIDTH) if (cells[at] === color) columns.push(x);
+    const middle = columns[columns.length >> 1] ?? 0;
+    for (const x of columns) sum += Math.abs(x - middle);
+  }
+  return sum;
+}
+
+/**
+ * For when nothing else is left to do: the swap that brings panels of a color closest to lining up, for when
+ * the garbage between them has gone. It always lowers `scatter`, so by itself it can't go back and forth. It takes
+ * nothing from what happens `anyway`.
+ */
+function* gather(cells: Uint8Array, chain: number, anyway: Outcome): Generator<void, Spot | null> {
+  let best: Spot | null = null;
+  let least = scatter(cells);
+  let boards = 0;
+  for (const swaps of waysOf(cells, 1)) {
+    if (++boards % BOARDS_PER_FRAME === 0) yield;
+    const after = swapped(cells, swaps);
+    settle(after);
+    const left = scatter(after);
+    if (left >= least) continue;
+    const outcome = playOut(swapped(cells, swaps), chain);
+    if (outcome.panels < anyway.panels || outcome.units < anyway.units || outcome.garbage < anyway.garbage) continue;
+    least = left;
+    best = swaps[0]!;
+  }
+  return best;
+}
+
+/**
+ * The nearest two panels to trade when nothing at all is useful. It doesn't help: it only keeps the CPU from
+ * standing still. The next decision may well trade them back.
+ */
+function pastime(cells: Uint8Array, cursor: Spot): Spot | null {
+  let nearest: Spot | null = null;
+  const distance = ({ x, y }: Spot) => Math.abs(x - cursor.x) + Math.abs(y - cursor.y);
+  for (const [spot] of waysOf(cells, 1)) {
+    const at = cellAt(spot!.x, spot!.y);
+    if (!isPanel(cells[at]!) || !isPanel(cells[at + 1]!)) continue;
+    if (!nearest || distance(spot!) < distance(nearest)) nearest = spot!;
+  }
+  return nearest;
 }
 
 /** Moves the cursor to each spot in turn and swaps there. */
@@ -333,8 +385,12 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
   if (plans.length === 0) {
     const even = evenOut(cells, panelHeights);
     if (even) plans.push(pressesFor(cursor, even));
-    // Nothing to do: look again a little later.
-    else plans.push(!isBusy && raised <= RAISE_LIMIT ? [Button.Raise] : [0]);
+    else if (!isBusy && raised <= RAISE_LIMIT) plans.push([Button.Raise]);
+    else {
+      const swap = (yield* gather(cells, chain, anyway)) ?? (isBusy ? null : pastime(cells, cursor));
+      // Nothing to do: look again a little later.
+      plans.push(swap ? pressesFor(cursor, [swap]) : [0]);
+    }
   }
   if (report) {
     const unscored = plans.slice(0, plans.length - options.length);
