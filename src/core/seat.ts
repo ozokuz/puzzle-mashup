@@ -2,16 +2,17 @@ import { AttackShare, attackTable, boardKind, tableForNobody, UNIT, wholeUnits, 
 import { boardModule, type BoardContext, type BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import { Button } from "./buttons";
-import type { BoardEvent, SeatEvent } from "./events";
+import type { SeatEvent } from "./events";
 import {
   acceptGarbage, dropSpent, GARBAGE_SHAPES, inLandingOrder, originOf, piecesWaiting, takeGarbage, totalUnits, type GarbageDelivery,
-  type GarbageOrigin, type WaitingGarbage,
+  type GarbageOrigin, type SentAttack, type WaitingGarbage,
 } from "./garbage";
 import { speedAt, strengthAt } from "./longRounds";
 import type { MatchSetup, SeatSetup } from "./match";
 import { checksumPlain } from "./plainData";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
 import { activeBoard, boardsOf, swapTo, type SwapState } from "./swap";
+import { measureGarbage, piecesInSwap, takeInSwap } from "./swapGarbage";
 import { DEFAULT_TUNING, openerActions } from "./tuning";
 
 /**
@@ -51,6 +52,8 @@ export interface SeatRules {
 /** The same for one of the seat's boards. */
 export interface BoardRules {
   board: BoardSetup;
+  /** How garbage from there counts for this board. */
+  incomingTable(origin: GarbageOrigin): AttackTable;
   /** How this board's attacks count against the garbage from there. */
   tableOf(origin: GarbageOrigin): AttackTable;
   /** The same, by the kinds of all boards that an opponent has. */
@@ -76,6 +79,8 @@ export interface SeatAttack {
   /** Which of the seat's boards it came from. 0 for the only one. */
   board: number;
   amounts: AttackAmounts;
+  /** All of it, before cancelling. */
+  attack: SentAttack;
 }
 
 export function seatRules(setup: MatchSetup, seat: number): SeatRules {
@@ -83,6 +88,7 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
   const kinds = setup.seats.map((other) => boardsOf(other).map(boardKind));
   const opponents = setup.seats.flatMap((_, other) => (other === seat ? [] : [other]));
   const nobody = tableForNobody(tuning);
+  const senderOf = ({ from, fromBoard = 0 }: GarbageOrigin) => (from === undefined ? undefined : boardsOf(setup.seats[from]!)[fromBoard]);
   const boardRules = (board: BoardSetup): BoardRules => {
     const tables = Object.fromEntries(setup.seats.flatMap(boardsOf).map((other) => [boardKind(other), attackTable(tuning, board.gameMode, other)]));
     const tablesByKind = Object.fromEntries(opponents.flatMap((other) => kinds[other]!.map((kind) => [kind, tables[kind]!])));
@@ -90,6 +96,10 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
     const [first = nobody, ...rest] = Object.values(tablesByKind);
     return {
       board,
+      incomingTable: (origin) => {
+        const sender = senderOf(origin);
+        return sender ? attackTable(tuning, sender.gameMode, board) : nobody;
+      },
       tableOf,
       tablesByKind,
       sharedTable: rest.every((table) => table.sameGame === first.sameGame && table.strength === first.strength) ? first : null,
@@ -139,21 +149,23 @@ export function stepSeat(
   }
   const { swap } = seat;
   if (!swap) {
-    stepBoard(seat, seat.board, rules.boards[0]!, 0, frame, buttons, null, emit, report);
+    stepBoard(seat, seat.board, rules.boards, 0, frame, buttons, null, emit, report);
     return report;
   }
 
   const next = activeBoard(rules.swapFrames, rules.boards.length, frame);
+  const isNew = next !== swap.active || seat.waiting.some(({ left }) => left === undefined);
   if (next !== swap.active) {
     seat.board = swapTo(swap, next, seat.board);
     emit({ type: "swapped", board: next });
   }
+  if (isNew) measureGarbage(seat.waiting, rules.boards, next);
   swap.ignored &= buttons;
-  swap.touched = stepBoard(seat, seat.board, rules.boards[next]!, next, frame, buttons & ~swap.ignored, null, emit, report, swap.touched);
+  swap.touched = stepBoard(seat, seat.board, rules.boards, next, frame, buttons & ~swap.ignored, null, emit, report, swap.touched);
   for (const [i, left] of swap.left.entries()) {
     if (!left?.busy) continue;
     const { board } = rules.boards[i]!;
-    left.touched = stepBoard(seat, left.state, rules.boards[i]!, i, frame, 0, left, emit, report);
+    left.touched = stepBoard(seat, left.state, rules.boards, i, frame, 0, left, emit, report);
     left.busy = boardModule(board).activity!(left.state) !== "rest";
   }
   return report;
@@ -166,7 +178,7 @@ export function stepSeat(
 function stepBoard(
   seat: SeatState,
   state: unknown,
-  rules: BoardRules,
+  seatBoards: readonly BoardRules[],
   index: number,
   frame: number,
   buttons: number,
@@ -175,6 +187,7 @@ function stepBoard(
   report: SeatReport,
   touched = left?.touched ?? false,
 ): boolean {
+  const rules = seatBoards[index]!;
   const { board, landingLimit } = rules;
   const module = boardModule(board);
   const emit = seat.swap ? (event: SeatEvent) => emitSeat({ ...event, board: index }) : emitSeat;
@@ -195,12 +208,18 @@ function stepBoard(
         report.toppedOut = true;
       }
       if (event.type === "attack") {
-        const amounts = resolveAttack(seat, rules, frame, event, emit);
-        if (amounts) report.attacks.push({ board: index, amounts });
+        const { units, sameGame } = event;
+        const attack: SentAttack = { units, ...(sameGame && { sameGame }), growth: strengthAt(frame) };
+        const amounts = resolveAttack(seat, seatBoards, index, attack, emit);
+        if (amounts) report.attacks.push({ board: index, amounts, attack });
       }
     },
-    takeGarbage: (exactly) => (left ? [] : takeGarbage(seat.waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame, exactly, rules.isUnlimited)),
-    garbageWaiting: () => seat.waiting.length > 0,
+    takeGarbage(exactly) {
+      if (left) return [];
+      const take = (waiting: WaitingGarbage[]) => takeGarbage(waiting, GARBAGE_SHAPES[board.gameMode], landingLimit, frame, exactly, rules.isUnlimited);
+      return seat.swap ? takeInSwap(seat.waiting, seatBoards, index, take) : take(seat.waiting);
+    },
+    garbageWaiting: () => totalUnits(seat.waiting) > 0,
   });
   return !locked && (touched || drops);
 }
@@ -211,18 +230,22 @@ function stepBoard(
  */
 function resolveAttack(
   seat: SeatState,
-  { tableOf, tablesByKind, sharedTable, openerPlacements }: BoardRules,
-  frame: number,
-  attack: Extract<BoardEvent, { type: "attack" }>,
+  seatBoards: readonly BoardRules[],
+  index: number,
+  attack: SentAttack,
   emit: (event: SeatEvent) => void,
 ): AttackAmounts | null {
-  const strike = () => new AttackShare(attack, strengthAt(frame), seat.fraction);
+  const { tableOf, tablesByKind, sharedTable, openerPlacements } = seatBoards[index]!;
+  const { swap } = seat;
+  const strike = () => new AttackShare(attack, seat.fraction);
+  const cancel = (by: AttackShare) =>
+    swap ? takeInSwap(seat.waiting, seatBoards, swap.active, (waiting) => by.cancel(waiting, tableOf)) : by.cancel(seat.waiting, tableOf);
   const share = strike();
-  let cancelled = share.cancel(seat.waiting, tableOf);
+  let cancelled = cancel(share);
   const isSmaller = totalUnits(seat.waiting) > 0;
   // Opener protection: it cancels as much once more, and nothing is sent.
-  if (isSmaller && seat.placements <= openerPlacements && openerPlacements > 0) cancelled += strike().cancel(seat.waiting, tableOf);
-  dropSpent(seat.waiting);
+  if (isSmaller && seat.placements <= openerPlacements && openerPlacements > 0) cancelled += cancel(strike());
+  if (!swap) dropSpent(seat.waiting);
   if (cancelled > 0) emit({ type: "garbageCancelled", units: cancelled });
   seat.fraction = share.fraction;
   if (isSmaller) return null;
@@ -270,8 +293,9 @@ export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, fra
   const module = boardModule(setup);
   const alive = seat.toppedOutFrame < 0;
   // Nothing lands on a board that is out any more.
-  const incoming = !alive ? [] : module.incoming?.(seat.board, inLandingOrder(seat.waiting, frame), landingLimit, frame)
-    ?? piecesWaiting(seat.waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((piece) => ({ ...piece, shape: module.garbageShape(piece) }));
+  const waiting = swap ? piecesInSwap(seat.waiting, boards, swap.active) : seat.waiting;
+  const incoming = !alive ? [] : module.incoming?.(seat.board, inLandingOrder(waiting, frame), landingLimit, frame)
+    ?? piecesWaiting(waiting, GARBAGE_SHAPES[setup.gameMode], frame).map((piece) => ({ ...piece, shape: module.garbageShape(piece) }));
   return {
     ...viewBoard(setup, seat.board),
     waitingGarbage: alive ? totalUnits(seat.waiting) : 0,

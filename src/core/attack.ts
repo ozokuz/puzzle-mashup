@@ -1,6 +1,5 @@
 import { type GarbageReceiver, matchupPercent, type GarbageGame, type MatchTuning } from "./tuning";
-import type { BoardEvent } from "./events";
-import { sumOf, takeFrom, type WaitingGarbage } from "./garbage";
+import { sumOf, takeFrom, type SentAttack, type WaitingGarbage } from "./garbage";
 
 /** 1 unit, in the parts that scaling works with: percent × percent × thousandths. */
 export const UNIT = 100 * 100 * 1000;
@@ -41,6 +40,16 @@ export function wholeUnits(amounts: readonly number[], fraction: number): { unit
   return { units, fraction };
 }
 
+/** A whole attack for a board with this table, piece by piece, in parts of a unit. */
+export function attackParts({ units, sameGame, growth }: SentAttack, table: AttackTable): number[] {
+  return ((table.sameGame && sameGame) || [units]).map((each) => each * table.strength * growth);
+}
+
+/** What `left` of `whole` is of another whole. Rounded up, so that no attack loses a unit to rounding. */
+export function rescale(left: number, whole: number, otherWhole: number): number {
+  return Number((BigInt(left) * BigInt(otherWhole) + BigInt(whole) - 1n) / BigInt(whole));
+}
+
 /**
  * An attack on its way through its sender's waiting garbage. The same clear is worth more against one game's
  * garbage than against another's, so what is left is a share of the attack, measured by the table it last met.
@@ -49,13 +58,9 @@ export class AttackShare {
   private table: AttackTable | null = null;
   private left = 0;
 
-  /**
-   * `fraction` is what the sender's earlier attacks left over. It is used first. `growth` is the garbage strength
-   * of the frame, in thousandths.
-   */
+  /** `fraction` is what the sender's earlier attacks left over. It is used first. */
   constructor(
-    private readonly attack: Extract<BoardEvent, { type: "attack" }>,
-    private readonly growth: number,
+    private readonly attack: SentAttack,
     public fraction: number,
   ) {}
 
@@ -87,8 +92,8 @@ export class AttackShare {
     return takeFrom(parts, sumOf(parts) - this.leftAgainst(table));
   }
 
-  private parts({ sameGame, strength }: AttackTable): number[] {
-    return ((sameGame && this.attack.sameGame) || [this.attack.units]).map((units) => units * strength * this.growth);
+  private parts(table: AttackTable): number[] {
+    return attackParts(this.attack, table);
   }
 
   /** The same share by another table. Rounded up, so that no attack loses a unit to rounding. */
@@ -96,7 +101,6 @@ export class AttackShare {
     const whole = sumOf(this.parts(table));
     if (!this.table) return whole;
     if (this.left === 0) return 0;
-    const met = BigInt(sumOf(this.parts(this.table)));
-    return Number((BigInt(this.left) * BigInt(whole) + met - 1n) / met);
+    return rescale(this.left, sumOf(this.parts(this.table)), whole);
   }
 }

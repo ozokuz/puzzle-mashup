@@ -1,5 +1,6 @@
 // GDD 9.2 and #3: each computer runs its own seat, and one referee orders garbage and eliminations.
 import { expect, test } from "vitest";
+import { sumOf } from "../../src/core/garbage";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { refereeSeed, seedsForSeat } from "../../src/core/random";
 import { createReferee, judgeFrame } from "../../src/core/referee";
@@ -40,7 +41,7 @@ test("five seats of different games played apart give the same boards, targets a
 
 /** A report of one attack on a Modern Tetra player, or of none. */
 const report = (parts: number[] = [], toppedOut = false): SeatReport => ({
-  attacks: parts.length > 0 ? [{ board: 0, amounts: { "tetra modern": parts.map((units) => units * UNIT) } }] : [], toppedOut,
+  attacks: parts.length > 0 ? [{ board: 0, amounts: { "tetra modern": parts.map((units) => units * UNIT) }, attack: { units: sumOf(parts), growth: 1000 } }] : [], toppedOut,
 });
 
 test("seats played apart with a referee and no delay give the same boards as a match", () => {
