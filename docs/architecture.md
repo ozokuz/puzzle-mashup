@@ -50,7 +50,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result, `dropPlayers` takes players out between rounds, `standings` gives the positions |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
-| `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces |
+| `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces. Also dealing the next piece and coming to rest, for boards that settle after every piece |
 | `tetra/` | Tetra's pieces, kicks, T-spin check, rules as data, attack scoring and board |
 | `capsule/` | Capsule's rules as data with the attack table, board, and virus placement. `capsuleCells.ts` has the tiles, falling and lines on bare cells, for players that plan ahead |
 | `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
