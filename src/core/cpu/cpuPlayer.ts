@@ -8,17 +8,17 @@ import { fusionPlanner } from "./fusionPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
 import type { BestPlacements, CpuCharacter, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
 import { panelPlanner } from "./panelPlanner";
-import { tetraPlanner } from "./tetraPlanner";
+import { newTetraPlanner } from "./tetraPlanner";
 
 /** What a CPU needs to know about its board besides the view. In Fusion, that is the chosen games. */
 type CpuBoard = Pick<Exclude<BoardSetup, FusionBoardSetup>, "gameMode"> | Pick<FusionBoardSetup, "gameMode" | "games">;
 
-/** Add a game's planner here. */
-const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
-  tetra: tetraPlanner as CpuPlanner<unknown>,
-  blob: blobPlanner as CpuPlanner<unknown>,
-  capsule: capsulePlanner as CpuPlanner<unknown>,
-  panel: panelPlanner as CpuPlanner<unknown>,
+/** Add a game's planner here. Each CPU asks for its own, in case the planner remembers something. */
+const PLANNERS: Record<GameMode, () => CpuPlanner<unknown>> = {
+  tetra: () => newTetraPlanner() as CpuPlanner<unknown>,
+  blob: () => blobPlanner as CpuPlanner<unknown>,
+  capsule: () => capsulePlanner as CpuPlanner<unknown>,
+  panel: () => panelPlanner as CpuPlanner<unknown>,
 };
 
 /** A mistake takes one of this many options after the best one. */
@@ -29,7 +29,7 @@ export const OPTIONS_IN_REACH = 1 + MISTAKE_OPTIONS;
  * A CPU follows its own preference for this many decisions. By then its board differs from an equal opponent's, which
  * is all that the preference is for, and every choice among nearly equal options costs a little.
  */
-const PREFERRED_DECISIONS = 100;
+const PREFERRED_DECISIONS = 200;
 /** Keeps a CPU's random choices apart from every stream of the match. */
 const CPU_STREAM = 0xc90;
 
@@ -162,6 +162,7 @@ export class CpuPlayer {
 
 /** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
 export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver): CpuPlayer {
-  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode];
-  return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat), observer);
+  const seed = mixSeed(roundSeed, CPU_STREAM, seat);
+  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode]();
+  return new CpuPlayer(planner, CPU_SKILLS[level], seed, observer);
 }

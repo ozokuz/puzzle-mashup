@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
 import { RULE_PRESETS, type RulePreset } from "../../../src/core/gameModes";
-import { CpuAlone } from "../../support/cpu";
+import { CpuAlone, withoutOpening } from "../../support/cpu";
 
 const LEVELS: CpuLevel[] = [4, 5];
 const strong = RULE_PRESETS.flatMap((preset) => LEVELS.map((level) => ({ preset, level })));
@@ -49,9 +49,9 @@ describe.each(strong)("a level $level Tetra CPU on $preset", ({ preset, level })
     expect(play(prepared, 3)).toEqual([0, 0, 0]);
   });
 
-  // The CPU before #63 made about 30% of its lines with quads here.
+  // The CPU before #63 made about 30% of its lines with quads here. A round that opens with a 4-wide has fewer.
   test("clears mostly quads while nobody attacks", () => {
-    const clears = [1, 2, 3, 4, 5].flatMap((seed) => play({ preset, level, rows: [], pieces: "" }, 100, seed));
+    const clears = withoutOpening(() => [1, 2, 3, 4, 5].flatMap((seed) => play({ preset, level, rows: [], pieces: "" }, 100, seed)));
     const total = clears.reduce((sum, lines) => sum + lines, 0);
     const quads = clears.filter((lines) => lines === 4).length * 4;
     expect(quads / total).toBeGreaterThan(0.5);

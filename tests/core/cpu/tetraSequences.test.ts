@@ -1,7 +1,7 @@
 // #65: strong Tetra CPUs take perfect clears and long combos on Modern.
 import { describe, expect, test } from "vitest";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
-import { CpuAlone, type AloneOptions, type TetraClear } from "../../support/cpu";
+import { CpuAlone, withoutOpening, type AloneOptions, type TetraClear } from "../../support/cpu";
 
 const LEVELS: CpuLevel[] = [4, 5];
 
@@ -47,9 +47,9 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     expect(clears.map((clear) => clear?.combo)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  // The CPU before #65 never got past 4 here.
+  // The CPU before #65 never got past 4 here. Openings have their own tests.
   test("builds a 4-wide itself in some rounds", () => {
-    const longest = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => longestCombo(play(level, [], "", 120, { seed, garbageEvery: 600 })));
+    const longest = withoutOpening(() => [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => longestCombo(play(level, [], "", 120, { seed, garbageEvery: 600 }))));
     expect(longest.filter((combo) => combo >= 8).length).toBeGreaterThanOrEqual(2);
   });
 

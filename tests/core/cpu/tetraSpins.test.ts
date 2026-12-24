@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
 import type { CpuDecision } from "../../../src/core/cpu/cpuPlayer";
-import { CpuAlone, type TetraClear } from "../../support/cpu";
+import { CpuAlone, withoutOpening, type TetraClear } from "../../support/cpu";
 import { printStack } from "../../support/drive";
 
 const LEVELS: CpuLevel[] = [4, 5];
@@ -78,8 +78,10 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     expect(holesIn(play(level, rows, "IOTSZ", 2).stack)).toBe(0);
   });
 
+  // A round that opens with a 4-wide has fewer of both.
   test("builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak", () => {
-    const rounds = [1, 2, 3].map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 }).clears.filter((clear) => clear !== null));
+    const played = withoutOpening(() => [1, 2, 3].map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 })));
+    const rounds = played.map(({ clears }) => clears.filter((clear) => clear !== null));
     const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
     expect(doubles.length).toBeGreaterThanOrEqual(3 * rounds.length);
     const mixed = rounds.map((clears) => Math.max(...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
