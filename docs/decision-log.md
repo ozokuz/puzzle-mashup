@@ -25,7 +25,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen until a lobby exists | `ui/screens/titleScreen.ts` |
+| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen, beside the rooms that came later | `ui/screens/titleScreen.ts` |
 | Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
 | Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
 | Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
@@ -115,7 +115,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Defaults the GDD doesn't give | Per-player selection, and Tetra Modern for both | `lobby.ts`, `DEFAULT_LOBBY_SETUP` |
 | What counts as changing the setup | Anything in `LobbySetup`: the match type, selection, games, seats, scoring, who may pause, what a lost connection does, and the tuning. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
 | The guest's choice while selection is shared | Kept, and back when selection is per player again | `lobby.ts`, `boardOf` |
-| Between rounds | The score shows for 2.2 seconds, then the next round starts by itself. It can't be paused there. | `ui/screens/roundResultScreen.ts` |
+| Between rounds | With two players and First-to, the score shows for 2.2 seconds, and then the next round starts by itself. It can't be paused there. Standings show for 4 seconds (#31). | `ui/screens/roundResultScreen.ts` |
 | Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. Online, the match setup opens instead while somebody waits for a seat ([Issue 36](#issue-36-spectators-and-joining-during-a-match)) or if only one player is left ([Issue 35](#issue-35-going-on-without-a-missing-player)). | `room/localRoom.ts` |
 
 ### Controls and interface
@@ -505,7 +505,7 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
 | Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee, which since #28 also picks the amount for the target. | `core/seat.ts`, `core/referee.ts` |
-| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
+| Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 11 | `net/protocol.ts` |
 
 ## Issue 61: The Panel CPU keeps playing
 
@@ -523,7 +523,7 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | Do higher levels do more? | Only levels 3 to 5 drop panels to prepare a clear and use `slide`. Every level evens out, raises, and uses `gather` and `pastime`. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
 | Thinking time | The search never delays the first input: all its parts together take at most 6 frames, the least that level 5 thinks for. On average it is 1.9. `slide` comes last and gets what is left. | `DECISION_FRAMES`, `Effort` |
 | Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
-| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
+| Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 12, because opener protection changed | `net/protocol.ts` |
 
 ## Issue 62: Capsule CPUs and full columns
 
@@ -1139,7 +1139,7 @@ Only the display changed. The rules, their timing and `PROTOCOL_VERSION` are as 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawSmallTile` in `assets/drawnAssets.ts` |
+| How do the games differ on small boards? | Below 10 pixels per cell, Tetra fills its cells, blobs are round, capsules have a white rim, panels a white middle, viruses are crosses and garbage is a small grey block. Each is painted at the very size it is shown, so that they still differ at 3 pixels, the size with 99 players in the smallest window. Boards of a single game keep their flat colors. | `drawFamiliarSmallTile` in `assets/drawn/familiarTiles.ts`; the color-blind look has `drawSmallTile` in `smallTiles.ts` |
 | How do viruses differ from blobs? | On a Fusion board they stand on a dark plate with bolts, because they never fall and Tetra pieces land on them. Capsule's own boards stay as they are. | `drawSolidBase` |
 | How can sinking be followed? | The sinking piece carries arrows. What it crushes cracks and is pressed flat where it was, and waits in small above the board in the column where it will come back. Garbage cracks too, but doesn't wait there. | `BoardView.sinking`, the `piecesCrushed` event |
 | And rain? | The rules put crushed pieces back at once. They are drawn falling for 14 frames, within the 18 frames before anything clears, and then have a white frame that fades for half a second. | `piecesReturned`, `render/boardEffects.ts` |
@@ -1183,6 +1183,8 @@ Three flaws of the planner made rounds between equal CPUs much longer than they 
 
 Only the display changed. All of this is **provisional** until the owner has seen it.
 
+The rows on pieces, their colors and signs, and small boards describe what is now the **color-blind look**. The familiar pieces are the default again ([Two looks](#two-looks)). Boards, frames, menus, clocks and marks are the same in both.
+
 | Question | Choice | Where |
 | --- | --- | --- |
 | What sets the games apart? | Material and place. Tetra is cut stone on a blue ruled board, Blob is jelly on plum with drops, Capsule is white shells on green with plus signs, and Panel is enamel buttons on brown stripes. Fusion's violet board mixes all four. Each frame has studs of its own. | `assets/drawn/` |
@@ -1215,6 +1217,16 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 | What about two players at one computer? | They share the screen and so the look | Provisional |
 | Tiny boards in the familiar look | Plain squares in single games and small signs of each game in Fusion, as before. Under 4 pixels the stack is an outline in both looks. | Owner: as before |
 | Marks over pieces, such as clearing, landing garbage and Panel's cursor | The same in both looks, as this ticket drew them | Provisional |
+
+## Issue 51: The final pass
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which plans does `step-10` repeat? | Every plan whose rounds are for the record: steps 1 to 9, `step-8-matches`, `swap`, `panel`, `capsule-levels` and `balance`. Trials are left out, and so are `step-8-settled` and `step-8-waiting`, because `step-8` has their cases. | `tools/playtest/step10.ts`, `EARLIER_PLANS` |
+| Fresh seeds | They start at 10,000,001, with 100,000 for each plan, so no round has been played before and none counts twice | `FIRST_SEED` |
+| Can only some of it be played again? | Yes, five shares are plans of their own, split by what can still change: `versus`, `balance`, `swap`, `fusion`, and `open` for every round with one of the four attacks whose percentages are provisional | `SHARES`, `shareOf` |
+| **Where do Fusion's rounds from steps 6 and 7 count?** | In `fusion`, not with their steps. A new value for Fusion changes them too. | `shareOf` |
+| Must all shares come from one commit? | Yes for the final report. The tool can't see it. | [architecture](architecture.md#playing-a-plan-in-parts) |
 
 ## Issue 68: Versus balance per rule preset
 

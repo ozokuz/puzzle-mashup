@@ -163,6 +163,13 @@ dt {
   outline: 4px solid #fff;
 }
 
+/* Yellow pieces would vanish on the bright row. */
+.menu-item.focused .game-icons {
+  background: var(--card);
+  border-radius: 0.3rem;
+  box-shadow: 0 0 0 0.15rem var(--card);
+}
+
 .stats {
   display: flex;
   gap: 2.5rem;
