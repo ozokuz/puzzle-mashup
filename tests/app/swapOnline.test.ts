@@ -1,7 +1,7 @@
-// Swap in an online lobby: GDD 4.2 and 5.1. How it plays online is another test's.
+// Swap in an online lobby: GDD 4.2 and 5.1. Playing a whole match online is another test's.
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { DesktopApp } from "../support/desktopApp";
-import { detail, joinRoom, launchTwo, openRoom, shows, top } from "../support/twoApps";
+import { detail, HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top } from "../support/twoApps";
 
 let host: DesktopApp;
 let guest: DesktopApp;
@@ -42,5 +42,24 @@ test("a guest picks their own games, sees the host's interval, and is sent back 
   await guest.press("Enter");
   expect(await guest.topScreen()).toBe("lobby");
   await guest.screenshotSizes("swap-guest-lobby");
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
+test("somebody who only watches comes in after a swap, and sees both players' boards and the clock", async () => {
+  const invitation = await openRoom(host);
+  await host.focus("Match type");
+  await host.press("ArrowRight");
+  await host.focus("Swap every");
+  await host.press("ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft");
+  await host.focus("Add a CPU");
+  await host.press("ArrowLeft", "ArrowLeft", "Enter");
+  await host.choose("Ready", HOST_SEAT);
+  await shows(host, "Start", undefined, "");
+  await host.choose("Start");
+  await top(host, "play");
+  await host.page.waitForTimeout(10_500);
+  await joinRoom(guest, invitation, "Spectator", "play");
+  await guest.page.waitForTimeout(1500);
+  await guest.screenshotSizes("swap-spectator");
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
