@@ -8,17 +8,17 @@ import { fusionPlanner } from "./fusionPlanner";
 import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
 import type { BestPlacements, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
 import { panelPlanner } from "./panelPlanner";
-import { tetraPlanner } from "./tetraPlanner";
+import { tetraPlannerFor } from "./tetraPlanner";
 
 /** What a CPU needs to know about its board besides the view. In Fusion, that is the chosen games. */
 type CpuBoard = Pick<Exclude<BoardSetup, FusionBoardSetup>, "gameMode"> | Pick<FusionBoardSetup, "gameMode" | "games">;
 
-/** Add a game's planner here. */
-const PLANNERS: Record<GameMode, CpuPlanner<unknown>> = {
-  tetra: tetraPlanner as CpuPlanner<unknown>,
-  blob: blobPlanner as CpuPlanner<unknown>,
-  capsule: capsulePlanner as CpuPlanner<unknown>,
-  panel: panelPlanner as CpuPlanner<unknown>,
+/** Add a game's planner here. `seed` is the CPU's own for the round. */
+const PLANNERS: Record<GameMode, (seed: number) => CpuPlanner<unknown>> = {
+  tetra: (seed) => tetraPlannerFor(seed) as CpuPlanner<unknown>,
+  blob: () => blobPlanner as CpuPlanner<unknown>,
+  capsule: () => capsulePlanner as CpuPlanner<unknown>,
+  panel: () => panelPlanner as CpuPlanner<unknown>,
 };
 
 /** A mistake takes one of this many options after the best one. */
@@ -151,6 +151,7 @@ export class CpuPlayer {
 
 /** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
 export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver): CpuPlayer {
-  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode];
-  return new CpuPlayer(planner, CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat), observer);
+  const seed = mixSeed(roundSeed, CPU_STREAM, seat);
+  const planner = board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode](seed);
+  return new CpuPlayer(planner, CPU_SKILLS[level], seed, observer);
 }

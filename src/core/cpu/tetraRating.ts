@@ -68,6 +68,11 @@ export const TACTICS = {
   /** It builds one only up to the first height, waiting rows included, and starts the combo from the second. */
   fourWideHeight: 15,
   fourWideStart: 12,
+  /**
+   * In this share of rounds it opens with one, before garbage shows. Off: it won nothing and cost quads and T-spins
+   * all round long. See docs/reports/spec-58/four-wide-opener.md.
+   */
+  openerPercent: 0,
   /** How many more clears a back-to-back streak would have counted for. */
   brokenStreak: 5,
   /** With the stack and the waiting rows above this height, it gives up on both. */
