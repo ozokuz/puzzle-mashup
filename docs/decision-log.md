@@ -973,8 +973,9 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 3 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
-| How many threads think? | Up to 6, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
+| **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 2 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
+| Which search does a thread do first? | The one whose CPU acts first. On a swap 99 CPUs ask at once, and in the order of their seats the most urgent ones came too late. | `core/cpu/cpuThreads.ts` |
+| How many threads think? | Up to 8, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
 | When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
 | Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
 | Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
