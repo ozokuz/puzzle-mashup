@@ -6,6 +6,7 @@ import { checkFrame, type FrameCheck } from "./invariants";
 import { playOnlineRound } from "./playOnline";
 import type { PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
+import { FusionUse } from "./fusionUse";
 import { countEvent, countSwap, type Counters } from "./stats";
 
 /** The spec's limit: a round still going after 30 simulated minutes is reported. */
@@ -69,6 +70,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   if (test.link) return playOnlineRound(test, test.link, seed, frameLimit, check);
   const recording: Recording = { setup, seed, buttons: [], garbage: [], targeting: [] };
   const seats: Counters[] = setup.seats.map(() => ({}));
+  const uses = setup.seats.map(() => new FusionUse());
   const checksums: number[] = [];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string) => ({
     seed, outcome, frames, winners, seats, checksum,
@@ -92,6 +94,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
       round.views.forEach((view, i) => {
         check(before[i]!, view, round.events[i]!);
         countSwap(seats[i]!, before[i]!, view, round.events[i]!);
+        uses[i]!.count(seats[i]!, before[i]!, view, round.events[i]!);
       });
       if (match.roundFrame % CHECKSUM_EVERY === 0) checksums.push(match.checksum());
     }

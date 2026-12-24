@@ -21,11 +21,10 @@ export function roundTasks(cases: readonly PlaytestCase[]): RoundTask[] {
 }
 
 /**
- * Plays every round of every case on worker threads. Results come back in seed order, so the
+ * Plays every round of every case, or only `tasks`, on worker threads. Results come back in seed order, so the
  * number of workers never changes a report. Inputs of rounds with a problem go to `recordings`.
  */
-export async function playAll(cases: PlaytestCase[], recordings: string, workers: number): Promise<ReportedRound[][]> {
-  const tasks = roundTasks(cases);
+export async function playAll(cases: PlaytestCase[], recordings: string, workers: number, tasks: readonly RoundTask[] = roundTasks(cases)): Promise<ReportedRound[][]> {
   const results: ReportedRound[][] = cases.map(() => []);
   const setup: Setup = { playtestCases: cases, recordings };
   await runTasks<RoundTask, ReportedRound>(tasks, setup, workers, (index, round) => results[tasks[index]!.test]!.push(round));

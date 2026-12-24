@@ -8,6 +8,7 @@ import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
+import { fullFusion, RECORD_SEED, TRIAL_SEED } from "./step9";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
 /** Every game mode and preset of the given games that exists today. */
@@ -211,6 +212,9 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       ...all.map((board, i) => ({ ...against(board, next(i), "poor link", { kind: "cpu", level: 4 }, 1), link: LINKS.poor! })),
     ];
   },
+  "step-9": () => fullFusion(RECORD_SEED, LINKS.poor!),
+  /** The same on other seeds, for choosing the rounds and trying things out. */
+  "step-9-trial": () => fullFusion(TRIAL_SEED, LINKS.poor!),
 };
 
 /** A plan's cases with the text in their name, and with other rounds or another first seed if given. For command lines. */
