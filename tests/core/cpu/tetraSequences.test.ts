@@ -5,7 +5,11 @@ import { CpuAlone, withoutOpening, type AloneOptions, type TetraClear } from "..
 
 const LEVELS: CpuLevel[] = [4, 5];
 
-const placementOf = (clears: (TetraClear | null)[]) => clears.findIndex((clear) => clear !== null) + 1;
+/** Which placement clears first. Infinity if none does. */
+const placementOf = (clears: (TetraClear | null)[]) => {
+  const first = clears.findIndex((clear) => clear !== null);
+  return first < 0 ? Infinity : first + 1;
+};
 const longestCombo = (clears: (TetraClear | null)[]) => Math.max(...clears.map((clear) => clear?.combo ?? 0));
 
 const times = (count: number, row: string) => Array.from({ length: count }, () => row);
