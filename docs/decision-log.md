@@ -679,17 +679,17 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Sender → receiver | Old | New | Reason |
 | --- | --- | --- | --- |
 | Tetra → Blob | 35% | 15% | Tetra won 77%, in 27 seconds |
-| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:32 now. Tetra wins 14 / 48 / 98%, and no pair tried met both levels 3 and 5. |
+| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:33 now. Tetra wins 14 / 51 / 98%, and no pair tried met both levels 3 and 5. |
 | Blob → Blob | 10% | 12% | Blob should send more. **This gives up the length: 0:50.** 10% meets it, exactly at the limit: 1:00. |
 | Capsule → Blob | 60% | 90% | Blob won 86%. Wins are even now, but **the length misses: 0:51.** It was 0:54 before. |
 | Blob → Panel | 10% | 25% | Blob should send more, and it won 1% |
 | Panel → Blob | 40% | 35% | Together with the last one: 56 / 46 / 35% in 1:20 |
-| Tetra → Capsule | 75% | 25% | Tetra won 99%. In the scan, 25% missed only level 5, with 63% together. **In the final run it misses more:** 20 / 82 / 99%, 67% together, in 4:59. It wasn't chosen again on the final seeds. At 20%, rounds took over 5 minutes in the scan, and at 30% Tetra won 74% together. |
+| Tetra → Capsule | 75% | 25% | Tetra won 99%. In the scan, 25% missed only level 5, with 63% together. **In the final run it misses more:** 20 / 83 / 99%, 67% together, in 4:59. It wasn't chosen again on the final seeds. At 20%, rounds took over 5 minutes in the scan, and at 30% Tetra won 74% together. |
 | Capsule → Capsule | 275% | 200% | Capsule should send less. 185% took 5 minutes, 200% takes 4:38. |
 | Capsule → Panel | 40% | 170% | Capsule won no round |
 | Panel → Capsule | 60% | 50% | Together with the last one: 66 / 46 / 40% in 3:41 |
-| Tetra → Panel | 25% | 40% | At 25% Tetra won 9% at level 3 and 33% together, in 6:06 |
-| Panel → Tetra | 100% | 120% | Balances the last one: 22 / 74 / 81% in 4:51. Level 5 misses by one round of 200. 170% against 65% had rounds of 0:45 at level 5. |
+| Tetra → Panel | 25% | 40% | At 25% Tetra won 9% at level 3 and 35% together, in 6:07 |
+| Panel → Tetra | 100% | 120% | Balances the last one: 22 / 75 / 84% in 4:51. Only level 5 misses. 170% against 65% had rounds of 0:45 at level 5. |
 | Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:39 / 3:57 / 3:09 |
 
 ### Choices
