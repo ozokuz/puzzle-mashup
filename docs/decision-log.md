@@ -29,7 +29,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
 | Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
 | Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
-| Results after playing alone | Time, lines and pieces, shown 0.9 seconds after the top-out. Input is ignored for the first 0.4 seconds, so mashed keys don't pick an item. | `ui/screens/resultsScreen.ts` |
+| Results after playing alone | Time, lines and pieces, shown 0.9 seconds after the top-out. Input is ignored for the first 0.4 seconds, so mashed keys don't pick an item. | `ui/screens/soloResultsScreen.ts` |
 | Keyboard layouts | Bindings name physical key positions, so the letters in GDD 6.1 are where they sit on a US keyboard | `input/bindings.ts` |
 
 ### Technology
@@ -111,12 +111,12 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Question | Choice | Where |
 | --- | --- | --- |
 | A draw that takes both players to the winning number | They share the match win. GDD 5.3 gives each tied player the round win and has tiebreaks only for Placement. | `core/room/series.ts` |
-| How many wins can be chosen | 1 to 9 | `core/room/lobby.ts`, `MAX_WINS` |
+| How many wins can be chosen | 1 to 9 | `core/room/series.ts`, `SCORING_NUMBERS` |
 | Defaults the GDD doesn't give | Per-player selection, and Tetra Modern for both | `lobby.ts`, `DEFAULT_LOBBY_SETUP` |
-| What counts as changing the setup | Selection, a game or preset, the number of wins, and who may pause. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
+| What counts as changing the setup | Anything in `LobbySetup`: the match type, selection, games, seats, scoring, who may pause, what a lost connection does, and the tuning. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
 | The guest's choice while selection is shared | Kept, and back when selection is per player again | `lobby.ts`, `boardOf` |
 | Between rounds | The score shows for 2.2 seconds, then the next round starts by itself. It can't be paused there. | `ui/screens/roundResultScreen.ts` |
-| Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. | `room/localRoom.ts` |
+| Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. Online, the match setup opens instead while somebody waits for a seat ([Issue 36](#issue-36-spectators-and-joining-during-a-match)) or if only one player is left ([Issue 35](#issue-35-going-on-without-a-missing-player)). | `room/localRoom.ts` |
 
 ### Controls and interface
 
@@ -154,7 +154,7 @@ These replace ticket 8's temporary input choices.
 | Question | Choice | Where |
 | --- | --- | --- |
 | When an attack reaches the other player | On the next frame, still on the way. It can be cancelled from then on, and can land 20 frames after the clear. | `core/referee.ts` |
-| Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/garbage.ts`, `cancelGarbage` |
+| Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/seat.ts`, `resolveAttack` |
 | **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `resolveAttack` |
 | When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `resolveAttack` |
 | Growing garbage strength | It multiplies the other scaling, so since #70 it counts for cancelling too. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
@@ -661,7 +661,7 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Panel, with garbage from Panel and from others waiting | Up to 4 rows from the others land, and everything from Panel players. Panel garbage doesn't wait behind garbage that is over the limit. | `takeGarbage` |
 | Waiting garbage of an eliminated player | It isn't shown any more | `viewSeat` |
 | Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
-| Playing with older versions | Not possible: `PROTOCOL_VERSION` is 14, because a repaired board now says who sent its garbage | `net/protocol.ts` |
+| Playing with older versions | Not possible. `PROTOCOL_VERSION` was raised, because a repaired board now says who sent its garbage. | `net/protocol.ts` |
 
 ## Issue 38: Swap
 
@@ -751,7 +751,7 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | What is left out around small boards? | Next, hold, streaks and waiting garbage, where a board would have to shrink too much for them. Names go in slots under 70 pixels. | `boardLayout.ts` |
 | How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
 | Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
-| Order in the score | Most round wins first, then by seat | `ui/score.ts` |
+| Order in the score | By position in the standings, then by seat. Placement counts points, First-to round wins. | `core/room/series.ts`, `standings` |
 | Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
 
 ## Ticket 31: Placement
@@ -765,6 +765,7 @@ All of these are **provisional** until the owner has seen them.
 | When does a target score end the match? | After the round in which someone reaches it. Whoever then has the most points wins, not whoever got there first. | `recordRound` |
 | Does a tiebreak round give points? | No. It only decides the lead, so totals stay as they were. | `recordRound` |
 | Who stays in after a tiebreak round? | Its winner has won the match. If several fall together as the last ones, those play another. | `recordRound` |
+| **Tiebreak rounds that decide nothing (provisional, #37)** | After three in a row that everyone tied loses together, they share the match. With lost connections eliminating, a tie between players who are all away would otherwise never end. Three leaves them time to come back. | `recordRound`, `UNDECIDED_TIEBREAKS` |
 | Positions after a tiebreak | The winner is first. The others who were tied for the lead share second place, however long they lasted. | `standings` |
 | Do tiebreak rounds count toward the round limit? | No, they come after it | `recordRound` |
 | What do people watching a tiebreak round see? | Only the boards of those who play, in the large area if they are at this computer. Anyone who may pause still can. | `localRoom.ts` |
@@ -847,7 +848,7 @@ Choices marked **(provisional)** wait for the owner.
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
 | A guest asks for a board that the host is already repairing | Once is allowed if the host found the error itself, because both can find it at the same time when that player goes out. Whoever asks more often is put out. | `Peer.mayAskAgain` |
-| Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` is 18. | `net/protocol.ts` |
+| Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
 
 ### Limits
 
@@ -911,7 +912,7 @@ Choices marked **(provisional)** wait for the owner.
 | Question | Choice | Where |
 | --- | --- | --- |
 | Points for the round in which somebody is kicked | They get those of their position, and keep all that they had. The others' points go by everyone who started the round. | `core/room/series.ts`, `recordRound` |
-| Can somebody who was kicked still win? | No, not even with the most points or enough round wins. The best of the others does. | `settle` |
+| Can somebody who was kicked still win? | No, not even with the most points or enough round wins. In Placement the best of the others does, and First-to goes on until one of them has enough. | `settle` |
 | **Their points reach the target score (provisional)** | The match still ends after that round | `recordRound` |
 | Only one player is left | They win the match at once, also between rounds, and stand first in the standings, whatever the points | `lastLeft`, `standings` |
 | **The last ones all go at the same moment (provisional)** | The best of the latest round win | `lastLeft` |
@@ -989,6 +990,22 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Who may change CPUs in bulk online? | Only the host. Guests' readiness is taken back, as after any change of the setup. | `net/lobbyActions.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
+## Issue 37: Step 7 playtest
+
+These settle how the playtest judges more than two players. They change no rule of the game.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How are targeting strategies compared? | Between equal CPUs with the same game that differ only in their strategy. Every strategy plays in every seat equally often. Among 99, each also gets every game equally often. | `tools/playtest/step7.ts`, `compareTargeting` |
+| What do CPUs target in play? | Even, always. Only the playtest gives them other strategies. | `core/match.ts` |
+| What is a win rate worth among many players? | The report also gives the mean finishing position, because with 99 players a win is too rare to compare. 100 is always first, 50 is chance. | `tools/playtest/crowds.ts` |
+| Rounds won by several together | They count as nobody's win, and those who share a position get the middle of the places they take up | `crowds.ts`, `compareGroups` |
+| What goes wrong online, and when? | Everything in `TROUBLES` happens in every round, at random moments that follow from the seed: short and long breaks, silence, a pulled cable, a kick, leaving, a pause, a spectator and a late player | `tools/playtest/playRoom.ts` |
+| Does a difference in strength between games or strategies fail the playtest? | No. It is reported, and the owner judges it. | `tools/playtest/report.ts` |
+| **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. Even counts garbage after the matchup percentages, which costs Blob 30 to 40 places in 100: at level 3 among 8 players it wins none of 80 rounds with Even and 25 with Random. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
+| Garbage from nobody in the target check | Doesn't count for Even, as in the game. The benchmark has such garbage. | `tools/playtest/crowdRules.ts` |
+| How is a record put together from runs on two commits? | By whole cases, with the plan's seeds. Only cases that the newer commit changes are played again, and a sample of the others is compared with their recordings. | `tools/playtest/combine.ts` |
+
 ## Issue 40: Swap against CPUs and online
 
 | Question | Choice | Where |
@@ -1003,6 +1020,22 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Is a swap announced online? | No. It follows from the round frame, which is the same for everyone. | `core/swap.ts`, `activeBoard` |
 | What does a repair send? | All boards of the player at once, because a board that was left goes on by itself and can differ too | `net/onlineRound.ts` |
 | Can an older version play along? | No. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
+
+## Issue 41: Step 8 playtest
+
+These settle how the playtest judges Swap. They change no rule and no number of the game. The results are in the [step 8 report](reports/step-8/README.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What are a short and a long interval? | 10 and 120 seconds, the ends of the range in GDD 4.2, beside the default of 30 | `tools/playtest/step8.ts`, `INTERVALS` |
+| At which interval must a CPU level beat the one below? | At all three, for each of the 11 sets of games by itself. Between equal CPUs, every round at 10 seconds gets past a swap. At 120 about two in three don't, so those steps mostly compare the first game of the set. | `step8.ts` |
+| Do both players of a level step have the same games? | Yes, in the same order and on the same presets, so that only the level differs. The set starts with another game at each interval. | `step8.ts` |
+| And equal CPUs? | Each has the set in another order, so that different games meet | `step8.ts` |
+| Which seeds? | From 8000001 for the record and from 8100001 for the trial, which has the same cases with fewer rounds. #40 used 4000001 onwards. | `RECORD_SEED`, `TRIAL_SEED` |
+| How many rounds has a level step? | 100, but 400 where the higher level won under 75% of the trial's rounds and 200 where it won under 85%. The trial had 30 rounds of each step up to level 3 and 40 of each one above, which were played again after #58's last fix to Tetra. So a real lead gives an interval above 50%, and a missing one still fails. | `STEP_ROUNDS`, `CLOSE_STEPS` |
+| In which order is the record played? | Cases where a percentage counts that the owner may still change come last, as a plan of their own, so that only they are repeated after a change. They are chosen from the finished plan, so all seeds and rounds are fixed beforehand all the same. | `step8.ts`, `OPEN_PERCENTAGES` |
+| What counts as a swap combo in the report? | One that got at least 25%, which the first clear on another board gives. Each is counted once for every bonus it reached. | `swapUse.ts` |
+| Does it matter for passing how often swap combos happen, or which games win? | No. It is reported, and the owner judges it. | `report.ts` |
 
 ## Ticket 42: Fillers in Fusion
 
@@ -1118,7 +1151,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Why do levels 3 and 5 miss so often? | CPUs of one level gain differently from level to level (#53), and one percentage counts for all levels | – |
 | Which saved tuning moves to the new defaults? | Any saved before this that equals the first defaults or those of #56 and #67 in every value. One changed value keeps them all, for both presets. | `renewTuning`, `DEFAULTS_VERSION`, now 4 |
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
 
 ## Issue 47: Profile files
