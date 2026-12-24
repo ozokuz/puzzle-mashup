@@ -1,0 +1,176 @@
+# Step 7 report: 3 to 99 players
+
+2026-12-24. Covers tickets #28 to #37. **This report is not finished.** Everything marked *provisional* comes from a trial run or an earlier measurement, on CPU players that were still being changed in #58. The record run follows on the finished CPUs.
+
+**Nobody has played this step yet, and online play was only tried on one computer.**
+
+## What was built
+
+- Rounds and matches with up to 99 players: people here, CPUs and guests in any mix.
+- Targeting (GDD 5.2): four strategies or one opponent, by keyboard, controller or mouse.
+- Placement scoring (GDD 5.3) with both point schedules, a round limit or a target score, and tiebreaks or a shared win.
+- A layout for many boards: yours stay large, and whoever you target or who attacks you grows.
+- Online rooms with several guests, each with one or more players.
+- A lost connection pauses the round, and the player can come back to it. The host can kick them, or choose to eliminate lost players instead.
+- Spectators, and joining while a match is on.
+- 99 CPU players on one computer, thinking on several threads.
+
+## How to run it
+
+| Command | Does |
+| --- | --- |
+| `pnpm install`, then `pnpm start` | "Host", then add players and CPUs. "CPU players" adds many at once, and "Guests" opens the room |
+| `pnpm playtest step-7 --part 1/8 --out test-results/step-7` | One of eight parts of the playtest, to 8/8. Each takes about 10 minutes on 4 threads |
+| `pnpm playtest --join test-results/step-7` | Makes the report from the parts |
+| `pnpm test:app` | Plays the real app, with several copies of it online |
+| `pnpm benchmark --cpus all --lineup mixed` | 99 live CPUs. Close other programs first |
+
+To try online play on one computer, start the game several times and join `127.0.0.1`.
+
+## Playtest
+
+**Provisional.** These numbers come from a trial with a tenth of the rounds: 551 rounds and matches on seeds of their own, 2,647 simulated minutes. The CPU players were final, the Versus percentages were not. The record plays 3,886 on seeds that nobody has used.
+
+**The trial passes.** No round crashed, broke a rule check or replayed differently, and none lasted 30 minutes. The longest took 17:12.
+
+| | Players | Played | Median round | Longest |
+| --- | --- | --- | --- | --- |
+| Rounds between CPUs | 3 | 79 | 3:40 | 9:38 |
+| | 4 | 179 | 5:40 | 10:58 |
+| | 8 | 84 | 6:55 | 13:08 |
+| | 99 | 24 | 11:11 | 17:12 |
+| Whole matches on one computer | 3 to 99 | 85 | 0:14 | 5:13 |
+| Online matches | 3 to 8 | 36 | 1:34 | 13:00 |
+| | 99 | 2 | 8:31 | 8:31 |
+| Random buttons | 3 to 99 | 62 | 0:13 | 0:42 |
+
+"Rounds between CPUs" includes those where everybody picks targets at random or attacks one opponent all the time. Whole matches are short because most of them press random buttons.
+
+After every frame a checker of its own counts garbage and targets, so that each attack lands once and at a player who is still in. After every round it counts places, points, standings and tiebreaks again. Every round is also replayed from its inputs.
+
+### Targeting strategies
+
+Equal level 3 CPUs with the same game, a quarter of them on each strategy, with 4, 8 and 99 players. **Provisional**, from 148 rounds:
+
+| Strategy | Rounds won (95% range) | Chance | Mean position (95% range) |
+| --- | --- | --- | --- |
+| Eliminations | 38% (30–46) | 25% | 64 (59–69) |
+| Payback | 26% (20–34) | 25% | 52 (47–57) |
+| Even | 21% (15–28) | 25% | 43 (38–48) |
+| Random | 15% (10–22) | 25% | 41 (36–46) |
+
+100 is always first, 50 is chance and 0 is always last. **Eliminations is the best choice so far:** finishing off whoever is closest to the top gets rid of attackers.
+
+### Games against each other
+
+Equal CPUs at one level, each with another game, with 3 to 99 players. **Provisional**, from 47 rounds per preset in Versus and 41 in Fusion:
+
+| Versus | Modern: won | Modern: position | Classic: won | Classic: position |
+| --- | --- | --- | --- | --- |
+| Tetra | 49% (35–63) | 65 (55–75) | 4% (1–14) | 45 (38–52) |
+| Blob | 0% (0–8) | 11 (7–16) | 2% (0–11) | 13 (6–20) |
+| Capsule | 13% (6–25) | 46 (38–55) | 30% (19–44) | 66 (58–73) |
+| Panel | 49% (35–63) | 77 (70–84) | 74% (60–85) | 77 (67–86) |
+
+Chance is 28% rather than 25%, because the rounds with 3 players count too.
+
+| Fusion | Won, chance 20% | Position |
+| --- | --- | --- |
+| Blob + Capsule + Panel | 54% (39–68) | 74 (64–84) |
+| Blob + Panel | 44% (30–59) | 71 (61–80) |
+| Tetra + Blob | 17% (8–31) | 69 (62–76) |
+| Tetra + Blob + Panel | 20% (10–34) | 63 (54–72) |
+| Capsule + Panel | 32% (20–47) | 61 (51–71) |
+| Tetra + Panel | 24% (14–39) | 60 (50–70) |
+| Blob + Capsule | 17% (8–31) | 45 (35–55) |
+| Tetra + Blob + Capsule + Panel | 10% (4–22) | 42 (33–51) |
+| Tetra + Capsule + Panel | 7% (2–19) | 31 (22–40) |
+| Tetra + Blob + Capsule | 0% (0–9) | 30 (22–37) |
+| Tetra + Capsule | 0% (0–9) | 5 (1–8) |
+
+**Blob players almost never win among several,** and Tetra + Capsule does the same in Fusion. CPUs at equal levels aren't people, but a gap this wide needs a decision.
+
+Part of it comes from Even, which every CPU uses. The matchup percentages give Blob less garbage for the same attack. Even counts garbage *after* the percentages, so it aims at Blob until Blob has received as much as everyone else. That undoes most of the discount. To check, I played 40 rounds with 8 players in each of these four settings, at level 3 on seeds outside the record:
+
+| Mean position of Blob | Everyone on Even | Everyone on Random |
+| --- | --- | --- |
+| Modern | 12 (10–14) | 30 (25–34) |
+| Classic | 10 (9–12) | 28 (24–32) |
+
+Random targeting lifts Blob, but it still won none of these 80 rounds. So Even isn't the whole reason: the percentages were chosen for two players, and the CPUs' own strength matters too. Nothing was changed here.
+
+### Matches and online play
+
+- **123 whole matches** with 351 rounds, the online ones included: First to 2 wins, and Placement with both point schedules, ended by rounds or by points, with a tiebreak or a shared win. Only one tiebreak came up. The record has about ten times as many matches.
+- **38 online matches** with 2 to 4 guests on simulated good, average and poor connections. In every round the plan tries to make everything happen: silence, a pause, a spectator, someone joining late, a short break, a pulled cable, a long break, a kick and a player leaving. Each happened 38 to 73 times, and all computers agreed on every board and result.
+
+## Bandwidth
+
+Measured at one guest over the first 60 seconds of a round on simulated links, headers included. Level 5 CPUs pressed the buttons for everyone, which is more than people press. The host's upload is that guest's traffic times the number of guests, as if everyone had their own computer.
+
+| Room | A guest gets | In its worst second | A guest sends | The host sends to all |
+| --- | --- | --- | --- | --- |
+| 8 players | 9.4 kB/s, 60 messages/s | 9.7 kB | 6.4 kB/s | 65.7 kB/s (0.5 Mbit/s) |
+| 99 players | 24.9 kB/s, 15 messages/s | 30.9 kB | 0.8 kB/s | 2,436 kB/s (19.5 Mbit/s) |
+
+**A full room of 98 guests needs about 20 Mbit/s of upload from the host,** more than many home connections have. CPU players run on the host's computer, but guests still get their boards.
+
+At the end 6 of 8 and 75 of 99 players were still in. CPU players that press more or less often would change the numbers a little, so the record run measures them once more.
+
+## 99 live CPU players
+
+**Provisional: from #32, before the CPU players were finished.** On this computer, with CPUs of all games at level 5: 60 pictures a second with none of 720 missed. A frame of the game took 1.8 ms on average, 3.0 ms at the 99th percentile and 7.8 ms at the longest. All 99 in Fusion took 2.4, 3.8 and 8.5 ms. A frame has 16.7 ms.
+
+The final measurement is **not run yet**. It needs the finished CPUs and an otherwise idle computer.
+
+## The real app
+
+The app tests played this through the real windows, and I looked at the pictures at 1280 × 800 and 960 × 600: nothing overlaps or is cut off.
+
+| | |
+| --- | --- |
+| ![The lobby with several players](lobby.webp) The lobby | ![Adding CPU players](cpu-players.webp) Adding many CPUs at once |
+| ![Eight boards](eight-players.webp) Eight players | ![99 boards](99-players.webp) 99 players |
+| ![The attackers' boards have grown](attackers.webp) Boards of attackers grow | ![Standings after a round](standings.webp) Standings between rounds |
+| ![The round waits for a lost player](lost-connection.webp) A lost connection | ![Countdown before the round goes on](countdown.webp) The countdown after it |
+| ![A spectator's view](spectator.webp) A spectator | |
+
+## Bugs found
+
+None in the game. The playtest's own mistakes were found in the trial and fixed: a comparison that depended on the order of data, strategies that weren't shared out equally, and online troubles that never happened because an earlier one ended the match.
+
+## Gaps settled
+
+Everything is in the [decision log](../../decision-log.md), with those that wait for your word marked provisional. These deserve a look first:
+
+1. **Even counts garbage after the matchup percentages.** Blob players, who receive less for the same attack, therefore draw more attacks. [The playtest](#games-against-each-other) shows that this costs them places.
+2. **An "attacker" is an opponent whose garbage waits for you,** not everyone who aims at you. With Even that is often everybody.
+3. **Payback remembers only the last attacker.** Once that player is out, it picks at random until the next attack.
+4. **The default target score is 30 points.** GDD 5.3 gives none.
+5. **After a tiebreak, the other tied leaders share second place,** however long they lasted.
+6. **A lost connection pauses the round even if all players of that computer are already out,** as GDD 5.4 reads.
+7. **Two losses that overlap are one pause,** and its 5 seconds count from the first.
+8. **A kicked player who comes back watches** the rest of the match and plays in the next one.
+9. **Whoever joins during a match to play gets a seat when the lobby opens.** A rematch opens the lobby first if someone waits.
+10. **Guests hear about others 60 times a second with up to 8 players, and 15 times from 25 on.** This keeps the host's upload down.
+11. **With three or more players you hear only the players here,** and every top-out.
+
+## Missing or failing
+
+- **Not tried: several real computers, a LAN, a VPN or Windows.** All real connections were on one computer, and the poor ones were simulated.
+- With many guests the host needs a fast upload. See [Bandwidth](#bandwidth).
+- When somebody leaves during a match, the others get no message about it.
+- Between rounds the host can't kick a player who is lost, only once the next round has paused.
+- The host can't put out a single spectator, only close the room.
+- CPUs always target by Even and don't look at other boards. The playtest gave them the other strategies.
+
+## What to judge by playing
+
+1. **Is it fun with 3 to 8 people?** That is what this step is for.
+2. **Can you follow who attacks you,** and does choosing a target change how you play?
+3. **Boards that grow and shrink** with the targets: helpful or restless?
+4. **Standings between rounds:** are 4 seconds right?
+5. **Being out early in a long round:** is watching enough?
+6. **Pull a cable with several people in the room.** Are the pause, the countdown and coming back clear to everyone?
+7. **99 players with a few people among CPUs:** does your own play still matter there?
+8. **Placement points:** do they feel fair with 4, 8 and many players?

@@ -50,6 +50,8 @@ export class CrowdRules {
   /** Units sent to each seat, those of the last frame apart. They wait from the next frame on. */
   private readonly sentTo: number[];
   private readonly sentNow: number[];
+  /** The units of those that came from nobody, by seat. */
+  private readonly fromNobody: number[];
   /** Units that landed or were cancelled, by seat. */
   private readonly used: number[];
   /** Per seat, those who may have been the last to attack it. More than one after attacks on the same frame. Null: it can't be seen. */
@@ -63,6 +65,7 @@ export class CrowdRules {
     this.choices = perSeat(() => "even");
     this.sentTo = perSeat(() => 0);
     this.sentNow = perSeat(() => 0);
+    this.fromNobody = perSeat(() => 0);
     this.used = perSeat(() => 0);
     this.attackers = perSeat(() => new Set<number>());
     this.checkTargets(new Set(), null);
@@ -83,7 +86,10 @@ export class CrowdRules {
 
     this.sentNow.forEach((units, seat) => (this.sentTo[seat]! += units));
     this.sentNow.fill(0);
-    for (const { seat, units } of pressure) this.sentTo[seat]! += units;
+    for (const { seat, units } of pressure) {
+      this.sentTo[seat]! += units;
+      this.fromNobody[seat]! += units;
+    }
     const attacked = new Set<number>();
     const senders = new Map<number, Set<number>>();
     for (const event of events) {
@@ -177,9 +183,9 @@ export class CrowdRules {
     });
   }
 
-  /** Garbage from nobody doesn't count for targets, but no crowd in a plan has any. */
+  /** From opponents. Garbage from nobody doesn't count for targets. */
   private receivedBy(seat: number): number {
-    return this.sentTo[seat]! + this.sentNow[seat]!;
+    return this.sentTo[seat]! + this.sentNow[seat]! - this.fromNobody[seat]!;
   }
 
   private checkFinish(winners: readonly number[], finish: readonly (readonly number[])[]): void {
