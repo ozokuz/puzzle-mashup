@@ -72,6 +72,8 @@ const garbage = sparse(row<[to: number, from: number, units: number, frame: numb
 /** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
 const token = text(64);
 
+/** Seats of the lobby whose players are out of the match for good. */
+const kicked = list(seat, 0, MAX_SEATS);
 const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
 /** Why play stands still, if it does. */
 const PAUSE = {
@@ -121,11 +123,13 @@ const FROM_HOST = {
   welcome: { computer: integer(1, MAX_GUESTS), token },
   /** The guests' computers that have lost their connection and can come back. */
   absent: { computers: absent },
+  /** Everyone who was kicked from this match or has left it. Comes before the round's end that it may lead to. */
+  kicked: { round, seats: kicked },
   /**
    * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
    * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
    */
-  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, ...PAUSE },
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, kicked, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */

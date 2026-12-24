@@ -341,8 +341,8 @@ export class OnlineRound {
   }
 
   /**
-   * For the host: these players of one other computer fall on the next frame that they haven't played (GDD 5.4), all of
-   * them together. Their computer must be away. With `afterOthers` they fall later than everyone before them who fell by
+   * For the host: these players fall on the next frame that they haven't played (GDD 5.4), all of them together. Their
+   * computers must be away. With `afterOthers` they fall later than everyone before them who fell by
    * order, so that they don't share a position.
    */
   eliminate(seats: readonly number[], afterOthers = false): void {
