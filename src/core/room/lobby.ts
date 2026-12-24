@@ -46,6 +46,8 @@ export interface LobbySetup {
   /** `scoringOf` says what comes of it for this many players. */
   scoring: ScoringChoices;
   hostOnlyPause: boolean;
+  /** GDD 5.4: whoever loses the connection is eliminated, and play doesn't pause for them. */
+  eliminateAbsent: boolean;
   tuning: MatchTuning;
 }
 
@@ -80,6 +82,7 @@ export const DEFAULT_LOBBY_SETUP: LobbySetup = {
   seats: [0, 1].map((localPlayer) => ({ player: personHere(localPlayer), choices: DEFAULT_CHOICES })),
   scoring: DEFAULT_SCORING,
   hostOnlyPause: false,
+  eliminateAbsent: false,
   tuning: DEFAULT_TUNING,
 };
 
@@ -238,7 +241,7 @@ function fillSeats(seats: readonly { player: SeatPlayer | null; choices: BoardCh
  * It also reads the form from before a lobby could have more than two seats.
  */
 export function readLobbySetup(raw: unknown): LobbySetup {
-  const { matchType, selection, scoring, hostOnlyPause, tuning } = fields(raw);
+  const { matchType, selection, scoring, hostOnlyPause, eliminateAbsent, tuning } = fields(raw);
   const { shared, seats } = fields(raw).seats === undefined ? fromTwoSeats(fields(raw)) : fields(raw);
   return {
     matchType: MATCH_TYPES.find((type) => type === matchType) ?? DEFAULT_LOBBY_SETUP.matchType,
@@ -247,6 +250,7 @@ export function readLobbySetup(raw: unknown): LobbySetup {
     seats: Array.isArray(seats) ? readSeats(seats) : DEFAULT_LOBBY_SETUP.seats,
     scoring: readScoring(scoring),
     hostOnlyPause: typeof hostOnlyPause === "boolean" ? hostOnlyPause : DEFAULT_LOBBY_SETUP.hostOnlyPause,
+    eliminateAbsent: typeof eliminateAbsent === "boolean" ? eliminateAbsent : DEFAULT_LOBBY_SETUP.eliminateAbsent,
     tuning: readTuning(tuning),
   };
 }

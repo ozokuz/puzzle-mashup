@@ -1,12 +1,12 @@
 import type { BoardSetup } from "./board";
 import type { BoardView } from "./boardView";
 import { ALL_BUTTONS } from "./buttons";
-import type { MatchEvent } from "./events";
+import type { MatchEvent, SeatEvent } from "./events";
 import type { GarbageDelivery } from "./garbage";
 import { checksumPlain, clonePlain } from "./plainData";
 import { refereeSeed, seedsForSeat } from "./random";
 import { comparableReferee, createReferee, finishingGroups, judgeFrame, type Elimination, type RefereeState } from "./referee";
-import { attackersOf, comparableSeat, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
+import { attackersOf, comparableSeat, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type OrderedElimination, type SeatRules, type SeatState } from "./seat";
 import { isTargetingChoice, type TargetingChoice, type TargetingInput } from "./targeting";
 import type { MatchTuning } from "./tuning";
 
@@ -112,18 +112,25 @@ export class Match {
   /**
    * Plays one frame. `buttons` holds one mask per seat. `garbage` from outside the
    * match may be stamped for this frame or a later one, never for a frame already played.
-   * `targeting` has what players chose on this frame, at most once each.
+   * `targeting` has what players chose on this frame, at most once each. `eliminations` are
+   * those who fall on this frame by order. They don't play it.
    */
-  step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = [], targeting: readonly TargetingInput[] = []): MatchEvent[] {
+  step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = [], targeting: readonly TargetingInput[] = [], eliminations: readonly OrderedElimination[] = []): MatchEvent[] {
     if (this.state.phase !== "playing") return [];
     const { round } = this.state;
     const events: MatchEvent[] = [];
 
     this.accept(garbage);
     const choices = this.choicesOf(targeting);
-    const reports = round.seats.map((seat, i) =>
-      stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, (event) => events.push({ ...event, seat: i })),
-    );
+    for (const { seat, frame } of eliminations) {
+      if (frame !== round.frame) throw new Error(`An elimination for frame ${frame} came on frame ${round.frame}`);
+      this.seat(seat);
+    }
+    const reports = round.seats.map((seat, i) => {
+      const emit = (event: SeatEvent) => events.push({ ...event, seat: i });
+      if (eliminations.some((order) => order.seat === i)) return eliminateSeat(seat, round.frame, emit);
+      return stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, emit);
+    });
     const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports, undefined, choices);
     round.frame++;
     this.accept(deliveries);

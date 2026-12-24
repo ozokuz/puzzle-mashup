@@ -95,6 +95,22 @@ export function createSeat(setup: BoardSetup, seeds: BoardSeeds): SeatState {
   };
 }
 
+/** Who falls without their board being full, because they were kicked, lost or left. Stamped with the frame on which they fall. */
+export interface OrderedElimination {
+  seat: number;
+  frame: number;
+}
+
+/** Takes the place of `stepSeat` on that frame, which the seat doesn't play. Someone who is out already stays so. */
+export function eliminateSeat(seat: SeatState, frame: number, emit: (event: SeatEvent) => void): SeatReport {
+  const toppedOut = seat.toppedOutFrame < 0;
+  if (toppedOut) {
+    seat.toppedOutFrame = frame;
+    emit({ type: "toppedOut" });
+  }
+  return { attacks: [], toppedOut, stack: { rows: 0, of: 1 } };
+}
+
 /** Plays round frame `frame`. A topped-out seat stays as it was. */
 export function stepSeat(
   seat: SeatState,

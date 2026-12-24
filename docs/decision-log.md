@@ -771,7 +771,7 @@ Choices marked **(provisional)** wait for the owner.
 | What if the host refuses, or somebody else changed something meanwhile? | The host's answer counts, and the screen shows it. Changes to different things all stay. For the same thing the last one to reach the host wins. | `lobbyForecast.ts`, `RoomState.answered` |
 | What if seats move up while a press is on its way? | It is for the person who sat there, never for the one who does now | `lobbyActions.ts`, `seatNow` |
 | Who paused? | Everyone reads the player's name, or "the host" | `onlineRoom.ts`, `pausedBy` |
-| A guest who leaves during a match | Ends it for everyone, as before. #35 changes that. | `hostRoom.ts`, `loseGuest` |
+| A guest who leaves during a match | The others go on without them, see [Issue 35](#issue-35-going-on-without-a-missing-player) | `hostRoom.ts`, `loseGuest` |
 
 ### Rounds
 
@@ -813,7 +813,7 @@ Choices marked **(provisional)** wait for the owner.
 | **Pausing during a countdown (provisional)** | Possible for anyone who may pause. The countdown then starts again from its beginning. After a long break the host has to resume again. | `updatePause` |
 | An ordinary pause | Still ends at once, without a countdown. GDD 5.4 has one only for disconnects. | `setPaused` |
 | **Someone is away when a round begins (provisional)** | The round begins paused, before its first frame, and its 5 seconds count from there. That goes for a rematch too. | `startRound` |
-| Who stays away for good | Until #35 the host can only wait or close the room. | |
+| Who stays away for good | The host can kick them, see [Issue 35](#issue-35-going-on-without-a-missing-player) | `drop` |
 
 ### Coming back
 
@@ -828,6 +828,49 @@ Choices marked **(provisional)** wait for the owner.
 | Closing the game's window | Says goodbye now. Otherwise guests would go on trying to reach a room that is gone. | `app/main/roomBridge.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 19 | `net/protocol.ts` |
 | A message that is too long | Breaks the protocol, instead of counting as a lost connection | `node/sockets.ts` |
+
+## Issue 35: Going on without a missing player
+
+Choices marked **(provisional)** wait for the owner.
+
+### Falling by order
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| On which frame does somebody fall who is kicked, lost or gone? | On the first one that the host hasn't had from their computer. They don't play it, and their board stays as it was. All computers and replays use that frame. | `core/seat.ts`, `eliminateSeat`; `net/onlineRound.ts`, `eliminate` |
+| **Somebody else had already topped out on a later frame (provisional)** | The one who was lost still falls first, because positions go by frames. It can only happen within the last seconds before the pause. | `eliminate` |
+| Two who are kicked one after the other | The second falls at least one frame later, so they never share a position. If their computer had played less than that, they play the missing frames without pressing anything. | `eliminate`, `afterOthers` |
+| Lost together, with "eliminate instead of pausing" | They share a position. So do all who are still away when a round begins, from whichever computer, because all of them fall on its first frame. | `hostRoom.ts`, `eliminate` |
+| **Several who leave together from one computer (provisional)** | They share a position too, since they go at the same moment (GDD 5.3) | `loseGuest` |
+| **The only one left to win is away as well (provisional)** | The round ends without waiting for them, and they win it | `eliminate` |
+| **A kick leaves only one player who is still in the round (provisional)** | There is no countdown and nothing to resume. The round ends as soon as that player has played as far as the one who was kicked. | `updatePause`, `isDecided` |
+
+### Out of the match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Points for the round in which somebody is kicked | They get those of their position, and keep all that they had. The others' points go by everyone who started the round. | `core/room/series.ts`, `recordRound` |
+| Can somebody who was kicked still win? | No, not even with the most points or enough round wins. The best of the others does. | `settle` |
+| **Their points reach the target score (provisional)** | The match still ends after that round | `recordRound` |
+| Only one player is left | They win the match at once, also between rounds, and stand first in the standings, whatever the points | `lastLeft`, `standings` |
+| **The last ones all go at the same moment (provisional)** | The best of the latest round win | `lastLeft` |
+| A player who was tied for the lead is kicked | The others who were tied go on. One alone wins without another round. | `settle` |
+| Kicking somebody whose board is already full, or who only watches a tiebreak round | Possible, because they hold up play too. They get no new position. | `drop` |
+| **Coming back after a kick (provisional)** | They watch the rest of the match and have their seat again in the next one. If they are still away when the lobby opens or a rematch begins, the seat is gone and so is their place in the room. | `staying` |
+| Leaving, or being put out for a broken message | As with a kick, but nothing pauses. The seat is gone after the match. | `loseGuest` |
+| **A pause by somebody who has gone (provisional)** | It ends, because nobody should have to end it for them. Somebody who was kicked can't pause any more. | `eliminate`, `mayPauseOnline` |
+| **A rematch when only one player is still there (provisional)** | The lobby opens instead | `rematch` |
+
+### The option and the screens
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where is the option? | In the lobby of an open room, as "Lost connection: Pauses the round / Eliminates the player". It is part of the match setup: everyone sees it, a change clears guests' readiness, and it is remembered. Off at first. | `LobbySetup.eliminateAbsent` |
+| Does a very short break count? | Yes, every lost connection does. A computer that is back after a second still watches until the next round. | `loseContact` |
+| Kicking with the option on | Possible while the game is paused. Without a kick they are in every round, and fall at once if they are away. | `pauseOf` |
+| Where does the host kick? | On the pause screen, with one entry for each player who is away. "Options" has the focus at first, so nobody is kicked by a key that was meant for the board. | `ui/screens/pauseScreen.ts` |
+| What the standings show for those who are out | "Out" instead of the points of a round that they weren't in | `ui/standings.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 20 | `net/protocol.ts` |
 
 ## Issue 36: Spectators and joining during a match
 
