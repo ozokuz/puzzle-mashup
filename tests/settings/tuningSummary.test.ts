@@ -27,3 +27,13 @@ test("Fusion shows its single percentage", () => {
   const fusion = { gameMode: "fusion" as const, games: ["tetra" as const, "blob" as const] };
   expect(tuningSummary({ ...tuning, fusionPercent: 150 }, [fusion, fusion])).toContain("Fusion → Fusion 150%");
 });
+
+test("many players of a few games give each percentage once, and too many are only counted", () => {
+  const crowd = Array.from({ length: 99 }, (_, i) => (i % 2 ? MODERN : TETRA));
+  const each = shown(...crowd);
+  expect(each).toHaveLength(4);
+  expect(each).toEqual(expect.arrayContaining(["Tetra → Blob 25%", "Blob → Tetra 45%", "Blob → Blob 20%"]));
+  const games = (["tetra", "blob", "capsule", "panel"] as const).map((gameMode) => ({ gameMode, rulePreset: "modern" as const }));
+  expect(shown(...games, ...games)).toEqual([]);
+  expect(tuningSummary(tuning, [...games, ...games])).toContain("16 matchup percentages under Match tuning");
+});

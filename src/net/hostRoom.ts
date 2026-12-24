@@ -5,14 +5,14 @@ import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
 import {
   type BoardChoice,
-  canStart, changeSetup, chooseBoard, createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, setCpu, setOnlineSeat, setReady,
+  canStart, changeSetup, chooseBoard, cpuLevels, createLobby, DEFAULT_LOBBY_SETUP, matchSetupOf, setCpu, setOnlineSeat, setReady,
   type Lobby, type LobbySetup,
 } from "../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../core/room/series";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
 import { PROTOCOL_VERSION, readGuestMessage, type GuestMessage, type HostMessage, type RefusalReason } from "./protocol";
-import { GUEST_SEAT, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
+import { GUEST_COMPUTER, GUEST_SEAT, HOST_SEAT, mayPauseOnline, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
 
 export interface HostRoomOptions {
   setup: LobbySetup;
@@ -37,9 +37,11 @@ export class HostRoom implements OnlineRoom {
     };
   }
 
-  /** The guest's seat can't be a CPU's here. Nobody is ready. */
+  /** The guest's seat can't be a CPU's here, and there are no more than two. Nobody is ready. */
   private freshLobby(setup: LobbySetup): Lobby {
-    const lobby = setCpu(createLobby(setup), GUEST_SEAT, null);
+    const [host, guest] = [HOST_SEAT, GUEST_SEAT].map((seat) => setup.seats[seat] ?? DEFAULT_LOBBY_SETUP.seats[seat]!);
+    const player = { kind: "person", computer: GUEST_COMPUTER, localPlayer: 0 } as const;
+    const lobby = createLobby({ ...setup, seats: [host!, { ...guest!, player }] });
     return setOnlineSeat(lobby, GUEST_SEAT, this.guest ? "remote" : "open");
   }
 
@@ -155,7 +157,7 @@ export class HostRoom implements OnlineRoom {
     const { phase, lobby, series } = this.state;
     if (action.type === "pause") return this.setPaused(action.paused, HOST_SEAT);
     if (phase === "lobby") {
-      if (action.type === "choose") this.setLobby(chooseBoard(lobby, HOST_SEAT, action.board));
+      if (action.type === "choose") this.setLobby(chooseBoard(lobby, lobby.setup.selection === "shared" ? "shared" : HOST_SEAT, action.board));
       else if (action.type === "ready") this.setLobby(setReady(lobby, HOST_SEAT, action.ready));
       else if (action.type === "changeSetup") this.setLobby(changeSetup(lobby, action.changes));
       else if (action.type === "setCpu") this.setLobby(setCpu(lobby, HOST_SEAT, action.level));
@@ -178,7 +180,7 @@ export class HostRoom implements OnlineRoom {
     const { number, seed } = currentRound(series);
     const round = this.state.round + 1;
     const setup = matchSetupOf(lobby);
-    const level = lobby.setup.cpus[HOST_SEAT] ?? null;
+    const level = cpuLevels(lobby.setup)[HOST_SEAT] ?? null;
     this.cpu = level === null ? null : createCpu(setup.seats[HOST_SEAT]!.board, level, seed, HOST_SEAT);
     this.play = new OnlineRound({ setup, seed, round, ownSeat: HOST_SEAT, isHost: true, send: (message) => this.send(message as HostMessage) }); // only the guest sends the other kind
     this.send({ type: "round", round, matchSeed: series.seed, number });
