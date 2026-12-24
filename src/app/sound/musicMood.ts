@@ -63,10 +63,15 @@ const STAYS: Partial<Record<BoardGame, (tile: number) => boolean>> = {
 };
 
 /** How many rows the garbage about to land will fill. A Tetra row counts as whole, though it has a hole. */
-function landingRows({ incoming, width }: BoardView): number {
+function landingRows({ gameMode, incoming, width }: BoardView): number {
   let rows = 0;
   for (const { onTheWay, shape } of incoming) {
     if (onTheWay) continue;
+    // A row of viruses rises under the stack, so it lifts all of it, however few there are.
+    if (gameMode === "capsule" && shape.cells.some(({ tile }) => isVirus(tile))) {
+      rows += shape.height;
+      continue;
+    }
     const filled = Array<number>(shape.height).fill(0);
     for (const { y } of shape.cells) filled[y]!++;
     for (const cells of filled) rows += cells >= width - 1 ? 1 : cells / width;
