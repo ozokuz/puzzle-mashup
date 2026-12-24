@@ -54,6 +54,8 @@ export interface RoundPause {
   canResume: boolean;
   /** Seconds until play goes on by itself. While it runs, the boards are in full view. */
   countdown: number | null;
+  /** Lost players whom somebody here can take out of the match. */
+  kicks?: readonly { name: string; kick(): void }[];
 }
 
 /** A round as a screen sees it, wherever it is decided. */

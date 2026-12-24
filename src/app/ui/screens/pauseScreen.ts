@@ -2,7 +2,7 @@ import type { App } from "../../app";
 import type { Press } from "../../input/device";
 import type { RoundPause } from "../../sim/simProtocol";
 import { el } from "../dom";
-import { delayedNav, Menu } from "../menu";
+import { delayedNav, Menu, type MenuItem } from "../menu";
 import type { Screen } from "../screen";
 
 export interface PauseOptions {
@@ -26,18 +26,21 @@ export function pauseScreen(app: App, { pause: first, isPause, resume: ask, quit
   };
   const title = el("h2");
   const note = el("p", { class: "hint", role: "status" });
-  const menu = new Menu(
-    app.sounds,
-    [
-      { label: "Resume", hidden: () => !pause.canResume, run: resume },
-      { label: "Options", run: () => app.openOptions() },
-      { label: quitLabel, run: () => app.showTitle() },
-    ],
-    resume,
-  );
+  // Once somebody is kicked, the focus is on what comes after them. That must never be the way out of the room.
+  const items = (): MenuItem[] => [
+    { label: "Resume", hidden: () => !pause.canResume, run: resume },
+    ...(pause.kicks ?? []).map(({ name, kick }) => ({ label: `Kick ${name}`, run: kick })),
+    { label: "Options", run: () => app.openOptions() },
+    { label: quitLabel, run: () => app.showTitle() },
+  ];
+  const menu = new Menu(app.sounds, items(), resume);
+  if (!first.canResume) menu.focusItem("Options", "");
+  const names = ({ kicks = [] }: RoundPause) => kicks.map(({ name }) => name).join();
   const update = (changed: RoundPause) => {
     const isOffered = changed.canResume && !pause.canResume;
+    const isOther = names(changed) !== names(pause);
     pause = changed;
+    if (isOther) menu.replaceItems(items());
     title.textContent = pause.title;
     note.textContent = pause.note;
     note.hidden = pause.note === "";
