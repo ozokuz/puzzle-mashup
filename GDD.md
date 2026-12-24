@@ -210,9 +210,9 @@ Each sender and receiver has one percentage for Classic and one for Modern. **Th
 
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
-| **Tetra** | 100% | 15% **[Start]** | 20% **[Start]** | 40% **[Start]** |
+| **Tetra** | 100% | 15% **[Start]** | 25% **[Start]** | 40% **[Start]** |
 | **Blob** | 30% **[Start]** | 12% **[Start]** | 33% **[Start]** | 25% **[Start]** |
-| **Capsule** | 175% **[Start]** | 90% **[Start]** | 200% **[Start]** | 170% **[Start]** |
+| **Capsule** | 200% **[Start]** | 90% **[Start]** | 200% **[Start]** | 170% **[Start]** |
 | **Panel** | 120% **[Start]** | 35% **[Start]** | 50% **[Start]** | 70% **[Start]** |
 
 The aim is room to recover and counter after an early attack, while still rewarding stronger play. In early playtests, Tetra overwhelmed Blob, and the first 4-chain usually won Blob vs Blob.
