@@ -8,12 +8,13 @@ import { UNIT } from "../../src/core/attack";
 import { createSeat, scheduleGarbage, seatRules, stepSeat, type SeatReport } from "../../src/core/seat";
 import { Button } from "../support/drive";
 import { FOUR_LINES } from "../support/capsule";
+import { RECORDED_TUNING } from "../support/oldDefaults";
 import { panelSetup } from "../support/panel";
 import { EMPTY_TETRA, QUAD, start, TWO_CHAIN } from "../support/versus";
 
 const setup: MatchSetup = { matchType: "versus", seats: [{ board: QUAD }, { board: EMPTY_TETRA }] };
 test("five seats of different games played apart give the same boards, targets and end as a match", () => {
-  const five: MatchSetup = { ...setup, seats: [QUAD, TWO_CHAIN, start("capsule", FOUR_LINES, "RBYRBYRR"), panelSetup(["RRRGGG", "BBBYYY"]), EMPTY_TETRA].map((board) => ({ board })) };
+  const five: MatchSetup = { ...setup, tuning: RECORDED_TUNING, seats: [QUAD, TWO_CHAIN, start("capsule", FOUR_LINES, "RBYRBYRR"), panelSetup(["RRRGGG", "BBBYYY"]), EMPTY_TETRA].map((board) => ({ board })) };
   const seats = five.seats.map((own, i) => createSeat(own, seedsForSeat(5, 0, i)));
   const rules = seats.map((_, i) => seatRules(five, i));
   const referee = createReferee(five, refereeSeed(5, 0));
