@@ -3,6 +3,7 @@ import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
 import { describePlayer, describeSeat } from "./players";
 import { balanceMarkdown, type MatchupResult } from "./balance";
+import { fusionMarkdown, type LengthResult, type PlayResult } from "./fusionUse";
 import { groupsMarkdown, labelOf, type GroupResult } from "./crowds";
 import type { Traffic } from "./playRoom";
 import { table, time } from "./markdown";
@@ -69,6 +70,8 @@ export interface PlaytestReport {
   levels?: LevelStep[];
   /** Only with enough rounds between equal CPUs. Missing a target doesn't fail a playtest. */
   matchups?: MatchupResult[];
+  /** Only in plans where equal CPUs play the same Fusion. Missing the aim doesn't fail a playtest. */
+  fusion?: { lengths: LengthResult[]; play: PlayResult[] };
   /** Only in plans with cases that are `compared`. */
   groups?: GroupResult[];
   /** Only in plans where equal CPUs play Swap. */
@@ -131,7 +134,7 @@ function summarizeMatches(matches: readonly ReportedRound[]): MatchSummary {
 }
 
 /** Rounds over the limit don't fail a playtest by themselves: #3 has them investigated and reported. */
-export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], groups: GroupResult[] = [], swaps: SwapResult[] = []): PlaytestReport {
+export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], groups: GroupResult[] = [], swaps: SwapResult[] = [], fusion?: PlaytestReport["fusion"]): PlaytestReport {
   const clean = cases.every((c) => c.rounds > 0 && c.outcomes.failed + c.outcomes.replayDiffered === 0);
   // #3: each level wins most rounds against the one below, and luck isn't a likely explanation.
   const ordered = levels.every(({ winRate }) => winRate.low > 50);
@@ -142,6 +145,7 @@ export function buildReport(plan: string, cases: CaseSummary[], levels: LevelSte
     ...(matchups.length > 0 ? { matchups } : {}),
     ...(groups.length > 0 ? { groups } : {}),
     ...(swaps.length > 0 ? { swaps } : {}),
+    ...(fusion && fusion.lengths.length > 0 ? { fusion } : {}),
     cases,
   };
 }
@@ -230,6 +234,7 @@ export function toMarkdown(report: PlaytestReport): string {
   if (report.matchups) lines.push(...balanceMarkdown(report.matchups));
   if (report.groups) lines.push(...groupsMarkdown(report.groups));
   if (report.swaps) lines.push(...swapMarkdown(report.swaps));
+  if (report.fusion) lines.push(...fusionMarkdown(report.fusion.lengths, report.fusion.play));
 
   const versus = cases.filter((c) => c.seats.length > 1);
   if (versus.length > 0) {
