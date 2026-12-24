@@ -30,7 +30,7 @@ describe.each(LINKS)("over a %s link", (_name, quality) => {
     for (const seed of [21, 22, 23]) {
       const online = new OnlinePair(setupOf(tetra, blob), seed, quality);
       online.finish(online.cpus(4, 4));
-      const [host, guest] = online.rounds;
+      const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
       expect(host.winners).toEqual(guest.winners);
       expect(online.boards()[0], `seed ${seed}`).toEqual(online.boards()[1]);
       expect([...host.desyncs, ...guest.desyncs]).toEqual([]);
@@ -53,12 +53,12 @@ describe.each(LINKS)("over a %s link", (_name, quality) => {
       for (const round of online.rounds) round.paused = true;
       run(120);
       expect(online.rounds.flatMap((round) => round.desyncs).length).toBeGreaterThan(0);
-      expect(online.sent[0].filter((message) => message.type === "state").map((message) => message.seat)).toContain(seat);
+      expect(online.repaired()).toContain(seat);
       // Nobody attacks, so an offline match tells what each board should be.
       expect(online.count(0, "garbageSent")).toBe(0);
       const should = [0, 1].map((own) => {
         const match = createMatch(setup, 5);
-        while (match.roundFrame < online.rounds[0].framesPlayed(own)) match.step(buttons.map((held) => held(match.roundFrame)));
+        while (match.roundFrame < online.rounds[0]!.framesPlayed(own)) match.step(buttons.map((held) => held(match.roundFrame)));
         return match.checksum(own);
       });
       expect(online.boards()).toEqual([should, should]);
@@ -66,7 +66,7 @@ describe.each(LINKS)("over a %s link", (_name, quality) => {
       const found = online.rounds.flatMap((round) => round.desyncs).length;
       online.finish(online.cpus(3, 3));
       expect(online.boards()[0]).toEqual(online.boards()[1]);
-      expect(online.rounds[0].winners).toEqual(online.rounds[1].winners);
+      expect(online.rounds[0]!.winners).toEqual(online.rounds[1]!.winners);
       expect(online.rounds.flatMap((round) => round.desyncs)).toHaveLength(found);
     });
   });
@@ -84,38 +84,38 @@ test.each(PLACES)("a repair on %s's computer keeps the fraction of the last atta
   for (let i = 0; i < 500; i++) online.tick(buttons);
   for (const round of online.rounds) round.paused = true;
   online.drain(buttons);
-  expect(online.sent[0].filter((message) => message.type === "state").map((message) => message.seat)).toContain(0);
-  const sent = online.sent[0].filter((message) => message.type === "garbage");
-  expect(sent.map(({ seat, units }) => ({ seat, units }))).toEqual([{ seat: 1, units: 1 }, { seat: 1, units: 2 }]);
+  expect(online.repaired()).toContain(0);
+  expect(online.garbage().map(({ seat, units }) => ({ seat, units }))).toEqual([{ seat: 1, units: 1 }, { seat: 1, units: 2 }]);
   expect(online.boards()[0]).toEqual(online.boards()[1]);
 });
 
 test("boards travel whole only when they differ", () => {
   const online = new OnlinePair(setupOf(tetra, blob), 3, LINKS[2]![1]);
   online.finish(online.cpus(3, 3));
-  expect(online.sent.flat().filter((message) => message.type === "state")).toEqual([]);
+  expect(online.repaired()).toEqual([]);
 });
 
 test("a guest can't let the garbage wait forever by keeping quiet about it", () => {
   const start = () => {
-    const host = new OnlineRound({ setup: setupOf(QUAD, EMPTY_TETRA), seed: 1, round: 1, ownSeat: 0, isHost: true, send: () => {} });
+    const host = new OnlineRound({ setup: setupOf(QUAD, EMPTY_TETRA), seed: 1, round: 1, owners: [0, 1], computer: 0, guests: [1], send: () => {} });
     for (let frame = 0; frame < 10; frame++) host.tick(() => (frame === 3 ? Button.RotateCw : frame === 4 ? Button.HardDrop : 0));
     return host;
   };
   /** Plays the guest's seat without ever letting garbage in. Returns the frame at which the host has had enough. */
-  const refusedAt = (host: ReturnType<typeof start>, lead: (end: number) => number) => {
+  const refusedAt = (host: ReturnType<typeof start>, knows: (host: number, end: number) => number) => {
     for (let from = 0; from < 1000; from++) {
       if (from > 8) host.tick(() => 0);
-      if (!host.receive({ type: "inputs", round: 1, seat: 1, from, buttons: [0], garbage: [0], lead: lead(from + 1) })) return from;
+      const message = { type: "play", round: 1, from, frames: 1, knows: knows(host.frame, from + 1), inputs: [[1, 0, 1]], targeting: [], checks: [] };
+      if (!host.receive(message as never, 1)) return from;
     }
     return Infinity;
   };
   // It says that it has heard everything, and still takes nothing.
-  expect(refusedAt(start(), (end) => end - Math.max(10, end))).toBeLessThan(15);
+  expect(refusedAt(start(), (host) => host)).toBeLessThan(15);
   // It says that it has heard nothing since the start. That holds for 5 seconds at most.
-  expect(refusedAt(start(), (end) => end)).toBeLessThanOrEqual(300);
+  expect(refusedAt(start(), () => 0)).toBeLessThanOrEqual(300);
   // It takes back what it has said.
-  expect(refusedAt(start(), (end) => (end === 3 ? 3 : 0))).toBe(2);
+  expect(refusedAt(start(), (_host, end) => (end === 2 ? 2 : 0))).toBe(2);
 });
 
 /** A match that has been going for a while. */
