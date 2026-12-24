@@ -29,16 +29,16 @@ export const DEFAULT_TUNING: MatchTuning = {
   multiplierPercent: 100,
   matchups: {
     classic: {
-      tetra: { tetra: 100, blob: 35, capsule: 75, panel: 25 },
-      blob: { tetra: 45, blob: 10, capsule: 33, panel: 10 },
-      capsule: { tetra: 200, blob: 60, capsule: 275, panel: 40 },
-      panel: { tetra: 100, blob: 40, capsule: 60, panel: 50 },
+      tetra: { tetra: 100, blob: 35, capsule: 75, panel: 120 },
+      blob: { tetra: 50, blob: 15, capsule: 45, panel: 20 },
+      capsule: { tetra: 175, blob: 45, capsule: 240, panel: 150 },
+      panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
     },
     modern: {
-      tetra: { tetra: 100, blob: 35, capsule: 75, panel: 25 },
-      blob: { tetra: 45, blob: 10, capsule: 33, panel: 10 },
-      capsule: { tetra: 200, blob: 60, capsule: 275, panel: 40 },
-      panel: { tetra: 100, blob: 40, capsule: 60, panel: 50 },
+      tetra: { tetra: 100, blob: 15, capsule: 25, panel: 40 },
+      blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
+      capsule: { tetra: 200, blob: 90, capsule: 200, panel: 170 },
+      panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
     },
   },
   fusionPercent: 100,
@@ -80,7 +80,7 @@ const OLD_DEFAULTS: readonly MatchTuning[] = [
  * Raise it when a default changes. Settings are saved with it, so that only a tuning from before the change
  * can move to the new defaults, and not one that the host has set to old values since.
  */
-export const DEFAULTS_VERSION = 3;
+export const DEFAULTS_VERSION = 4;
 
 /** For tuning saved with another `DEFAULTS_VERSION`: the new defaults if it equals any earlier ones. */
 export function renewTuning(saved: MatchTuning): MatchTuning {

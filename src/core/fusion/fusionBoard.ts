@@ -1,5 +1,5 @@
 import type { BoardContext, BoardModule, FusionBoardSetup } from "../board";
-import type { PlacedTile } from "../boardView";
+import type { BoardView, PlacedTile } from "../boardView";
 import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
@@ -9,12 +9,12 @@ import type { GameMode } from "../gameModes";
 import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { TETRA_LETTERS } from "../tetra/tetraPieces";
-import { Tile } from "../tiles";
+import { rowsUsed, Tile } from "../tiles";
 import { linkAttack, type FusionScore } from "./fusionAttack";
 import { BLOCKED, capsuleOf, cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked } from "./fusionCells";
-import { dealBag, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
+import { dealPieces, kindOf, placed, previewOf, shifted, type FusionPiece } from "./fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
-import { moveCursor, newSwapState, swapCells, type SwapState } from "./fusionSwap";
+import { moveCursor, newPanelSwap, swapCells, type PanelSwapState } from "./fusionSwap";
 import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./fusionViruses";
 
 interface FallingPiece {
@@ -52,6 +52,8 @@ export interface FusionState {
   /** Upcoming pieces, always at least as many as are shown. */
   next: FusionPiece[];
   pieceStream: RandomStream;
+  /** For the helpers between the bag's pieces. */
+  helperStream: RandomStream;
   held: FusionPiece | null;
   /** Hold works once per piece. */
   holdUsed: boolean;
@@ -67,7 +69,7 @@ export interface FusionState {
   chainFrames: number;
   score: FusionScore;
   /** Null without Panel. */
-  swap: SwapState | null;
+  swap: PanelSwapState | null;
   /** The button held right now shows the cursor and freezes the piece. */
   swapping: boolean;
   virusStream: RandomStream;
@@ -95,9 +97,28 @@ function tileOf(letter: string): number {
   throw new Error(`Unknown Fusion tile "${letter}"`);
 }
 
-/** Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels. */
+function parseFiller(word: string): FusionPiece {
+  const tiles = [...word].map(tileOf);
+  const game = fusionTile(tiles[0] ?? Tile.Empty)?.game;
+  if (!game || tiles.length > 2 || tiles.some((tile) => fusionTile(tile)!.game !== game || isVirus(tile))) throw new Error(`Unknown Fusion filler "${word}"`);
+  const isCapsule = game === "capsule" && tiles.length === 2;
+  return { game, tiles: isCapsule ? tiles.map((tile, i) => capsuleOf(fusionTile(tile)!.color, i === 0 ? Form.Left : Form.Right)) : tiles, helper: "filler" };
+}
+
+function parseShifter(word: string): FusionPiece {
+  const shapes = parsePieces(word.replaceAll("/", " "));
+  if (shapes.length < 2 || shapes.some(({ helper }) => helper) || new Set(shapes.map(({ game }) => game)).size < shapes.length) throw new Error(`Unknown Fusion shifter "${word}"`);
+  return { ...shapes[0]!, helper: "shifter", shapes };
+}
+
+/**
+ * Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels.
+ * A "+" makes it a filler of one or two blocks of one game. A "*" starts a shifter, with its shapes in order and a "/" between them.
+ */
 function parsePieces(pieces: string): FusionPiece[] {
   return pieces.split(" ").filter(Boolean).map((word) => {
+    if (word.startsWith("*")) return parseShifter(word.slice(1));
+    if (word.startsWith("+")) return parseFiller(word.slice(1));
     const tiles = [...word].map(tileOf);
     if (word.length === 1 && TETRA_LETTERS.includes(word)) return { game: "tetra", tiles: Array<number>(4).fill(tiles[0]!) };
     if (word.length === 2 && [...word].every((letter) => BLOB_LETTERS.includes(letter))) return { game: "blob", tiles };
@@ -131,6 +152,8 @@ function create(setup: FusionBoardSetup, seeds: { pieces: number }): FusionState
     settling: null,
     next: parsePieces(start.pieces ?? ""),
     pieceStream: createStream(seeds.pieces),
+    // From the seed all seats share, so that players of the same games get the same helpers.
+    helperStream: createStream(mixSeed(seeds.pieces, 2)),
     held: null,
     holdUsed: false,
     heldBefore: 0,
@@ -141,7 +164,7 @@ function create(setup: FusionBoardSetup, seeds: { pieces: number }): FusionState
     chain: 0,
     chainFrames: 0,
     score: { sparePoints: 0 },
-    swap: setup.games.includes("panel") ? newSwapState() : null,
+    swap: setup.games.includes("panel") ? newPanelSwap() : null,
     swapping: false,
     // From the seed all seats share, as in Capsule.
     virusStream: createStream(mixSeed(seeds.pieces, 1)),
@@ -159,7 +182,7 @@ function middleBlocked({ cells }: FusionState): boolean {
 
 /** Deals the next piece. False means it has no room. */
 function spawn(state: FusionState): boolean {
-  while (state.next.length < FUSION_RULES.nextShown + 1) state.next.push(...dealBag(state.games, state.pieceStream));
+  while (state.next.length < FUSION_RULES.nextShown + 1) state.next.push(...dealPieces(state.games, state.pieceStream, state.helperStream));
   return enter(state, state.next.shift()!);
 }
 
@@ -180,11 +203,15 @@ function lowestRow(state: FusionState): number {
   return Math.min(...pieceCells(state.falling).map(({ y }) => y));
 }
 
-/** Whether the falling piece has room when moved by this much. Every filled cell is in its way. */
-function fits({ cells, falling }: FusionState, dx: number, dy: number, rotation = falling.rotation): boolean {
-  return placed(falling.piece, falling.x + dx, falling.y + dy, rotation).every(
-    ({ x, y }) => x >= 0 && x < FUSION_WIDTH && y >= 0 && y < FUSION_HEIGHT && cells[y * FUSION_WIDTH + x] === Tile.Empty,
-  );
+/** Every filled cell is in the piece's way. */
+function hasRoom({ cells }: FusionState, piece: FallingPiece): boolean {
+  return pieceCells(piece).every(({ x, y }) => x >= 0 && x < FUSION_WIDTH && y >= 0 && y < FUSION_HEIGHT && cells[y * FUSION_WIDTH + x] === Tile.Empty);
+}
+
+/** Whether the falling piece has room when moved by this much. */
+function fits(state: FusionState, dx: number, dy: number, rotation = state.falling.rotation): boolean {
+  const { piece, x, y } = state.falling;
+  return hasRoom(state, { piece, x: x + dx, y: y + dy, rotation });
 }
 
 function tryMove(state: FusionState, dx: number, dy: number, rotation = state.falling.rotation): boolean {
@@ -207,6 +234,24 @@ function tryTurn(state: FusionState, quarters: number): boolean {
   const turned = turnTo(state, (rotation + quarters + turns) % turns) || (upright && state.quickTurnReady && turnTo(state, (rotation + 2) & 3));
   state.quickTurnReady = !turned && upright;
   return turned;
+}
+
+/**
+ * Gives a shifter its next shape, as it was dealt: unturned, as far from where it would appear as the last shape is, and at
+ * the same height. A wider one moves in from the wall. False means it has no room there, or can't change.
+ */
+function tryShift(state: FusionState): boolean {
+  const { falling } = state;
+  const piece = shifted(falling.piece);
+  if (!piece) return false;
+  const x = falling.x + kindOf(piece).spawn(piece).x - kindOf(falling.piece).spawn(falling.piece).x;
+  const cells = placed(piece, x, 0, 0);
+  const inward = Math.max(0, -Math.min(...cells.map((cell) => cell.x))) - Math.max(0, Math.max(...cells.map((cell) => cell.x)) - (FUSION_WIDTH - 1));
+  const next: FallingPiece = { piece, x: x + inward, y: lowestRow(state) - Math.min(...cells.map((cell) => cell.y)), rotation: 0 };
+  if (!hasRoom(state, next)) return false;
+  state.falling = next;
+  state.quickTurnReady = false;
+  return true;
 }
 
 /** Swaps the falling piece with the held one, or with the next. False means the new piece has no room. */
@@ -273,6 +318,10 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
 
   const startedGrounded = !fits(state, 0, -1);
   let acted = false;
+  if (pressed & Button.ChangeShifter && tryShift(state)) {
+    acted = true;
+    context.emit({ type: "pieceShifted" });
+  }
   // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
   const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
   const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
@@ -309,7 +358,7 @@ function endChainIfOver(state: FusionState): void {
 }
 
 /** GDD 4.3: a frozen piece, a cursor, and a meter that runs down meanwhile. */
-function swapStep(state: FusionState, swap: SwapState, buttons: number, pressed: number, context: BoardContext): void {
+function swapStep(state: FusionState, swap: PanelSwapState, buttons: number, pressed: number, context: BoardContext): void {
   swap.meter--;
   moveCursor(swap, buttons, pressed);
   if (!(pressed & Button.Swap)) return;
@@ -373,8 +422,8 @@ function lock(state: FusionState, context: BoardContext, hardDropped: boolean): 
 
   const sinker: Sinker = { ...falling, crushed: [] };
   if (hardDropped) {
-    while (sinkRow(state, sinker));
-    rain(state, sinker);
+    while (sinkRow(state, sinker, context));
+    rain(state, sinker, context);
   } else if (canSink(state, sinker)) {
     settling.sinker = sinker;
     settling.frames = FUSION_RULES.sinkFrames;
@@ -392,35 +441,42 @@ function canSink(state: FusionState, sinker: Sinker): boolean {
 }
 
 /** Moves it down one row, crushing what is there. What lies on it comes along. */
-function sinkRow(state: FusionState, sinker: Sinker): boolean {
+function sinkRow(state: FusionState, sinker: Sinker, context: BoardContext): boolean {
   if (!canSink(state, sinker)) return false;
   write(state, pieceCells(sinker).map((cell) => ({ ...cell, tile: Tile.Empty })));
   sinker.y--;
+  const hit: PlacedTile[] = [];
   for (const { x, y } of pieceCells(sinker)) {
     const at = y * FUSION_WIDTH + x;
     const tile = state.cells[at]!;
+    if (tile !== Tile.Empty) hit.push({ x, y, tile });
     if (fusionTile(tile)?.game) sinker.crushed.unshift({ x, tile: unlinked(tile) });
     removeCell(state.cells, at);
   }
   write(state, pieceCells(sinker));
   settle(state.cells);
+  if (hit.length > 0) context.emit({ type: "piecesCrushed", cells: hit });
   return true;
 }
 
 /** Crushed pieces come back in from the top, each in its own column. What has no room is lost. */
-function rain(state: FusionState, { crushed }: Sinker): void {
-  for (const { x, tile } of crushed) dropFromTop(state.cells, x, tile);
+function rain(state: FusionState, { crushed }: Sinker, context: BoardContext): void {
+  const cells = crushed.flatMap(({ x, tile }) => {
+    const y = dropFromTop(state.cells, x, tile);
+    return y === null ? [] : [{ x, y, tile }];
+  });
+  if (cells.length > 0) context.emit({ type: "piecesReturned", cells });
 }
 
 /** Counts down, then sinks a row, clears a link, lands garbage, or deals the next piece. */
 function settleStep(state: FusionState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
   if (settling.sinker) {
-    if (sinkRow(state, settling.sinker) && canSink(state, settling.sinker)) {
+    if (sinkRow(state, settling.sinker, context) && canSink(state, settling.sinker)) {
       settling.frames = FUSION_RULES.sinkFrames;
       return;
     }
-    rain(state, settling.sinker);
+    rain(state, settling.sinker, context);
     settling.sinker = null;
     settling.frames = SETTLE_FRAMES;
     return;
@@ -489,7 +545,17 @@ function clearing({ settling, cells, games }: FusionState): PlacedTile[] {
   return [...matched, ...garbage].map((at) => ({ x: at % FUSION_WIDTH, y: Math.floor(at / FUSION_WIDTH), tile: cells[at]! }));
 }
 
+function sinking({ piece, x, y, rotation, crushed }: Sinker): NonNullable<BoardView["sinking"]> {
+  const heights = new Array<number>(FUSION_WIDTH).fill(0);
+  return { piece: placed(piece, x, y, rotation), crushed: crushed.map((tile) => ({ ...tile, y: heights[tile.x]!++ })) };
+}
+
 const hasPiece = ({ settling }: FusionState) => !settling || settling.afterSwap;
+
+function helperInPlay(piece: FusionPiece): Pick<BoardView, "fallingHelper" | "fallingBecomes"> {
+  const { helper, becomes } = previewOf(piece);
+  return { ...(helper && { fallingHelper: helper }), ...(becomes && { fallingBecomes: becomes }) };
+}
 
 export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
   create,
@@ -499,18 +565,22 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     height: Math.ceil(units / FUSION_WIDTH),
     cells: Array.from({ length: units }, (_, i) => ({ x: i % FUSION_WIDTH, y: Math.floor(i / FUSION_WIDTH), tile: Tile.BlobGarbage })),
   }),
+  stackHeight: (state) => ({ rows: rowsUsed(state.cells, FUSION_WIDTH), of: FUSION_VISIBLE_HEIGHT }),
   view: (state) => ({
     width: FUSION_WIDTH,
     height: FUSION_HEIGHT,
     visibleHeight: FUSION_VISIBLE_HEIGHT,
     cells: Uint8Array.from(state.cells),
     falling: !hasPiece(state) ? [] : pieceCells(state.falling),
+    ...(hasPiece(state) ? helperInPlay(state.falling.piece) : {}),
     ghost: !hasPiece(state) ? [] : landing(state),
     clearing: clearing(state),
     next: state.next.slice(0, FUSION_RULES.nextShown).map(previewOf),
     hold: { piece: state.held && previewOf(state.held), available: !state.holdUsed },
     ...(state.swap ? { swapMeter: { left: state.swap.meter, full: FUSION_RULES.swapMeterFrames } } : {}),
     ...(state.swap && state.swapping ? { cursor: { x: state.swap.x, y: state.swap.y, width: 2 } } : {}),
+    ...(state.settling?.sinker ? { sinking: sinking(state.settling.sinker) } : {}),
+    ...(state.chain > 0 ? { sharedChain: { length: state.chain, left: Math.max(0, state.chainFrames), full: FUSION_RULES.chainFrames } } : {}),
     // One clear isn't a chain yet.
     streaks: state.chain >= 2 ? [{ kind: "chain", length: state.chain }] : [],
   }),

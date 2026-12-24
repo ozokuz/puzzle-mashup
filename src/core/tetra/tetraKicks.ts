@@ -44,5 +44,9 @@ export function kicksFor(letter: string, from: number, to: number): Kicks {
   return (letter === "I" ? I : JLSTZ)[`${from}>${to}`] ?? NONE;
 }
 
-/** The last quarter-turn kick, the one that always makes a full T-spin. */
-export const LAST_QUARTER_KICK = 4;
+const LAST_QUARTER_KICK = 4;
+
+/** Whether this is the kick that always makes a full T-spin: the last one of a quarter turn. */
+export function isLastKick(quarters: number, kick: number): boolean {
+  return quarters !== 2 && kick === LAST_QUARTER_KICK;
+}

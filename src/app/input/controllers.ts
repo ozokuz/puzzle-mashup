@@ -7,8 +7,10 @@ const BUTTONS = [
   "DpadUp", "DpadDown", "DpadLeft", "DpadRight",
 ] as const;
 const STICK = ["StickUp", "StickDown", "StickLeft", "StickRight"] as const;
+/** Not to be confused with RightStick, which is pressing it. */
+const RIGHT_STICK = ["RightStickUp", "RightStickDown", "RightStickLeft", "RightStickRight"] as const;
 
-export const CONTROLLER_INPUTS = [...BUTTONS, ...STICK] as const;
+export const CONTROLLER_INPUTS = [...BUTTONS, ...STICK, ...RIGHT_STICK] as const;
 export type ControllerInput = (typeof CONTROLLER_INPUTS)[number];
 
 const NAV: Partial<Record<ControllerInput, NavCommand>> = {
@@ -86,11 +88,16 @@ export class Controller implements InputDevice {
     BUTTONS.forEach((name, i) => {
       if (gamepad.buttons[i]?.pressed) into.add(name);
     });
-    // Only the stronger axis counts, so steering sideways can't also press up or down.
-    const [x = 0, y = 0] = gamepad.axes;
+    const [x = 0, y = 0, rightX = 0, rightY = 0] = gamepad.axes;
+    this.readStick(STICK, x, y, into);
+    this.readStick(RIGHT_STICK, rightX, rightY, into);
+  }
+
+  /** Only the stronger axis counts, so steering sideways can't also press up or down. */
+  private readStick(names: typeof STICK | typeof RIGHT_STICK, x: number, y: number, into: Set<ControllerInput>): void {
     const sideways = Math.abs(x) >= Math.abs(y);
     const push = sideways ? x : y;
-    const name = STICK[(sideways ? 2 : 0) + (push > 0 ? 1 : 0)]!;
+    const name = names[(sideways ? 2 : 0) + (push > 0 ? 1 : 0)]!;
     if (Math.abs(push) > (this.before.has(name) ? STICK_OFF : STICK_ON)) into.add(name);
   }
 }

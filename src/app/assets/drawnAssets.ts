@@ -1,3 +1,4 @@
+import type { HelperKind } from "../../core/boardView";
 import { Tile } from "../../core/tiles";
 import { CAPSULE_TILE_COLORS, capsuleTile, colorOf, Form, formOf, isCapsuleTile } from "../../core/capsule/capsuleCells";
 import { isPanel, isPanelGarbage, JOINED } from "../../core/panel/panelCells";
@@ -354,6 +355,142 @@ function drawClearing(c: CanvasRenderingContext2D, size: number): void {
   c.stroke();
 }
 
+/**
+ * A few pixels per block: Tetra fills its cell, blobs are round, capsules have a white rim, panels a
+ * white middle, viruses are crosses, and garbage is a small grey block.
+ */
+function drawSmallTile(c: CanvasRenderingContext2D, tile: number, size: number): void {
+  const color = TILE_COLORS[tile] ?? "#ffffff";
+  const block = (inset: number, fill: string, round = 0) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.roundRect(size * inset, size * inset, size * (1 - inset * 2), size * (1 - inset * 2), size * round);
+    c.fill();
+  };
+  if (isPanelGarbage(tile)) block(0, PANEL_GARBAGE);
+  else if (tile === Tile.BlobGarbage) block(0.2, color, 0.1);
+  else if (isPanel(tile)) {
+    block(0.05, color);
+    block(0.34, "#ffffff");
+  } else if (tile in GLANCES) disc(c, size * 0.5, size * 0.5, size * 0.46, color);
+  else if (isCapsuleTile(tile) && formOf(tile) === Form.Virus) {
+    c.strokeStyle = color;
+    c.lineWidth = size * 0.3;
+    c.lineCap = "square";
+    c.beginPath();
+    c.moveTo(size * 0.2, size * 0.2);
+    c.lineTo(size * 0.8, size * 0.8);
+    c.moveTo(size * 0.8, size * 0.2);
+    c.lineTo(size * 0.2, size * 0.8);
+    c.stroke();
+  } else if (isCapsuleTile(tile)) {
+    block(0.02, "#ffffff", 0.3);
+    block(0.2, color, 0.2);
+  } else block(0, color);
+}
+
+const isVirus = (tile: number) => isCapsuleTile(tile) && formOf(tile) === Form.Virus;
+
+/** A dark plate with bolts: this stays where it is, and pieces land on it. */
+function drawSolidBase(c: CanvasRenderingContext2D, size: number): void {
+  const edge = size * 0.03;
+  c.beginPath();
+  c.roundRect(edge, edge, size - edge * 2, size - edge * 2, size * 0.08);
+  c.fillStyle = "#3a3566";
+  c.fill();
+  c.strokeStyle = "#6b64a8";
+  c.lineWidth = size * 0.05;
+  c.stroke();
+  for (const x of [0.13, 0.87]) for (const y of [0.13, 0.87]) disc(c, size * x, size * y, size * 0.045, "#a7a1e0");
+}
+
+/** A badge in the corner, so that the block below stays readable. */
+function drawHelperMark(c: CanvasRenderingContext2D, helper: HelperKind, size: number): void {
+  const [x, y, arm] = [size * 0.76, size * 0.76, size * 0.12];
+  disc(c, x, y, size * 0.24, "#1c1538");
+  disc(c, x, y, size * 0.2, "#ffffff");
+  c.strokeStyle = "#1c1538";
+  if (helper === "shifter") {
+    // Two arrows chasing each other: it changes.
+    c.fillStyle = "#1c1538";
+    c.lineWidth = size * 0.055;
+    c.lineCap = "butt";
+    for (const start of [Math.PI, 0]) {
+      const end = start + Math.PI * 0.62;
+      c.beginPath();
+      c.arc(x, y, arm, start, end);
+      c.stroke();
+      const [tipX, tipY] = [x + arm * Math.cos(end), y + arm * Math.sin(end)];
+      const point = (along: number, across: number) => c.lineTo(tipX - Math.sin(end) * along + Math.cos(end) * across, tipY + Math.cos(end) * along + Math.sin(end) * across);
+      c.beginPath();
+      point(size * 0.09, 0);
+      point(-size * 0.01, size * 0.07);
+      point(-size * 0.01, -size * 0.07);
+      c.fill();
+    }
+    return;
+  }
+  c.lineWidth = size * 0.085;
+  c.lineCap = "butt";
+  c.beginPath();
+  c.moveTo(x - arm, y);
+  c.lineTo(x + arm, y);
+  c.moveTo(x, y - arm);
+  c.lineTo(x, y + arm);
+  c.stroke();
+}
+
+/** Two arrowheads pointing down. */
+function drawSinking(c: CanvasRenderingContext2D, size: number): void {
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  for (const [color, line] of [["rgb(20 10 60 / 0.55)", 0.2], ["#ffffff", 0.1]] as const) {
+    c.strokeStyle = color;
+    c.lineWidth = size * line;
+    c.beginPath();
+    for (const y of [0.26, 0.54]) {
+      c.moveTo(size * 0.28, size * y);
+      c.lineTo(size * 0.5, size * (y + 0.2));
+      c.lineTo(size * 0.72, size * y);
+    }
+    c.stroke();
+  }
+}
+
+/** Cracks from the middle. */
+function drawCrushed(c: CanvasRenderingContext2D, size: number): void {
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  for (const [color, line] of [["rgb(20 10 60 / 0.5)", 0.09], ["#ffffff", 0.04]] as const) {
+    c.strokeStyle = color;
+    c.lineWidth = size * line;
+    c.beginPath();
+    for (const [bendX, bendY, endX, endY] of [[0.36, 0.3, 0.1, 0.16], [0.68, 0.36, 0.88, 0.1], [0.62, 0.7, 0.9, 0.84], [0.32, 0.66, 0.14, 0.9]] as const) {
+      c.moveTo(size * 0.5, size * 0.5);
+      c.lineTo(size * bendX, size * bendY);
+      c.lineTo(size * endX, size * endY);
+    }
+    c.stroke();
+  }
+}
+
+/** Ice: a pale block with a bright rim and streaks of light. What is below still shows. */
+function drawFrozen(c: CanvasRenderingContext2D, size: number): void {
+  c.fillStyle = "rgb(170 226 255 / 0.3)";
+  c.fillRect(0, 0, size, size);
+  c.strokeStyle = "#dff5ff";
+  c.lineWidth = size * 0.1;
+  c.strokeRect(size * 0.05, size * 0.05, size * 0.9, size * 0.9);
+  c.lineCap = "round";
+  c.lineWidth = size * 0.07;
+  c.beginPath();
+  for (const [x, y, length] of [[0.2, 0.52, 0.3], [0.2, 0.76, 0.14], [0.56, 0.8, 0.24]] as const) {
+    c.moveTo(size * x, size * y);
+    c.lineTo(size * (x + length), size * (y - length));
+  }
+  c.stroke();
+}
+
 export const drawnAssets: AssetSet = {
   drawTile(context, tile, size) {
     const color = TILE_COLORS[tile] ?? "#ffffff";
@@ -368,6 +505,13 @@ export const drawnAssets: AssetSet = {
   },
   drawClearing,
   drawCursor,
+  drawSmallTile,
+  isSolid: isVirus,
+  drawSolidBase,
+  drawHelperMark,
+  drawSinking,
+  drawCrushed,
+  drawFrozen,
   joins: (tile) => tile in GLANCES,
   tileColor: (tile) => hex(isPanelGarbage(tile) ? PANEL_GARBAGE : (TILE_COLORS[tile] ?? "#ffffff")),
   colors: {
@@ -381,6 +525,12 @@ export const drawnAssets: AssetSet = {
     notice: hex("#ffffff"),
     garbageOnTheWay: hex("#2f7fd6"),
     garbageReady: hex("#e8412f"),
+    meter: hex("#2fc4b2"),
+    meterLow: hex("#ff6a3d"),
+    chain: hex("#ffc94a"),
+    // The first is for someone alone at this computer. None is near the attackers' red.
+    targets: ["#ffd93b", "#4fe3ff", "#7dff8a", "#ff9df2", "#ffffff", "#a9a4ff", "#ffb04a", "#5affd0"].map((color) => hex(color)),
+    attacker: hex("#ff4b5f"),
   },
   font: "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif",
   sounds: SYNTH_SOUNDS,

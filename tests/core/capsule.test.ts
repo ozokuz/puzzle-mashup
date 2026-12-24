@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
 import { colorOf, isVirus } from "../../src/core/capsule/capsuleCells";
 import { Button, CapsuleDriver, FOUR_LINES } from "../support/capsule";
+import { percentages } from "../support/percentages";
 import { EMPTY_BLOB, EMPTY_TETRA, QUAD, TWO_CHAIN, VersusDriver } from "../support/versus";
 
 const PRESETS = ["classic", "modern"] as const;
@@ -510,6 +511,7 @@ describe.each(PRESETS)("%s receiving garbage", (preset) => {
 describe("against other games", () => {
   const start = (rows: string[], pieces = "RBYBYB"): BoardSetup => ({ gameMode: "capsule", rulePreset: "modern", start: { rows, pieces } });
   const EMPTY = start([]);
+  const classic = (setup: BoardSetup): BoardSetup => ({ ...setup, rulePreset: "classic" }) as BoardSetup;
   /** Seat 0 clears, and this is what waits at seat 1 once the attack arrives. */
   function sent(own: string[], to: BoardSetup): number[] {
     const d = new VersusDriver(start(own), to).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
@@ -517,23 +519,34 @@ describe("against other games", () => {
     return [d.waiting[1]!, d.of("garbageSent", 0)[0]!.units];
   }
 
-  test("Tetra gets 200% of the units and Blob 60%, and Capsule 275% of the pieces", () => {
+  test("Modern Tetra gets 200% of the units and Blob 90%, and Capsule 200% of the pieces", () => {
     expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([24, 24]); // of 12 units
-    expect(sent(FOUR_LINES, EMPTY_BLOB)).toEqual([7, 7]);
-    expect(sent(FOUR_LINES, EMPTY)).toEqual([11, 11]); // of 4 pieces
-    expect(sent(["Rrr....."], EMPTY)).toEqual([13, 13]); // of 5 pieces
-    expect(sent(["Rrr....."], EMPTY_BLOB)).toEqual([8, 8]); // of 14 units
+    expect(sent(FOUR_LINES, EMPTY_BLOB)).toEqual([10, 10]);
+    expect(sent(FOUR_LINES, EMPTY)).toEqual([8, 8]); // of 4 pieces
+    expect(sent(["Rrr....."], EMPTY)).toEqual([10, 10]); // of 5 pieces
+    expect(sent(["Rrr....."], EMPTY_BLOB)).toEqual([12, 12]); // of 14 units
   });
 
-  test("Tetra reaches Capsule at 75% and Blob at 33%", () => {
-    expect(new VersusDriver(QUAD, EMPTY).drop(0).waiting).toEqual([0, 18]);
-    const blob = new VersusDriver(TWO_CHAIN, EMPTY).drop(0);
+  test("Classic Tetra gets 175% of the units and Blob 45%, and Capsule 240% of the pieces", () => {
+    expect(sent(FOUR_LINES, classic(EMPTY_TETRA))).toEqual([21, 21]); // of 12 units
+    expect(sent(FOUR_LINES, classic(EMPTY_BLOB))).toEqual([5, 5]);
+    expect(sent(FOUR_LINES, classic(EMPTY))).toEqual([9, 9]); // of 4 pieces
+    expect(sent(["Rrr....."], classic(EMPTY))).toEqual([12, 12]); // of 5 pieces
+    expect(sent(["Rrr....."], classic(EMPTY_BLOB))).toEqual([6, 6]); // of 14 units
+  });
+
+  test.each([
+    ["Modern", EMPTY, 6, 1], // 25% of 24 and 33% of 5
+    ["Classic", classic(EMPTY), 18, 2], // 75% and 45%
+  ] as const)("a Tetra quad and a Blob chain reach %s Capsule at their percentages", (_preset, board, fromTetra, fromBlob) => {
+    expect(new VersusDriver(QUAD, board).drop(0).waiting).toEqual([0, fromTetra]);
+    const blob = new VersusDriver(TWO_CHAIN, board).drop(0);
     blob.until(() => blob.of("attack", 0).length > 0);
-    expect(blob.waiting).toEqual([0, 1]);
+    expect(blob.waiting).toEqual([0, fromBlob]);
   });
 
   test("a clear cancels its own waiting garbage first, by pieces against another Capsule", () => {
-    const d = new VersusDriver(start(FOUR_LINES), EMPTY, { openerPlacements: 0 }).give(0, 3);
+    const d = new VersusDriver(start(FOUR_LINES), EMPTY, { ...percentages({ capsule: { capsule: 275 } }), openerPlacements: 0 }).give(0, 3);
     d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.view(0).waitingGarbage).toBe(0);
@@ -541,8 +554,9 @@ describe("against other games", () => {
   });
 
   test("a clear cancels waiting garbage before any of it lands", () => {
+    const twice = percentages({ capsule: { tetra: 200 } });
     for (const [given, left] of [[24, 0], [26, 2]] as const) {
-      const d = new VersusDriver(start(FOUR_LINES), EMPTY_TETRA, { openerPlacements: 0 }).give(0, given);
+      const d = new VersusDriver(start(FOUR_LINES), EMPTY_TETRA, { ...twice, openerPlacements: 0 }).give(0, given);
       d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
       d.until(() => d.view(0).falling.length > 0);
       expect(d.of("garbageCancelled", 0)).toMatchObject([{ units: 24 }]); // 200% of 12

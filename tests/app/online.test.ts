@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { DesktopApp } from "../support/desktopApp";
-import { detail, heading, HOST_SEAT, launchTwo, openRoom, shows, top, warning } from "../support/twoApps";
+import { detail, heading, HOST_SEAT, launchTwo, openRoom, shows, top, typeInto, warning } from "../support/twoApps";
 
 let host: DesktopApp;
 let guest: DesktopApp;
@@ -12,16 +12,11 @@ beforeEach(async () => {
 
 afterEach(() => close?.());
 
-async function type(label: string, text: string): Promise<void> {
-  await guest.choose(label);
-  await guest.screen("text-entry");
-  for (let i = 0; i < 20; i++) await guest.page.keyboard.press("Backspace");
-  await guest.page.keyboard.type(text);
-  await guest.press("Enter");
-}
+const type = (label: string, text: string) => typeInto(guest, label, text);
 
 async function pileUp(app: DesktopApp): Promise<void> {
-  for (let i = 0; i < 60 && (await app.topScreen()) === "play"; i++) await app.press("Space");
+  // Blob takes its time between pieces.
+  for (let i = 0; i < 300 && (await app.topScreen()) === "play"; i++) await app.press("Space");
 }
 
 test("a friend joins from another copy of the game, and they play, pause, finish and part", async () => {
@@ -45,7 +40,7 @@ test("a friend joins from another copy of the game, and they play, pause, finish
   await guest.choose("Join");
   await top(guest, "lobby");
 
-  await shows(host, "Played by", "Player 2", "Online friend");
+  await shows(host, "Played by", "Player 2", "On another computer");
   await guest.focus("Game", "Player 2 (you)");
   await guest.press("ArrowRight");
   const game = await expect.poll(() => guest.focusedDetail()).not.toBe("Tetra Modern").then(() => guest.focusedDetail());
@@ -86,7 +81,7 @@ test("a friend joins from another copy of the game, and they play, pause, finish
 
   await guest.press("KeyP");
   await Promise.all([top(guest, "pause"), top(host, "pause")]);
-  expect(await heading(host)).toBe("Paused by your friend");
+  expect(await heading(host)).toBe("Paused by Player 2");
   await host.screenshot("online-paused-by-friend");
   await host.choose("Resume");
   await Promise.all([top(guest, "play"), top(host, "play")]);
@@ -108,7 +103,7 @@ test("a friend joins from another copy of the game, and they play, pause, finish
 
   await guest.choose("Leave the room");
   await top(guest, "title");
-  await expect.poll(() => warning(host)).toBe("Your friend left the room.");
+  await expect.poll(() => warning(host)).toBe("Player 2 left the room.");
   await host.screenshot("online-friend-left");
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });

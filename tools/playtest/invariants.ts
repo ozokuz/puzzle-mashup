@@ -1,10 +1,11 @@
-import type { BoardView } from "../../src/core/boardView";
+import type { BoardView, SwapView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import { Form, formOf, isCapsuleTile, linedUp } from "../../src/core/capsule/capsuleCells";
 import { fusionTile, isLoose, isVirus, partnerOf } from "../../src/core/fusion/fusionCells";
 import type { BoardGame } from "../../src/core/gameModes";
 import { UNITS_PER_ROW } from "../../src/core/garbage";
 import { isPanel, isPanelGarbage, JOINED } from "../../src/core/panel/panelCells";
+import { SWAP_COMBO_FRAMES } from "../../src/core/swap";
 import { Tile } from "../../src/core/tiles";
 
 /** Rules every board must keep, whatever the game. */
@@ -30,7 +31,8 @@ function checkTetra(view: BoardView): void {
   for (const { x, y } of view.alive ? view.ghost : []) {
     if (y < 0 || view.cells[y * view.width + x] !== 0) throw new Error(`Ghost cell inside a block at ${x},${y}`);
   }
-  if (view.falling.length !== 4) throw new Error("The falling piece lost a cell");
+  // On a board that was left there may be none.
+  if (view.falling.length !== 4 && view.falling.length !== 0) throw new Error("The falling piece lost a cell");
   for (let y = 0; y < view.height; y++) {
     let blocks = 0;
     for (let x = 0; x < view.width; x++) {
@@ -221,6 +223,14 @@ function checkFusionFrame(before: BoardView, after: BoardView, events: readonly 
     if (before.clearing.length !== event.tiles + event.garbage) throw new Error("The board showed other cells as clearing");
   }
   if (after.alive && gone !== expected) throw new Error(`${gone} viruses moved or went, not ${expected}`);
+  const small = [...(after.fallingHelper === "filler" ? [after.falling] : []), ...[...after.next, after.hold?.piece].flatMap((piece) => (piece?.helper === "filler" ? [piece.cells] : []))];
+  if (small.some((piece) => piece.length < 1 || piece.length > 2)) throw new Error("A filler has more than two blocks");
+  const shifters = [...after.next, after.hold?.piece, after.falling.length > 0 ? { cells: after.falling, helper: after.fallingHelper, becomes: after.fallingBecomes } : null];
+  for (const piece of shifters) {
+    if ((piece?.helper === "shifter") !== (piece?.becomes !== undefined)) throw new Error("Only a shifter can become something else");
+    const games = [piece, ...(piece?.becomes ?? [])].map((shape) => shape && fusionTile(shape.cells[0]!.tile)!.game);
+    if (new Set(games).size < games.length) throw new Error("A shifter has two shapes of one game");
+  }
   const { swapMeter, cursor } = after;
   if (swapMeter && (swapMeter.left < 0 || swapMeter.left > swapMeter.full)) throw new Error("The swap meter left its range");
   if (cursor && (!swapMeter || cursor.x < 0 || cursor.x > width - 2 || cursor.y < 0 || cursor.y >= after.visibleHeight)) throw new Error("The cursor left the board");
@@ -243,6 +253,45 @@ const FRAME_CHECKS: Partial<Record<BoardGame, FrameCheck>> = {
 };
 
 export const checkFrame: FrameCheck = (before, after, events) => {
+  if (!after.swap) {
+    checkOne(before, after, events);
+    return;
+  }
+  const [old, now] = [boardsInOrder(before), boardsInOrder(after)];
+  now.forEach((view, i) => {
+    const own = events.filter((event) => "board" in event && event.board === i);
+    checkOne({ ...old[i]!, alive: after.alive }, { ...view, alive: after.alive }, own);
+    if (view !== after && own.some((event) => event.type === "garbageLanded") && view.gameMode !== "panel") throw new Error("Garbage landed on a board that was left");
+  });
+  const { active, others, framesLeft, interval } = after.swap;
+  if (after.alive && now[active]!.gameMode === "tetra" && now[active]!.falling.length !== 4) throw new Error("The active board has no piece");
+  if (framesLeft < 0 || framesLeft > interval) throw new Error(`${framesLeft} frames are left of ${interval}`);
+  checkSwap(before.swap!, after.swap, before.alive && after.alive);
+  now.forEach((view, i) => {
+    if (i !== active && old[i]!.falling.length === 0 && view.falling.length > 0) throw new Error("A piece came into play on a board that was left");
+  });
+  if (others.some((other) => other.waitingGarbage > 0 || other.incoming.length > 0)) throw new Error("Garbage waits for a board that was left");
+};
+
+/** The clock and the combo. The clock stands still for a player who is out. */
+function checkSwap(before: SwapView, { active, framesLeft, interval, others, combo }: SwapView, isPlaying: boolean): void {
+  const isDue = before.framesLeft === 0;
+  const next = (before.active + (isDue ? 1 : 0)) % (others.length + 1);
+  if (isPlaying && (active !== next || framesLeft !== (isDue ? interval : before.framesLeft) - 1)) {
+    throw new Error(`A swap at the wrong time: board ${before.active} with ${before.framesLeft} frames left, then ${active} with ${framesLeft}`);
+  }
+  if (!combo) return;
+  const { bonusPercent, framesLeft: left } = combo;
+  if (![25, 50, 75, 100].includes(bonusPercent) || left < 1 || left > SWAP_COMBO_FRAMES) throw new Error(`A swap combo of ${bonusPercent}% with ${left} frames left`);
+}
+
+/** In the order the player chose. */
+function boardsInOrder(view: BoardView): BoardView[] {
+  const boards = [view, ...view.swap!.others];
+  return boards.map((_, i) => boards[(i - view.swap!.active + boards.length) % boards.length]!);
+}
+
+const checkOne: FrameCheck = (before, after, events) => {
   const check = FRAME_CHECKS[after.gameMode];
   if (check) check(before, after, events);
   else checkBoard(after);

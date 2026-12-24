@@ -1,13 +1,13 @@
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import { OnlineRound } from "../../src/net/onlineRound";
-import { readGuestMessage, readHostMessage, type RoundMessage } from "../../src/net/protocol";
+import { readGuestMessage, readHostMessage, writeMessage, type GuestRoundMessage, type HostRoundMessage } from "../../src/net/protocol";
 import { createSimulatedLink, type LinkQuality } from "../../src/net/simulatedLink";
 import type { FrameCheck } from "./invariants";
 import { createPlayer } from "./players";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
 import type { Recording } from "./recording";
-import { countEvent, type Counters } from "./stats";
+import { countEvent, countSwap, type Counters } from "./stats";
 
 /** After the end, time for everything on its way to arrive. */
 const DRAIN_TICKS = 300;
@@ -31,31 +31,42 @@ interface Hooks {
 function run({ setup, seed, link: quality }: Pick<OnlineRecording, "setup" | "seed" | "link">, frameLimit: number, hooks: Hooks): [OnlineRound, OnlineRound] {
   const link = createSimulatedLink(quality, seed);
   const make = (side: Side) =>
-    new OnlineRound({ setup, seed, round: 1, ownSeat: side, isHost: side === 0, send: (message) => link.ends[side].send(JSON.stringify(message)) });
+    new OnlineRound({
+      setup, seed, round: 1, owners: SIDES, computer: side, ...(side === 0 ? { guests: [1] } : {}), send: (message) => link.ends[side].send(writeMessage(message)),
+    });
   const rounds: [OnlineRound, OnlineRound] = [make(0), make(1)];
   for (const side of SIDES) {
     link.ends[side].onMessage = (text) => {
       // What a real room reads and refuses.
-      const message = (side === 0 ? readGuestMessage(text) : readHostMessage(text)) as RoundMessage | null;
-      if (!message || !rounds[side].receive(message)) throw new Error(`Refused: ${text.slice(0, 200)}`);
+      const message = (side === 0 ? readGuestMessage(text) : readHostMessage(text)) as HostRoundMessage | GuestRoundMessage | null;
+      if (!message || !rounds[side].receive(message, 1 - side)) throw new Error(`Refused: ${text.slice(0, 200)}`);
     };
   }
   const views = SIDES.map((side) => rounds[side].view(side));
   const own: MatchEvent[][] = [[], []];
+  const frames = [0, 0];
+  /** After a frame. A computer that catches up plays two in one tick. */
+  const settle = (side: Side) => {
+    const round = rounds[side];
+    const events = round.takeEvents();
+    for (const event of events) hooks.seen?.(side, event);
+    if (round.frame === frames[side]) return;
+    frames[side] = round.frame;
+    const after = round.view(side);
+    own[side] = events.filter((event) => "seat" in event && event.seat === side);
+    hooks.played?.(side, views[side]!, after, own[side]!);
+    views[side] = after;
+  };
   let drained = 0;
-  while (drained < DRAIN_TICKS && rounds[0].ownFrame < frameLimit) {
+  while (drained < DRAIN_TICKS && rounds[0].frame < frameLimit) {
     if (rounds.every((round) => round.winners)) drained++;
     link.tick();
     for (const side of SIDES) {
-      const round = rounds[side];
-      const played = round.tick(() => hooks.buttons(side, views[side]!, own[side]!));
-      const events = round.takeEvents();
-      for (const event of events) hooks.seen?.(side, event);
-      if (!played) continue;
-      const after = round.view(side);
-      own[side] = events.filter((event) => "seat" in event && event.seat === side);
-      hooks.played?.(side, views[side]!, after, own[side]!);
-      views[side] = after;
+      rounds[side].tick(() => {
+        if (rounds[side].frame !== frames[side]) settle(side);
+        return hooks.buttons(side, views[side]!, own[side]!);
+      });
+      settle(side);
     }
   }
   return rounds;
@@ -68,19 +79,24 @@ const ending = (rounds: readonly OnlineRound[]) =>
 export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: number, frameLimit: number, check: FrameCheck): RoundResult {
   const recording: OnlineRecording = { setup: test.match, seed, link, buttons: [[], []], garbage: [] };
   const seats: Counters[] = [{}, {}];
+  /** By the seat's own computer, because only that one sees every frame of the board. */
+  const swaps: Counters[] = [{}, {}];
   const counted: Counters[][] = [[{}, {}], [{}, {}]];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string): RoundResult => ({
     seed, outcome, frames, winners, seats, checksum, ...(message === undefined ? {} : { problem: { message, recording } }),
   });
   try {
-    const players = test.players.map((spec, seat) => createPlayer(spec, test.match.seats[seat]!.board, seed, seat));
+    const players = test.players.map((spec, seat) => createPlayer(spec, test.match.seats[seat]!, seed, seat));
     const rounds = run(recording, frameLimit, {
       buttons(side, view, events) {
         const mask = players[side]!.buttons(view, events);
         recording.buttons[side]!.push(mask);
         return mask;
       },
-      played: (_side, before, after, events) => check(before, after, events),
+      played(side, before, after, events) {
+        check(before, after, events);
+        countSwap(swaps[side]!, before, after, events);
+      },
       seen(side, event) {
         if ("seat" in event) countEvent(counted[side]![event.seat]!, event);
       },
@@ -97,6 +113,7 @@ export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: num
     if (JSON.stringify(sorted(counted[0]!)) !== JSON.stringify(sorted(counted[1]!))) {
       return result("failed", frames, winners, checksum, "The computers saw different events");
     }
+    seats.forEach((own, side) => Object.assign(own, swaps[side]));
     if (JSON.stringify(ending(replayOnline(recording))) !== JSON.stringify([host, guest])) {
       return result("replayDiffered", frames, winners, checksum, "The replay ends differently");
     }

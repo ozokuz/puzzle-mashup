@@ -9,7 +9,7 @@ const bridge: DesktopBridge = {
   exportProfile: (id) => ipcRenderer.invoke("profile:export", id),
   importProfile: () => ipcRenderer.invoke("profile:import"),
   hostRoom: () => ipcRenderer.invoke("room:host"),
-  joinRoom: (address) => ipcRenderer.invoke("room:join", address),
+  joinRoom: (address, isReturn) => ipcRenderer.invoke("room:join", address, isReturn),
   closeRoom: () => ipcRenderer.invoke("room:close"),
 };
 

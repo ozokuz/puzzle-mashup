@@ -1,0 +1,61 @@
+// GDD 7: local players get the large area, and every opponent stays visible, even at 99.
+import { describe, expect, test } from "vitest";
+import { placeBoards, type BoardPlace, type BoardSize, type Box } from "../../src/app/render/boardLayout";
+
+const TETRA = { width: 10, height: 22 };
+const BLOB = { width: 6, height: 14 };
+const PANEL = { width: 6, height: 12 };
+const MIXED = [TETRA, BLOB, PANEL];
+/** The smallest window the app allows, the first one, and others up to a wide screen. */
+const WINDOWS = [[960, 600], [1280, 800], [960, 1200], [1920, 1080], [3440, 1440]] as const;
+const sizes = (count: number): BoardSize[] => Array.from({ length: count }, (_, i) => MIXED[i % MIXED.length]!);
+const first = (count: number) => Array.from({ length: count }, (_, i) => i);
+const overlap = (a: Box, b: Box) => a.x < b.x + b.width - 0.01 && b.x < a.x + a.width - 0.01 && a.y < b.y + b.height - 0.01 && b.y < a.y + a.height - 0.01;
+const boxOf = (place: BoardPlace, board: BoardSize): Box => ({ x: place.x, y: place.y, width: board.width * place.cell, height: board.height * place.cell });
+
+describe.each(WINDOWS)("in a window of %i × %i", (width, height) => {
+  test.each([[1, 1], [2, 1], [2, 0], [3, 1], [4, 0], [4, 2], [8, 1], [8, 4], [8, 8], [16, 1], [16, 8], [99, 1], [99, 8], [99, 0]])(
+    "%i players, %i of them here: every board is inside the window and none covers another", (players, here) => {
+      const boards = sizes(players);
+      const places = placeBoards({ width, height, boards, local: first(here), captions: true });
+      expect(places).toHaveLength(players);
+      const boxes = places.map((place, i) => boxOf(place, boards[i]!));
+      boxes.forEach((box, i) => {
+        expect(box.x, `board ${i}`).toBeGreaterThanOrEqual(0);
+        expect(box.y, `board ${i}`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `board ${i}`).toBeLessThanOrEqual(width);
+        expect(box.y + box.height, `board ${i}`).toBeLessThanOrEqual(height);
+        const { caption } = places[i]!;
+        if (caption) expect(caption.y + caption.height).toBeLessThanOrEqual(box.y);
+        for (let j = 0; j < i; j++) expect(overlap(box, boxes[j]!), `boards ${j} and ${i}`).toBe(false);
+      });
+    },
+  );
+
+  test.each([[3, 1], [8, 1], [8, 2], [8, 4], [99, 1]])("with %i players, the %i here have the largest boards", (players, here) => {
+    const places = placeBoards({ width, height, boards: Array(players).fill(TETRA), local: first(here), captions: true });
+    const own = Math.min(...places.slice(0, here).map((place) => place.cell));
+    const others = Math.max(...places.slice(here).map((place) => place.cell));
+    expect(own).toBeGreaterThan(others);
+  });
+});
+
+test("with 8 players in the smallest window, everyone's rows can be told apart and everyone has a name", () => {
+  for (const here of first(9)) {
+    const places = placeBoards({ width: 960, height: 600, boards: Array(8).fill(TETRA), local: first(here), captions: true });
+    for (const place of places) {
+      expect(place.cell, `${here} here`).toBeGreaterThanOrEqual(6);
+      expect(place.caption).not.toBeNull();
+    }
+    for (const place of places.slice(0, here)) expect(place.hasSides).toBe(true);
+  }
+});
+
+test("two players' boards are the same size, wherever they are, and stand in the order of their seats", () => {
+  for (const local of [[0], [1], [0, 1], []]) {
+    const [left, right] = placeBoards({ width: 1280, height: 800, boards: [TETRA, TETRA], local, captions: true });
+    expect(left!.cell).toBe(right!.cell);
+    expect(left!.x).toBeLessThan(right!.x);
+    expect(left!.hasSides && right!.hasSides).toBe(true);
+  }
+});

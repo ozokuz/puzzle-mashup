@@ -1,5 +1,5 @@
 import { fields } from "../../core/plainData";
-import { DEFAULT_LOBBY_SETUP, readLobbySetup, type LobbySetup } from "../../core/room/lobby";
+import { DEFAULT_LOBBY_SETUP, MAX_LOCAL_PLAYERS, readLobbySetup, type LobbySetup } from "../../core/room/lobby";
 import { DEFAULTS_VERSION, renewTuning } from "../../core/tuning";
 import { readLocalPlayers, type LocalPlayer } from "./localPlayers";
 import { DEFAULT_PROFILES, readProfiles, type Profile } from "./profiles";
@@ -12,8 +12,10 @@ export interface Settings {
   /** The `DEFAULTS_VERSION` that `lobbySetup` was saved under. */
   tuningDefaultsVersion: number;
   profiles: Profile[];
-  /** What each local player plays with, by seat. The first also counts when playing alone. */
+  /** What each local player plays with. Seats say which of them they belong to. The first also counts when playing alone. */
   localPlayers: LocalPlayer[];
+  /** The local player who has the mouse, counted from 0 (GDD 6.3). */
+  mousePlayer: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,12 +24,13 @@ export const DEFAULT_SETTINGS: Settings = {
   tuningDefaultsVersion: DEFAULTS_VERSION,
   profiles: DEFAULT_PROFILES,
   localPlayers: readLocalPlayers(null, DEFAULT_PROFILES),
+  mousePlayer: 0,
 };
 
 /** Reads settings from untrusted JSON. Anything missing or wrong falls back to its default. */
 export function readSettings(raw: unknown): Settings {
   const source = fields(raw);
-  const { fullscreen } = source;
+  const { fullscreen, mousePlayer } = source;
   const profiles = readProfiles(source.profiles);
   const lobbySetup = readLobbySetup(source.lobbySetup);
   return {
@@ -36,5 +39,6 @@ export function readSettings(raw: unknown): Settings {
     tuningDefaultsVersion: DEFAULTS_VERSION,
     profiles,
     localPlayers: readLocalPlayers(source.localPlayers, profiles),
+    mousePlayer: Number.isInteger(mousePlayer) && (mousePlayer as number) >= 0 && (mousePlayer as number) < MAX_LOCAL_PLAYERS ? (mousePlayer as number) : 0,
   };
 }

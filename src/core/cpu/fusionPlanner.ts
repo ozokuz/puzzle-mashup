@@ -1,4 +1,4 @@
-import type { BoardView, PlacedTile } from "../boardView";
+import type { BoardView, PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
 import { linkAttack } from "../fusion/fusionAttack";
@@ -9,7 +9,7 @@ import { kindOf, placed, type FusionPiece } from "../fusion/fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "../fusion/fusionRules";
 import { swapCells } from "../fusion/fusionSwap";
 import type { GameMode } from "../gameModes";
-import { beamSearch, type Candidate } from "./beamSearch";
+import { beamSearch, type Candidate, type Limits } from "./beamSearch";
 import type { CpuSkill } from "./levels";
 import { newPieceInPlay, tap, WAIT, type BestPlacement, type CpuInput, type CpuPlanner, type RatedPlan } from "./planner";
 
@@ -18,6 +18,8 @@ type Plan =
       kind: "place";
       /** Raise the board or use hold before moving. */
       first: typeof Button.Raise | typeof Button.Hold | null;
+      /** For a shifter: the game whose shape it gets before moving. Null for other pieces. */
+      shape: GameMode | null;
       /** The piece's origin. */
       x: number;
       rotation: number;
@@ -25,12 +27,15 @@ type Plan =
   /** Trade the two cells at the cursor while the piece is frozen. */
   | { kind: "swap"; x: number; y: number };
 
+/** What one piece can be: a shifter has a shape of each game, the one it shows first, and other pieces only their own. */
+type Shapes = readonly FusionPiece[];
+
 interface Node {
   cells: Uint8Array;
   /** Earned by the clears so far. */
   gained: number;
   /** Pieces still to come, as far as they show. */
-  queue: readonly FusionPiece[];
+  queue: readonly Shapes[];
 }
 
 const LOST = -1e9;
@@ -44,6 +49,12 @@ const HIGH_STACK = 9;
 const RAISE_HEIGHT = 5;
 const UNIT_VALUE = 16;
 const TILE_VALUE = 10;
+/**
+ * With this many colored tiles, two links are possible: a match of four and one of three. Below the high stack, a color match is
+ * then worth only its attack, not the room it makes. A CPU that spends every match at once never has the tiles for a chain, and
+ * random play, which leaves its tiles lying, buries it with chains of four or five.
+ */
+const CHAIN_TILES = 7;
 /** A virus is in the way of full lines and never falls. */
 const VIRUS_VALUE = 50;
 /** Every two neighbors of a color, by how long their row or column of that color is so far. */
@@ -60,9 +71,14 @@ const IS_SOLID = Uint8Array.from({ length: 256 }, (_, tile) => (IS_TETRA[tile] |
 /** The piece as it was dealt. A turned capsule's halves look different. */
 function pieceOf(cells: readonly PlacedTile[]): FusionPiece {
   const { game } = fusionTile(cells[0]!.tile)!;
-  const tiles = cells.map(({ tile }, i) => (game === "capsule" ? capsuleOf(COLOR[tile]!, i === 0 ? Form.Left : Form.Right) : tile));
+  // A single half is a filler, and it always looks the same.
+  const tiles = cells.map(({ tile }, i) => (game === "capsule" && cells.length > 1 ? capsuleOf(COLOR[tile]!, i === 0 ? Form.Left : Form.Right) : tile));
   return { game: game!, tiles };
 }
+
+const shapesOf = ({ cells, becomes = [] }: Pick<PiecePreview, "cells" | "becomes">): Shapes => [cells, ...becomes.map((other) => other.cells)].map(pieceOf);
+
+const pieceInPlay = ({ falling, fallingBecomes }: BoardView): Shapes => shapesOf({ cells: falling, ...(fallingBecomes && { becomes: fallingBecomes }) });
 
 /** Where the piece in play is, in the terms of a plan. */
 function poseOf(cells: readonly PlacedTile[], piece: FusionPiece): { x: number; rotation: number } {
@@ -143,18 +159,27 @@ function mayMatch(cells: Uint8Array): boolean {
   return false;
 }
 
-/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes. */
+/** The tiles that color matches are made of, without viruses. */
+function countLoose(cells: Uint8Array): number {
+  let count = 0;
+  for (const tile of cells) if (COLOR[tile]! >= 0 && !IS_SOLID[tile]) count++;
+  return count;
+}
+
+/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes where that counts. */
 function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean): number {
   const score = { sparePoints: 0 };
   let units = 0;
   let tiles = 0;
   let viruses = 0;
+  let savesTiles: boolean | undefined;
   for (let chain = 1; mayMatch(cells); chain++) {
     const matches = findMatches(cells, games);
     if (matches.length === 0) break;
     units += linkAttack(matches, chain, score, cells);
+    savesTiles ??= !high && countLoose(cells) >= CHAIN_TILES;
     for (const match of matches) {
-      tiles += match.cells.length;
+      if (match.color < 0 || !savesTiles) tiles += match.cells.length;
       for (const at of match.cells) if (isVirus(cells[at]!)) viruses++;
     }
     removeMatches(cells, matches);
@@ -209,23 +234,26 @@ function canReach(tops: readonly number[], piece: FusionPiece, x: number): boole
 }
 
 function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null): Candidate<Plan, Node>[] {
-  const [piece, ...queue] = node.queue;
-  if (!piece) return [];
+  const [shapes, ...queue] = node.queue;
+  if (!shapes) return [];
   const found: Candidate<Plan, Node>[] = [];
   const tops = topsOf(node.cells);
   const high = isHigh(tops);
-  for (const rotation of usefulTurns(piece)) {
-    // An origin can be outside when the piece's own cells aren't.
-    for (let x = -2; x < FUSION_WIDTH; x++) {
-      if (!canReach(tops, piece, x)) continue;
-      const cells = node.cells.slice();
-      if (!drop(cells, piece, x, rotation, tops)) continue;
-      const gained = node.gained + runChain(cells, games, high);
-      found.push({
-        plan: { kind: "place", first, x, rotation },
-        score: middleBlocked(cells) ? LOST : gained + rate(cells),
-        open: () => ({ cells, gained, queue }),
-      });
+  for (const piece of shapes) {
+    const shape = shapes.length > 1 ? piece.game : null;
+    for (const rotation of usefulTurns(piece)) {
+      // An origin can be outside when the piece's own cells aren't.
+      for (let x = -2; x < FUSION_WIDTH; x++) {
+        if (!canReach(tops, piece, x)) continue;
+        const cells = node.cells.slice();
+        if (!drop(cells, piece, x, rotation, tops)) continue;
+        const gained = node.gained + runChain(cells, games, high);
+        found.push({
+          plan: { kind: "place", first, shape, x, rotation },
+          score: middleBlocked(cells) ? LOST : gained + rate(cells),
+          open: () => ({ cells, gained, queue }),
+        });
+      }
     }
   }
   return found;
@@ -233,10 +261,10 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
 
 /** The board as it is, with the piece in play and those after it, and the same pieces if hold is used. */
 function searchRoots(view: BoardView): { root: Node; afterHold: Node } {
-  const queue = [view.falling, ...view.next.map((next) => next.cells)].map(pieceOf);
+  const queue = [pieceInPlay(view), ...view.next.map(shapesOf)];
   const held = view.hold?.piece;
   const root: Node = { cells: view.cells.slice(), gained: 0, queue };
-  return { root, afterHold: { ...root, queue: held ? [pieceOf(held.cells), ...queue.slice(1)] : queue.slice(1) } };
+  return { root, afterHold: { ...root, queue: held ? [shapesOf(held), ...queue.slice(1)] : queue.slice(1) } };
 }
 
 /** A swap that clears something at once, and what it leads to. */
@@ -298,6 +326,9 @@ function rateSwaps(view: BoardView, swaps: readonly Swap[], placementScores: Rat
 
 const swapsAndHolds = ({ reach }: CpuSkill) => reach > 1;
 
+/** Fusion's CPUs have no preference of their own, so equal ones may still mirror each other. #58 leaves them as they were. */
+const limits = (skill: CpuSkill): Limits => ({ ...skill, preference: "none" });
+
 /**
  * Fusion's basic CPU, for any combination: it places pieces as in the single games, and with Panel
  * makes a swap when that clears something at once and the best placement is then better than without it, or every
@@ -332,7 +363,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const raises = wantsRaise(view, skill, games);
       const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
-        root, skill, (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
+        root, limits(skill), (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
         report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...swapOptions])),
       );
       return plans.map(withRaise);
@@ -344,6 +375,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const piece = pieceOf(view.falling);
       const { x, rotation } = poseOf(view.falling, piece);
       if (presses >= STUCK_PRESSES) return tap(Button.HardDrop);
+      if (plan.shape !== null && piece.game !== plan.shape) return tap(Button.ChangeShifter);
       if (rotation !== plan.rotation) {
         const { turns } = kindOf(piece);
         const clockwise = (plan.rotation - rotation + turns) % turns;
@@ -354,8 +386,8 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     },
     describe(plan) {
       if (plan.kind === "swap") return { ...plan };
-      const { x, rotation } = plan;
-      return { kind: "place", first: plan.first === null ? null : plan.first === Button.Hold ? "hold" : "raise", x, rotation };
+      const { shape, x, rotation } = plan;
+      return { kind: "place", first: plan.first === null ? null : plan.first === Button.Hold ? "hold" : "raise", ...(shape && { shape }), x, rotation };
     },
     bestPlacements(view, skill) {
       const { root, afterHold } = searchRoots(view);
@@ -363,7 +395,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
         const search = beamSearch(
-          from, skill, (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
+          from, limits(skill), (node: Node, depth) => expand(games, node, depth === 0 ? first : null), (options) => ([found] = options),
         );
         while (!search.next().done);
         return found ? { ...found, considered } : null;

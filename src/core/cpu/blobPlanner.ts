@@ -5,10 +5,13 @@ import { BLOB_HEIGHT, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDT
 import { linkPoints, POINTS_PER_UNIT } from "../blob/blobScore";
 import type { BoardView, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
+import { sumOf } from "../garbage";
+import { GAME_MODES, type RulePreset } from "../gameModes";
 import { Tile } from "../tiles";
+import { DEFAULT_TUNING, matchupPercent } from "../tuning";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
-import { hold, newPieceInPlay, tap, WAIT, type CpuPlanner } from "./planner";
+import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner } from "./planner";
 
 type Pair = readonly [pivot: number, satellite: number];
 
@@ -31,7 +34,7 @@ interface Node {
  * What a board calls for:
  * - `build`: there is room and time, so only a long chain is worth setting off.
  * - `hurry`: garbage is about to land or lies on the board, or room is running out. A large 3-chain now is
- *   worth more than a longer one later.
+ *   worth more than a long one later.
  * - `survive`: every blob that goes counts, single pops included.
  */
 type Mood = "build" | "hurry" | "survive";
@@ -40,8 +43,8 @@ type Mood = "build" | "hurry" | "survive";
 interface Taste {
   /** Values a board by the chains it could set off. Without it, a CPU only gathers colors and pops them. */
   seesChains: boolean;
-  /** Links from which a chain is worth setting off while building. */
-  goal: number;
+  /** Only a large 3-chain or a long chain is an attack to it. Otherwise any chain from 3 links is. */
+  isChoosy: boolean;
 }
 
 const LOST = -1e9;
@@ -52,26 +55,42 @@ const HURRY_LOAD = 38;
 const SURVIVE_LOAD = 44;
 /** So much garbage, on the way or on the board, means that time is short. */
 const PRESSING_GARBAGE = 6;
-/** From this height of the spawn column, only surviving counts. */
+/** From this height of the spawn column, only surviving counts. A choosy CPU waits longer, because its long chains need the time. */
 const HIGH_SPAWN_COLUMN = 8;
+const HIGH_SPAWN_COLUMN_IF_CHOOSY = 10;
 /** A higher column gets in the way of pairs that have to pass it. The outermost columns don't. */
 const PASSABLE_HEIGHT = 8;
 /** A column this many rows above the average is a tower. It ends rounds while the rest of the board is empty. */
 const TOWER_ROWS = 2;
-const LARGE_CHAIN = 3;
+const SHORTEST_ATTACK = 3;
 const LONG_CHAIN = 6;
-/** Points that a chain shorter than wanted costs. While building, that is more than a 4-chain earns. */
+/** A 3-chain has at least 12 blobs, and is large from this many. */
+const LARGE_BLOBS = 16;
+/** Points that a chain with too few links costs. While building, that is more than a 4-chain earns. */
 const SHORT_CHAIN_COST: Record<Exclude<Mood, "survive">, number> = { build: 3000, hurry: 600 };
+/** While hurrying, what a choosy CPU adds to the points of a 3-chain by its size, and of anything between that and a long chain. */
+const HURRIED_CHAIN = { small: -300, large: 300, between: -1000 };
 /** Tenths of the points that the best possible chain counts for, and the average over the colors. */
 const CHAIN_WEIGHTS: Record<Mood, { best: number; average: number }> = {
   build: { best: 8, average: 4 },
   hurry: { best: 5, average: 3 },
   survive: { best: 3, average: 3 },
 };
-/** A guess, and a careful one: the CPU doesn't know how much of an attack its matchup lets through. */
-const CANCELLED_PERCENT = 10;
-/** The most garbage that it expects to land at once. */
-const LANDS_AT_ONCE = 24;
+/**
+ * How much of an attack cancels garbage: the lowest of Blob's percentages for the CPU's own rule preset. The CPU knows
+ * neither its opponent's game and preset nor the match tuning, and expecting too much is worse than too little.
+ * Against an opponent on the other preset, the real percentage can be lower still.
+ */
+const CANCELLED_PERCENT: Record<RulePreset, number> = {
+  classic: lowestPercent("classic"),
+  modern: lowestPercent("modern"),
+};
+/** The most garbage that it expects to land at once. A host can change it, but nobody can see that on the board. */
+const LANDS_AT_ONCE = DEFAULT_TUNING.landingLimits.blob;
+
+function lowestPercent(rulePreset: RulePreset): number {
+  return Math.min(...GAME_MODES.map((gameMode) => matchupPercent(DEFAULT_TUNING, "blob", { gameMode, rulePreset })));
+}
 
 const PLACEMENTS: readonly Placement[] = [0, 1, 2, 3].flatMap((rotation) =>
   Array.from({ length: BLOB_WIDTH }, (_, x) => ({ x, rotation })).filter(
@@ -79,7 +98,6 @@ const PLACEMENTS: readonly Placement[] = [0, 1, 2, 3].flatMap((rotation) =>
   ),
 );
 
-const sumOf = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
 const heightsOf = (cells: BlobCells) => Array.from({ length: BLOB_WIDTH }, (_, x) => columnHeight(cells, x));
 
 /** Whether a pair can move over to this column at the height where it appears. */
@@ -90,8 +108,15 @@ function canReach(heights: readonly number[], x: number): boolean {
   }
 }
 
+interface Chain {
+  links: number;
+  points: number;
+  /** Colored ones that popped. */
+  blobs: number;
+}
+
 /** Puts both blobs down and sets off what they make. Null if they have no room. */
-function place(cells: Uint8Array, [pivot, satellite]: Pair, { x, rotation }: Placement): { after: Uint8Array; links: number; points: number } | null {
+function place(cells: Uint8Array, [pivot, satellite]: Pair, { x, rotation }: Placement): (Chain & { after: Uint8Array }) | null {
   const other = rotation === 1 ? x + 1 : rotation === 3 ? x - 1 : x;
   const after = cells.slice();
   const placed: number[] = [];
@@ -107,14 +132,16 @@ function place(cells: Uint8Array, [pivot, satellite]: Pair, { x, rotation }: Pla
 }
 
 /** Plays out what these cells set off. The rest of the board was at rest. */
-function runChain(cells: Uint8Array, placed: readonly number[]): { links: number; points: number } {
+function runChain(cells: Uint8Array, placed: readonly number[]): Chain {
   let links = 0;
   let points = 0;
+  let blobs = 0;
   for (let groups = poppingGroups(cells, placed); groups.length > 0; ) {
     points += linkPoints(++links, groups);
+    for (const group of groups) blobs += group.cells.length;
     groups = poppingGroups(cells, pop(cells, groups).fallen);
   }
-  return { links, points };
+  return { links, points, blobs };
 }
 
 /** Lands garbage in full rows, because where the rest falls is random. False if it has no room. */
@@ -128,21 +155,30 @@ function land(cells: Uint8Array, units: number): boolean {
   return true;
 }
 
-function moodOf({ cells, waiting }: Node, heights: readonly number[]): Mood {
+function moodOf({ cells, waiting }: Node, heights: readonly number[], isChoosy: boolean): Mood {
   const load = sumOf(heights) + waiting;
-  if (load > SURVIVE_LOAD || heights[BLOB_SPAWN_X]! >= HIGH_SPAWN_COLUMN) return "survive";
+  if (load > SURVIVE_LOAD || heights[BLOB_SPAWN_X]! >= (isChoosy ? HIGH_SPAWN_COLUMN_IF_CHOOSY : HIGH_SPAWN_COLUMN)) return "survive";
   let landed = 0;
   for (const tile of cells) if (tile === Tile.BlobGarbage) landed++;
   return load > HURRY_LOAD || waiting >= PRESSING_GARBAGE || landed >= PRESSING_GARBAGE ? "hurry" : "build";
 }
 
+/** Points for setting off this chain rather than another kind, on top of its own. */
+function preference({ links, blobs }: Chain, mood: Exclude<Mood, "survive">, isChoosy: boolean): number {
+  if (links >= LONG_CHAIN) return 0;
+  if (links < SHORTEST_ATTACK || (isChoosy && mood === "build")) return -SHORT_CHAIN_COST[mood];
+  if (!isChoosy) return 0;
+  if (links > SHORTEST_ATTACK) return HURRIED_CHAIN.between;
+  return blobs >= LARGE_BLOBS ? HURRIED_CHAIN.large : HURRIED_CHAIN.small;
+}
+
 const spawnBlocked = (cells: Uint8Array) => cells[BLOB_SPAWN_Y * BLOB_WIDTH + BLOB_SPAWN_X] !== Tile.Empty;
 
-function expand(node: Node, pair: Pair | undefined, taste: Taste): Candidate<Placement, Node>[] {
+function expand(node: Node, pair: Pair | undefined, taste: Taste, cancelledPercent: number): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
   if (!pair) return found;
   const heights = heightsOf(node.cells);
-  const mood = moodOf(node, heights);
+  const mood = moodOf(node, heights, taste.isChoosy);
   for (const plan of PLACEMENTS) {
     if (pair[0] === pair[1] && plan.rotation >= 2) continue; // the same as rotation 0 or 1
     const other = plan.rotation === 1 ? plan.x + 1 : plan.rotation === 3 ? plan.x - 1 : plan.x;
@@ -152,12 +188,12 @@ function expand(node: Node, pair: Pair | undefined, taste: Taste): Candidate<Pla
     const { after, links, points } = placed;
     let earned = points;
     if (mood === "survive") earned += (sumOf(heights) + 2 - sumOf(heightsOf(after))) * 100;
-    else if (links > 0 && taste.seesChains && links < (mood === "build" ? taste.goal : LARGE_CHAIN)) earned -= SHORT_CHAIN_COST[mood];
+    else if (links > 0 && taste.seesChains) earned += preference(placed, mood, taste.isChoosy);
     const gained = node.gained + earned;
 
     let { waiting } = node;
     let lost = spawnBlocked(after);
-    if (links > 0) waiting = Math.max(0, waiting - Math.floor((points * CANCELLED_PERCENT) / (POINTS_PER_UNIT * 100)));
+    if (links > 0) waiting = Math.max(0, waiting - Math.floor((points * cancelledPercent) / (POINTS_PER_UNIT * 100)));
     else if (waiting > 0) {
       const landing = Math.min(LANDS_AT_ONCE, waiting);
       waiting -= landing;
@@ -244,11 +280,12 @@ function rotationOf([pivot, satellite]: readonly PlacedTile[]): number {
 /** Builds chains if it looks ahead at all, and pops what it can if it doesn't. The best levels save up for long ones. */
 export const blobPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
-  search(view: BoardView, skill: CpuSkill, report) {
+  search(view: BoardView, skill: CpuCharacter, report) {
     const pairs = [pairOf(view.falling), ...view.next.map(({ cells }) => pairOf(cells))];
     const root: Node = { cells: view.cells.slice(), gained: 0, waiting: view.waitingGarbage };
-    const taste: Taste = { seesChains: skill.lookAhead > 1, goal: skill.tactics ? LONG_CHAIN : LARGE_CHAIN };
-    return beamSearch(root, skill, (node, depth) => expand(node, pairs[depth], taste), report);
+    const taste: Taste = { seesChains: skill.lookAhead > 1, isChoosy: skill.tactics };
+    const cancelledPercent = CANCELLED_PERCENT[view.rulePreset!];
+    return beamSearch(root, skill, (node, depth) => expand(node, pairs[depth], taste, cancelledPercent), report);
   },
   steer(view, plan, presses) {
     if (view.falling.length === 0) return WAIT;

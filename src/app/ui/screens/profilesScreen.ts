@@ -11,13 +11,17 @@ import { textEntryScreen } from "./textEntryScreen";
 export function profilesScreen(app: App): Screen {
   const close = () => app.screens.pop();
   const items = (): MenuItem[] => [
-    ...app.settings.localPlayers.map((_, seat): MenuItem => {
-      const id = () => app.settings.localPlayers[seat]!.profileId;
-      const item = choice(`Player ${seat + 1}`, () => app.profile(id()).name, (direction) => {
+    ...app.settings.localPlayers.map((_, index): MenuItem => {
+      const id = () => app.settings.localPlayers[index]!.profileId;
+      const item = choice(`Local player ${index + 1}`, () => app.profile(id()).name, (direction) => {
         const ids = app.settings.profiles.map((profile) => profile.id);
-        app.setLocalPlayer(seat, { profileId: cycle(ids, ids.indexOf(id()), direction) });
+        app.setLocalPlayer(index, { profileId: cycle(ids, ids.indexOf(id()), direction) });
       });
-      return seat === 0 ? { ...item, label: "Player 1 and playing alone", heading: "In use" } : item;
+      return index === 0 ? { ...item, label: "Player 1 and playing alone", heading: "In use" } : item;
+    }),
+    choice("Mouse, for choosing targets", () => `Local player ${app.settings.mousePlayer + 1}`, (direction) => {
+      const players = app.settings.localPlayers.map((_, index) => index);
+      app.saveSettings({ mousePlayer: cycle(players, players.indexOf(app.settings.mousePlayer), direction) });
     }),
     ...app.settings.profiles.map(({ id, name }, i): MenuItem => ({
       label: name,

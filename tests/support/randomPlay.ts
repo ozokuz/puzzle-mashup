@@ -13,14 +13,16 @@ export { replay, type Recording } from "../../tools/playtest/recording";
 const FOLDER = resolve(import.meta.dirname, "../../test-results/recordings");
 
 /**
- * Plays random buttons, held for random times, plus random garbage. Every frame must keep the
+ * Plays random buttons, held for random times, plus random garbage. With more than two seats, some of it claims
+ * to come from one of the others, because random play hardly attacks. Every frame must keep the
  * rules in `checkFrame`, and `check` runs after it.
  * Any failure prints the setup and seed and saves the recording.
  */
-export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number, check: (match: Match) => void = () => {}) {
+export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number, check: (match: Match, events: readonly MatchEvent[]) => void = () => {}) {
   const recording: Recording = { setup, seed, buttons: [], garbage: [] };
   const random = createStream(seed ^ 0x5eed);
   const held = setup.seats.map(() => 0);
+  const garbageOdds = Math.max(1, Math.floor(setup.seats.length / 2));
   const match = createMatch(setup, seed);
   try {
     while (match.phase === "playing" && match.roundFrame < maxFrames) {
@@ -30,9 +32,11 @@ export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number,
         held[i] = (nextInt(random, ALL_BUTTONS + 1) & nextInt(random, ALL_BUTTONS + 1)) | tilt;
       });
       const garbage: GarbageDelivery[] = [];
-      if (nextInt(random, 400) === 0) {
+      if (nextInt(random, 400) < garbageOdds) {
         const seat = nextInt(random, setup.seats.length);
-        garbage.push({ seat, units: 1 + nextInt(random, 60), frame: match.roundFrame + nextInt(random, 30) });
+        const delivery = { seat, units: 1 + nextInt(random, 60), frame: match.roundFrame + nextInt(random, 30) };
+        const from = setup.seats.length > 2 ? nextInt(random, setup.seats.length) : seat;
+        garbage.push(from === seat ? delivery : { ...delivery, from });
       }
       recording.buttons.push([...held]);
       recording.garbage.push(...garbage);
@@ -40,7 +44,7 @@ export function playRandomly(setup: MatchSetup, seed: number, maxFrames: number,
       const events = match.step(held, garbage);
       const own = (seat: number): MatchEvent[] => events.filter((e) => "seat" in e && e.seat === seat);
       match.views().forEach((view, seat) => checkFrame(before[seat]!, view, own(seat)));
-      check(match);
+      check(match, events);
     }
   } catch (cause) {
     throw reportFailure(recording, cause);
