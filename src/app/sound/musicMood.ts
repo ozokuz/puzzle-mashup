@@ -1,5 +1,8 @@
 import type { BoardView } from "../../core/boardView";
-import type { GameMode } from "../../core/gameModes";
+import { isVirus } from "../../core/capsule/capsuleCells";
+import { isLoose } from "../../core/fusion/fusionCells";
+import type { BoardGame, GameMode } from "../../core/gameModes";
+import { Tile } from "../../core/tiles";
 
 /** What the music should be like now. */
 export interface MusicMood {
@@ -42,13 +45,22 @@ function dangerOf(view: BoardView): number {
   return Math.min(1, Math.max(0, (full - CALM_UP_TO) / (WORST_FROM - CALM_UP_TO)));
 }
 
-/** Rows up to the first empty one. Whatever is above that is still falling. */
-function stackHeight({ cells, width, height }: BoardView): number {
-  for (let y = 0; y < height; y++) {
-    if (cells.subarray(y * width, (y + 1) * width).every((tile) => tile === 0)) return y;
-  }
-  return height;
+/**
+ * Rows up to the first empty one above everything that never falls. Whatever is above that is still
+ * falling. Empty rows further down don't matter, because viruses stay above them and hold up others.
+ */
+function stackHeight({ gameMode, cells, width, height }: BoardView): number {
+  const stays = STAYS[gameMode];
+  let y = stays ? Math.floor(cells.findLastIndex(stays) / width) + 1 : 0;
+  while (y < height && cells.subarray(y * width, (y + 1) * width).some((tile) => tile !== Tile.Empty)) y++;
+  return y;
 }
+
+/** The tiles that stay where they are with nothing below them. In Fusion that includes Tetra blocks. */
+const STAYS: Partial<Record<BoardGame, (tile: number) => boolean>> = {
+  capsule: isVirus,
+  fusion: (tile) => tile !== Tile.Empty && !isLoose(tile),
+};
 
 /** How many rows the garbage about to land will fill. A Tetra row counts as whole, though it has a hole. */
 function landingRows({ incoming, width }: BoardView): number {

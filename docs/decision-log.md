@@ -682,7 +682,7 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | --- | --- | --- |
 | The tracks | Tetra: D minor, 132 beats per minute. Blob: F major, swung, 112. Capsule: C minor with half steps, 120. Panel: A major, 144. Each has 16 bars, 27–34 seconds. | `assets/synthMusic.ts` |
 | How music intensifies | A second layer fades in over the first: drums, a faster bass and a fast run of notes. Speed and pitch stay. | `synthMusic.ts` |
-| Stack height | Rows from the bottom up to the first empty one, so pieces still in the air don't count | `sound/musicMood.ts` |
+| Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicMood.ts` |
 | Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicMood.ts` |
 | When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicMood.ts` |
 | How fast it changes | Two thirds of the way in 0.6 seconds | `sound/musicPlayer.ts` |
