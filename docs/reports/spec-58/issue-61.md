@@ -89,7 +89,7 @@ Found while tuning #68, and measured against `57a986b`. `flatten` carried a pane
 | Longest gap | 3.9 s / 4.7 s | 2.3 s / 4.3 s | the same |
 | Gaps over 2 s with something useful to do all that time | 0 / 0 | 0 / 0 | the same |
 | Against Tetra, Modern: gaps of 0.5 s or more | 10.2% | 4.8% | the same |
-| Against Tetra, Modern: gaps over 2 s with something useful to do for 2 s | 0 of 14 | 1 of 12 (2.75 s) | the same |
+| Against Tetra, Modern: gaps over 2 s with something useful to do for 2 s | 0 of 14 | 1 of 12 (2.75 s), fixed below | the same |
 | Longest gap while nothing clears, 20 rounds each | 264 / 252 frames | 25 / **249 frames** | 6837000–6837019 |
 | Rounds with such a gap over 120 frames | 1 / 1 of 20 | 0 / **2 of 20** | the same |
 | **Length of a round, average** | 2.2 / 2.1 min | **4.7 / 5.3 min** | the same |
@@ -108,6 +108,26 @@ Found while tuning #68, and measured against `57a986b`. `flatten` carried a pane
 **Also run:** `pnpm test`, where 3 tests of Tetra's and Fusion's CPUs fail exactly as they do on `57a986b`. `pnpm opener-swaps` still gives 23.
 
 `capsuleVsPanel.test.ts` uses seed 280, a round of 67 seconds, because the round of seed 44 now lasts longer than it waits. What it checks is unchanged.
+
+### A clear that needs room first
+
+The gap of 2.75 seconds above came from the CPU. Modern against Tetra, level 5, seed 6834010, frame 4451: on `RBB...` with a blue panel above the left one, moving the right blue panel one further and then the middle one lets the upper one drop between them. The CPU only knew plans that carry panels straight into a line, or one panel to where it drops, so it waited. **From level 3 on it now tries every order of swaps** when it would otherwise wait or shuffle panels: up to its `reach`, 24 boards per frame as before, and at most 480 boards, which is 20 frames. The clear has to add to what is already going to happen.
+
+| Level 5, 40 rounds each, seeds 6838000–6838039 | Gaps over 2 s | With something useful to do for over 2 s | Gaps of 0.5 s or more |
+| --- | --- | --- | --- |
+| Classic, Panel vs Panel | 8 | **0** | 2.6% |
+| Modern, Panel vs Panel | 22 | **0** | 4.5% |
+| Classic, against Tetra | 2 | **0** | 1.7% |
+| Modern, against Tetra | 28 | **0** | 5.0% |
+
+- **The closest case isn't a miss.** On Classic seed 6838031, frame 789, the search calls something useful for 2.0 seconds. A ×4 chain runs by itself in that time. The swap it finds would clear three blue panels at once, the ones that make the chain's fourth link. The CPU is right to wait.
+- **Against `1c379a7`,** 200 rounds each, seeds 6838100–6838299: 98 won on Classic (49.0%, 42.2–55.9) and 106 on Modern (53.0%, 46.1–59.8). About equally strong, as the case is rare.
+- **Levels,** `--seed 6838501`, 200 rounds per step:
+
+| Higher level's wins | 2 vs 1 | 3 vs 2 | 4 vs 3 | 5 vs 4 |
+| --- | --- | --- | --- | --- |
+| Classic | 96.5% (93–98.3%) | 92% (87.4–95%) | 96.5% (93–98.3%) | 95% (91–97.3%) |
+| Modern | 90.5% (85.6–93.8%) | 81.5% (75.5–86.3%) | 88.5% (83.3–92.2%) | 88.5% (83.3–92.2%) |
 
 ## Side effects
 

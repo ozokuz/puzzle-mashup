@@ -39,6 +39,8 @@ const RAISE_LIMIT = 11;
 const EAGER_RAISE_LIMIT = 9;
 /** Boards on the way to a clear that are looked at per frame. Each costs about as much as a few whole plans. */
 const STEPS_PER_FRAME = 6;
+/** The most boards that the search for a clear over several swaps looks at. */
+const SLIDE_BOARDS = 480;
 /** Frames until panels have dropped, before the next swap can use them. */
 const DROP_FRAMES = 16;
 
@@ -253,6 +255,42 @@ function swapped(cells: Uint8Array, swaps: readonly Spot[]): Uint8Array {
   return after;
 }
 
+/**
+ * The fewest swaps, up to `reach`, that make a clear, whichever panels they move. It looks at every order of swaps,
+ * so it also finds what `waysOf` leaves out, such as making room for a panel to drop. Only the swaps up to the first
+ * drop come back, because the rest has to wait for it. The clear has to add to what happens `anyway`.
+ */
+function* slide(cells: Uint8Array, reach: number, chain: number, anyway: Outcome): Generator<void, Spot[] | null> {
+  if (hasLine(cells)) return null;
+  const seen = new Set([cells.join()]);
+  let boards = 0;
+  let edge: { cells: Uint8Array; swaps: Spot[]; drops: boolean }[] = [{ cells, swaps: [], drops: false }];
+  for (let depth = 1; depth <= reach && edge.length > 0; depth++) {
+    const next: typeof edge = [];
+    for (const from of edge) {
+      for (const [spot] of waysOf(from.cells, 1)) {
+        if (boards === SLIDE_BOARDS) return null;
+        if (++boards % BOARDS_PER_FRAME === 0) yield;
+        const after = swapped(from.cells, [spot!]);
+        const before = after.slice();
+        settle(after);
+        const key = after.join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const swaps = from.drops ? from.swaps : [...from.swaps, spot!];
+        if (hasLine(after)) {
+          const outcome = playOut(after, chain);
+          if (outcome.panels > anyway.panels && outcome.units >= anyway.units) return swaps;
+          continue;
+        }
+        next.push({ cells: after, swaps, drops: from.drops || after.some((tile, at) => tile !== before[at]) });
+      }
+    }
+    edge = next;
+  }
+  return null;
+}
+
 /** How far the panels of each color are, sideways, from standing in one column: 0 when every color does. */
 function scatter(cells: Uint8Array): number {
   let sum = 0;
@@ -387,9 +425,13 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
     if (even) plans.push(pressesFor(cursor, even));
     else if (!isBusy && raised <= RAISE_LIMIT) plans.push([Button.Raise]);
     else {
-      const swap = (yield* gather(cells, chain, anyway)) ?? (isBusy ? null : pastime(cells, cursor));
+      let swaps = skill.reach > 2 ? yield* slide(cells, skill.reach, chain, anyway) : null;
+      if (!swaps) {
+        const swap = (yield* gather(cells, chain, anyway)) ?? (isBusy ? null : pastime(cells, cursor));
+        swaps = swap && [swap];
+      }
       // Nothing to do: look again a little later.
-      plans.push(swap ? pressesFor(cursor, [swap]) : [0]);
+      plans.push(swaps ? pressesFor(cursor, swaps) : [0]);
     }
   }
   if (report) {

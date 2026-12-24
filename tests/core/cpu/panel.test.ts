@@ -68,6 +68,12 @@ describe.each(["classic", "modern"] as const)("under garbage in %s", (preset) =>
     expect(played.of("panelsCleared")).not.toEqual([]);
   });
 
+  // From seed 6834010 against Tetra. The blue panel at the right moves one further, then the middle one, and the upper one drops between.
+  test.each([3, 4, 5] as const)("level %i makes room for a panel to drop into a line", (level) => {
+    const played = cpuAt(level, preset, [...Array<string>(9).fill("######"), ".B###.", "RBB..."]).playFrames(150);
+    expect(played.of("panelsCleared")).not.toEqual([]);
+  });
+
   test.each(CPU_LEVELS)("level %i doesn't raise when that would bring garbage to the top", (level) => {
     const { presses } = cpuAt(level, preset, [...Array<string>(9).fill("######"), "RGBYRG", "GBYRGB"]).playFrames(200);
     expect(presses.filter(({ buttons }) => buttons & Button.Raise)).toEqual([]);
