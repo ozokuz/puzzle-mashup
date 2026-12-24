@@ -48,6 +48,11 @@ const secondsLeft = async (app: DesktopApp) => ((await countdown(app).isVisible(
 async function boards(app: DesktopApp): Promise<string> {
   return (await app.page.locator("canvas").screenshot()).toString("base64");
 }
+/** The lowest rows of every board, as an image. */
+async function lowRows(app: DesktopApp): Promise<string> {
+  const { width, height } = await app.page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  return (await app.page.screenshot({ clip: { x: 0, y: height * 0.75, width, height: height * 0.25 } })).toString("base64");
+}
 const play = async (app: DesktopApp) => {
   for (let i = 0; i < 3; i++) await app.press("ArrowLeft", "Space");
 };
@@ -76,6 +81,23 @@ test("a short break pauses both, and play goes on by itself once the guest is ba
   await Promise.all([top(host, "play"), top(guest, "play")]);
   await expectPlay();
   expect([await host.topScreen(), await guest.topScreen()]).toEqual(["play", "play"]);
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
+test("a key let go while the connection was lost isn't held any more afterwards", async () => {
+  const line = await join();
+  await startMatch();
+  await guest.page.keyboard.down("ArrowDown");
+  line.cut();
+  await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);
+  await guest.page.keyboard.up("ArrowDown");
+  line.mend();
+  await expect.poll(() => secondsLeft(guest), { timeout: 4000, interval: 50 }).toBe("1");
+  await expect.poll(() => countdown(guest).isVisible(), { timeout: 3000 }).toBe(false);
+  const before = await lowRows(guest);
+  await guest.page.waitForTimeout(2500);
+  // A piece that still drops fast lands in this while. One that falls by itself is far from it.
+  expect(await lowRows(guest)).toBe(before);
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
