@@ -1,47 +1,25 @@
-// Draws the benchmark with the game's own renderer: one large local board and every other board in a grid.
+// Draws the benchmark with the game's own layout and renderer: one local board and every other board in the grid.
 import type { BoardView } from "../../src/core/boardView";
 import { drawnAssets } from "../../src/app/assets/drawnAssets";
+import { placeBoards, type BoardPlace } from "../../src/app/render/boardLayout";
 import { BoardRenderer } from "../../src/app/render/boardRenderer";
 import { timing, type ScreenResult } from "./results";
 import type { ScreenJob, ScreenMessage } from "./screenWorker";
 
-/** Share of the width for the local board. */
-const LOCAL_SHARE = 0.36;
-const GAP = 6;
 const LATE_MS = 25;
 
 const canvas = document.querySelector("canvas")!;
 const renderer = new BoardRenderer(canvas, drawnAssets);
 let views: BoardView[] = [];
 
-function drawAll(): void {
-  renderer.drawFrame((width, height) => {
-    const [local, ...others] = views;
-    if (!local) return;
-    renderer.drawLocalBoards([local], [], width * LOCAL_SHARE, height);
-    drawGrid(others, width * LOCAL_SHARE, 0, width * (1 - LOCAL_SHARE), height);
-  });
-}
+/** Made once the first boards arrive. The window keeps its size. */
+let places: BoardPlace[] = [];
 
-/** Tries every number of columns and takes the one with the largest cells. */
-function drawGrid(boards: readonly BoardView[], left: number, top: number, width: number, height: number): void {
-  if (boards.length === 0) return;
-  const boardWidth = Math.max(...boards.map((b) => b.width));
-  const boardHeight = Math.max(...boards.map((b) => b.height));
-  let best = { cell: 0, columns: 1 };
-  for (let columns = 1; columns <= boards.length; columns++) {
-    const rows = Math.ceil(boards.length / columns);
-    const cell = Math.floor(Math.min((width / columns - GAP) / boardWidth, (height / rows - GAP) / boardHeight));
-    if (cell > best.cell) best = { cell, columns };
+function drawAll(): void {
+  if (places.length !== views.length) {
+    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards: views, local: [0], captions: false });
   }
-  const { cell, columns } = best;
-  const slotWidth = width / columns;
-  const slotHeight = height / Math.ceil(boards.length / columns);
-  boards.forEach((view, i) => {
-    const x = left + (i % columns) * slotWidth + (slotWidth - view.width * cell) / 2;
-    const y = top + Math.floor(i / columns) * slotHeight + (slotHeight - view.height * cell) / 2;
-    renderer.drawBoard(view, Math.round(x), Math.round(y), cell);
-  });
+  renderer.draw({ views, notices: [], places });
 }
 
 /** Called by the command through the automation driver. */

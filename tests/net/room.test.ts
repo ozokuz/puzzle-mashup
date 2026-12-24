@@ -1,4 +1,5 @@
 // GDD 5.1, 5.4 and 9.1: joining a room, its lobby, pausing, and a whole match on two computers.
+import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { describe, expect, test } from "vitest";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { DEFAULT_TUNING } from "../../src/core/tuning";
@@ -69,12 +70,12 @@ describe("joining", () => {
 
 describe("the lobby", () => {
   test("Fusion works online too: the guest's choice arrives, and both end with the same boards", () => {
-    const table = new RoomTable({ matchType: "fusion", scoring: { mode: "firstTo", wins: 1 } }, { delay: 3, jitter: 2 });
+    const table = new RoomTable({ matchType: "fusion", scoring: { ...DEFAULT_SCORING, wins: 1 } }, { delay: 3, jitter: 2 });
     const { guest, ended, raw } = table.join();
     table.wait(20);
     guest.act({ type: "choose", board: { gameMode: "fusion", games: ["tetra", "blob"] } });
     table.wait(20);
-    expect(table.host.state.lobby.setup.fusionBoards[1]).toEqual({ gameMode: "fusion", games: ["tetra", "blob"] });
+    expect(table.host.state.lobby.setup.seats[1]!.choices.fusion).toEqual({ gameMode: "fusion", games: ["tetra", "blob"] });
     ready(table, guest);
     table.host.act({ type: "startMatch" });
     table.play(guest, [mashing(), nothing], () => guest.state!.phase === "matchOver");
@@ -90,7 +91,7 @@ describe("the lobby", () => {
     const table = new RoomTable();
     const { guest } = table.join();
     guest.act({ type: "choose", board: blob });
-    expect(table.host.state.lobby.setup.boards[1]).toEqual(blob);
+    expect(table.host.state.lobby.setup.seats[1]!.choices.versus).toEqual(blob);
     ready(table, guest);
     expect(shared(guest).ready).toEqual([true, true]);
     table.host.act({ type: "changeSetup", changes: { hostOnlyPause: true } });
@@ -184,7 +185,7 @@ describe("pausing", () => {
 });
 
 describe("a match", () => {
-  const wins = (count: number) => ({ scoring: { mode: "firstTo" as const, wins: count } });
+  const wins = (count: number) => ({ scoring: { ...DEFAULT_SCORING, wins: count } });
 
   test("goes from lobby through rounds to results, a rematch and back", () => {
     const table = new RoomTable(wins(2), { delay: 4, jitter: 4 });

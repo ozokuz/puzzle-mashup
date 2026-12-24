@@ -1,23 +1,50 @@
 import type { Lobby } from "../../core/room/lobby";
-import type { MatchSeries } from "../../core/room/series";
+import { currentRound, type MatchSeries } from "../../core/room/series";
 import { el } from "./dom";
+import { joinNames } from "./names";
+import { standingsTable } from "./standings";
+
+/** Winners named in a title. */
+const WINNERS_SHOWN = 4;
 
 /** "Player 1 wins the round", or everyone who shares it. */
 export function winnersText(lobby: Lobby, winners: readonly number[], prize: string): string {
   const names = winners.map((seat) => lobby.seats[seat]!.player.name);
-  return names.length === 1 ? `${names[0]} wins the ${prize}` : `${names.join(" and ")} share the ${prize}`;
+  return names.length === 1 ? `${names[0]} wins the ${prize}` : `${joinNames(names, WINNERS_SHOWN)} share the ${prize}`;
 }
 
-/** Each player's name and round wins, one pip per win needed. `ownSeat` is marked, where only one person plays here. */
+/**
+ * The name and score of everyone who plays the next round, in the order of its seats. In First-to there is one pip per
+ * win needed, in Placement the points so far. `ownSeat` is marked, where only one person plays here.
+ */
 export function scoreCaptions(lobby: Lobby, series: MatchSeries, ownSeat?: number): HTMLElement[] {
-  const needed = series.scoring.wins;
-  return lobby.seats.map(({ player }, seat) => {
+  const { scoring } = series;
+  const score = (seat: number) => {
+    if (scoring.mode === "placement") return el("span", { class: "points" }, String(series.points[seat]));
     const wins = series.roundWins[seat]!;
-    const pips = Array.from({ length: needed }, (_, i) => el("i", { class: i < wins ? "pip won" : "pip" }));
-    return el("div", { class: "caption" }, seat === ownSeat ? `${player.name} (you)` : player.name, el("span", { class: "pips", "data-wins": String(wins) }, ...pips));
+    const pips = Array.from({ length: scoring.wins }, (_, i) => el("i", { class: i < wins ? "pip won" : "pip" }));
+    return el("span", { class: "pips", "data-wins": String(wins) }, ...pips);
+  };
+  return currentRound(series).players.map((seat) => {
+    const { player } = lobby.seats[seat]!;
+    // What stands in brackets gives way where there is little room.
+    const [short, ...rest] = (seat === ownSeat ? `${player.name} (you)` : player.name).split(" (");
+    const name = el("span", { class: "name" }, short!, ...(rest.length > 0 ? [el("span", { class: "extra" }, ` (${rest.join(" (")}`)] : []));
+    return el("div", { class: "caption" }, name, score(seat));
   });
 }
 
-export function scoreTable(lobby: Lobby, series: MatchSeries): HTMLElement {
-  return el("div", { class: "score" }, ...scoreCaptions(lobby, series));
+/** The score after a round or a match: circles for First-to between two players, and otherwise the standings. */
+export function scoreTable(lobby: Lobby, series: MatchSeries, own: readonly number[]): HTMLElement {
+  if (!hasStandings(series)) return el("div", { class: "score" }, ...scoreCaptions(lobby, series));
+  return standingsTable(lobby, series, own);
+}
+
+export function hasStandings({ scoring, points }: MatchSeries): boolean {
+  return scoring.mode === "placement" || points.length > 2;
+}
+
+/** The card around `scoreTable`. */
+export function scoreCardClass(series: MatchSeries): string {
+  return hasStandings(series) ? "card with-standings" : "card";
 }

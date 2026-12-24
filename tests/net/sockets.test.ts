@@ -1,13 +1,14 @@
 // The same rooms over real sockets on this computer.
+import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { afterEach, expect, test } from "vitest";
 import { WebSocketServer } from "ws";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
-import { DEFAULT_LOBBY_SETUP } from "../../src/core/room/lobby";
 import { DEFAULT_PORT, formatAddress, parseAddress } from "../../src/net/address";
 import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
 import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer } from "../../src/net/node/sockets";
 import type { LeaveReason } from "../../src/net/room";
+import { setupOf } from "../support/online";
 
 let server: RoomServer | null = null;
 afterEach(async () => {
@@ -17,7 +18,7 @@ afterEach(async () => {
 
 async function openRoom(): Promise<HostRoom> {
   const room = new HostRoom({
-    setup: { ...DEFAULT_LOBBY_SETUP, boards: [{ gameMode: "blob", rulePreset: "modern" }, { gameMode: "tetra", rulePreset: "modern" }], scoring: { mode: "firstTo", wins: 1 } },
+    setup: setupOf({ boards: [{ gameMode: "blob", rulePreset: "modern" }, { gameMode: "tetra", rulePreset: "modern" }], scoring: { ...DEFAULT_SCORING, wins: 1 } }),
     code: "ABCD", randomSeed: () => 21, onState: () => {},
   });
   server = await openRoomServer((link) => room.accept(link), 0);
@@ -114,7 +115,7 @@ test("someone who connects and says nothing is hung up on", async () => {
 });
 
 test("tries at the room code from one address have to wait for each other", async () => {
-  const room = new HostRoom({ setup: DEFAULT_LOBBY_SETUP, code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  const room = new HostRoom({ setup: setupOf({}), code: "ABCD", randomSeed: () => 1, onState: () => {} });
   server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 150 });
   const started = performance.now();
   const tries = await Promise.all(["AAAA", "BBBB", "CCCC", "ABCD"].map((code) => join(code)));

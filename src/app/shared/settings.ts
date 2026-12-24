@@ -12,7 +12,7 @@ export interface Settings {
   /** The `DEFAULTS_VERSION` that `lobbySetup` was saved under. */
   tuningDefaultsVersion: number;
   profiles: Profile[];
-  /** What each local player plays with, by seat. The first also counts when playing alone. */
+  /** What each local player plays with. Seats say which of them they belong to. The first also counts when playing alone. */
   localPlayers: LocalPlayer[];
 }
 
