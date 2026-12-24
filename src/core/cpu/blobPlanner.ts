@@ -55,8 +55,9 @@ const HURRY_LOAD = 38;
 const SURVIVE_LOAD = 44;
 /** So much garbage, on the way or on the board, means that time is short. */
 const PRESSING_GARBAGE = 6;
-/** From this height of the spawn column, only surviving counts. */
-const HIGH_SPAWN_COLUMN = 10;
+/** From this height of the spawn column, only surviving counts. A choosy CPU waits longer, because its long chains need the time. */
+const HIGH_SPAWN_COLUMN = 8;
+const HIGH_SPAWN_COLUMN_IF_CHOOSY = 10;
 /** A higher column gets in the way of pairs that have to pass it. The outermost columns don't. */
 const PASSABLE_HEIGHT = 8;
 /** A column this many rows above the average is a tower. It ends rounds while the rest of the board is empty. */
@@ -154,9 +155,9 @@ function land(cells: Uint8Array, units: number): boolean {
   return true;
 }
 
-function moodOf({ cells, waiting }: Node, heights: readonly number[]): Mood {
+function moodOf({ cells, waiting }: Node, heights: readonly number[], isChoosy: boolean): Mood {
   const load = sumOf(heights) + waiting;
-  if (load > SURVIVE_LOAD || heights[BLOB_SPAWN_X]! >= HIGH_SPAWN_COLUMN) return "survive";
+  if (load > SURVIVE_LOAD || heights[BLOB_SPAWN_X]! >= (isChoosy ? HIGH_SPAWN_COLUMN_IF_CHOOSY : HIGH_SPAWN_COLUMN)) return "survive";
   let landed = 0;
   for (const tile of cells) if (tile === Tile.BlobGarbage) landed++;
   return load > HURRY_LOAD || waiting >= PRESSING_GARBAGE || landed >= PRESSING_GARBAGE ? "hurry" : "build";
@@ -177,7 +178,7 @@ function expand(node: Node, pair: Pair | undefined, taste: Taste, cancelledPerce
   const found: Candidate<Placement, Node>[] = [];
   if (!pair) return found;
   const heights = heightsOf(node.cells);
-  const mood = moodOf(node, heights);
+  const mood = moodOf(node, heights, taste.isChoosy);
   for (const plan of PLACEMENTS) {
     if (pair[0] === pair[1] && plan.rotation >= 2) continue; // the same as rotation 0 or 1
     const other = plan.rotation === 1 ? plan.x + 1 : plan.rotation === 3 ? plan.x - 1 : plan.x;
