@@ -25,16 +25,14 @@ const LINKS: [string, LinkQuality][] = [
 const PLACES = [["the host", 0], ["the guest", 1]] as const;
 
 describe.each(LINKS)("over a %s link", (_name, quality) => {
-  test("CPUs agree on boards, garbage and the winner to the end", () => {
-    for (const seed of [21, 22, 23]) {
-      const online = new OnlinePair(setupOf(tetra, blob), seed, quality);
-      online.finish(online.cpus(4, 4));
-      const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
-      expect(host.winners).toEqual(guest.winners);
-      expect(online.boards()[0], `seed ${seed}`).toEqual(online.boards()[1]);
-      expect([...host.desyncs, ...guest.desyncs]).toEqual([]);
-      expect(online.count(0, "garbageLanded")).toBe(online.count(1, "garbageLanded"));
-    }
+  test.each([21, 22, 23])("CPUs agree on boards, garbage and the winner to the end, seed %i", (seed) => {
+    const online = new OnlinePair(setupOf(tetra, blob), seed, quality);
+    online.finish(online.cpus(4, 4));
+    const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
+    expect(host.winners).toEqual(guest.winners);
+    expect(online.boards()[0]).toEqual(online.boards()[1]);
+    expect([...host.desyncs, ...guest.desyncs]).toEqual([]);
+    expect(online.count(0, "garbageLanded")).toBe(online.count(1, "garbageLanded"));
   });
 
   describe.each(PLACES)("a corrupted board on %s's computer", (_where, side) => {
