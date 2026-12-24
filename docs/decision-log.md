@@ -618,8 +618,7 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | How long does it count? | For a CPU's first 200 decisions. By then the boards differ, or a preference wouldn't help either. Following it all round long cost Modern Tetra about 2 to 3 of 100 rounds. | `PREFERRED_DECISIONS` |
 | Can it choose a losing move? | Only when every option loses | `cpu/beamSearch.ts` |
 | What does it cost? | About 2 of 100 rounds in Capsule and Modern Blob, against the same CPU without one. **The owner accepted that.** | |
-| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Not Fusion: its CPUs are out of scope in #58, so they press the same buttons as before, and equal ones on level 5 still mirror each other. | the planners |
-| Exactly equal ends in Fusion | It takes the end found first, as before. The other games take the option found first, and that alone changed one Fusion round in 55. | `cpu/beamSearch.ts`, `Limits` |
+| Which games? | Tetra, Blob and Capsule, on every level, by the same code. Panel's CPUs differ without it. Fusion's got it later, in [ticket 45](#ticket-45-step-9-playtest), because its CPUs were out of scope in #58. | the planners |
 | Two Tetra tests that rested on a few rounds | **The owner decided:** their numbers stay, but the average of 10 rounds has to reach them. Seeds count up from 1. Playing as usual after the opening is still checked in every round. Level 4's streaks averaged 2.9 over 80 rounds, and 3.2 without a preference, so the owner set 2.5 for it. Level 5 keeps 4. | `tetraSpins.test.ts`, `tetraOpener.test.ts` |
 | Tetra's 4-wide openings | Each CPU decides by its preference whether it opens with one, still in 25% of rounds. They aren't the same rounds as before. | `cpu/tetraPlanner.ts`, `Opener` |
 | Tetra's perfect clears and combos | Unchanged. They are chosen by what they send. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
