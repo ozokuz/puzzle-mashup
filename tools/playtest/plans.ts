@@ -9,6 +9,10 @@ import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
 import { manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
+import { everySwap, hasOpenPercentage, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
+import { swapMatches } from "./step8Matches";
+import { fullFusion, RECORD_SEED as FUSION_RECORD_SEED, TRIAL_SEED as FUSION_TRIAL_SEED } from "./step9";
+import { everythingAgain, shareOf, SHARES } from "./step10";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
 /** Every game mode and preset of the given games that exists today. */
@@ -221,6 +225,23 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   "step-7": () => manyPlayers(RECORD_SEED, LINKS),
   /** The same cases with other seeds and one in ten rounds, to find mistakes before the record. */
   "step-7-trial": () => manyPlayers(TRIAL_SEED, LINKS, 10),
+  /** Swap: every set of games at a short, the default and a long interval, some of it online and with many players. */
+  "step-8": () => everySwap(SWAP_RECORD_SEED, LINKS),
+  /** Its two halves, which `--join` puts together: the cases without an attack whose percentage may still change, and those with one. */
+  "step-8-settled": () => PLANS["step-8"]!().filter((test) => !hasOpenPercentage(test)),
+  "step-8-waiting": () => PLANS["step-8"]!().filter(hasOpenPercentage),
+  /** Whole Swap matches, most of them in online rooms with trouble. */
+  "step-8-matches": () => swapMatches(LINKS),
+  /** The same cases on other seeds with fewer rounds, for choosing the rounds and finding mistakes. */
+  "step-8-trial": () => everySwap(SWAP_TRIAL_SEED, LINKS, true),
+  /** Fusion with fillers and shifters. */
+  "step-9": () => fullFusion(FUSION_RECORD_SEED, LINKS.poor),
+  /** The same on other seeds, for choosing the rounds and trying things out. */
+  "step-9-trial": () => fullFusion(FUSION_TRIAL_SEED, LINKS.poor),
+  /** All earlier plans once more, on fresh seeds. */
+  "step-10": () => everythingAgain(PLANS),
+  /** Its shares, which `--join` puts together. Each depends on something else that can still change. */
+  ...Object.fromEntries(SHARES.map((share) => [`step-10-${share}`, () => PLANS["step-10"]!().filter((test) => shareOf(test) === share)])),
 };
 
 /** A plan's cases with the text in their name, and with other rounds or another first seed if given. For command lines. */
