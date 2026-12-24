@@ -108,6 +108,12 @@ export function judgeFrame(
   return ruling;
 }
 
+/** Everyone who played a finished round, best first. Those in one group share a position (GDD 5.3). */
+export function finishingGroups(winners: readonly number[], eliminations: readonly Elimination[]): number[][] {
+  const fallen = eliminations.map(({ seats }) => seats.filter((seat) => !winners.includes(seat))).filter((seats) => seats.length > 0);
+  return [...(winners.length > 0 ? [[...winners]] : []), ...fallen.reverse()];
+}
+
 /**
  * For comparing matches. Between two players everything but who is alive follows from the boards, or changes
  * nothing, so it is left out.

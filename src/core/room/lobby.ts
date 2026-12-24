@@ -3,7 +3,7 @@ import { CPU_LEVELS, type CpuLevel } from "../cpu/levels";
 import { MATCH_TYPES, type MatchSetup, type MatchType } from "../match";
 import { checksumPlain, fields } from "../plainData";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
-import { DEFAULT_SCORING, type Scoring } from "./series";
+import { DEFAULT_SCORING, readScoring, scoringFor, type Scoring, type ScoringChoices } from "./series";
 
 /** GDD 5.1. Humans and CPUs together. */
 export const MAX_SEATS = 99;
@@ -11,7 +11,6 @@ export const MAX_SEATS = 99;
 export const MAX_LOCAL_PLAYERS = 8;
 /** The number of the host's own computer. Guests' computers count from 1. */
 export const HOST_COMPUTER = 0;
-export const MAX_WINS = 9;
 const MAX_COMPUTERS = 1000;
 
 /** What a player picks: a game with its rule preset, or the games to combine in Fusion. */
@@ -46,7 +45,8 @@ export interface LobbySetup {
   shared: BoardChoices;
   /** From none to `MAX_SEATS`. */
   seats: SeatPlan[];
-  scoring: Scoring;
+  /** `scoringOf` says what comes of it for this many players. */
+  scoring: ScoringChoices;
   hostOnlyPause: boolean;
   tuning: MatchTuning;
 }
@@ -220,6 +220,11 @@ export function matchSetupOf(lobby: Lobby): MatchSetup {
   return { matchType, seats: lobby.seats.map((_, i) => ({ board: { ...boardOf(lobby, i) } })), tuning };
 }
 
+/** How the match will be decided, with the defaults for this many players. */
+export function scoringOf({ scoring, seats }: LobbySetup): Scoring {
+  return scoringFor(scoring, seats.length);
+}
+
 /** The setup to remember. A guest's seat becomes one for a person here, because the next room starts without guests. */
 export function rememberedSetup(setup: LobbySetup): LobbySetup {
   const isGuest = (player: SeatPlayer) => player.kind === "person" && player.computer !== HOST_COMPUTER;
@@ -242,15 +247,13 @@ function fillSeats(seats: readonly { player: SeatPlayer | null; choices: BoardCh
  */
 export function readLobbySetup(raw: unknown): LobbySetup {
   const { matchType, selection, scoring, hostOnlyPause, tuning } = fields(raw);
-  const { wins } = fields(scoring);
-  const winsFit = Number.isInteger(wins) && Number(wins) >= 1 && Number(wins) <= MAX_WINS;
   const { shared, seats } = fields(raw).seats === undefined ? fromTwoSeats(fields(raw)) : fields(raw);
   return {
     matchType: MATCH_TYPES.find((type) => type === matchType) ?? DEFAULT_LOBBY_SETUP.matchType,
     selection: selection === "shared" || selection === "perPlayer" ? selection : DEFAULT_LOBBY_SETUP.selection,
     shared: readChoices(shared),
     seats: Array.isArray(seats) ? readSeats(seats) : DEFAULT_LOBBY_SETUP.seats,
-    scoring: winsFit ? { mode: "firstTo", wins: Number(wins) } : DEFAULT_LOBBY_SETUP.scoring,
+    scoring: readScoring(scoring),
     hostOnlyPause: typeof hostOnlyPause === "boolean" ? hostOnlyPause : DEFAULT_LOBBY_SETUP.hostOnlyPause,
     tuning: readTuning(tuning),
   };
