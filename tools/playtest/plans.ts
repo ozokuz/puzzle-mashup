@@ -103,16 +103,20 @@ function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
 
 /** Not used by any other plan, nor for tuning. See docs/reports/versus-balance. */
 const BALANCE_SEED = 6_850_001;
+/** Modern Tetra has its own, because its CPU changed after the others had played. */
+const MODERN_TETRA_SEED = 6_860_001;
 /** Per matchup, preset and level. Levels 3 to 5 together make 600. */
 const BALANCE_ROUNDS = 200;
 
 /** Two CPUs of the same level on the same preset. Different games play half of the rounds in each seat order. */
 function balanced(a: BoardSetup, b: BoardSetup, level: CpuLevel): PlaytestCase[] {
-  if (a === b) return [{ ...evenly(a, b, level, BALANCE_ROUNDS), firstSeed: BALANCE_SEED }];
+  const isModernTetra = [a, b].some((board) => board.gameMode === "tetra" && board.rulePreset === "modern");
+  const seed = isModernTetra ? MODERN_TETRA_SEED : BALANCE_SEED;
+  if (a === b) return [{ ...evenly(a, b, level, BALANCE_ROUNDS), firstSeed: seed }];
   const half = BALANCE_ROUNDS / 2;
   return [
-    { ...evenly(a, b, level, half), firstSeed: BALANCE_SEED },
-    { ...evenly(b, a, level, half), firstSeed: BALANCE_SEED + half },
+    { ...evenly(a, b, level, half), firstSeed: seed },
+    { ...evenly(b, a, level, half), firstSeed: seed + half },
   ];
 }
 
