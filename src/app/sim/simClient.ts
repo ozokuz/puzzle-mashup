@@ -1,6 +1,6 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchSetup } from "../../core/match";
-import type { RoundPlay, SimCommand, SimFrame, SimMessage } from "./simProtocol";
+import type { RoundPause, RoundPlay, SimCommand, SimFrame, SimMessage } from "./simProtocol";
 
 /** The UI's handle on the simulation worker. */
 export class SimClient {
@@ -17,7 +17,7 @@ export class SimClient {
 
   /** A round with everyone at this computer. `cpus` has a CPU's level or null per seat. */
   round(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[]): RoundPlay {
-    let onPaused = (_by: number | null) => {};
+    let onPaused = (_pause: RoundPause | null) => {};
     return {
       start: (onFrame, paused) => {
         this.listener = onFrame;
@@ -26,9 +26,9 @@ export class SimClient {
       },
       setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
       chooseTarget: (seat, choice) => this.send({ type: "target", seat, choice }),
-      pause: (by) => {
+      pause: () => {
         this.send({ type: "pause" });
-        onPaused(by);
+        onPaused({ title: "Paused", note: "", canResume: true, countdown: null });
       },
       resume: () => {
         onPaused(null);

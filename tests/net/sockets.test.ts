@@ -8,6 +8,7 @@ import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
 import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer, type ServerLimits } from "../../src/net/node/sockets";
 import type { LeaveReason } from "../../src/net/room";
+import { layCable } from "../support/cable";
 import { hostAlone } from "../support/online";
 
 const newToken = () => crypto.randomUUID();
@@ -182,6 +183,45 @@ test("an oversized message ends that connection, and the room takes the next gue
   await until(() => host.state.lobby.seats.length === 1);
   const next = await join();
   await until(() => next.guest.state !== null);
+});
+
+test("a guest whose connection breaks is known again by its token, and gets the round as it stands", async () => {
+  const host = await openRoom({ retryMs: 0 });
+  const cable = await layCable(server!.port);
+  const connect = () => connectTo({ host: "127.0.0.1", port: cable.port });
+  let cutOffs = 0;
+  const ended: LeaveReason[] = [];
+  const guest = new GuestRoom({ link: await connect(), code: "ABCD", onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++ });
+  await until(() => guest.state !== null);
+  host.act({ type: "ready", seat: 0, ready: true });
+  guest.act({ type: "ready", seat: 1, ready: true });
+  await until(() => host.state.lobby.seats.every((seat) => seat.ready));
+  host.act({ type: "startMatch" });
+  await until(() => guest.state!.phase === "playing");
+  const tick = async (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      host.tick(() => 0);
+      guest.tick(() => 0);
+      await breathe();
+    }
+  };
+  await tick(100);
+  // As if the network had gone away: nobody says goodbye.
+  cable.cut();
+  await until(() => cutOffs === 1 && host.state.absent.length === 1);
+  await tick(20);
+  const [hostFrame, guestFrame] = [host.frame, guest.frame];
+  await expect(connect()).rejects.toThrow();
+  cable.mend();
+  guest.reconnect(await connect());
+  await until(() => !guest.state!.cutOff);
+  expect([host.frame, guest.frame]).toEqual([hostFrame, guestFrame]);
+  await until(() => JSON.stringify(host.views()) === JSON.stringify(guest.views()));
+  await tick(120);
+  expect(host.state).toMatchObject({ phase: "playing", absent: [], interruption: null });
+  expect(host.frame).toBeGreaterThan(hostFrame);
+  expect(ended).toEqual([]);
+  await cable.close();
 });
 
 test("a computer that no longer answers counts as lost, though nothing was closed", async () => {

@@ -3,11 +3,14 @@ import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { el } from "../dom";
 import { delayedNav, Menu, type MenuItem } from "../menu";
+import { lostText } from "../names";
 import { hasStandings, scoreCardClass, scoreTable, winnersText } from "../score";
 import type { Screen } from "../screen";
 
 export function matchResultsScreen(app: App, room: Room, series: MatchSeries): Screen {
   const own = room.lobby.seats.flatMap((_, seat) => (room.localPlayer(seat) === null ? [] : [seat]));
+  const lost = () => lostText(room.lobby.seats.flatMap(({ player }, seat) => (room.isAbsent(seat) ? [player.name] : [])));
+  const warning = el("p", { class: "warning", role: "status" }, lost());
   const items: MenuItem[] = [
     // The host decides for everyone.
     ...(room.isHost
@@ -30,10 +33,12 @@ export function matchResultsScreen(app: App, room: Room, series: MatchSeries): S
         { class: scoreCardClass(series) },
         el("h2", {}, winnersText(room.lobby, series.winners, "match")),
         scoreTable(room.lobby, series, own),
+        warning,
         menu.element,
         ...(room.isHost ? [] : [el("p", { class: "hint" }, "Waiting for the host to choose a rematch or a new setup")]),
       ),
     ),
     onNav: delayedNav(menu),
+    onRoomChanged: () => (warning.textContent = lost()),
   };
 }

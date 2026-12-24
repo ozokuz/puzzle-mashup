@@ -200,6 +200,34 @@ dd {
   border-radius: 0.6rem;
 }
 
+/* It must not cover the middle of the boards, where the pieces are. */
+.countdown {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.4rem 1.4rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--card);
+  border: 3px solid var(--focus);
+  border-radius: 0.8rem;
+  transform: translateX(-50%);
+}
+
+.countdown strong {
+  font-size: 3rem;
+  line-height: 1.1;
+  color: var(--focus);
+}
+
+.countdown[hidden] {
+  display: none;
+}
+
 /* What the host reads out to a friend. */
 .invitation {
   padding: 0.35rem 0.9rem;

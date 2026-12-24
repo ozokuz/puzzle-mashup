@@ -45,10 +45,21 @@ export interface SimCrash {
 
 export type SimMessage = SimFrame | SimCrash;
 
+/** Why a round stands still, as its screen says it. */
+export interface RoundPause {
+  title: string;
+  /** What play waits for. Empty if nobody has to be told. */
+  note: string;
+  /** Whether somebody here can end it. */
+  canResume: boolean;
+  /** Seconds until play goes on by itself. While it runs, the boards are in full view. */
+  countdown: number | null;
+}
+
 /** A round as a screen sees it, wherever it is decided. */
 export interface RoundPlay {
-  /** `onPaused` gets the seat that paused, or null when play goes on. */
-  start(onFrame: (frame: SimFrame) => void, onPaused: (by: number | null) => void): void;
+  /** `onPaused` hears of every change, and gets null when play goes on. */
+  start(onFrame: (frame: SimFrame) => void, onPaused: (pause: RoundPause | null) => void): void;
   setButtons(seat: number, held: number): void;
   /** What this seat's attacks go by from the next frame on. The choice must be one the seat can make. */
   chooseTarget(seat: number, choice: TargetingChoice): void;

@@ -1,16 +1,18 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import { boardOf, hostSeat, rememberedSetup, type BoardChoice, type Lobby, type LobbySetup, type SetupChanges } from "../../core/room/lobby";
 import { currentRound } from "../../core/room/series";
-import { mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
+import { absentSeats, mayPauseOnline, NO_SEAT, type LeaveReason, type RoomAction, type RoomNotice, type RoomState } from "../../net/room";
 import type { App } from "../app";
 import type { RoomCommand, RoomMessage } from "../sim/roomProtocol";
-import type { RoundPlay, SimFrame } from "../sim/simProtocol";
-import { joinNames } from "../ui/names";
+import type { RoundPause, RoundPlay, SimFrame } from "../sim/simProtocol";
+import { joinNames, lostText } from "../ui/names";
 import { scoreCaptions } from "../ui/score";
 import { GUESTS_FOCUS, lobbyScreen } from "../ui/screens/lobbyScreen";
 import { matchResultsScreen } from "../ui/screens/matchResultsScreen";
 import { playScreen, type Pauser } from "../ui/screens/playScreen";
+import { reconnectScreen } from "../ui/screens/reconnectScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
+import type { Screen } from "../ui/screen";
 import { randomSeed } from "./randomSeed";
 import type { Room, SeatChoice } from "./room";
 import { roundTargeting } from "./roundTargeting";
@@ -35,7 +37,9 @@ export class OnlineRoom implements Room {
   private readonly worker = new Worker("roomWorker.js", { type: "module" });
   private state: RoomState | null = null;
   private onFrame: ((frame: SimFrame) => void) | null = null;
-  private onPaused: ((by: number | null) => void) | null = null;
+  private onPaused: ((pause: RoundPause | null) => void) | null = null;
+  /** On show while this guest's own connection is gone. */
+  private reconnecting: Screen | null = null;
   private closed = false;
 
   constructor(
@@ -101,6 +105,9 @@ export class OnlineRoom implements Room {
   private show(state: RoomState): void {
     const before = this.state;
     this.state = state;
+    if (state.cutOff) return this.showReconnecting();
+    if (this.reconnecting) this.app.screens.close(this.reconnecting);
+    this.reconnecting = null;
     if (this.isHost) {
       if (before && before.lobby.setup !== state.lobby.setup) this.app.saveSettings({ lobbySetup: rememberedSetup(state.lobby.setup) });
       // No notice yet must not hide that the room couldn't be opened.
@@ -112,9 +119,38 @@ export class OnlineRoom implements Room {
       else this.app.screens.show(lobbyScreen(this.app, this, this.isHost && !before ? GUESTS_FOCUS : undefined));
     } else if (state.phase === "playing" && state.round !== before?.round) {
       this.playRound(state);
+      this.onPaused?.(this.pauseOf(state));
     } else {
-      this.onPaused?.(state.pausedBy);
+      this.onPaused?.(this.pauseOf(state));
+      if (state.absent !== before?.absent) this.app.screens.roomChanged();
     }
+  }
+
+  /** On top of everything else. */
+  private showReconnecting(): void {
+    if (this.reconnecting) this.app.screens.close(this.reconnecting);
+    this.reconnecting = reconnectScreen(this.app);
+    this.app.screens.push(this.reconnecting);
+  }
+
+  private lostText(): string {
+    return lostText(absentSeats(this.state!).map((seat) => this.lobby.seats[seat]!.player.name));
+  }
+
+  /** GDD 5.4 in words. Null while play goes on. */
+  private pauseOf({ phase, lobby, pausedBy, interruption }: RoomState): RoundPause | null {
+    if (phase !== "playing") return null;
+    const { isHost } = this;
+    const lost = this.lostText();
+    if (lost) return { title: lost, note: "Play goes on when everyone is back", canResume: false, countdown: null };
+    if (interruption?.countdown) return { title: "", note: "", canResume: false, countdown: interruption.countdown };
+    if (interruption?.needsHost) return { title: "Everyone is back", note: isHost ? "" : "Waiting for the host to resume", canResume: isHost, countdown: null };
+    if (pausedBy === null) return interruption && { title: "Everyone is back", note: "", canResume: false, countdown: null };
+    const own = lobby.seats.flatMap((_, seat) => (this.localPlayer(seat) === null ? [] : [seat]));
+    const canResume = isHost || own.some((seat) => mayPauseOnline(lobby, seat));
+    const isMe = pausedBy === NO_SEAT ? isHost : own.length === 1 && pausedBy === own[0];
+    const by = pausedBy === NO_SEAT || pausedBy === this.hostSeat ? "the host" : lobby.seats[pausedBy]!.player.name;
+    return { title: isMe ? "Paused" : `Paused by ${by}`, note: canResume ? "" : "Only the host can resume", canResume, countdown: null };
   }
 
   private playRound({ lobby, series }: RoomState): void {
@@ -129,11 +165,6 @@ export class OnlineRoom implements Room {
         ? [{ seat: NO_SEAT, controls: app.soloControls(boardOf(lobby, 0).gameMode), mayPause: mayPauseOnline(lobby, NO_SEAT) }]
         : []),
     ];
-    const pausedBy = (seat: number) => {
-      if (own.length === 1 && seat === own[0]) return "Paused";
-      if (seat === NO_SEAT) return isHost ? "Paused" : "Paused by the host";
-      return `Paused by ${seat === hostSeat(lobby.setup) ? "the host" : lobby.seats[seat]!.player.name}`;
-    };
     const play: RoundPlay = {
       start: (onFrame, onPaused) => {
         this.onFrame = onFrame;
@@ -143,6 +174,7 @@ export class OnlineRoom implements Room {
       chooseTarget: (seat, choice) => this.send({ type: "target", seat, choice }),
       pause: (seat) => this.act({ type: "pause", seat, paused: true }),
       resume: () => {
+        if (this.state?.interruption?.needsHost) return this.act({ type: "resume" });
         const pauser = pausers().find(({ mayPause }) => mayPause);
         if (pauser) this.act({ type: "pause", seat: pauser.seat, paused: false });
       },
@@ -160,12 +192,12 @@ export class OnlineRoom implements Room {
         targeting: roundTargeting(app, this, players),
         pausers,
         captions: scoreCaptions(lobby, series!, own),
-        pausedBy,
         quitLabel: this.leaveLabel,
         onOver: () => {
           const after = this.state!.series!;
           if (after.winners.length > 0) app.screens.push(matchResultsScreen(app, this, after));
-          else app.screens.push(roundResultScreen(lobby, after, own, () => isHost && this.act({ type: "nextRound" })));
+          else app.screens.push(roundResultScreen(lobby, after, own, () => isHost && this.act({ type: "nextRound" }), () => this.lostText()));
+          if (this.reconnecting) this.showReconnecting();
         },
       }),
     );
@@ -214,6 +246,10 @@ export class OnlineRoom implements Room {
 
   removeSeat(seat: number): void {
     this.act({ type: "removeSeat", seat });
+  }
+
+  isAbsent(seat: number): boolean {
+    return absentSeats(this.state!).includes(seat);
   }
 
   /** A guest's last player goes by leaving the room. */

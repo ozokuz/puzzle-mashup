@@ -68,6 +68,10 @@ export class LocalRoom implements Room {
     this.update(removeSeat(this.current, seat));
   }
 
+  isAbsent(): boolean {
+    return false;
+  }
+
   canRemove(): boolean {
     return true;
   }

@@ -33,6 +33,7 @@ export interface LobbyFocus {
 }
 
 const SEAT_CHOICES: Record<SeatChoice, string> = { person: "Person here", cpu: "CPU" };
+const ABSENT = "Connection lost";
 /** The row that opens the room to guests or closes it. */
 const GUESTS_ITEM = "Guests";
 export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: "Players" };
@@ -80,7 +81,7 @@ function seatRows(app: App, room: Room): SeatRows {
     const choices: SeatChoice[] = ["person", "cpu"];
     const kind = () => room.lobby.seats[seat]!.player.kind;
     const now = (): SeatChoice => (kind() === "cpu" ? "cpu" : "person");
-    const text = () => (kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
+    const text = () => (room.isAbsent(seat) ? ABSENT : kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
     const item = choice("Played by", text, (direction) => {
       // Nobody is thrown out by a stray press. "Remove" does that.
       if (kind() !== "remote") setPlayer(seat, cycle(choices, choices.indexOf(now()), direction), levelFor(seat));
@@ -150,7 +151,7 @@ function seatRows(app: App, room: Room): SeatRows {
       if (seat >= room.lobby.seats.length) return "";
       const game = isShared() ? [] : [boardName(boardOf(room.lobby, seat))];
       if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
-      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, readyText(seat)].join(" · ");
+      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
     },
     adjust: (direction) => {
       if (isCpu(seat)) {

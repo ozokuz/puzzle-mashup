@@ -210,7 +210,7 @@ These replace ticket 8's temporary input choices.
 | Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
 | Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
 | A computer that gets ahead of the other | Skips a frame now and again until level. This keeps garbage from arriving ever later after a stall. [Issue 33](#issue-33-online-with-several-guests) has the numbers. | `onlineRound.ts`, `holdsBack` |
-| Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
+| Nothing heard from the other computer's play | Play waits after 5 seconds. A connection that is silent altogether pauses the round after 2, see [Issue 34](#issue-34-disconnects-and-coming-back) | `onlineRound.ts`, `MAX_LEAD` |
 
 ### Rooms
 
@@ -239,8 +239,8 @@ These replace ticket 8's temporary input choices.
 | Attacks that a damaged copy has already sent | They stay. Only frames the host hasn't judged yet are judged by the repaired board. | `onlineRound.ts`, `playAgain` |
 | What a player sees of a repair | Only the corrected board. What they played since then is played again on it, so no time is lost. | `onlineRound.ts`, `adopt` |
 | A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveFromGuest` |
-| **When a silent connection counts as lost** | After 10 seconds without an answer. From 5 seconds on, play waits and says so. GDD 5.4 pauses at once and lets players return, which comes with step 7. | `net/node/sockets.ts`, `MAX_MISSED_PINGS` |
-| Words for leaving and losing the connection | Different ones. Closing the game's window counts as losing it, because no goodbye is sent. | `app/room/onlineRoom.ts`, `app/app.ts` |
+| When a silent connection counts as lost | After 2 seconds, since [Issue 34](#issue-34-disconnects-and-coming-back) | `net/link.ts`, `SILENCE_MS` |
+| Words for leaving and losing the connection | Different ones. Closing the game's window counts as leaving, since [Issue 34](#issue-34-disconnects-and-coming-back). | `app/room/onlineRoom.ts`, `app/app.ts` |
 | Someone who connects and says nothing | Cut off after 5 seconds. At most 16 such callers are connected at once. | `sockets.ts`, `ServerLimits` |
 | Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
 | Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
@@ -768,7 +768,7 @@ Choices marked **(provisional)** wait for the owner.
 | **Are guests' seats remembered? (provisional)** | No, only the host's players and CPUs. Before, a guest's seat became one for a person at the host's computer, which made up to 8 players that nobody had asked for. | `core/room/lobby.ts`, `rememberedSetup` |
 | Can the host choose or get ready for a guest? | No. They can only remove them. | `hostRoom.ts`, `act` |
 | Who paused? | Everyone reads the player's name, or "the host" | `onlineRoom.ts`, `pausedBy` |
-| A guest who is lost during a match | Ends it for everyone, as before. #34 and #35 change that. | `hostRoom.ts`, `loseGuest` |
+| A guest who leaves during a match | Ends it for everyone, as before. #35 changes that. | `hostRoom.ts`, `loseGuest` |
 
 ### Rounds
 
@@ -791,3 +791,35 @@ Choices marked **(provisional)** wait for the owner.
 | Do callers take guests' places? | No. 16 may be connected without having said anything, on top of the guests. | `net/node/sockets.ts`, `ServerLimits` |
 | A guest who floods the host with messages | Put out after about 1,200 more than play needs. That is 10 seconds of catching up after a gap. | `ServerLimits`, `messagesAhead` |
 | Message size | A guest's have at most 8 KB. A host's have at most 256 KB, because a full lobby and a whole board are long. | `protocol.ts` |
+
+## Issue 34: Disconnects and coming back
+
+Choices marked **(provisional)** wait for the owner.
+
+### Pausing
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What counts as a disconnect? | A connection that breaks off, or 2 seconds in which nothing at all arrives. The game sends a sign of life four times a second, also in the lobby and in pauses. | `net/link.ts`, `net/node/sockets.ts` |
+| **Whose disconnect pauses? (provisional)** | That of every computer with a seat in the match, as GDD 5.4 says, even if all its players are already out or only watch a tiebreak round. A computer without a seat pauses nothing. | `net/hostRoom.ts`, `updatePause` |
+| From when do the 5 seconds count? | From the pause, by the host's clock, until everyone is back | `LONG_BREAK_TICKS` |
+| **Somebody else is lost during that pause or its countdown (provisional)** | It is still the same pause. The countdown stops, and the 5 seconds go on from the first loss. | `updatePause` |
+| **A disconnect while someone has paused (provisional)** | The 5 seconds count from the disconnect. Afterwards the player's own pause still holds. When it ends, the countdown follows, because play was interrupted as well. | `updatePause` |
+| **Pausing during a countdown (provisional)** | Possible for anyone who may pause. The countdown then starts again from its beginning. After a long break the host has to resume again. | `updatePause` |
+| An ordinary pause | Still ends at once, without a countdown. GDD 5.4 has one only for disconnects. | `setPaused` |
+| **Someone is away when a round begins (provisional)** | The round begins paused, before its first frame, and its 5 seconds count from there. That goes for a rematch too. | `startRound` |
+| Who stays away for good | Until #35 the host can only wait or close the room. | |
+
+### Coming back
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does the host know a computer again? | By a random token of 128 bits, which it got when it joined. It is kept in memory only, so a game that was restarted joins as a newcomer. | `greet`, `takeBack` |
+| Guessing a token | Refused after the same checks and waits as a wrong room code. The room code is needed too. | `greet`, `node/sockets.ts` |
+| Where do one's own boards go on? | At the last frame played there. What the host hadn't heard is played again on its copy, so nobody loses what they did during the 2 silent seconds. | `net/onlineRound.ts`, `arrive` |
+| How long does a guest try? | Until it is in, the host refuses it, or its players give up. About every 0.7 seconds. | `app/app.ts`, `reconnect` |
+| **A disconnect in the lobby (provisional)** | The seat waits there too, marked "Connection lost" and not ready. The host can remove it. | `loseContact` |
+| Coming back before the host has noticed the loss | Counts as a loss and a return, so there is a short pause with its countdown | `takeBack` |
+| Closing the game's window | Says goodbye now. Otherwise guests would go on trying to reach a room that is gone. | `app/main/roomBridge.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 18 | `net/protocol.ts` |
+| A message that is too long | Breaks the protocol, instead of counting as a lost connection | `node/sockets.ts` |
