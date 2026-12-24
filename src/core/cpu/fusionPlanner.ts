@@ -49,6 +49,12 @@ const HIGH_STACK = 9;
 const RAISE_HEIGHT = 5;
 const UNIT_VALUE = 16;
 const TILE_VALUE = 10;
+/**
+ * With this many colored tiles, two links are possible: a match of four and one of three. Below the high stack, a color match is
+ * then worth only its attack, not the room it makes. A CPU that spends every match at once never has the tiles for a chain, and
+ * random play, which leaves its tiles lying, buries it with chains of four or five.
+ */
+const CHAIN_TILES = 7;
 /** A virus is in the way of full lines and never falls. */
 const VIRUS_VALUE = 50;
 /** Every two neighbors of a color, by how long their row or column of that color is so far. */
@@ -153,18 +159,27 @@ function mayMatch(cells: Uint8Array): boolean {
   return false;
 }
 
-/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes. */
+/** The tiles that color matches are made of, without viruses. */
+function countLoose(cells: Uint8Array): number {
+  let count = 0;
+  for (const tile of cells) if (COLOR[tile]! >= 0 && !IS_SOLID[tile]) count++;
+  return count;
+}
+
+/** Clears everything that clears. Returns what that is worth: the attack, and the room it makes where that counts. */
 function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean): number {
   const score = { sparePoints: 0 };
   let units = 0;
   let tiles = 0;
   let viruses = 0;
+  let savesTiles: boolean | undefined;
   for (let chain = 1; mayMatch(cells); chain++) {
     const matches = findMatches(cells, games);
     if (matches.length === 0) break;
     units += linkAttack(matches, chain, score, cells);
+    savesTiles ??= !high && countLoose(cells) >= CHAIN_TILES;
     for (const match of matches) {
-      tiles += match.cells.length;
+      if (match.color < 0 || !savesTiles) tiles += match.cells.length;
       for (const at of match.cells) if (isVirus(cells[at]!)) viruses++;
     }
     removeMatches(cells, matches);
