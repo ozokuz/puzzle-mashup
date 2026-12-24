@@ -8,7 +8,7 @@ import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
-import { manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
+import { hasLowModernTetra, manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
 import { everySwap, hasLowModernTetra as swapsLowModernTetra, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
@@ -216,6 +216,9 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   },
   /** Three to 99 players, on one computer and online. */
   "step-7": () => manyPlayers(RECORD_SEED, LINKS),
+  /** Its two halves, which `--join` puts together: the cases without a level 1 to 3 CPU at Modern Tetra, and those with one. */
+  "step-7-settled": () => PLANS["step-7"]!().filter((test) => !hasLowModernTetra(test)),
+  "step-7-modern-tetra": () => PLANS["step-7"]!().filter(hasLowModernTetra),
   /** The same cases with other seeds and one in ten rounds, to find mistakes before the record. */
   "step-7-trial": () => manyPlayers(TRIAL_SEED, LINKS, 10),
   /** Swap: every set of games at a short, the default and a long interval, some of it online and with many players. */

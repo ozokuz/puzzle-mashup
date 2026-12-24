@@ -56,6 +56,8 @@ export class CrowdRules {
   /** Units sent to each seat, those of the last frame apart. They wait from the next frame on. */
   private readonly sentTo: number[];
   private readonly sentNow: number[];
+  /** The units of those that came from nobody, by seat. */
+  private readonly fromNobody: number[];
   /** Units that landed or were cancelled, by seat. */
   private readonly used: number[];
   /** In Swap, what waits for each seat as its view last showed it. */
@@ -71,6 +73,7 @@ export class CrowdRules {
     this.choices = perSeat(() => "even");
     this.sentTo = perSeat(() => 0);
     this.sentNow = perSeat(() => 0);
+    this.fromNobody = perSeat(() => 0);
     this.used = perSeat(() => 0);
     this.waited = perSeat(() => ({ active: 0, units: 0 }));
     this.attackers = perSeat(() => new Set<number>());
@@ -96,6 +99,7 @@ export class CrowdRules {
     for (const { seat, units } of pressure) {
       this.sentTo[seat]! += units;
       change[seat]! += units;
+      this.fromNobody[seat]! += units;
     }
     const attacked = new Set<number>();
     const senders = new Map<number, Set<number>>();
@@ -211,9 +215,9 @@ export class CrowdRules {
     });
   }
 
-  /** Garbage from nobody doesn't count for targets, but no crowd in a plan has any. */
+  /** From opponents. Garbage from nobody doesn't count for targets. */
   private receivedBy(seat: number): number {
-    return this.sentTo[seat]! + this.sentNow[seat]!;
+    return this.sentTo[seat]! + this.sentNow[seat]! - this.fromNobody[seat]!;
   }
 
   private checkFinish(winners: readonly number[], finish: readonly (readonly number[])[]): void {

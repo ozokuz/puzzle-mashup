@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { describeBoard } from "../../src/core/board";
 import { TARGETING_STRATEGIES } from "../../src/core/targeting";
 import { scoringFor } from "../../src/core/room/series";
+import { combine } from "../../tools/playtest/combine";
 import { join, partOf, splitRounds, type PlayedPart } from "../../tools/playtest/parts";
 import { PLANS } from "../../tools/playtest/plans";
 import { roundTasks } from "../../tools/playtest/pool";
@@ -97,5 +98,43 @@ describe("parts", () => {
   test("are read from the command line", () => {
     expect(partOf("2/4")).toEqual({ number: 2, of: 4 });
     for (const text of ["0/4", "5/4", "2", "a/b"]) expect(() => partOf(text)).toThrow("--part");
+  });
+});
+
+describe("the plan in two halves, for CPUs that aren't final yet", () => {
+  const settled = PLANS["step-7-settled"]!();
+  const waiting = PLANS["step-7-modern-tetra"]!();
+  const played = (name: string, cases: typeof plan) => ({
+    plan: name, cases,
+    rounds: cases.map((c) => Array.from({ length: c.rounds }, (_, i): ReportedRound => ({ seed: c.firstSeed + i, outcome: "finished", winners: [0], frames: i, checksum: c.firstSeed + i, seats: [] }))),
+  });
+
+  test("has the whole plan's cases once, with the same seeds", () => {
+    const own = [...settled, ...waiting];
+    expect(own).toHaveLength(plan.length);
+    for (const test of plan) expect(own).toContainEqual(test);
+  });
+
+  test("keeps every CPU of level 1 to 3 at Modern Tetra for the second half, and nothing else", () => {
+    const has = ({ match, players }: (typeof plan)[number]) =>
+      players.some((player, seat) => player.kind === "cpu" && player.level <= 3 && describeBoard(match.seats[seat]!.board) === "tetra modern");
+    expect(settled.filter(has)).toEqual([]);
+    expect(waiting.filter((test) => !has(test))).toEqual([]);
+    expect(waiting.length).toBeGreaterThan(0);
+  });
+
+  test("gives the report of a single run, whichever half comes first", () => {
+    const whole = played("step-7", plan);
+    const halves = [played("step-7-modern-tetra", waiting), played("step-7-settled", settled)];
+    expect(combine("step-7", plan, halves)).toEqual(whole);
+    expect(combine("step-7", plan, halves.reverse())).toEqual(whole);
+  });
+
+  test("isn't put together with a half missing, there twice or changed", () => {
+    const [first, second] = [played("a", settled), played("b", waiting)];
+    expect(() => combine("step-7", plan, [first])).toThrow("is missing");
+    expect(() => combine("step-7", plan, [first, second, second])).toThrow("twice");
+    expect(() => combine("step-7", plan, [first, played("b", waiting.map((c) => ({ ...c, firstSeed: c.firstSeed + 1 })))])).toThrow("isn't the one");
+    expect(() => combine("step-7", plan, [first, second, played("c", trial.map((c) => ({ ...c, name: `other ${c.name}` })).slice(0, 1))])).toThrow("isn't in step-7");
   });
 });

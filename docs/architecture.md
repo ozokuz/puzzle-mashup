@@ -270,7 +270,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, over a poor link, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
 - `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
-- `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own.
+- `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own. The whole plan takes about 70 minutes on 4 threads.
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule, wrong score, disagreement between computers or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
@@ -285,12 +285,12 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
 
-`step-8` can also be played in two halves, for when CPUs of level 1 to 3 on Modern Tetra are finished later. `step-8-settled` has the cases without one, and `step-8-modern-tetra` the rest, with the same seeds:
+`step-7` and `step-8` can also be played in two halves, for when CPUs of level 1 to 3 at Modern Tetra are finished later. `step-7-settled` has the cases without one, and `step-7-modern-tetra` the rest, with the same seeds. The same goes for `step-8-settled` and `step-8-modern-tetra`:
 
 ```sh
-pnpm playtest step-8-settled --part 1/12 --out test-results/step-8-settled
-pnpm playtest step-8-modern-tetra --part 1/2 --out test-results/step-8-modern-tetra
-pnpm playtest step-8 --join test-results/step-8-settled --join test-results/step-8-modern-tetra
+pnpm playtest step-7-settled --part 1/6 --out test-results/step-7-settled          # about 9 minutes each on 4 threads
+pnpm playtest step-7-modern-tetra --part 1/2 --out test-results/step-7-modern-tetra  # about 8 minutes each
+pnpm playtest step-7 --join test-results/step-7-settled --join test-results/step-7-modern-tetra
 ```
 
 `--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that only the planner did.

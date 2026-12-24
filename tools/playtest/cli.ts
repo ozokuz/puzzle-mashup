@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
 import { compareMatchups } from "./balance";
+import { combine } from "./combine";
 import { compareGroups } from "./crowds";
 import { combine } from "./combine";
 import { checkFrame } from "./invariants";
