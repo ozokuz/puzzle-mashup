@@ -4,6 +4,7 @@ import { choice, cycle, Menu, type MenuItem } from "../menu";
 import type { Screen } from "../screen";
 import { bindingsScreen } from "./bindingsScreen";
 import { menuCard } from "./menuCard";
+import { exportProfile, importProfile } from "./profileFileScreens";
 import { textEntryScreen } from "./textEntryScreen";
 
 /** Who uses which profile, and the list of them. */
@@ -37,6 +38,11 @@ export function profilesScreen(app: App): Screen {
           }),
         ),
     },
+    {
+      label: "Import a profile",
+      detail: "From a file",
+      run: () => void importProfile(app, (name) => menu.focusItem(name, "Profiles")),
+    },
     { label: "Back", run: close },
   ];
   const menu = new Menu(app.sounds, items(), close);
@@ -64,6 +70,7 @@ function profileScreen(app: App, id: string): Screen {
           );
         },
       },
+      { label: "Export", detail: "To a file, for another computer", run: () => void exportProfile(app, app.profile(id)) },
       {
         label: "Delete",
         detail: () => (app.settings.profiles.length > 1 ? "" : "The last one stays"),

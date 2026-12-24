@@ -50,6 +50,14 @@ export class DesktopApp {
     }
   }
 
+  /** Answers the system's file dialogs with this path from now on, or cancels them. Swapped from outside, so the app has no such switch. */
+  async answerFileDialogs(path: string | null): Promise<void> {
+    await this.electron.evaluate(({ dialog }, path) => {
+      dialog.showSaveDialog = async () => ({ canceled: path === null, filePath: path ?? "" });
+      dialog.showOpenDialog = async () => ({ canceled: path === null, filePaths: path === null ? [] : [path] });
+    }, path);
+  }
+
   /** Waits for a screen to be on show. */
   async screen(name: string, timeout = 15_000): Promise<void> {
     await this.page.waitForSelector(`[data-screen="${name}"]`, { state: "attached", timeout });
