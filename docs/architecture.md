@@ -312,7 +312,7 @@ Only the reference machine with a real GPU can give "met" or "missed"; anything 
 
 ## Adding a game mode
 
-1. Write `src/core/<game>/` with a `BoardModule`, and its rules as data.
+1. Write `src/core/<game>/` with a `GameModule`, and its rules as data. Its type asks for what Swap needs: `activity`, and `heldBefore` and `sideways` in the state.
 2. Register it in `BOARDS` (`board.ts`), check its entry in `GARBAGE_SHAPES` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
 3. Add its tile looks to `drawnAssets.ts` and its default keys to `input/bindings.ts`. The ready-made second profile must rebind all its actions (`SECOND_KEYBOARD` in `shared/profiles.ts`); a test checks this.
 4. Say what its own events mean to the player: clear notices in `ui/notices.ts`, sounds in `sound/matchSounds.ts`, what a round adds up in `RoundSummary` (`ui/screens/playScreen.ts`), and the rows shown after playing alone in `ui/screens/soloResultsScreen.ts`. Nothing fails if one is missing.
