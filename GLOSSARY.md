@@ -110,6 +110,9 @@ _Avoid_: rank
 **Specific-player targeting**: a player's direct choice of one opponent.
 _Avoid_: targeting strategy
 
+**Attacker**: a living opponent whose garbage waits for you.
+_Avoid_: anyone who only aims at you
+
 ## People and rooms
 
 **Room**: the space owned by a host, which closes when the host leaves.
@@ -118,6 +121,9 @@ _Avoid_: targeting strategy
 
 **Host**: the person managing a room, whether or not they play.
 _Avoid_: player 1
+
+**Guest**: a computer in the room other than the host's, with any number of players.
+_Avoid_: player, spectator
 
 **Player**: a human or CPU in a competing seat.
 
