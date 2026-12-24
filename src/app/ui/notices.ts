@@ -1,3 +1,4 @@
+import type { BoardView } from "../../core/boardView";
 import type { CapsuleClearDetails, ClearDetails, FusionClearDetails, MatchEvent, PanelClearDetails, PopDetails } from "../../core/events";
 
 /** A clear notice on one board. */
@@ -50,15 +51,12 @@ function fusionWording({ chain, lines, viruses }: FusionClearDetails): string[] 
  */
 export class Notices {
   private readonly newest = new Map<number, { lines: string[]; frame: number }>();
-  private readonly active = new Map<number, number>();
 
-  add(events: readonly MatchEvent[], frame: number): void {
+  /** `views` are those after the events. */
+  add(events: readonly MatchEvent[], frame: number, views: readonly BoardView[]): void {
     for (const event of events) {
-      if (event.type === "swapped") {
-        this.active.set(event.seat, event.board!);
-        this.newest.delete(event.seat);
-      }
-      if ("board" in event && event.board !== (this.active.get(event.seat) ?? 0)) continue;
+      if (event.type === "swapped") this.newest.delete(event.seat);
+      if ("board" in event && event.board !== views[event.seat]!.swap?.active) continue;
       if (event.type === "linesCleared") this.newest.set(event.seat, { lines: wording(event), frame });
       if (event.type === "blobsPopped") this.newest.set(event.seat, { lines: popWording(event), frame });
       if (event.type === "fusionCleared") this.newest.set(event.seat, { lines: fusionWording(event), frame });

@@ -57,6 +57,16 @@ export class ScreenStack {
     this.top?.onReturn?.();
   }
 
+  /** Closes this screen, wherever in the stack it is. */
+  close(screen: Screen): void {
+    if (this.top === screen) return this.pop();
+    const at = this.stack.indexOf(screen);
+    if (at < 0) return;
+    this.stack.splice(at, 1);
+    screen.element.remove();
+    screen.onClose?.();
+  }
+
   /** Closes everything above a screen that is open. */
   returnTo(screen: Screen): void {
     if (!this.stack.includes(screen)) return;

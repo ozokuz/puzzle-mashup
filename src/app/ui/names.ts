@@ -40,6 +40,14 @@ export function joinNames(names: readonly string[], most = Infinity): string {
   return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }
 
+/** How many names of lost players a message has room for. */
+const LOST_NAMES = 3;
+
+/** Who has lost their connection. Empty if nobody has. */
+export function lostText(names: readonly string[]): string {
+  return names.length === 0 ? "" : `${joinNames(names, LOST_NAMES)} lost the connection`;
+}
+
 export const DEVICE_NAMES: Record<DeviceChoice, string> = {
   keyboard: "Keyboard",
   controller1: "Controller 1",

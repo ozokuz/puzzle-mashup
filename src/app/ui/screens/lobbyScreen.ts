@@ -34,6 +34,7 @@ export interface LobbyFocus {
 }
 
 const SEAT_CHOICES: Record<SeatChoice, string> = { person: "Person here", cpu: "CPU" };
+const ABSENT = "Connection lost";
 /** The row that opens the room to guests or closes it. */
 const GUESTS_ITEM = "Guests";
 export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: "Players" };
@@ -88,7 +89,7 @@ function seatRows(app: App, room: Room): SeatRows {
     const choices: SeatChoice[] = ["person", "cpu"];
     const kind = () => room.lobby.seats[seat]!.player.kind;
     const now = (): SeatChoice => (kind() === "cpu" ? "cpu" : "person");
-    const text = () => (kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
+    const text = () => (room.isAbsent(seat) ? ABSENT : kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
     const item = choice("Played by", text, (direction) => {
       // Nobody is thrown out by a stray press. "Remove" does that.
       if (kind() !== "remote") setPlayer(seat, cycle(choices, choices.indexOf(now()), direction), levelFor(seat));
@@ -158,7 +159,7 @@ function seatRows(app: App, room: Room): SeatRows {
       if (seat >= room.lobby.seats.length) return "";
       const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];
       if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
-      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, readyText(seat)].join(" · ");
+      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
     },
     adjust: (direction) => {
       if (isCpu(seat)) {
@@ -227,18 +228,31 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
 
   let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;
   const here = () => seats().filter((seat) => room.localPlayer(seat) !== null).length;
+  const counted = (count: number, what: string) => (count === 0 ? "" : `${count} ${what}${count === 1 ? "" : "s"}`);
+  const isWatching = () => !room.isHost && here() === 0;
   const guestsText = () => {
     if (!room.online) return "Open the room to other computers";
     const guests = room.lobby.setup.seats.filter(({ player }) => player.kind === "person" && player.computer !== room.computer).length;
-    return guests === 0 ? "Open · Select to close it" : `Open · Select to close it and send ${guests === 1 ? "1 player" : `${guests} players`} away`;
+    const away = [counted(guests, "player"), counted(room.watching, "spectator")].filter(Boolean);
+    return away.length === 0 ? "Open · Select to close it" : `Open · Select to close it and send ${joinNames(away)} away`;
   };
   const adding = (): MenuItem[] => [
     {
       heading: "Players",
       label: "Add a player here",
-      detail: () => `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`,
+      detail: () => (isWatching() ? "You are watching · Select to play" : `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`),
       dimmed: () => !canAddSeat(room.lobby, "person", room.computer),
       run: () => room.addSeat(null),
+    },
+    {
+      hidden: () => room.isHost || isWatching(),
+      label: "Only watch",
+      detail: "Gives up your seats",
+      run: () => {
+        // From the end, so that the others stay where they are.
+        for (const seat of seats().reverse()) if (room.localPlayer(seat) !== null) room.removeSeat(seat);
+        menu.focusItem("Add a player here", "Players");
+      },
     },
     {
       hidden: () => !room.isHost,
@@ -286,6 +300,12 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     forHost(choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
       room.changeSetup({ hostOnlyPause: !room.lobby.setup.hostOnlyPause }),
     )),
+    {
+      ...forHost(choice("Lost connection", () => (room.lobby.setup.eliminateAbsent ? "Eliminates the player" : "Pauses the round"), () =>
+        room.changeSetup({ eliminateAbsent: !room.lobby.setup.eliminateAbsent }),
+      )),
+      hidden: () => !room.online,
+    },
     {
       label: "Match tuning",
       detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),

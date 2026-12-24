@@ -11,8 +11,8 @@ import { SeatButtons } from "./heldButtons";
 import type { RoomCommand, RoomMessage } from "./roomProtocol";
 
 let room: OnlineRoom | null = null;
-/** A guest's room code, until the connection is there. */
-let code = "";
+/** How a guest wants to come in, until the connection is there. */
+let join = { code: "", watches: false };
 /** By seat of the round. */
 const held = new Map<number, SeatButtons>();
 /** Whose other boards are on the screen in Swap. Null until the screen has said so. */
@@ -54,7 +54,8 @@ const clock = new FrameClock((due) =>
 
 function onState(state: RoomState): void {
   send({ type: "state", state });
-  if (state.phase === "playing" && state.round !== round) {
+  // Someone who comes in late may see a round only after its end.
+  if (state.phase !== "lobby" && state.round !== round) {
     round = state.round;
     held.clear();
     othersShown = null;
@@ -79,19 +80,20 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
     switch (data.type) {
       case "host": {
         const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
-        const host = new HostRoom({ setup: data.setup, code: data.code, randomSeed, onState });
+        const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const host = new HostRoom({ setup: data.setup, code: data.code, randomSeed, newToken, onState });
         room = host;
         onState(host.state);
         break;
       }
       case "join":
-        code = data.code;
+        join = { code: data.code, watches: data.watches };
         break;
       case "link": {
         const link = portLink(ports[0]!);
         if (room instanceof HostRoom) room.accept(link);
-        else if (!room) room = new GuestRoom({ link, code, onState, onEnd: (reason) => send({ type: "ended", reason }) });
-        else link.close();
+        else if (room instanceof GuestRoom) room.reconnect(link);
+        else room = new GuestRoom({ link, ...join, onState, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
         break;
       }
       case "act":

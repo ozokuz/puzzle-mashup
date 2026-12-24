@@ -210,7 +210,7 @@ These replace ticket 8's temporary input choices.
 | Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
 | Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
 | A computer that falls behind the other | Catches up alone. Nobody waits for it. [Issue 33](#issue-33-online-with-several-guests) has the numbers. | `onlineRound.ts`, `isExtraDue` |
-| Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
+| Nothing heard from the other computer's play | Play waits after 5 seconds. A connection that is silent altogether pauses the round after 2, see [Issue 34](#issue-34-disconnects-and-coming-back) | `onlineRound.ts`, `MAX_LEAD` |
 
 ### Rooms
 
@@ -239,8 +239,8 @@ These replace ticket 8's temporary input choices.
 | Attacks that a damaged copy has already sent | They stay. Only frames the host hasn't judged yet are judged by the repaired board. | `onlineRound.ts`, `playAgain` |
 | What a player sees of a repair | Only the corrected board. What they played since then is played again on it, so no time is lost. | `onlineRound.ts`, `adopt` |
 | A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveFromGuest` |
-| **When a silent connection counts as lost** | After 10 seconds without an answer. From 5 seconds on, play waits and says so. GDD 5.4 pauses at once and lets players return, which comes with step 7. | `net/node/sockets.ts`, `MAX_MISSED_PINGS` |
-| Words for leaving and losing the connection | Different ones. Closing the game's window counts as losing it, because no goodbye is sent. | `app/room/onlineRoom.ts`, `app/app.ts` |
+| When a silent connection counts as lost | After 2 seconds, since [Issue 34](#issue-34-disconnects-and-coming-back) | `net/link.ts`, `SILENCE_MS` |
+| Words for leaving and losing the connection | Different ones. Closing the game's window counts as leaving, since [Issue 34](#issue-34-disconnects-and-coming-back). | `app/room/onlineRoom.ts`, `app/app.ts` |
 | Someone who connects and says nothing | Cut off after 5 seconds. At most 16 such callers are connected at once. | `sockets.ts`, `ServerLimits` |
 | Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
 | Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
@@ -493,7 +493,7 @@ The numbers before and after are in the [report](reports/spec-58/issue-60.md).
 | **A raise after a clear, and the pause of a combo or chain** | A raise pressed during the clear or chain ends the pause, like any raise, even if the clear has just earned it. | `rise` |
 | Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
 | The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 10 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 70: Cancelling costs as much as sending
 
@@ -640,7 +640,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host had changed anything? | Every value stays, and each percentage now counts for both presets | `readTuning` |
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 28: Rounds with any number of seats
 
@@ -820,16 +820,16 @@ Choices marked **(provisional)** wait for the owner.
 | --- | --- | --- |
 | How does the host open the room? | "Guests" in the lobby. Selecting it again closes the room, and says how many players that sends away. | `lobbyScreen.ts`, `GUESTS_ITEM` |
 | Which seat does a guest get? | A new one at the end. Nobody has to free one first, but whoever sat here to wait for a friend has to be removed. | `net/hostRoom.ts`, `greet` |
-| **Can somebody join during a match? (provisional)** | No. They hear that a match is on. #36 lets them in as spectators. | `greet`, reason `playing` |
-| **What if a guest removes their last player? (provisional)** | It isn't offered. They leave the room instead, until there are spectators. | `app/room/onlineRoom.ts`, `canRemove` |
-| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. | `hostRoom.ts`, `dismiss` |
+| Can somebody join during a match? | Yes, see [Issue 36](#issue-36-spectators-and-joining-during-a-match) | `greet` |
+| What if a guest removes their last player? | They stay in the room and watch, see [Issue 36](#issue-36-spectators-and-joining-during-a-match) | `net/lobbyActions.ts` |
+| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. Spectators, who have no player to remove, stay. | `hostRoom.ts`, `dismiss` |
 | **Are guests' seats remembered? (provisional)** | No, only the host's players and CPUs. Before, a guest's seat became one for a person at the host's computer, which made up to 8 players that nobody had asked for. | `core/room/lobby.ts`, `rememberedSetup` |
 | Can the host choose or get ready for a guest? | No. They can only remove them. | `net/lobbyActions.ts` |
 | Do quick presses in the lobby all count? | Yes. The screen shows each press at once, and the next one goes on from there. Before, a press made before the last one's answer repeated it: two on "First to" took off only one. | `net/lobbyForecast.ts` |
 | What if the host refuses, or somebody else changed something meanwhile? | The host's answer counts, and the screen shows it. Changes to different things all stay. For the same thing the last one to reach the host wins. | `lobbyForecast.ts`, `RoomState.answered` |
 | What if seats move up while a press is on its way? | It is for the person who sat there, never for the one who does now | `lobbyActions.ts`, `seatNow` |
 | Who paused? | Everyone reads the player's name, or "the host" | `onlineRoom.ts`, `pausedBy` |
-| A guest who is lost during a match | Ends it for everyone, as before. #34 and #35 change that. | `hostRoom.ts`, `loseGuest` |
+| A guest who leaves during a match | The others go on without them, see [Issue 35](#issue-35-going-on-without-a-missing-player) | `hostRoom.ts`, `loseGuest` |
 
 ### Rounds
 
@@ -854,6 +854,115 @@ Choices marked **(provisional)** wait for the owner.
 | Do callers take guests' places? | No. 16 may be connected without having said anything, on top of the guests. | `net/node/sockets.ts`, `ServerLimits` |
 | A guest who floods the host with messages | Put out after about 1,200 more than play needs. That is 10 seconds of catching up after a gap. | `ServerLimits`, `messagesAhead` |
 | Message size | A guest's have at most 8 KB. A host's have at most 256 KB, because a full lobby and a whole board are long. | `protocol.ts` |
+
+## Issue 34: Disconnects and coming back
+
+Choices marked **(provisional)** wait for the owner.
+
+### Pausing
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What counts as a disconnect? | A connection that breaks off, or 2 seconds in which nothing at all arrives. The game sends a sign of life four times a second, also in the lobby and in pauses. | `net/link.ts`, `net/node/sockets.ts` |
+| **Whose disconnect pauses? (provisional)** | That of every computer with a seat in the match, as GDD 5.4 says, even if all its players are already out or only watch a tiebreak round. A computer without a seat pauses nothing. | `net/hostRoom.ts`, `updatePause` |
+| From when do the 5 seconds count? | From the pause, by the host's clock, until everyone is back | `LONG_BREAK_TICKS` |
+| **Somebody else is lost during that pause or its countdown (provisional)** | It is still the same pause. The countdown stops, and the 5 seconds go on from the first loss. | `updatePause` |
+| **A disconnect while someone has paused (provisional)** | The 5 seconds count from the disconnect. Afterwards the player's own pause still holds. When it ends, the countdown follows, because play was interrupted as well. | `updatePause` |
+| **Pausing during a countdown (provisional)** | Possible for anyone who may pause. The countdown then starts again from its beginning. After a long break the host has to resume again. | `updatePause` |
+| An ordinary pause | Still ends at once, without a countdown. GDD 5.4 has one only for disconnects. | `setPaused` |
+| **Someone is away when a round begins (provisional)** | The round begins paused, before its first frame, and its 5 seconds count from there. That goes for a rematch too. | `startRound` |
+| Who stays away for good | The host can kick them, see [Issue 35](#issue-35-going-on-without-a-missing-player) | `drop` |
+
+### Coming back
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does the host know a computer again? | By a random token of 128 bits, which it got when it joined. It is kept in memory only, so a game that was restarted joins as a newcomer. | `greet`, `takeBack` |
+| Guessing a token | Refused after the same checks and waits as a wrong room code. The room code is needed too. | `greet`, `node/sockets.ts` |
+| Where do one's own boards go on? | At the last frame played there. What the host hadn't heard is played again on its copy, so nobody loses what they did during the 2 silent seconds. | `net/onlineRound.ts`, `arrive` |
+| How long does a guest try? | Until it is in, the host refuses it, or its players give up. About every 0.7 seconds. | `app/app.ts`, `reconnect` |
+| **A disconnect in the lobby (provisional)** | The seat waits there too, marked "Connection lost" and not ready. The host can remove it. | `loseContact` |
+| Coming back before the host has noticed the loss | Counts as a loss and a return, so there is a short pause with its countdown | `takeBack` |
+| Closing the game's window | Says goodbye now. Otherwise guests would go on trying to reach a room that is gone. | `app/main/roomBridge.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+| A message that is too long | Breaks the protocol, instead of counting as a lost connection | `node/sockets.ts` |
+
+## Issue 35: Going on without a missing player
+
+Choices marked **(provisional)** wait for the owner.
+
+### Falling by order
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| On which frame does somebody fall who is kicked, lost or gone? | On the first one that the host hasn't had from their computer. They don't play it, and their board stays as it was. All computers and replays use that frame. | `core/seat.ts`, `eliminateSeat`; `net/onlineRound.ts`, `eliminate` |
+| **Somebody else had already topped out on a later frame (provisional)** | The one who was lost still falls first, because positions go by frames. It can only happen within the last seconds before the pause. | `eliminate` |
+| Two who are kicked one after the other | The second falls at least one frame later, so they never share a position. If their computer had played less than that, they play the missing frames without pressing anything. | `eliminate`, `afterOthers` |
+| Lost together, with "eliminate instead of pausing" | They share a position. So do all who are still away when a round begins, from whichever computer, because all of them fall on its first frame. | `hostRoom.ts`, `eliminate` |
+| **Several who leave together from one computer (provisional)** | They share a position too, since they go at the same moment (GDD 5.3) | `loseGuest` |
+| **The only one left to win is away as well (provisional)** | The round ends without waiting for them, and they win it | `eliminate` |
+| **A kick leaves only one player who is still in the round (provisional)** | There is no countdown and nothing to resume. The round ends as soon as that player has played as far as the one who was kicked. | `updatePause`, `isDecided` |
+
+### Out of the match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Points for the round in which somebody is kicked | They get those of their position, and keep all that they had. The others' points go by everyone who started the round. | `core/room/series.ts`, `recordRound` |
+| Can somebody who was kicked still win? | No, not even with the most points or enough round wins. The best of the others does. | `settle` |
+| **Their points reach the target score (provisional)** | The match still ends after that round | `recordRound` |
+| Only one player is left | They win the match at once, also between rounds, and stand first in the standings, whatever the points | `lastLeft`, `standings` |
+| **The last ones all go at the same moment (provisional)** | The best of the latest round win | `lastLeft` |
+| A player who was tied for the lead is kicked | The others who were tied go on. One alone wins without another round. | `settle` |
+| Kicking somebody whose board is already full, or who only watches a tiebreak round | Possible, because they hold up play too. They get no new position. | `drop` |
+| **Coming back after a kick (provisional)** | They watch the rest of the match and have their seat again in the next one. If they are still away when the lobby opens or a rematch begins, the seat is gone and so is their place in the room. | `staying` |
+| Leaving, or being put out for a broken message | As with a kick, but nothing pauses. The seat is gone after the match. | `loseGuest` |
+| **A pause by somebody who has gone (provisional)** | It ends, because nobody should have to end it for them. Somebody who was kicked can't pause any more. | `eliminate`, `mayPauseOnline` |
+| **A rematch when only one player is still there (provisional)** | The lobby opens instead | `rematch` |
+
+### The option and the screens
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where is the option? | In the lobby of an open room, as "Lost connection: Pauses the round / Eliminates the player". It is part of the match setup: everyone sees it, a change clears guests' readiness, and it is remembered. Off at first. | `LobbySetup.eliminateAbsent` |
+| Does a very short break count? | Yes, every lost connection does. A computer that is back after a second still watches until the next round. | `loseContact` |
+| Kicking with the option on | Possible while the game is paused. Without a kick they are in every round, and fall at once if they are away. | `pauseOf` |
+| Where does the host kick? | On the pause screen, with one entry for each player who is away. "Options" has the focus at first, so nobody is kicked by a key that was meant for the board. | `ui/screens/pauseScreen.ts` |
+| What the standings show for those who are out | "Out" instead of the points of a round that they weren't in | `ui/standings.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 36: Spectators and joining during a match
+
+Choices marked **(provisional)** wait for the owner.
+
+### Taking a seat or watching
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does somebody join as a spectator? | "Join as: Player / Spectator" on the join screen. Player is the default. | `joinScreen.ts` |
+| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again. Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
+| **Do spectators who joined during a match get a seat by themselves? (provisional)** | Yes, when the lobby opens after the match, if there is one and they joined as a player. Whoever joined as a spectator goes on watching. | `net/hostRoom.ts`, `seatWaiting` |
+| **A rematch while somebody waits for a seat (provisional)** | Opens the match setup instead, and both sides are told so beforehand. GDD 5.1 lets newcomers watch only "until the next one starts", and nobody may start without having been ready. | `hostRoom.ts`, `handle` |
+| **Joining a lobby with 99 players (provisional)** | Refused as before for a player, with the hint that a spectator may still get in. Nobody is made a spectator without asking for it. | `greet` |
+| **Can the host put a spectator out? (provisional)** | No, only by closing the room. The "Guests" row says how many there are. | `lobbyScreen.ts`, `guestsText` |
+| Do guests see who watches? | No. Only the host sees how many. | `RoomState.watching` |
+
+### During a match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does a spectator see? | The grid with all boards, names, scores, targets of the others, standings and results, as an eliminated player does | `playScreen.ts` |
+| What does pressing pause do for them? | It opens a menu with the options and the way out. Play goes on behind it. | `watchScreen.ts` |
+| A spectator who asks the host for a pause, readiness or a game | Ignored, because the request may only have come too late. Inputs and targets in a round put them out, since no working game sends them. | `receiveFromGuest`, `OnlineRound.receive` |
+
+### Connections
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| A spectator is lost | Nothing pauses and nobody is told. They get back in by themselves, and see every board as it stands then. | `updateAbsent` |
+| **How long is a lost spectator's place kept? (provisional)** | Until a newcomer needs it, with 198 computers in the room | `freeComputer` |
+| **A connection too slow for the round (provisional)** | It is broken off once 1 MB waits for it, and the guest comes back to the boards as they are then. That is about 2 minutes of a round of 8 players or 40 seconds of one of 99. All 99 boards take 0.13 MB. The limit holds for players too, whose slowness already makes play wait after 5 seconds. | `net/link.ts`, `MAX_BACKLOG` |
+| Boards that need a repair | Players' come before spectators' | `onlineRound.ts`, `repairNext` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 40: Swap against CPUs and online
 

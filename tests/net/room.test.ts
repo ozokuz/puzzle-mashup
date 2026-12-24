@@ -240,13 +240,18 @@ describe("a match", () => {
     expect(guest.views()[0]).toEqual(table.host.views()[0]);
   });
 
-  test("a guest who leaves ends it, and the host is back in the lobby with a notice", () => {
+  test("a guest who leaves loses it, and has no seat in the next one", () => {
     const table = new RoomTable();
     const { guest } = table.join();
     table.ready();
     table.host.act({ type: "startMatch" });
     guest.leave();
-    expect(table.host.state).toMatchObject({ phase: "lobby", notice: { what: "left" } });
+    expect(table.host.state).toMatchObject({ kicked: [1], interruption: null, notice: { what: "left" } });
+    table.play([() => 0], () => table.host.state.phase !== "playing", 10);
+    expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [0] } });
+    // Nobody is left for a rematch.
+    table.host.act({ type: "startMatch" });
+    expect(table.host.state.phase).toBe("lobby");
     expect(table.host.state.lobby.seats).toHaveLength(1);
   });
 });

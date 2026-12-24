@@ -20,6 +20,8 @@ export class LocalRoom implements Room {
   readonly isHost = true;
   readonly computer = HOST_COMPUTER;
   readonly leaveLabel = "Title screen";
+  readonly watching = 0;
+  readonly waitingForSeat = 0;
   private current: Lobby;
 
   constructor(private readonly app: App) {
@@ -69,6 +71,10 @@ export class LocalRoom implements Room {
     this.update(removeSeat(this.current, seat));
   }
 
+  isAbsent(): boolean {
+    return false;
+  }
+
   canRemove(): boolean {
     return true;
   }
@@ -91,9 +97,13 @@ export class LocalRoom implements Room {
     const people = levels.flatMap((level, seat) => (level === null ? [seat] : []));
     const setup = matchSetupOf(lobby, players);
     const controls = (seat: number) => boardsOfSeat(lobby, seat).map((board) => app.localControls(this.localPlayer(seat)!, board.gameMode));
-    const activeOn = (frame: number, seat: number) => activeBoard(setup.swapFrames, boardsOfSeat(lobby, seat).length, frame);
+    /** The game that a seat plays on a frame. */
+    const gameOn = (frame: number, seat: number) => {
+      const boards = boardsOfSeat(lobby, seat);
+      return boards[activeBoard(setup.swapFrames, boards.length, frame)]!.gameMode;
+    };
     // Whoever watches CPUs can pause with any device, as if from the first seat.
-    const watcher = (frame: number): Pauser => ({ seat: 0, controls: app.soloControls(boardsOfSeat(lobby, 0)[activeOn(frame, 0)]!.gameMode), mayPause: true });
+    const watcher = (frame: number): Pauser => ({ seat: 0, controls: app.soloControls(gameOn(frame, 0)), mayPause: true });
     app.screens.show(
       playScreen(app, {
         play: app.sim.round(setup, seed, players.map((seat) => levels[seat] ?? null)),
@@ -101,7 +111,7 @@ export class LocalRoom implements Room {
         people: players.flatMap((seat, i) => (people.includes(seat) ? [i] : [])),
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
-        pausers: (frame) => (people.length === 0 ? [watcher(frame)] : people.map((seat) => ({ seat, controls: controls(seat)[activeOn(frame, seat)]!, mayPause: mayPause(lobby, seat) }))),
+        pausers: (frame) => (people.length === 0 ? [watcher(frame)] : people.map((seat) => ({ seat, controls: app.localControls(this.localPlayer(seat)!, gameOn(frame, seat)), mayPause: mayPause(lobby, seat) }))),
         captions: scoreCaptions(lobby, series),
         onOver: (finish) => {
           const next = recordRound(series, finish);
