@@ -12,6 +12,7 @@ import { attackersOf, createSeat, scheduleGarbage, seatChecksum, seatRules, step
 import { isTargetingChoice, type TargetingChoice } from "../core/targeting";
 import { InputWriter, readInputs, type InputFrame } from "./inputCode";
 import type { GuestRoundMessage, HostRoundMessage } from "./protocol";
+import type { RoomTargeting } from "./room";
 
 /** How often the copies of a board are compared. */
 export const CHECKSUM_FRAMES = 60;
@@ -272,8 +273,14 @@ export class OnlineRound {
     return this.showsTargets ? { targets: this.referee.targets, choices: this.referee.choices } : null;
   }
 
+  /** The same with attackers, for those of this computer's seats that a person plays. */
+  targetingFor(isPerson: (seat: number) => boolean): RoomTargeting | null {
+    if (!this.targeting) return null;
+    return { ...this.targeting, attackers: this.seats.map((_, seat) => (this.isOwn(seat) && isPerson(seat) ? this.attackers(seat) : [])) };
+  }
+
   /** The living opponents whose garbage waits for this seat. */
-  attackers(seat: number): number[] {
+  private attackers(seat: number): number[] {
     return this.out[seat] ? [] : attackersOf(this.seats[seat]!).filter((from) => !this.out[from]);
   }
 
