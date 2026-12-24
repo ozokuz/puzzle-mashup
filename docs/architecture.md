@@ -255,6 +255,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `playOnline.ts` | One round on two computers over a simulated link, for cases with a `link`. Both must agree on boards, events and winners |
 | `parts.ts` | `splitRounds` for `--part`, and `join`, which puts the files of all parts together |
+| `lastCases.ts` | Which part plays what. Cases marked `last` are only in the last parts, so that the rest can be played while their code still changes |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
 | `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves. `countSwap` adds Swap's: combos by the bonus they reached, clears on boards that were left, and placements, attacks, landed garbage and top-outs by game |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |

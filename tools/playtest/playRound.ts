@@ -35,6 +35,8 @@ export interface PlaytestCase {
   targeting?: TargetingChoice[];
   /** Plays online: seat 1 is the host's computer, seat 2 the guest's, over this connection. */
   link?: LinkQuality;
+  /** Only the last parts of a plan play it, because something it needs is still changing. */
+  last?: true;
 }
 
 export type RoundOutcome =

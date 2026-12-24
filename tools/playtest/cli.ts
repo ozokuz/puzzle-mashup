@@ -7,7 +7,8 @@ import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
 import { compareMatchups } from "./balance";
 import { checkFrame } from "./invariants";
-import { join as joinParts, partOf, splitRounds, type PlayedPart } from "./parts";
+import { lastParts, splitWithLast } from "./lastCases";
+import { join as joinParts, partOf, type PlayedPart } from "./parts";
 import { chooseCases, PLANS } from "./plans";
 import type { PlaytestCase } from "./playRound";
 import { playAll, serveRounds } from "./pool";
@@ -54,7 +55,9 @@ async function main(): Promise<number> {
   const out = resolve(values.out ?? `test-results/playtest/${name}`);
   const started = performance.now();
   const part = values.part === undefined ? undefined : partOf(values.part);
-  const rounds = await playAll(cases, join(out, "problems"), workers, part && splitRounds(cases, part));
+  const late = part ? lastParts(cases, part.of) : 0;
+  if (part && late > 0) console.log(`Parts ${part.of - late + 1} to ${part.of} have the cases that come last`);
+  const rounds = await playAll(cases, join(out, "problems"), workers, part && splitWithLast(cases, part));
   const took = `Took ${((performance.now() - started) / 1000).toFixed(1)} s on ${workers} threads. Saved to ${out}`;
   mkdirSync(out, { recursive: true });
   if (part) {
