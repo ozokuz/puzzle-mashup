@@ -62,6 +62,12 @@ test("profiles are created, renamed and deleted, with names that differ, and one
   expect(profiles).toHaveLength(1);
 });
 
+test("a new profile never becomes the ready-made one, even with its keys and after that one is gone", () => {
+  const left = deleteProfile(DEFAULT_PROFILES, DEFAULT_PROFILES[1]!.id);
+  const profiles = createProfile(left, "Ada", { tetra: { keyboard: { Left: ["KeyJ"] } } });
+  expect(readSettings({ profiles }).profiles).toEqual(profiles);
+});
+
 test("profiles and who uses them survive a restart", () => {
   const folder = mkdtempSync(join(tmpdir(), "puzzle-mashup-profiles-"));
   try {

@@ -4,6 +4,8 @@ import type { NavCommand, Press } from "../input/device";
 /** One screen or overlay. Only the top one receives input. */
 export interface Screen {
   readonly element: HTMLElement;
+  /** A round is played here, so nothing may take the players' input unasked. */
+  readonly isPlay?: true;
   onNav(command: NavCommand): void;
   /** A raw press, for screens that need more than menu commands. Comes before its onNav, which is skipped if this returns true. */
   onPress?(press: Press, nav?: NavCommand): boolean | void;
@@ -25,6 +27,8 @@ export interface Screen {
 /** The screens on show, bottom to top. */
 export class ScreenStack {
   private readonly stack: Screen[] = [];
+  /** Messages that came during a match. */
+  private readonly later: Screen[] = [];
 
   constructor(
     private readonly root: HTMLElement,
@@ -40,6 +44,13 @@ export class ScreenStack {
   show(screen: Screen): void {
     while (this.stack.length > 0) this.removeTop();
     this.push(screen);
+    if (!screen.isPlay) for (const message of this.later.splice(0)) this.push(message);
+  }
+
+  /** Opens a message now, or after the match if one is going on. */
+  pushOutsidePlay(message: Screen): void {
+    if (this.stack[0]?.isPlay) this.later.push(message);
+    else this.push(message);
   }
 
   /** Opens a screen over the current one, which stays visible. */

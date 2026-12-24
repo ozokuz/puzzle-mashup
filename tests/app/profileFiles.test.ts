@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { layCable, type Cable } from "../support/cable";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
-import { joinRoom, openRoom } from "../support/twoApps";
+import { HOST_SEAT, joinRoom, openRoom, shows } from "../support/twoApps";
 
 let folders: ReturnType<typeof temporaryUserData>[];
 let app: DesktopApp;
@@ -213,5 +213,48 @@ test("what became of a file still shows when a lost connection covered it meanwh
   } finally {
     await host.close();
     await cable?.close();
+  }
+});
+
+test("what became of a file still shows after a match that started meanwhile, but not during it", async () => {
+  const file = join(folders[0]!.folder, "standard.json");
+  await launchFresh();
+  await app.answerFileDialogs(file);
+  await app.choose("Options");
+  await app.choose("Player profiles");
+  await app.choose("Standard", "Profiles");
+  await app.choose("Export");
+  await onTop("message");
+  await app.press("Enter", "Escape", "Escape", "Escape");
+  await onTop("title");
+
+  const guest = app;
+  const hostData = temporaryUserData();
+  folders.push(hostData);
+  const host = await DesktopApp.launch(hostData.folder);
+  try {
+    await joinRoom(guest, await openRoom(host));
+    await guest.choose("Ready", "Player 2 (you)");
+    await host.choose("Ready", HOST_SEAT);
+    await shows(host, "Ready", "Player 2", "✔ Ready");
+    await guest.choose("Options");
+    await guest.choose("Player profiles");
+    await holdFileDialog();
+    await guest.choose("Import a profile");
+    await onTop("file-dialog");
+    await host.choose("Start");
+    await onTop("play");
+    await answerDialog();
+    await guest.page.waitForTimeout(500);
+    expect(await guest.topScreen()).toBe("play");
+    // Closes the room, so the guest is back on the title screen.
+    await host.close();
+    await guest.screen("message");
+    expect(await message()).toBe("The name Standard is taken, so it is now called Standard 2.");
+    await guest.press("Enter");
+    await onTop("title");
+    expect(guest.errors).toEqual([]);
+  } finally {
+    await host.close();
   }
 });
