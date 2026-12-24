@@ -7,7 +7,7 @@ import {
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
 import type { App } from "../../app";
-import { bothControls, isConnected, sharedAmong } from "../../input/seatControls";
+import { isConnected, sharedAmong, type LocalInputs } from "../../input/seatControls";
 import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
@@ -199,14 +199,15 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const hint = el("p", { class: "hint" });
   /** Between two players there are no targets to choose. */
   const hasTargets = () => room.lobby.seats.length > 2;
-  const controlsOf = (seat: number, player: number) => {
-    const controls = app.localControls(player, boardOf(room.lobby, seat).gameMode);
-    return hasTargets() ? bothControls(controls, app.localTargeting(player)) : controls;
-  };
+  const inputsOf = (seat: number, player: number): LocalInputs => ({
+    name: room.lobby.seats[seat]!.player.name,
+    controls: app.localControls(player, boardOf(room.lobby, seat).gameMode),
+    ...(hasTargets() ? { targeting: app.localTargeting(player) } : {}),
+  });
   const refreshAround = () => {
     const here = seats().flatMap((seat) => {
       const player = room.localPlayer(seat);
-      return player === null ? [] : [{ name: room.lobby.seats[seat]!.player.name, controls: controlsOf(seat, player) }];
+      return player === null ? [] : [inputsOf(seat, player)];
     });
     tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().map((seat) => boardOf(room.lobby, seat)));
     warning.textContent = room.online?.warning || overlapText(sharedAmong(here));

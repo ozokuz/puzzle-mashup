@@ -714,7 +714,7 @@ Choices marked **(provisional)** wait for the owner.
 | Where does cycling go from a specific opponent? | To Even, the first strategy | `choiceFor` |
 | Can the click be rebound? | Yes, to other mouse buttons or keys. In the menus, mouse buttons stand among the keyboard's inputs. Only targeting takes them. | `input/bindings.ts` |
 | **Keys of "Shared keyboard"** | 7, 8, 9 and 0 for the strategies, and T F V G to move. A saved copy from before this gets them too. | `profiles.ts`, `SECOND_TARGETING` |
-| **"Standard" and "Shared keyboard" at one keyboard (provisional)** | With three or more players, I J K L play for one and move the other's target. Both are fixed: the first by GDD 6.3, the second by earlier choice. The lobby warns about it, and either can be rebound. | `lobbyScreen.ts` |
+| **"Standard" and "Shared keyboard" at one keyboard (provisional)** | I J K L are the first's keys for moving around the grid (GDD 6.3) and the second's keys for playing. A key that someone else here plays with only plays. So the first player chooses with 1 to 4 and the mouse, or rebinds. The lobby warns only about inputs that act twice. | `playScreen.ts`, `seatControls.ts` |
 | Who has the mouse at first? | Local player 1. It can be changed in the lobby and under "Player profiles". If its owner isn't playing, the first local player has it. | `app.mouseOwner` |
 | Two players | There is nothing to choose, so targets are neither shown nor taken | `simWorker.ts` |
 

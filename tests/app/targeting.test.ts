@@ -122,6 +122,29 @@ test("two players here choose targets by keyboard, mouse and controller, and the
   expect(app.errors).toEqual([]);
 });
 
+test("at one keyboard with the default profiles, a key that one player plays with doesn't move the other's target", async () => {
+  await app.choose("Host");
+  await app.screen("lobby");
+  await app.choose("Add a CPU");
+  await app.focus("Mouse");
+  await app.screenshotSizes("targeting-lobby");
+  await startMatch(2, []);
+  await expectAim(0, /^Even: /);
+  await app.press("KeyI", "KeyJ", "KeyK", "KeyL");
+  await app.page.waitForTimeout(200);
+  expect(await aim(0)).toMatch(/^Even: /);
+  await app.press("Digit2");
+  await expectAim(0, /^Eliminations: /);
+  expect(await aim(1)).toMatch(/^Even: /);
+  // Their own keys choose for the second player alone.
+  await app.press("Digit9");
+  await expectAim(1, /^Random: /);
+  for (const key of ["KeyT", "KeyF", "KeyV", "KeyG"]) await app.press(key);
+  await expectAim(1, /^(Player 1|CPU [3-5])$/);
+  expect(await aim(0)).toMatch(/^Eliminations: /);
+  expect(app.errors).toEqual([]);
+});
+
 test("one player against seven sees the target and attackers larger, everyone else as well, and can rebind the click", async () => {
   await app.choose("Host");
   await app.screen("lobby");
