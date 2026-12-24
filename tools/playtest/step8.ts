@@ -1,7 +1,7 @@
 import type { GameBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { GameMode } from "../../src/core/gameModes";
-import { SWAP_SECONDS } from "../../src/core/swap";
+import { boardsOf, SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import type { PlaytestCase } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
@@ -130,3 +130,10 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
     ...everySet((games) => [one(pair(games, 0), SWAP_SECONDS.least, "online, poor link, CPU level 4", cpu(4), 4, { link: links.poor })]),
   ];
 }
+
+/**
+ * Whether a CPU of level 4 or 5 has Tetra among its boards. #58 may still change those, so the record plays these cases last.
+ * Filter the finished plan with it, so that the seeds stay the same.
+ */
+export const waitsForHighTetra = ({ match, players }: PlaytestCase): boolean => players.some((player, seat) =>
+  player.kind === "cpu" && player.level >= 4 && boardsOf(match.seats[seat]!).some((board) => board.gameMode === "tetra"));

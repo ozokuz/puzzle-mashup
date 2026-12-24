@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { boardsOf } from "../../src/core/swap";
+import { combine } from "../../tools/playtest/combine";
 import { PLANS } from "../../tools/playtest/plans";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
 import { roundTasks } from "../../tools/playtest/pool";
@@ -85,6 +86,30 @@ describe("the plan", () => {
     const record = seeds(plan);
     expect([...seeds(trial)].filter((seed) => record.has(seed))).toEqual([]);
     expect(roundTasks(trial).length).toBeLessThan(roundTasks(plan).length / 2);
+  });
+});
+
+describe("the plan in two halves, for CPUs that aren't final yet", () => {
+  const settled = PLANS["step-8-settled"]!();
+  const waiting = PLANS["step-8-waiting"]!();
+  const isLate = (test: PlaytestCase) => test.match.seats.some((seat, i) => {
+    const player = test.players[i]!;
+    return player.kind === "cpu" && player.level > 3 && boardsOf(seat).some(({ gameMode }) => gameMode === "tetra");
+  });
+
+  test("keeps every CPU of level 4 or 5 on Tetra for the second half, with the same seeds", () => {
+    expect(settled).toEqual(plan.filter((test) => !isLate(test)));
+    expect(waiting).toEqual(plan.filter(isLate));
+    expect(waiting.length).toBeGreaterThan(0);
+  });
+
+  test("gives the report of a single run", () => {
+    const played = (name: string, cases: PlaytestCase[]) => ({
+      plan: name, cases,
+      rounds: cases.map((c) => Array.from({ length: c.rounds }, (_, i): ReportedRound => ({ seed: c.firstSeed + i, outcome: "finished", winners: [0], frames: 1, checksum: c.firstSeed + i, seats: [] }))),
+    });
+    expect(combine("step-8", plan, [played("b", waiting), played("a", settled)])).toEqual(played("step-8", plan));
+    expect(() => combine("step-8", plan, [played("a", settled)])).toThrow("is missing");
   });
 });
 
