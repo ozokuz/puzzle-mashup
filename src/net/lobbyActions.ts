@@ -1,9 +1,9 @@
 import { checksumPlain } from "../core/plainData";
 import {
-  addSeat, changeCpus, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, matchTypeOf, removeSeat, setCpu, setCpuCount, setReady, type Lobby, type LobbySetup,
+  addSeat, changeCpus, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, matchTypeOf, removeSeat, seatOf, setCpu, setCpuCount, setReady, type Lobby, type LobbySetup,
   type PlayerChoice, type SeatPlayer,
 } from "../core/room/lobby";
-import { seatOf, type RoomAction } from "./room";
+import type { RoomAction } from "./room";
 
 const LOBBY_ACTIONS = ["choose", "ready", "addSeat", "removeSeat", "changeSetup", "setCpu", "setCpuCount", "changeCpus"] as const;
 

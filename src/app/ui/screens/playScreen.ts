@@ -1,23 +1,24 @@
 import type { BoardView } from "../../../core/boardView";
 import type { MatchEvent } from "../../../core/events";
+import type { TargetingFrame } from "../../../core/targeting";
 import type { App } from "../../app";
 import { cssColor } from "../../assets/assets";
 import { drawnAssets } from "../../assets/drawnAssets";
 import type { TargetingAction } from "../../input/bindings";
 import type { Press } from "../../input/device";
-import { escapeMayPause, heldOn, isPausePress, isPlayPress, type SeatControls } from "../../input/seatControls";
+import { asksForMenu, heldOn, isPlayPress, pauserOf, type Pauser, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
 import { EffectTimeline } from "../../render/boardEffects";
 import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
-import type { RoundPause, RoundPlay, SimFrame, TargetingFrame } from "../../sim/simProtocol";
+import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
 import { Notices } from "../notices";
 import { boardMarks, targetText } from "../targetDisplay";
 import type { Screen } from "../screen";
 import { pauseScreen, type PauseScreen } from "./pauseScreen";
-import { watchScreen } from "./watchScreen";
+import { watchScreen, type WatchText } from "./watchScreen";
 
 /** How long the finished board stays in view before anything covers it. */
 const RESULTS_DELAY_MS = 900;
@@ -46,10 +47,12 @@ export interface RoundPlan {
   people: readonly number[];
   /** What one of these people plays each of their boards with. Asked again each time, because profiles can change while the round is paused. */
   controls(seat: number): readonly SeatControls[];
-  /** Whose pause input counts here on a frame of the round. That includes someone who only watches. */
+  /** Whose pause input counts here on a frame of the round. That includes those who only watch. If none of them may pause, it opens a menu instead. */
   pausers(frame: number): readonly Pauser[];
-  /** For somebody without a seat, who can't pause but wants a way out. `note` is what they wait for, if anything. */
-  spectator?: { controls(frame: number): SeatControls; note: string };
+  /** Nobody here is in the match, so a hint says how to open the menu. Asked again each time, because players can be kicked during the round. */
+  isWatching?(): boolean;
+  /** What that menu says. Needed where there may be nobody who can pause. */
+  menuText?(): WatchText;
   /** How people here choose whom to attack. Left out where they can't. */
   targeting?: TargetingControls;
   /** Shown above the boards, one per seat. */
@@ -69,15 +72,6 @@ export interface TargetingControls {
   names: readonly string[];
 }
 
-/** Someone at this computer who can press pause. */
-export interface Pauser {
-  /** Where the pause counts as coming from. */
-  seat: number;
-  controls: SeatControls;
-  /** False while the host keeps pausing to themselves. */
-  mayPause: boolean;
-}
-
 /** The sizes of every seat's boards in the order they take turns, from views that include all of them. */
 function turnSizes(views: readonly BoardView[]): BoardSize[][] {
   return views.map((view) => {
@@ -88,13 +82,15 @@ function turnSizes(views: readonly BoardView[]): BoardSize[][] {
 }
 
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
-export function playScreen(app: App, { play, people, pausers, controls, spectator, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
+export function playScreen(app: App, { play, people, pausers, controls, isWatching = () => false, menuText, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const effects = new EffectTimeline();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
   const secondsLeft = el("strong");
   const countdown = el("div", { class: "countdown", role: "timer", hidden: "" }, "Play goes on in", secondsLeft);
+  const watching = el("p", { class: "watching" }, "You are watching · Escape opens a menu");
+  watching.hidden = !isWatching();
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
@@ -103,13 +99,7 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
   };
   /** What a seat plays with at the moment. */
   const activeControls = (seat: number) => controls(seat)[app.boards.views[seat]?.swap?.active ?? 0]!;
-  /** Who pauses with this press, if anyone may. */
-  const pauserOf = (press: Press): Pauser | undefined => {
-    const all = pausers(summary.frames);
-    if (press.input !== "Escape") return all.find((own) => own.mayPause && isPausePress(own.controls, press));
-    return escapeMayPause(all.map((own) => own.controls), (i) => all[i]!.mayPause) ? all.find((own) => own.mayPause) : undefined;
-  };
-  const isPause = (press: Press) => press.input !== "Escape" && pauserOf(press) !== undefined;
+  const isPause = (press: Press) => press.input !== "Escape" && pauserOf(pausers(summary.frames), press) !== undefined;
 
   const targetLabels = people.map((_, i) => {
     const label = el("span", { class: "target" });
@@ -178,8 +168,9 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
   };
 
   let pauseShown: PauseScreen | null = null;
-  /** Also when someone at another computer pauses or resumes, or loses the connection. */
+  /** Also when someone at another computer pauses or resumes, loses the connection or is kicked. */
   const onPaused = (pause: RoundPause | null) => {
+    watching.hidden = !isWatching();
     countdown.hidden = !pause?.countdown;
     secondsLeft.textContent = String(pause?.countdown ?? "");
     if (pause && !pause.countdown) {
@@ -242,7 +233,7 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
       waiting,
       countdown,
-      ...(spectator ? [el("p", { class: "watching" }, "You are watching · Escape opens a menu")] : []),
+      watching,
     ),
     onOpen: () => {
       window.addEventListener("resize", place);
@@ -251,10 +242,13 @@ export function playScreen(app: App, { play, people, pausers, controls, spectato
     onNav: () => {}, // menu commands share buttons with play, such as a controller's B
     onPress: (press) => {
       if (over) return;
-      const pauser = pauserOf(press);
+      const all = pausers(summary.frames);
+      const pauser = pauserOf(all, press);
       if (pauser) return play.pause(pauser.seat);
-      if (spectator && (press.input === "Escape" || isPausePress(spectator.controls(summary.frames), press))) {
-        return app.screens.push(watchScreen(app, spectator.note, quitLabel ?? "Quit to title"));
+      if (menuText && asksForMenu(all, press)) {
+        app.screens.push(watchScreen(app, menuText(), quitLabel ?? "Quit to title"));
+        // Whoever still plays has let go of everything, because the menu gets their input now.
+        return sendButtons();
       }
       if (!targeting) return;
       for (const seat of people) {

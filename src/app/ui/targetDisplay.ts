@@ -1,4 +1,4 @@
-import type { TargetingFrame } from "../sim/simProtocol";
+import type { TargetingFrame } from "../../core/targeting";
 import type { BoardMark } from "../render/boardRenderer";
 import { STRATEGY_NAMES } from "./names";
 

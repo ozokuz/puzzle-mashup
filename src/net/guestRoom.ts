@@ -1,13 +1,13 @@
 import type { BoardView } from "../core/boardView";
 import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
-import { createLobby, HOST_COMPUTER, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
+import { computerOf, createLobby, matchSetupOf, readLobbySetup, scoringOf, setReady, type Lobby } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, readSeries, recordRound, type MatchSeries } from "../core/room/series";
-import type { TargetingChoice } from "../core/targeting";
+import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
 import { PROTOCOL_VERSION, readHostMessage, writeMessage, type GuestMessage, type HostMessage } from "./protocol";
-import { isPaused, mayPauseOnline, resultOf, type Interruption, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState, type RoomTargeting } from "./room";
+import { isPaused, mayPauseOnline, resultOf, type Interruption, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState } from "./room";
 
 export interface GuestRoomOptions {
   /** An open connection to the host. */
@@ -133,9 +133,9 @@ export class GuestRoom implements OnlineRoom {
     }
     if (message.type === "round") return this.startRound(state, message);
     if (message.round !== state.round || !this.play) return false;
-    if (message.type === "kicked") {
+    if (message.type === "outOfMatch") {
       if (state.phase === "lobby" || state.phase === "matchOver" || message.seats.some((seat) => seat >= state.lobby.seats.length)) return false;
-      this.change({ ...state, kicked: message.seats, ...(state.phase === "roundOver" ? resultOf(dropPlayers(state.series!, message.seats)) : {}) });
+      this.change({ ...state, outOfMatch: message.seats, ...(state.phase === "roundOver" ? resultOf(dropPlayers(state.series!, message.seats)) : {}) });
       return true;
     }
     if (message.type === "paused") {
@@ -148,7 +148,7 @@ export class GuestRoom implements OnlineRoom {
     if (message.type === "roundOver" && state.phase !== "playing") return false;
     if (!this.play.receive(message)) return false;
     if (message.type === "roundOver") {
-      this.change({ ...state, ...resultOf(recordRound(state.series!, message.finish, state.kicked)), pausedBy: null, interruption: null });
+      this.change({ ...state, ...resultOf(recordRound(state.series!, message.finish, state.outOfMatch)), pausedBy: null, interruption: null });
     }
     return true;
   }
@@ -164,7 +164,7 @@ export class GuestRoom implements OnlineRoom {
     if (!lobby) return false;
     this.play = null;
     const { series = null, round = 0, absent = [], answered = 0 } = state ?? {};
-    this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, interruption: null, absent, kicked: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered });
+    this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, interruption: null, absent, outOfMatch: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered });
     return true;
   }
 
@@ -172,10 +172,10 @@ export class GuestRoom implements OnlineRoom {
   private enter(message: Extract<HostMessage, { type: "match" }>, computer: number): boolean {
     const { state, play } = this;
     if (this.entering || (state && !state.cutOff)) return false;
-    const { round, absent, kicked } = message;
+    const { round, absent, outOfMatch } = message;
     const lobby = withReady(createLobby(readLobbySetup(message.setup), computer), message.ready);
     const series = lobby && readSeries(message.series, lobby.seats.length);
-    if (!series || series.winners.length > 0 || kicked.some((seat) => seat >= lobby.seats.length)) return false;
+    if (!series || series.winners.length > 0 || outOfMatch.some((seat) => seat >= lobby.seats.length)) return false;
     // In the same round, what was played here just before the break still counts.
     const isSame = play !== null && state?.round === round;
     const entered = isSame ? play : this.newRound(lobby, series, round, computer);
@@ -184,7 +184,7 @@ export class GuestRoom implements OnlineRoom {
     this.entering = {
       play: entered,
       state: {
-        computer, phase: "playing", lobby, series, round, ...pauseIn(message), absent, kicked, cutOff: false, watching: 0,
+        computer, phase: "playing", lobby, series, round, ...pauseIn(message), absent, outOfMatch, cutOff: false, watching: 0,
         waitingForSeat: state?.waitingForSeat ?? (hasSeat || this.options.watches ? 0 : 1), notice: null, answered: 0,
       },
     };
@@ -203,10 +203,7 @@ export class GuestRoom implements OnlineRoom {
 
   private newRound(lobby: Lobby, series: MatchSeries, round: number, computer: number): OnlineRound {
     const { seed, players } = currentRound(series);
-    const owners = players.map((seat) => {
-      const { player } = lobby.setup.seats[seat]!;
-      return player.kind === "person" ? player.computer : HOST_COMPUTER;
-    });
+    const owners = players.map((seat) => computerOf(lobby.setup.seats[seat]!.player));
     return new OnlineRound({
       setup: matchSetupOf(lobby, players), seed, round, owners, computer,
       send: (sent) => this.send(sent as GuestMessage), // only the host sends the other kinds
@@ -220,7 +217,7 @@ export class GuestRoom implements OnlineRoom {
     const { players, number: next } = currentRound(series);
     if (next !== number || series.seed !== matchSeed || players.length === 0) return false;
     this.play = this.newRound(lobby, series, round, computer);
-    this.change({ ...state, phase: "playing", series, round, kicked: series.kicked, pausedBy: null, interruption: null });
+    this.change({ ...state, phase: "playing", series, round, outOfMatch: series.outOfMatch, pausedBy: null, interruption: null });
     return true;
   }
 
@@ -282,7 +279,7 @@ export class GuestRoom implements OnlineRoom {
     return this.play?.isWaiting ?? false;
   }
 
-  get targeting(): RoomTargeting | null {
+  get targeting(): TargetingFrame | null {
     return this.play?.targetingFor(() => true) ?? null;
   }
 

@@ -18,7 +18,7 @@ test.each(LINKS)("over %s links, a lost computer's players fall together, nothin
   const before = table.host.frame;
   first.cut();
   play(100);
-  expect(table.host.state).toMatchObject({ interruption: null, pausedBy: null, absent: [1], kicked: [] });
+  expect(table.host.state).toMatchObject({ interruption: null, pausedBy: null, absent: [1], outOfMatch: [] });
   expect(second.guest.state).toMatchObject({ interruption: null, absent: [1] });
   expect(table.host.frame).toBeGreaterThanOrEqual(before + 100);
   const frames = [...fellOn(table, 1), ...fellOn(table, 2)];
@@ -93,7 +93,7 @@ test("the host can kick someone for good there as well", () => {
   play(20);
   table.host.act({ type: "kick", seat: 1 });
   play(20);
-  expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, kicked: [1] });
+  expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, outOfMatch: [1] });
   first.back();
   endRound(table, [3]);
   table.host.act({ type: "nextRound" });
@@ -110,7 +110,7 @@ describe.each([true, false])("leaving on purpose, with the option %s", (eliminat
     play(100);
     expect(table.host.frame).toBeGreaterThanOrEqual(before + 100);
     expect(table.hostStates.every(({ interruption }) => interruption === null)).toBe(true);
-    expect(table.host.state).toMatchObject({ kicked: [1, 2], absent: [], notice: { what: "left", players: ["Player 2", "Player 3"] } });
+    expect(table.host.state).toMatchObject({ outOfMatch: [1, 2], absent: [], notice: { what: "left", players: ["Player 2", "Player 3"] } });
     endRound(table, [3]);
     expectAlike(table);
     expect(lastFinish(table)).toEqual([[0], [3], [1, 2]]);
@@ -188,9 +188,9 @@ test.each(SEEDS)("losses, returns, kicks and people who leave, at random: everyo
       });
       const { phase, interruption } = table.host.state;
       if (chance(300)) {
-        const before = table.host.state.kicked.length;
+        const before = table.host.state.outOfMatch.length;
         table.host.act({ type: "kick", seat: 1 + nextInt(random, 3) });
-        kicks += table.host.state.kicked.length - before;
+        kicks += table.host.state.outOfMatch.length - before;
       }
       if (interruption?.needsHost) table.host.act({ type: "resume" });
       if (phase === "roundOver" && ++rest > 100) table.host.act({ type: "nextRound" });

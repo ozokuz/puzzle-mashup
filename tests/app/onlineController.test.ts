@@ -56,10 +56,16 @@ test("a controller is enough to join, and the guest is told when the host closes
   await shows(host, "Start", undefined, "");
   await host.choose("Start");
   await guest.screen("play");
-  // Only the host may pause this one.
+  // Only the host may pause this one. The guest gets a menu, and the round goes on.
   await guest.pressPad("Start");
+  await top(guest, "watch");
+  expect(await heading(guest)).toBe("The round goes on");
+  await guest.screenshotSizes("online-host-pauses-menu");
   await guest.page.waitForTimeout(300);
-  expect(await guest.topScreen()).toBe("play");
+  expect(await host.topScreen()).toBe("play");
+  await go("Back to the match");
+  await guest.pressPad("A");
+  await top(guest, "play");
   await host.press("KeyP");
   await top(guest, "pause");
   expect(await heading(guest)).toBe("Paused by the host");

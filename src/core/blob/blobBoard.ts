@@ -1,7 +1,7 @@
 import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -175,6 +175,8 @@ function landing(state: BlobState): PlacedTile[] {
   ];
 }
 
+const PAIR = { spawnBlocked, spawn, canFall };
+
 function step(state: BlobState, buttons: number, context: BoardContext): void {
   const rules = rulesOf(state);
   const pressed = buttons & ~state.heldBefore;
@@ -184,14 +186,7 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
     settleStep(state, state.settling, context);
     return;
   }
-  if (state.rest) {
-    delete state.rest;
-    if (!nextPair(state, context)) return;
-  }
-  if (context.left && !context.left.touched && !canFall(state)) {
-    state.rest = true;
-    return;
-  }
+  if (isAtRest(state, context, PAIR)) return;
 
   const startedGrounded = !canFall(state);
   let acted = false;
@@ -250,22 +245,7 @@ function settleStep(state: BlobState, settling: Settling, context: BoardContext)
       }
     }
   }
-  nextPair(state, context);
-}
-
-/** False means that none came: a top-out, or the player is on another board. */
-function nextPair(state: BlobState, context: BoardContext): boolean {
-  if (context.left) {
-    state.settling = null;
-    state.rest = true;
-    return false;
-  }
-  if (spawnBlocked(state)) {
-    context.emit({ type: "toppedOut" });
-    return false;
-  }
-  spawn(state);
-  return true;
+  nextPiece(state, context, PAIR);
 }
 
 /** False means nothing popped: the chain is over. */
