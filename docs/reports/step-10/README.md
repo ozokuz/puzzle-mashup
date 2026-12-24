@@ -115,7 +115,6 @@ All are in the [decision log](../../decision-log.md), under tickets 47 to 51. Th
 - **Some Versus matchups still miss a target.** The [balance report](../versus-balance/README.md) lists them. Different presets against each other aren't balanced at all.
 - **Blob rarely wins with three or more players** as long as everybody targets by Even. See the [step 7 report](../step-7/README.md#games-against-each-other).
 - CPUs always target by Even, don't look at other boards, and don't plan for swaps in Swap.
-- **Tetra's yellow icon almost disappears on the selected row** of the match setup, which is yellow too. Seen in the familiar look; the other one wasn't checked.
 - When somebody leaves during a match, the others get no message.
 - The host can't kick a lost player between rounds, only once the next round has paused. A single spectator can't be put out at all.
 - With 98 guests, the host needs about 20 Mbit/s of upload.

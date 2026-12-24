@@ -186,7 +186,6 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     if (!pauseShown) return;
     pauseShown = null;
     app.screens.returnTo(screen);
-    sendButtons();
   };
 
   const playMusic = ({ views, waiting }: SimFrame) => {
@@ -279,6 +278,8 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       chooseTarget(seat, mouseActions(targeting.controls(seat), input), app.pointer);
     },
     onHeldChanged: sendButtons,
+    // A button let go under another screen isn't held any more.
+    onReturn: sendButtons,
     onClose: () => {
       clearTimeout(overTimer);
       play.stop();

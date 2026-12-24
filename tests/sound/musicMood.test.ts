@@ -3,6 +3,7 @@ import { musicMood, tracksOf } from "../../src/app/sound/musicMood";
 import type { BoardSetup, GameBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { capsuleTile, Form } from "../../src/core/capsule/capsuleCells";
+import { GARBAGE_ROW_UNITS } from "../../src/core/capsule/capsuleRules";
 import { createMatch } from "../../src/core/match";
 import { game, SwapDriver } from "../support/swap";
 
@@ -54,6 +55,14 @@ test("tiles still in the air above the stack are no danger", () => {
 /** A board of either game that knows viruses. Rows are written top first; capital letters are viruses. */
 const capsule = (rows: string[]): BoardSetup => ({ gameMode: "capsule", rulePreset: "modern", start: { rows, pieces: "RYBY" } });
 const fusion = (rows: string[]): BoardSetup => ({ gameMode: "fusion", games: ["tetra", "capsule"], start: { rows, pieces: "O O O" } });
+
+test("a virus row that rises under a Capsule board counts as a whole row, however few viruses it has", () => {
+  const viruses = (height: number) => capsule(Array.from({ length: height }, (_, i) => (i % 2 ? "R......." : "B.......")));
+  const danger = (height: number, rows = 0) =>
+    musicMood([view(viruses(height), rows > 0 ? { units: rows * GARBAGE_ROW_UNITS, onTheWay: false } : null)], [0])!.danger;
+  expect(danger(12)).toBeGreaterThan(danger(10));
+  expect(danger(10, 2)).toBeCloseTo(danger(12));
+});
 
 describe.each([
   { name: "Capsule", board: capsule, half: "r" },

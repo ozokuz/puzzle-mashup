@@ -17,6 +17,7 @@ import { replayRoom, type RoomRecording } from "./playRoom";
 import { ROUND_LIMIT_FRAMES, type PlaytestCase } from "./playRound";
 import { replay, type Recording } from "./recording";
 import { buildReport, compareLevels, summarize, toMarkdown, type ReportedRound } from "./report";
+import { compareSwaps } from "./swapUse";
 
 const USAGE = `pnpm playtest <plan> [options]     plans: ${Object.keys(PLANS).join(", ")}
   --case <text>     only cases with this in their name
@@ -88,7 +89,7 @@ function joinFolders(folders: readonly string[], name: string, out: string | und
 
 function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[][], out: string): boolean {
   const summaries = cases.map((c, i) => summarize(c, rounds[i]!));
-  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds), compareGroups(cases, rounds));
+  const report = buildReport(name, summaries, compareLevels(cases, summaries), compareMatchups(cases, rounds), compareGroups(cases, rounds), compareSwaps(cases, rounds));
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "report.md"), toMarkdown(report));
   console.log(toMarkdown(report));
@@ -99,8 +100,9 @@ function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[
 function replayFile(file: string): number {
   const recording = JSON.parse(readFileSync(file, "utf8")) as Recording | OnlineRecording | RoomRecording;
   if ("test" in recording) {
-    console.log(`Seed ${recording.seed}, ${recording.test.name}: ${replayRoom(recording, ROUND_LIMIT_FRAMES, checkFrame) ?? "nothing wrong"}`);
-    return 0;
+    const problem = replayRoom(recording, ROUND_LIMIT_FRAMES, checkFrame);
+    console.log(`Seed ${recording.seed}, ${recording.test.name}: ${problem ?? "nothing wrong"}`);
+    return problem === null ? 0 : 1;
   }
   if ("link" in recording) {
     const rounds = replayOnline(recording, checkFrame);

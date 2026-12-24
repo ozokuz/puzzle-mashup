@@ -1080,6 +1080,22 @@ These settle how the playtest judges more than two players. They change no rule 
 | What does a repair send? | All boards of the player at once, because a board that was left goes on by itself and can differ too | `net/onlineRound.ts` |
 | Can an older version play along? | No. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
 
+## Issue 41: Step 8 playtest
+
+These settle how the playtest judges Swap. They change no rule and no number of the game. The results are in the [step 8 report](reports/step-8/README.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What are a short and a long interval? | 10 and 120 seconds, the ends of the range in GDD 4.2, beside the default of 30 | `tools/playtest/step8.ts`, `INTERVALS` |
+| At which interval must a CPU level beat the one below? | At all three, for each of the 11 sets of games by itself. Between equal CPUs, every round at 10 seconds gets past a swap. At 120 about two in three don't, so those steps mostly compare the first game of the set. | `step8.ts` |
+| Do both players of a level step have the same games? | Yes, in the same order and on the same presets, so that only the level differs. The set starts with another game at each interval. | `step8.ts` |
+| And equal CPUs? | Each has the set in another order, so that different games meet | `step8.ts` |
+| Which seeds? | From 8000001 for the record and from 8100001 for the trial, which has the same cases with fewer rounds. #40 used 4000001 onwards. | `RECORD_SEED`, `TRIAL_SEED` |
+| How many rounds has a level step? | 100, but 400 where the higher level won under 75% of the trial's rounds and 200 where it won under 85%. The trial had 30 rounds of each step up to level 3 and 40 of each one above, which were played again after #58's last fix to Tetra. So a real lead gives an interval above 50%, and a missing one still fails. | `STEP_ROUNDS`, `CLOSE_STEPS` |
+| In which order is the record played? | Cases where a percentage counts that the owner may still change come last, as a plan of their own, so that only they are repeated after a change. They are chosen from the finished plan, so all seeds and rounds are fixed beforehand all the same. | `step8.ts`, `OPEN_PERCENTAGES` |
+| What counts as a swap combo in the report? | One that got at least 25%, which the first clear on another board gives. Each is counted once for every bonus it reached. | `swapUse.ts` |
+| Does it matter for passing how often swap combos happen, or which games win? | No. It is reported, and the owner judges it. | `report.ts` |
+
 ## Ticket 42: Fillers in Fusion
 
 | Question | Choice | Where |

@@ -259,11 +259,14 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 
 | File in `tools/playtest/` | Holds |
 | --- | --- |
-| `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed, optional garbage from nobody and what each seat targets. `step7.ts` to `step9.ts` make the plans of those steps, `step8Matches.ts` whole Swap matches, and `step10.ts` all earlier plans once more |
+| `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed, optional garbage from nobody and what each seat targets. `step7.ts` and `step9.ts` make the plans of those steps, and `step10.ts` all earlier plans once more |
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
+| `step8.ts` | The cases of `step-8` and `step-8-trial`, with their seeds and numbers of rounds |
+| `step8Matches.ts` | The cases of `step-8-matches`: whole Swap matches of 3 to 99 players, online with `TROUBLES` or on one computer |
 | `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
+| `swapUse.ts` | `compareSwaps`: between equal CPUs, by level and by set of games, how long rounds take, how many end before a swap, how often swap combos happen and how far they get, and how many players lose right after a swap |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `crowdRules.ts` | `CrowdRules`: a second model of everything between players, checked on every frame. It works out all targets, the balance of garbage sent, landed and cancelled, and the finishing order by itself, and compares |
@@ -281,9 +284,9 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
 - `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, over a poor link, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
+- `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own. The whole plan takes about 70 minutes on 4 threads.
-- `step-8` plays every set of games in Swap at three intervals, and `step-8-matches` plays whole Swap matches online and with tiebreaks. `step-8-settled` and `step-8-waiting` are `step-8` in two halves: without and with an attack whose percentage is provisional.
 - `step-9` plays every Fusion combination with fillers and shifters: about an hour on 4 threads.
 - `step-10` repeats all of these on fresh seeds: 75,367 rounds, about five hours on 4 threads. See [below](#the-last-plan-in-shares).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
@@ -300,7 +303,15 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
 
-Cases of a plan can also be played as plans of their own, such as those that wait for a CPU to be finished. `pnpm playtest step-7 --join <folder> --join <folder>` puts them together. It refuses cases that are missing, there twice or not the plan's. It can't see whether they were played on the same code.
+`step-8` can also be played in two halves, for when some percentages may still change. `step-8-waiting` has the cases where those count (`OPEN_PERCENTAGES`), and `step-8-settled` the rest, with the same seeds:
+
+```sh
+pnpm playtest step-8-settled --part 1/12 --out test-results/step-8-settled
+pnpm playtest step-8-waiting --part 1/6 --out test-results/step-8-waiting
+pnpm playtest step-8 --join test-results/step-8-settled --join test-results/step-8-waiting
+```
+
+`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that nothing did that the settled cases use.
 
 ### The last plan in shares
 

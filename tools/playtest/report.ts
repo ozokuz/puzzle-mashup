@@ -6,6 +6,7 @@ import { balanceMarkdown, type MatchupResult } from "./balance";
 import { groupsMarkdown, labelOf, type GroupResult } from "./crowds";
 import type { Traffic } from "./playRoom";
 import { table, time } from "./markdown";
+import { swapMarkdown, type SwapResult } from "./swapUse";
 import { mergeCounters, percentile, winRate, type Counters, type WinRate } from "./stats";
 
 /** A round as the report keeps it: a problem's inputs are in a file of their own. */
@@ -70,6 +71,8 @@ export interface PlaytestReport {
   matchups?: MatchupResult[];
   /** Only in plans with cases that are `compared`. */
   groups?: GroupResult[];
+  /** Only in plans where equal CPUs play Swap. */
+  swaps?: SwapResult[];
   cases: CaseSummary[];
 }
 
@@ -128,7 +131,7 @@ function summarizeMatches(matches: readonly ReportedRound[]): MatchSummary {
 }
 
 /** Rounds over the limit don't fail a playtest by themselves: #3 has them investigated and reported. */
-export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], groups: GroupResult[] = []): PlaytestReport {
+export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], groups: GroupResult[] = [], swaps: SwapResult[] = []): PlaytestReport {
   const clean = cases.every((c) => c.rounds > 0 && c.outcomes.failed + c.outcomes.replayDiffered === 0);
   // #3: each level wins most rounds against the one below, and luck isn't a likely explanation.
   const ordered = levels.every(({ winRate }) => winRate.low > 50);
@@ -138,6 +141,7 @@ export function buildReport(plan: string, cases: CaseSummary[], levels: LevelSte
     ...(levels.length > 0 ? { levels } : {}),
     ...(matchups.length > 0 ? { matchups } : {}),
     ...(groups.length > 0 ? { groups } : {}),
+    ...(swaps.length > 0 ? { swaps } : {}),
     cases,
   };
 }
@@ -225,6 +229,7 @@ export function toMarkdown(report: PlaytestReport): string {
 
   if (report.matchups) lines.push(...balanceMarkdown(report.matchups));
   if (report.groups) lines.push(...groupsMarkdown(report.groups));
+  if (report.swaps) lines.push(...swapMarkdown(report.swaps));
 
   const versus = cases.filter((c) => c.seats.length > 1);
   if (versus.length > 0) {
