@@ -55,6 +55,7 @@ export class DecisionLog {
 
   constructor(private readonly test: PlaytestCase, private readonly seed: number) {
     if (test.link) throw new Error(`"${test.name}" is played over a simulated link, which can't be inspected`);
+    if (test.scoring) throw new Error(`"${test.name}" is a whole match, which can't be inspected`);
     this.round = new CaseRound(test, seed, (seat) => this.observe(seat));
   }
 

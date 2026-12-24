@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { DEFAULT_SCORING } from "../../src/core/room/series";
 import type { BoardSetup } from "../../src/core/board";
 import { decisionsOf } from "../../tools/inspect/decisions";
 import { caseMoment, describeMoment, recordingMoment } from "../../tools/inspect/moment";
@@ -95,4 +96,12 @@ test("a recording shows its boards, without CPU decisions", () => {
   expect(describeMoment(recorded)).toContain("CPU decisions aren't available: a recording doesn't say which seats were CPUs, or their levels");
   expect(recordingMoment(recording, 1000).ended).toBe(false);
   expect(recordingMoment(recording, 1001)).toEqual({ ended: true, lastFrame: 1000, winners: null });
+});
+
+test("a whole match is refused, because its later rounds have seeds and players of their own", () => {
+  const match: PlaytestCase = { ...duel(blobPanel, cpu(4), cpu(4)), scoring: DEFAULT_SCORING };
+  expect(() => decisionsOf(match, 1)).toThrow(/whole match/);
+  expect(() => caseMoment(match, 1, 10)).toThrow(/whole match/);
+  const recording = { setup: match.match, seed: 1, buttons: [], garbage: [], test: match };
+  expect(() => recordingMoment(recording, 0)).toThrow(/online match/);
 });
