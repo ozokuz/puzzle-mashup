@@ -600,3 +600,17 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 | Perfect clears with garbage waiting | Only if every piece on the way clears a line, because garbage lands after any other | `SequenceSearch.empty` |
 | How high can a perfect clear be? | 4 rows. More take more pieces than show. | `HIGHEST_PERFECT_CLEAR` |
 | The first clear of a combo | The board shows a combo only from the second clear on. The CPU notices the first from the frame before, as a person would. | `hasJustCleared` |
+
+## CPU preferences
+
+**The owner decided this for the CPU part of #58:** each CPU gets a small preference of its own, so that two equal CPUs of one game stop mirroring each other. Both players still get the same pieces. The numbers are in the [report](reports/spec-58/cpu-preferences.md). All new numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where does a preference come from? | One number for the whole round, from the CPU's own random stream, so from the round's seed and the seat | `cpu/cpuPlayer.ts`, `CpuCharacter` |
+| Does it change the CPU's other random choices? | No. It is read from a copy of the stream, so mistakes and thinking times are drawn as before, and Panel's CPU plays exactly as before. | `cpu/cpuPlayer.ts` |
+| What does it change? | Which first placement the CPU takes, when several lead to about equally good boards. It counts only after the search, so the search still finds the same boards. | `cpu/beamSearch.ts` |
+| How close is "about equally good"? | Less than 4 points apart, in every game. 12 broke the mirroring faster, but changed what CPUs did on prepared boards more often. | `PREFERENCE_POINTS` |
+| Can it choose a losing move? | Only when every option loses | `cpu/beamSearch.ts` |
+| Which games? | Tetra, Blob and Capsule, on every level, by the same code. FUSION_CHOICE | the planners |
+| Tetra's perfect clears and combos | Unchanged. They are chosen by what they send. | `cpu/tetraPlanner.ts`, `searchWithSequences` |

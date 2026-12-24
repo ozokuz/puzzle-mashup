@@ -102,9 +102,9 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | File in `src/core/cpu/` | Holds |
 | --- | --- |
 | `levels.ts` | `CPU_SKILLS`: per level the thinking time, input rate, look-ahead, breadth, mistake chance and whether the CPU uses the strongest tactics (`tactics`), the same for every game |
-| `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding. `PLANNERS` lists the games |
+| `cpuPlayer.ts` | Everything games share: when to think, mistakes, tapping and holding, and the CPU's own preference. `PLANNERS` lists the games |
 | `planner.ts` | `CpuPlanner`, what a game has to write: `decides` (is there something new?), `search` (plans, best first), `steer` (the next input towards a plan) and `describe` (a plan as data, for tools). A search tells its options and scores to `report`, which it only gets while a tool watches |
-| `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces. `perFrame` is how many boards a planner follows in one frame |
+| `beamSearch.ts` | Looks ahead piece by piece along the best few placements, for any game with falling pieces. `perFrame` is how many boards a planner follows in one frame. Among first placements that lead to about equally good ends, the CPU's preference decides |
 | `tetraPlanner.ts` | Tetra's placements and its search. Levels 1–3 use `expandTidily`. Levels 4 and 5 use `expandWithTactics`, which also lets the visible garbage land and be cancelled while it looks ahead. Only there, and only with Modern's bonuses, does a placement need more than a straight drop |
 | `tetraPlacements.ts` | Every way to place the piece at hand or the held one, for both of Tetra's searches |
 | `tetraSequences.ts` | Tetra's second search, for levels 4 and 5 on Modern. It follows all the visible pieces towards a perfect clear or along a combo. `tetraPlanner.ts` runs it beside the beam search and takes its plan when that sends more |
@@ -118,6 +118,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
 - **Watching never changes play.** `createCpu` takes an optional observer, which gets a `CpuDecision` when a decision starts; the CPU fills it in once it has chosen. Whatever only a tool needs, such as Fusion's `bestPlacements`, is worked out only with an observer, without the CPU's random stream and without frames of its search.
+- **Two equal CPUs choose differently.** They are dealt the same pieces, so with equal choices their attacks would be equal and cancel. Each CPU has a `preference`, one number for the whole round from its own random stream. `beamSearch` turns it into up to `PREFERENCE_POINTS` for each first placement and adds them only at the end, to the best score that the placement led to. A planner gets this by passing the `preference` on. Panel's planner doesn't use it, because its CPUs differ without it.
 - **To add a game,** write a planner with `report` and `describe`, and add it to `PLANNERS`. A plan can be a placement or a list of buttons. `steer` returns null when a plan is done, for games without falling pieces. Then add the game's buttons to `tests/support/cpu.ts` and its files to `tests/core/cpu/`, `tests/core/pairings/` and `tests/net/pairs/`.
 
 ## Online play
@@ -213,6 +214,7 @@ A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats c
 | `chosen`, `mistake` | An index into `options`, and whether the CPU deliberately took less than the best. `chosen` is null when the board changed or the round ended before the CPU chose |
 | `score`, `scoreKind` | An option's score at once. Compare only scores of the same kind and game: a Fusion `swap` counts what it clears, and a `placement` also how the board looks afterwards. Panel's raising and waiting have none. A score of a million or a billion below 0 stands for losing |
 | `ahead` | The best score that looking ahead reached from that option, and after how many pieces. It can put an option first whose own score is lower. Null for options that weren't followed |
+| `preference` | The points that the CPU's own preference adds, always fewer than 4. Of the options followed the furthest, the first has the highest `ahead` score plus `preference`; without look-ahead, the highest `score` plus `preference`. None for Panel and for swaps |
 | `sequence` | Only for Tetra's first option, when it was taken for a perfect clear or a combo over all the visible pieces. How many pieces that takes and the attack units it expects. Another option can then have the better `ahead` |
 | `board` | For a swap: the rating of the board before it and after everything has settled, with the rating that placements use |
 | `placementScores` | For the one swap that the CPU compared with placing the piece: the best placement's score without it, and after it with what the swap clears included. Both are placement scores, one piece ahead. A swap that was turned down comes after all placements, so it is counted in `optionCount` but seldom among the 6 |
