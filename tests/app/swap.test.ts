@@ -87,6 +87,8 @@ test("two players set up Swap with the keyboard, extend a combo across a swap, a
   // Pausing holds the swap back.
   await app.press("KeyP");
   await onTop("pause");
+  // The last frame from before the pause may still be on its way to the screen.
+  await app.page.waitForTimeout(300);
   const before = await framesToSwap();
   await app.page.waitForTimeout(1000);
   expect(await framesToSwap()).toBe(before);
