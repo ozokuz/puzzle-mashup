@@ -3,6 +3,7 @@ import type { MatchEvent } from "../../src/core/events";
 import { OnlineRound } from "../../src/net/onlineRound";
 import { readGuestMessage, readHostMessage, writeMessage, type GuestRoundMessage, type HostRoundMessage } from "../../src/net/protocol";
 import { createSimulatedLink, type LinkQuality } from "../../src/net/simulatedLink";
+import { FusionUse } from "./fusionUse";
 import type { FrameCheck } from "./invariants";
 import { createPlayer } from "./players";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
@@ -81,6 +82,7 @@ export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: num
   const seats: Counters[] = [{}, {}];
   /** By the seat's own computer, because only that one sees every frame of the board. */
   const swaps: Counters[] = [{}, {}];
+  const uses = [new FusionUse(), new FusionUse()];
   let finish: number[][] = [];
   const counted: Counters[][] = [[{}, {}], [{}, {}]];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string): RoundResult => ({
@@ -97,6 +99,7 @@ export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: num
       played(side, before, after, events) {
         check(before, after, events);
         countSwap(swaps[side]!, before, after, events);
+        uses[side]!.count(swaps[side]!, before, after, events);
       },
       seen(side, event) {
         if ("seat" in event) countEvent(counted[side]![event.seat]!, event);

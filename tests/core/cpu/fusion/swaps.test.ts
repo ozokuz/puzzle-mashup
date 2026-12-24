@@ -1,6 +1,7 @@
 // When a CPU swaps panels, and when it places the piece instead.
 import { describe, expect, test } from "vitest";
 import type { FusionBoardSetup } from "../../../../src/core/board";
+import { Button } from "../../../../src/core/buttons";
 import type { MatchEvent } from "../../../../src/core/events";
 import { CpuAlone } from "../../../support/cpu";
 
@@ -14,6 +15,31 @@ function firstMove(level: 2 | 3 | 4 | 5, rows: string[], pieces: string, seed: n
   if (cpu.match.roundFrame > 1000) throw new Error("The CPU never moved");
   return cpu.events;
 }
+
+// After a swap's clear, the board ignores the frozen piece's buttons until the pieces have fallen. A press that is lost there
+// leaves the CPU with another piece than it planned with (#45).
+test.each([2, 3, 4, 5] as const)("at level %i, hold and hard drop always do what the CPU pressed them for", (level) => {
+  let clears = 0;
+  let pressed = 0;
+  for (const games of [["tetra", "panel"], ["blob", "panel"], ["capsule", "panel"]] satisfies FusionBoardSetup["games"][]) {
+    for (const seed of [1, 2]) {
+      const cpu = new CpuAlone({ gameMode: "fusion", games }, level, { seed, garbageEvery: 1200 });
+      while (cpu.match.phase === "playing" && cpu.match.roundFrame < 5400) {
+        const { length } = cpu.presses;
+        const hadPiece = cpu.view.falling.length > 0;
+        const happened = cpu.frame().map(({ type }) => type);
+        const buttons = cpu.presses.length > length ? cpu.presses.at(-1)!.buttons : 0;
+        if (hadPiece && happened.includes("fusionCleared")) clears++;
+        if (buttons & (Button.Hold | Button.HardDrop)) pressed++;
+        const where = `${games.join("+")}, seed ${seed}, frame ${cpu.match.roundFrame}`;
+        if (buttons & Button.Hold) expect(happened, where).toContain("pieceHeld");
+        if (buttons & Button.HardDrop) expect(happened, where).toContain("hardDropped");
+      }
+    }
+  }
+  expect(clears).toBeGreaterThan(0);
+  expect(pressed).toBeGreaterThan(100);
+});
 
 /** Counts over all seeds, because a CPU below level 5 sometimes makes a mistake on purpose. */
 const swaps = (level: 2 | 3 | 4 | 5, rows: string[], pieces: string) =>
