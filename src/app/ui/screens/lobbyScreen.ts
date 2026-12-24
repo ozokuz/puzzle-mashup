@@ -1,8 +1,8 @@
 import { builtBoards, fusionBoards } from "../../../core/board";
-import { MATCH_TYPES } from "../../../core/match";
+import { MATCH_TYPES, MAX_SEATS } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
-  boardOf, canAddSeat, canStart, cpuLevels, MAX_LOCAL_PLAYERS, MAX_SEATS, MIN_SEATS, sharedBoard, type BoardChoice,
+  boardOf, canAddSeat, canStart, cpuLevels, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedBoard, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
