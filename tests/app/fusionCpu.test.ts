@@ -24,7 +24,7 @@ test("a person plays a whole Fusion match against a CPU, with all four games", a
   await app.choose("Host");
   await app.screen("lobby");
   await app.focus("Match type");
-  await app.press("ArrowRight");
+  await app.press("ArrowLeft");
   expect(await app.focusedDetail()).toBe("Fusion");
   await app.choose("Played by", GUEST);
   await app.focus("CPU level", GUEST);

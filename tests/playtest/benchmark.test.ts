@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { boardsOf } from "../../src/core/swap";
 import { LINEUPS, recordBenchmark } from "../../tools/benchmark/lineups";
+import { LIVE_LEVELS, TimedLive } from "../../tools/benchmark/live";
 import { replay } from "../../tools/playtest/recording";
 import { screenVerdict, simulationVerdict, timing, type ScreenResult, type SimulationResult } from "../../tools/benchmark/results";
 
@@ -43,4 +44,14 @@ test("a Swap benchmark has every number of boards, swaps at the shortest interva
   expect(recording.buttons).toHaveLength(1300);
   // After the second swap.
   expect(replay(recording).views().filter((view) => view.alive).length).toBeGreaterThan(8);
+});
+
+test.each([["mixed", LIVE_LEVELS], ["fusion", ["mixed"]], ["swap", ["mixed"]]] as const)("99 live CPUs play %s boards and send garbage", (lineup, levels) => {
+  for (const level of levels) {
+    const live = new TimedLive({ lineup, boards: 99, seed: 1, frames: 500, level });
+    while (!live.finished) live.frame();
+    const result = live.result();
+    expect(result.frames).toBe(500);
+    expect(result.live!.attacks, `level ${level}`).toBeGreaterThan(0);
+  }
 });

@@ -47,6 +47,11 @@ export class SeatButtons {
     this.boards = Array.from({ length: boards }, () => new HeldButtons());
   }
 
+  /** How many boards the seat has. */
+  get count(): number {
+    return this.boards.length;
+  }
+
   /** One mask per board, in the seat's order. */
   set(held: readonly number[]): void {
     this.boards.forEach((board, i) => board.set(held[i] ?? 0));

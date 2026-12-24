@@ -1,6 +1,6 @@
 // GDD 5.1: every press in an online lobby counts, though the answer to it takes a while. The host's answer stays the truth.
 import { describe, expect, test } from "vitest";
-import { boardOf, type SetupChanges } from "../../src/core/room/lobby";
+import { boardOf, cpuLevels, type SetupChanges } from "../../src/core/room/lobby";
 import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { LobbyForecast } from "../../src/net/lobbyForecast";
 import type { OnlineRoom, RoomAction, RoomState } from "../../src/net/room";
@@ -82,6 +82,15 @@ describe("quick presses", () => {
     expect(truth.setup.scoring.wins).toBe(1);
     expect(boardOf(truth, 0).gameMode).toBe("panel");
     expect(truth.seats[0]!.ready).toBe(true);
+  });
+
+  test("of the host on many CPUs at once all count", () => {
+    const { host, agree } = room();
+    // As the card does it: each press goes on from the number on the screen.
+    for (let i = 0; i < 3; i++) host.act({ type: "setCpuCount", count: host.lobby.seats.length - 2 + 10, added: { level: 2 } });
+    host.act({ type: "changeCpus", changes: { level: 5 } });
+    expect(cpuLevels(host.lobby.setup)).toEqual([null, null, ...Array(30).fill(5)]);
+    expect(cpuLevels(agree().setup)).toEqual([null, null, ...Array(30).fill(5)]);
   });
 
   test("of a guest all count, also readiness right after a choice", () => {

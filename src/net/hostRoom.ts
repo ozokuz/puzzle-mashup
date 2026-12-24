@@ -1,12 +1,14 @@
 import type { BoardView } from "../core/boardView";
 import { boardModule } from "../core/board";
-import { createSeatCpu, type Cpu } from "../core/cpu/cpuPlayer";
+import type { Cpu } from "../core/cpu/cpuPlayer";
+import { createCpus, type CpuThreads } from "../core/cpu/cpuThreads";
 import type { MatchEvent } from "../core/events";
 import {
   addSeat, canAddSeat, canStart, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
-  type SeatPlayer,
+  type PlayerChoice, type SeatPlayer,
 } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, recordRound, type MatchSeries } from "../core/room/series";
+import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
 import type { TargetingChoice } from "../core/targeting";
 import type { Link } from "./link";
@@ -23,6 +25,8 @@ export interface HostRoomOptions {
   /** A new secret that nobody can guess, up to 64 characters long. */
   newToken(): string;
   onState(state: RoomState): void;
+  /** Asked at the start of every round with CPUs. Without it they think in the simulation. Play is the same either way. */
+  cpuThreads?(): CpuThreads;
 }
 
 /** GDD 5.4: from 5 seconds on, the host resumes. Counted from the pause. */
@@ -420,13 +424,10 @@ export class HostRoom implements OnlineRoom {
     const { number, seed, players } = currentRound(series);
     const round = this.state.round + 1;
     const setup = matchSetupOf(lobby, players);
-    const levels = cpuLevels(lobby.setup);
-    this.cpus = new Map(
-      players.flatMap((seat, i): [number, Cpu][] => {
-        const level = levels[seat] ?? null;
-        return level === null ? [] : [[i, createSeatCpu(setup.seats[i]!, level, seed, i)]];
-      }),
-    );
+    const everyLevel = cpuLevels(lobby.setup);
+    const levels = players.map((seat) => everyLevel[seat] ?? null);
+    const threads = levels.some((level) => level !== null) ? this.options.cpuThreads?.() : undefined;
+    this.cpus = new Map(createCpus(setup, levels, seed, threads).flatMap((cpu, seat): [number, Cpu][] => (cpu ? [[seat, cpu]] : [])));
     this.play = new OnlineRound({
       setup, seed, round, owners: players.map((seat) => computerOf(lobby.setup.seats[seat]!.player)), computer: HOST_COMPUTER, guests: [...this.guests.keys()],
       send: (message, to) => this.guests.get(to)?.link?.send(writeMessage(message)),
@@ -477,8 +478,8 @@ export class HostRoom implements OnlineRoom {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
   }
 
-  views(): BoardView[] {
-    return this.play?.views() ?? [];
+  views(withOthers?: (seat: number) => boolean): BoardView[] {
+    return this.play?.views(withOthers) ?? [];
   }
 
   takeEvents(): MatchEvent[] {
@@ -506,11 +507,17 @@ function lobbyActionOf(message: GuestMessage, computer: number): LobbyAction | n
   const whose = { seat: -1, player: { kind: "person", computer, localPlayer: message.player } } as const;
   if (message.type === "removePlayer") return { type: "removeSeat", ...whose };
   if (message.type === "ready") return { type: "ready", ...whose, ready: message.ready, setup: message.setup };
+  const board = choiceIn(message);
+  return board && { type: "choose", ...whose, board };
+}
+
+function choiceIn(message: Extract<GuestMessage, { type: `choose${string}` }>): PlayerChoice | null {
+  if (message.type === "chooseSwap") return readSwapChoice({ boards: message.boards.map(([gameMode, rulePreset]) => ({ gameMode, rulePreset })) }) ?? null;
   const board: BoardChoice =
     message.type === "choose" ? { gameMode: message.gameMode, rulePreset: message.rulePreset } : { gameMode: "fusion", games: message.games };
   try {
     boardModule(board);
-    return { type: "choose", ...whose, board };
+    return board;
   } catch {
     return null;
   }

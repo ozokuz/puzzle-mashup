@@ -24,7 +24,7 @@ describe.each(WINDOWS)("in a window of %i × %i", (width, height) => {
   const at = (boards: BoardSize[], here: number, enlarged: number[]) =>
     placeBoards({ width, height, boards, local: first(here), captions: true, enlarged: new Set(enlarged) });
 
-  test.each([[3, 1], [4, 1], [5, 2], [8, 1], [8, 4], [16, 1], [30, 1], [50, 1], [99, 1]])("%i players, %i here: a target and an attacker are larger, and everyone stays visible", (players, here) => {
+  test.each([[3, 1], [4, 1], [5, 2], [8, 1], [8, 4], [16, 1], [30, 1], [50, 1], [99, 1], [99, 2], [99, 8]])("%i players, %i here: a target and an attacker are larger, and everyone stays visible", (players, here) => {
     const boards = Array<BoardSize>(players).fill(TETRA);
     for (const enlarged of players === 3 ? [[1], [2]] : [[here], [players - 1], [here, players - 1], [here, here + 1]]) {
       const places = at(boards, here, enlarged);

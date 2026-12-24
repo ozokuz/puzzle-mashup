@@ -476,6 +476,7 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 | Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
 | A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
 | CPUs | Unchanged here. They expect rows since #62. | `capsulePlanner.ts` |
+| Where is the combo shown? | Beside the clock: the bonus of the last clear, and a bar with the time left. On small boards, at the top edge. | `boardRenderer.ts` |
 | Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 9 | `net/protocol.ts` |
 
 ## Issue 60: Panel's waits
@@ -513,14 +514,14 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | Question | Choice | Where |
 | --- | --- | --- |
 | What counts as panels to work with | The panels in each column. Garbage counts only for how close the stack is to the top. | `cpu/panelPlanner.ts`, `panelHeights` |
-| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either,** it tries every order of a few swaps for a clear, from level 3 on (`slide`), and then brings panels of a color closer together (`gather`). With nothing useful left at all, it trades the nearest two panels, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
+| **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either,** from level 3 on it looks through orders of a few swaps for a clear, as many as the time for a decision allows (`slide`). Without one, any level brings panels of a color closer together (`gather`). With nothing useful left at all, it trades the nearest two panels, or moves one if no two can trade, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
 | How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
 | Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
 | Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |
 | Panels carried over gaps | They may slide over a gap with something right below it, such as along the floor | `carries` |
-| When it still waits | While something clears and no swap helps, and with too few panels under garbage that is too high to raise | `search` |
-| Do higher levels do more? | Levels 1 and 2 only even out and raise. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
-| Thinking time | The longer search never delays the first input: at most 5 frames, and level 5 thinks for at least 6 | `STEPS_PER_FRAME` |
+| When it still waits | While something clears and no swap helps, and when garbage locks in every panel. High garbage that forbids a raise no longer makes it wait: it uses `gather` or `pastime`. | `search` |
+| Do higher levels do more? | Only levels 3 to 5 drop panels to prepare a clear and use `slide`. Every level evens out, raises, and uses `gather` and `pastime`. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
+| Thinking time | The search never delays the first input: all its parts together take at most 6 frames, the least that level 5 thinks for. On average it is 1.9. `slide` comes last and gets what is left. | `DECISION_FRAMES`, `Effort` |
 | Panel's opener protection | 23 swaps instead of 18, by the method of ticket 16, seeds 1–40, because CPUs swap more. The median of the others' 14 placements was 1033 frames. | `PANEL_OPENER_SWAPS` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 12, because opener protection changed | `net/protocol.ts` |
 
@@ -591,7 +592,7 @@ Results are in the [report](reports/spec-58/issue-65.md). All new numbers are **
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Which CPUs do this? | Levels 4 and 5 on Modern. Classic and levels 1 to 3 play exactly as before. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
+| Which CPUs do this? | Levels 4 and 5 on Modern. It changed nothing for Classic and levels 1 to 3: they pressed the same buttons as before up to `2b88c9c`. The CPU preferences, merged in `dfd596e`, changed them later. | `cpu/tetraPlanner.ts`, `searchWithSequences` |
 | How does it find them? | A second search follows all the visible pieces, but only placements that clear a line or can still empty the board. It runs beside the usual search and stops with it, so the first input doesn't come later. | `cpu/tetraSequences.ts` |
 | How does it choose between them and quads or T-spins? | By attack units: what the plan sends, less 4 for every piece it takes and less the bonus of a back-to-back that it breaks. A perfect clear has to win by 20 and the start of a combo by 35, for the stack they use up. A combo in a 4-wide needs no such lead. | `worthOf`, `leastForCombo` |
 | When does it build a 4-wide? | Apart from an opening, only while garbage shows, and with a back-to-back of at most 3. Without these limits it won more often, but built almost nothing else, and #63 and #64 ask for quads and T-spins. | `TACTICS.fourWideStreak` |
@@ -667,16 +668,31 @@ A player rotates through 2–4 boards. What happens to garbage and clears across
 | --- | --- | --- |
 | When exactly is a swap? | At the start of a round frame that is a multiple of the interval. The frame before it is judged first, so a top-out on it counts, and a blocked board loses on the first frame of its turn. | `core/swap.ts` |
 | Boards that haven't had their turn | They stand still, with their first piece in place | `LeftBoard.busy` |
-| When does an untouched piece vanish? | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
-| Does a move, turn or drop without effect touch the piece? | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
+| When does an untouched piece vanish? (**provisional**) | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
+| Does a move, turn or drop without effect touch the piece? (**provisional**) | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
 | What about a piece that was moved and then held? | The piece that comes out is untouched | `stepBoard` |
 | When does the next piece appear? | On the first frame of the board's next turn, and buttons pressed on that frame already move it | `rest` in the boards' states |
-| **Raises in Capsule** | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
+| **Raises in Capsule** (**provisional**) | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
 | **Panel** | Neither the stack nor a raise moves, and a pause that a clear earned waits as well. Garbage that was already coming in lands. Time at the top goes on where it was. | `panelBoard.ts` |
 | Which board does garbage count for when it is sent? | The one the target plays on the frame of the attack | `core/referee.ts` |
 | By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
 | Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
 | A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |
+
+### In the app
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How are the games chosen? (**provisional**) | One row, "Games", shows them in order and opens a card with a place for each. Left and right change a place, and offer only games that no other place has. Selecting a game moves it one turn later. | `ui/screens/swapBoardsScreen.ts`, `core/room/swapChoice.ts` |
+| What does a new seat play? (**provisional**) | Tetra Modern, then Blob Modern | `DEFAULT_CHOICES` |
+| Which intervals can the host pick? (**provisional**) | 10 to 120 seconds in steps of 5 | `SWAP_INTERVALS` |
+| Where do the clock, combo and other boards go? (**provisional**) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
+| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.swap` |
+| And the other opponents? | Their active board, with the combo along its top edge. Their other boards aren't even worked out. | `boardRenderer.ts`, `drawSmallCombo`, `RoundPlay.showOthers` |
+| Who only watches many small boards? | One clock at the top of the window | `placeBoards` |
+| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. No sound yet: #49 brings Swap's music. | `drawWarning` |
+| Clear notices | They go with their board. What a board that was left still clears isn't announced over the active one. | `ui/notices.ts` |
+| Shared inputs in the lobby | Any two games of two players are compared, though some never meet, because their turns can differ in number | `sharedAmong` |
 
 ## Issue 39: Garbage and combos across boards
 
@@ -945,6 +961,24 @@ Choices marked **(provisional)** wait for the owner.
 | **How long is a lost spectator's place kept? (provisional)** | Until a newcomer needs it, with 198 computers in the room | `freeComputer` |
 | **A connection too slow for the round (provisional)** | It is broken off once 1 MB waits for it, and the guest comes back to the boards as they are then. That is about 2 minutes of a round of 8 players or 40 seconds of one of 99. All 99 boards take 0.13 MB. The limit holds for players too, whose slowness already makes play wait after 5 seconds. | `net/link.ts`, `MAX_BACKLOG` |
 | Boards that need a repair | Players' come before spectators' | `onlineRound.ts`, `repairNext` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 32: 99 players on one computer
+
+The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 3 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
+| How many threads think? | Up to 6, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
+| When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
+| Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
+| Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
+| "A mix of all" games | CPUs take turns over every game and preset, or in Fusion over every combination | `cpusScreen.ts` |
+| Order of a long lobby (**provisional**) | With more than 4 seats, "Match" with readiness and start comes before the players, so that nobody scrolls past 99 rows to start | `ui/screens/lobbyScreen.ts` |
+| How does the host find who isn't ready? | "Readiness" counts them, and selecting it goes to the next one who isn't. "Start" names three. | `lobbyScreen.ts` |
+| When does a board become an outline? | Below 4 pixels per cell. The falling piece stays visible. | `render/boardRenderer.ts`, `OUTLINE_CELL` |
+| Who may change CPUs in bulk online? | Only the host. Guests' readiness is taken back, as after any change of the setup. | `net/lobbyActions.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 40: Swap against CPUs and online

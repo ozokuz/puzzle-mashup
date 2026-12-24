@@ -9,8 +9,10 @@ export type RoomCommand =
   /** A new connection, whose port is in the message's `ports`. */
   | { type: "link" }
   | { type: "act"; action: RoomAction }
-  /** What someone at this computer holds, by seat of the round. */
-  | { type: "buttons"; seat: number; held: number }
+  /** What someone at this computer holds, by seat of the round, with one mask for each of their boards. */
+  | { type: "buttons"; seat: number; held: readonly number[] }
+  /** The seats whose other boards are on the screen in Swap. */
+  | { type: "showOthers"; seats: readonly number[] }
   /** Counts from the next frame on. */
   | { type: "target"; seat: number; choice: TargetingChoice }
   | { type: "leave" };
