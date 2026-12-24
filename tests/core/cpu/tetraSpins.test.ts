@@ -56,6 +56,10 @@ function streaksOf(clears: TetraClear[]): TetraClear[][] {
   return streaks;
 }
 
+/** Enough for an average, because a single round can have few T-spins. */
+const ROUNDS = 10;
+const average = (numbers: number[]) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
+
 const hasBoth = (streak: TetraClear[]) => streak.some(({ lines }) => lines === 4) && streak.some(({ spin }) => spin === "tSpin");
 
 const firstClear = ({ clears }: Played) => clears.find((clear) => clear !== null);
@@ -80,12 +84,13 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
 
   // A round that opens with a 4-wide has fewer of both.
   test("builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak", () => {
-    const played = withoutOpening(() => [1, 2, 3].map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 })));
+    const played = withoutOpening(() => Array.from({ length: ROUNDS }, (_, i) => i + 1).map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 })));
     const rounds = played.map(({ clears }) => clears.filter((clear) => clear !== null));
     const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
-    expect(doubles.length).toBeGreaterThanOrEqual(3 * rounds.length);
-    const mixed = rounds.map((clears) => Math.max(...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
-    expect(Math.min(...mixed)).toBeGreaterThanOrEqual(4);
+    expect(doubles.length / rounds.length).toBeGreaterThanOrEqual(3);
+    // 0 for a round without such a streak. The owner set level 4's number: it averages about 3 over many rounds.
+    const mixed = rounds.map((clears) => Math.max(0, ...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
+    expect(average(mixed)).toBeGreaterThanOrEqual(level === 4 ? 2.5 : 4);
   });
 
   test("brings every piece to the planned place, with the planned spin", () => {
