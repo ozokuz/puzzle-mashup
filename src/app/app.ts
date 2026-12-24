@@ -28,7 +28,6 @@ const LEAVE_MESSAGES: Record<LeaveReason, string> = {
   version: "The host has a different version of the game. Everyone needs the same one.",
   code: "That room code is wrong. Check it with the host.",
   full: "The room is full.",
-  playing: "A match is on in that room. Try again when it is over.",
   token: "The room has no place for you any more. Join again to get a new one.",
   removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",

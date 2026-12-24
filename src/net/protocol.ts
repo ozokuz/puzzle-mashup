@@ -9,7 +9,7 @@ import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 21;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -37,8 +37,10 @@ const list = <T>(item: Check<T>, min: number, max: number): Check<T[]> => (v): v
 const flag: Check<boolean> = (v): v is boolean => typeof v === "boolean";
 const object: Check<object> = (v): v is object => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** False if it is left out. */
+const optionalFlag: Check<boolean> = Object.assign((v: unknown): v is boolean => flag(v), { ifMissing: () => false });
 /** True with the first message to a guest that shows what came of its latest request about the lobby. Each gets one answer. */
-const answered: Check<boolean> = Object.assign((v: unknown): v is boolean => flag(v), { ifMissing: () => false });
+const answered = optionalFlag;
 /** A list that is left out while it is empty. */
 const sparse = <T>(item: Check<T>, max: number): Check<T[]> => Object.assign((v: unknown): v is T[] => list(item, 0, max)(v), { ifMissing: () => [] });
 /** Null, or left out. */
@@ -88,11 +90,12 @@ const PAUSE = {
 const FROM_GUEST = {
   /**
    * Always the first message. Must stay readable for every later version, so that it can say why it refuses.
-   * With the token from `welcome` a computer that lost its connection gets its seats back.
+   * With the token from `welcome` a computer that lost its connection gets its seats back. `watches` asks for no seat.
    */
-  hello: { version: integer(0, UINT32), code: text(MAX_CODE_LENGTH), token: maybe(token) },
-  /** One more person at the guest's computer wants to play. */
+  hello: { version: integer(0, UINT32), code: text(MAX_CODE_LENGTH), token: maybe(token), watches: optionalFlag },
+  /** One more person at the guest's computer wants to play. Also the first one, if it only watched until now. */
   addPlayer: {},
+  /** After the last one the guest goes on watching. */
   removePlayer: { player },
   choose: { player, gameMode: oneOf<GameMode>(...GAME_MODES), rulePreset: oneOf<RulePreset>("classic", "modern") },
   /** The same in a Fusion match. */
@@ -116,7 +119,7 @@ const FROM_GUEST = {
 };
 
 const FROM_HOST = {
-  refused: { reason: oneOf("version", "code", "full", "playing", "token") },
+  refused: { reason: oneOf("version", "code", "full", "token") },
   /** The guest is in, and this is the number of their computer. `lobby` follows, or during a match `match`. */
   welcome: { computer: integer(1, MAX_GUESTS), token },
   /** The guests' computers that have lost their connection and can come back. */

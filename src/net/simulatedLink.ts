@@ -1,6 +1,6 @@
 import { createStream, nextInt } from "../core/random";
 import { FRAMES_PER_SECOND } from "../core/match";
-import { SILENCE_MS, type Link } from "./link";
+import { MAX_BACKLOG, SILENCE_MS, type Link } from "./link";
 
 export interface LinkQuality {
   /** One way, in ticks. */
@@ -9,6 +9,10 @@ export interface LinkQuality {
   jitter: number;
   /** Now and then a message is held up for longer, like a lost packet that is sent again. */
   hiccups?: { percent: number; ticks: number };
+  /** Characters that get through per tick, each way. Without it, any number. */
+  rate?: number;
+  /** It breaks once more characters than this are waiting. `MAX_BACKLOG` if left out. */
+  maxBacklog?: number;
 }
 
 export interface SimulatedLink {
@@ -21,6 +25,8 @@ export interface SimulatedLink {
    * that, everything arrives late.
    */
   silence(isSilent: boolean): void;
+  /** Characters on their way to one end. */
+  backlog(to: 0 | 1): number;
 }
 
 const SILENCE_TICKS = (SILENCE_MS / 1000) * FRAMES_PER_SECOND;
@@ -29,9 +35,12 @@ const SILENCE_TICKS = (SILENCE_MS / 1000) * FRAMES_PER_SECOND;
  * Two ends of a pretend connection. Time passes only with `tick`, so tests and playtests repeat exactly.
  * With no delay a message arrives while it is being sent.
  */
-export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, seed = 1): SimulatedLink {
+export function createSimulatedLink({ delay, jitter, hiccups, rate = Infinity, maxBacklog = MAX_BACKLOG }: LinkQuality, seed = 1): SimulatedLink {
   const random = createStream(seed);
   const queues: { at: number; text: string | null }[][] = [[], []];
+  const backlogs = [0, 0];
+  /** Until when what was sent before takes up the connection. */
+  const busyUntil = [0, 0];
   let now = 0;
   let closed = false;
   let isSilent = false;
@@ -41,13 +50,17 @@ export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, see
     const queue = queues[to]!;
     while (queue[0] && queue[0].at <= now) {
       const { text } = queue.shift()!;
+      backlogs[to]! -= text?.length ?? 0;
       if (text === null) ends[to]!.onClose(false);
       else ends[to]!.onMessage(text);
     }
   };
   const put = (to: number, text: string | null) => {
     if (closed) return;
-    const at = now + delay + (jitter > 0 ? nextInt(random, jitter + 1) : 0) + (hiccups && nextInt(random, 100) < hiccups.percent ? hiccups.ticks : 0);
+    const { length } = text ?? "";
+    backlogs[to]! += length;
+    busyUntil[to] = Math.max(now, busyUntil[to]!) + length / rate;
+    const at = busyUntil[to]! + delay + (jitter > 0 ? nextInt(random, jitter + 1) : 0) + (hiccups && nextInt(random, 100) < hiccups.percent ? hiccups.ticks : 0);
     queues[to]!.push({ at: Math.max(at, queues[to]!.at(-1)?.at ?? 0), text });
     if (text === null) {
       closed = true;
@@ -66,12 +79,14 @@ export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, see
     if (closed) return;
     closed = true;
     for (const queue of queues) queue.length = 0;
+    backlogs.fill(0);
     for (const end of ends) end.onClose(true);
   };
   return {
     ends,
     tick() {
       now++;
+      if (Math.max(...backlogs) > maxBacklog) return cut();
       if (isSilent) {
         if (++quiet >= SILENCE_TICKS) cut();
         return;
@@ -80,6 +95,7 @@ export function createSimulatedLink({ delay, jitter, hiccups }: LinkQuality, see
       deliver(1);
     },
     cut,
+    backlog: (to) => backlogs[to]!,
     silence(silent) {
       isSilent = silent;
       quiet = 0;

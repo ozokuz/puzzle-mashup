@@ -432,7 +432,7 @@ describe("the token", () => {
       const link = createSimulatedLink({ delay: 0, jitter: 0 });
       link.ends[1].onMessage = (text) => heard.push(text);
       table.host.accept(link.ends[0]);
-      link.ends[1].send(writeMessage({ type: "hello", version: PROTOCOL_VERSION, code, token }));
+      link.ends[1].send(writeMessage({ type: "hello", version: PROTOCOL_VERSION, code, token, watches: false }));
       expect(heard, token).toEqual([JSON.stringify({ type: "refused", reason })]);
     }
     expect(table.host.state).toMatchObject({ phase: "playing", absent: [1] });

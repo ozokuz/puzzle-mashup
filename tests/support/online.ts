@@ -152,6 +152,8 @@ export interface Joined {
   silence(isSilent: boolean): void;
   /** Connects them anew, as the app does by itself. */
   back(): void;
+  /** Characters that the host has sent them and that haven't arrived. */
+  backlog(): number;
   /** How often they asked for a new connection. */
   cutOffs(): number;
 }
@@ -171,9 +173,10 @@ export class RoomTable {
     });
   }
 
-  /** Connects somebody. */
-  join(code = "ABCD", version?: number): Joined {
-    const quality = "delay" in this.quality ? this.quality : this.quality[this.guests.length % this.quality.length]!;
+  /** Connects somebody. `watches` asks for no seat, and `quality` is this guest's own connection. */
+  join(how: string | { code?: string; watches?: boolean; quality?: LinkQuality } = {}, version?: number): Joined {
+    const { code = "ABCD", watches = false, quality: own } = typeof how === "string" ? { code: how } : how;
+    const quality = own ?? ("delay" in this.quality ? this.quality : this.quality[this.guests.length % this.quality.length]!);
     const connect = () => {
       const link = createSimulatedLink(quality, 7 + this.links.length);
       this.links.push(link);
@@ -183,13 +186,13 @@ export class RoomTable {
     let link = connect();
     let cutOffs = 0;
     const ended: LeaveReason[] = [];
-    const guest = new GuestRoom({ link: link.ends[1], code, onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++, ...(version === undefined ? {} : { version }) });
+    const guest = new GuestRoom({ link: link.ends[1], code, watches, onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++, ...(version === undefined ? {} : { version }) });
     this.guests.push(guest);
     const back = () => {
       link = connect();
       guest.reconnect(link.ends[1]);
     };
-    return { guest, ended, raw: link.ends[1], cut: () => link.cut(), silence: (isSilent) => link.silence(isSilent), back, cutOffs: () => cutOffs };
+    return { guest, ended, raw: link.ends[1], cut: () => link.cut(), silence: (isSilent) => link.silence(isSilent), backlog: () => link.backlog(1), back, cutOffs: () => cutOffs };
   }
 
   /** Time passes for the connections only. */

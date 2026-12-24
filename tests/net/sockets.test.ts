@@ -1,11 +1,12 @@
 // The same rooms over real sockets on this computer.
 import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { afterEach, expect, test } from "vitest";
-import { WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { DEFAULT_PORT, formatAddress, parseAddress } from "../../src/net/address";
 import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
+import type { Link } from "../../src/net/link";
 import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer, type ServerLimits } from "../../src/net/node/sockets";
 import type { LeaveReason } from "../../src/net/room";
 import { layCable } from "../support/cable";
@@ -222,6 +223,33 @@ test("a guest whose connection breaks is known again by its token, and gets the 
   expect(host.frame).toBeGreaterThan(hostFrame);
   expect(ended).toEqual([]);
   await cable.close();
+});
+
+test("a guest who reads too slowly is cut off before much waits for it, and nobody else notices", async () => {
+  const links: Link[] = [];
+  server = await openRoomServer((link) => links.push(link), 0, { retryMs: 0, backlog: 200_000 });
+  const connect = () => connectTo({ host: "127.0.0.1", port: server!.port });
+  const slow = new WebSocket(`ws://127.0.0.1:${server.port}`);
+  await until(() => links.length === 1);
+  const fast = await connect();
+  await until(() => links.length === 2);
+  slow.pause();
+  let got = 0;
+  fast.onMessage = () => got++;
+  const lost: boolean[] = [];
+  for (const link of links) link.onClose = (how) => lost.push(how);
+  // The system holds some megabytes on its own before anything has to wait here.
+  const text = "x".repeat(20_000);
+  let sent = 0;
+  while (lost.length === 0) {
+    expect(sent, "it goes on for ever").toBeLessThan(5000);
+    for (const link of links) link.send(text);
+    sent++;
+    await breathe();
+  }
+  await until(() => got === sent);
+  expect(lost).toEqual([true]);
+  slow.terminate();
 });
 
 test("a computer that no longer answers counts as lost, though nothing was closed", async () => {
