@@ -844,6 +844,7 @@ Choices marked **(provisional)** wait for the owner.
 | A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
+| A guest asks for a board that the host is already repairing | Once is allowed if the host found the error itself, because both can find it at the same time when that player goes out. Whoever asks more often is put out. | `Peer.mayAskAgain` |
 | Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` is 18. | `net/protocol.ts` |
 
 ### Limits

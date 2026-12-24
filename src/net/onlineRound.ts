@@ -101,6 +101,11 @@ class Peer {
   sent = { clock: 0, heard: 0 };
   /** For the host: per seat, when it last asked for a repair. */
   readonly asked = new Map<number, number>();
+  /**
+   * For the host: seats that it found out of step by itself. The guest may find the same before the board arrives, once
+   * that seat is out, and may ask one more time for it.
+   */
+  readonly mayAskAgain = new Set<number>();
   /** For the host: its connection is gone, so nothing is sent to it. */
   isAway = false;
 
@@ -469,7 +474,11 @@ export class OnlineRound {
     }
     for (const [seat, frame, choice] of targeting) this.keepChoice(seat, frame, choice);
     Object.assign(peer, { clock: end, knows, heardFrom: true });
-    for (const [seat, value] of checks) if (value !== this.checksum(seat)) this.fellOut(seat, peer);
+    for (const [seat, value] of checks) {
+      if (value === this.checksum(seat)) continue;
+      peer.mayAskAgain.add(seat);
+      this.fellOut(seat, peer);
+    }
     this.judge();
     return true;
   }
@@ -478,7 +487,8 @@ export class OnlineRound {
     const isTheirs = this.options.owners[seat] === peer.computer;
     if (!this.seats[seat] || (isTheirs && !this.isGone(seat)) || frame > this.played[seat]!) return false;
     // It never asks twice before it has got the board, and compares boards once a second.
-    if (this.ticks - (peer.asked.get(seat) ?? -Infinity) < CHECKSUM_FRAMES / 2 || this.isQueued(seat, peer)) return false;
+    const isAgain = this.ticks - (peer.asked.get(seat) ?? -Infinity) < CHECKSUM_FRAMES / 2 || this.isQueued(seat, peer);
+    if (isAgain && !peer.mayAskAgain.delete(seat)) return false;
     this.fellOut(seat, peer);
     return true;
   }
