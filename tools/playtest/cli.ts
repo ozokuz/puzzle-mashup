@@ -7,9 +7,9 @@ import { createMatch } from "../../src/core/match";
 import { wholeNumber } from "../wholeNumber";
 import { compareMatchups } from "./balance";
 import { compareGroups } from "./crowds";
+import { combine } from "./combine";
 import { checkFrame } from "./invariants";
-import { lastParts, splitWithLast } from "./lastCases";
-import { join as joinParts, partOf, type PlayedPart } from "./parts";
+import { join as joinParts, partOf, splitRounds, type PlayedPart } from "./parts";
 import { chooseCases, PLANS } from "./plans";
 import { playAll, serveRounds } from "./pool";
 import { replayOnline, type OnlineRecording } from "./playOnline";
@@ -27,6 +27,7 @@ const USAGE = `pnpm playtest <plan> [options]     plans: ${Object.keys(PLANS).jo
   --out <folder>    where report.json and report.md go (default: test-results/playtest/<plan>)
   --part <k/n>      only this part of the rounds, to run several at once. Saves a file for --join
 pnpm playtest --join <folder>      makes the report from all part files in it
+pnpm playtest <plan> --join <folder> --join <folder>      the same for a plan whose cases are shared out over other plans
 pnpm playtest --replay <file>      plays a saved problem again`;
 
 async function main(): Promise<number> {
@@ -40,13 +41,13 @@ async function main(): Promise<number> {
       out: { type: "string" },
       replay: { type: "string" },
       part: { type: "string" },
-      join: { type: "string" },
+      join: { type: "string", multiple: true },
     },
   });
   if (values.replay) return replayFile(values.replay);
-  if (values.join !== undefined) return joinFolder(resolve(values.join));
-
   const name = positionals[0] ?? "";
+  if (values.join !== undefined) return joinFolders(values.join.map((folder) => resolve(folder)), name, values.out);
+
   const plan = PLANS[name];
   if (!plan) {
     console.error(USAGE);
@@ -57,9 +58,7 @@ async function main(): Promise<number> {
   const out = resolve(values.out ?? `test-results/playtest/${name}`);
   const started = performance.now();
   const part = values.part === undefined ? undefined : partOf(values.part);
-  const late = part ? lastParts(cases, part.of) : 0;
-  if (part && late > 0) console.log(`Parts ${part.of - late + 1} to ${part.of} have the cases that come last`);
-  const rounds = await playAll(cases, join(out, "problems"), workers, part && splitWithLast(cases, part));
+  const rounds = await playAll(cases, join(out, "problems"), workers, part && splitRounds(cases, part));
   const took = `Took ${((performance.now() - started) / 1000).toFixed(1)} s on ${workers} threads. Saved to ${out}`;
   mkdirSync(out, { recursive: true });
   if (part) {
@@ -74,10 +73,18 @@ async function main(): Promise<number> {
   return passed ? 0 : 1;
 }
 
-function joinFolder(folder: string): number {
-  const files = readdirSync(folder).filter((file) => /^part-\d+-of-\d+\.json$/.test(file));
-  const { plan, cases, rounds } = joinParts(files.map((file) => JSON.parse(readFileSync(join(folder, file), "utf8")) as PlayedPart));
-  return writeReport(plan, cases, rounds, folder) ? 0 : 1;
+/** Without a plan, one folder with a plan's parts. The report goes into it, or to `out`. */
+function joinFolders(folders: readonly string[], name: string, out: string | undefined): number {
+  const joined = folders.map((folder) => {
+    const files = readdirSync(folder).filter((file) => /^part-\d+-of-\d+\.json$/.test(file));
+    return joinParts(files.map((file) => JSON.parse(readFileSync(join(folder, file), "utf8")) as PlayedPart));
+  });
+  const whole = PLANS[name];
+  if (folders.length > 1 && !whole) throw new Error(`Several folders need the plan that they make up, not "${name}"`);
+  const { plan, cases, rounds } = whole ? combine(name, whole(), joined) : joined[0]!;
+  const target = out === undefined ? (whole ? resolve(`test-results/playtest/${name}`) : folders[0]!) : resolve(out);
+  mkdirSync(target, { recursive: true });
+  return writeReport(plan, cases, rounds, target) ? 0 : 1;
 }
 
 function writeReport(name: string, cases: PlaytestCase[], rounds: ReportedRound[][], out: string): boolean {
