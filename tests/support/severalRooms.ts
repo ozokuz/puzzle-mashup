@@ -10,10 +10,10 @@ import { GOOD } from "./severalGuests";
 
 /** What everyone in the room must see alike. */
 export function shared({ state }: Pick<OnlineRoom, "state">) {
-  const { phase, lobby, series, round, pausedBy, interruption, absent, kicked } = state!;
+  const { phase, lobby, series, round, pausedBy, interruption, absent, outOfMatch } = state!;
   return {
     phase, setup: lobby.setup, ready: lobby.seats.map((seat) => seat.ready), names: lobby.seats.map((seat) => seat.player.name), series, round,
-    pausedBy, interruption, absent, kicked,
+    pausedBy, interruption, absent, outOfMatch,
   };
 }
 export function expectSameRoom(table: RoomTable): void {

@@ -65,3 +65,23 @@ test("a damaged copy that believes its board is out doesn't stop the round", () 
     }
   }
 });
+
+test("a guest isn't put out for asking about a board that the host has already begun to repair", () => {
+  // Both boards of a guest are damaged, and the host repairs one after the other. Meanwhile the second one falls, so from then on the guest compares it too.
+  let crossed = 0;
+  for (let start = 210; start < 222; start += 2) {
+    const online = new OnlineTable(setupOf(EMPTY_TETRA, EMPTY_TETRA, EMPTY_TETRA, EMPTY_TETRA), 1, GOOD, [0, 1, 1, 2]);
+    const buttons = [nothing, nothing, (frame: number) => (frame >= start && frame % 2 === 0 ? Button.HardDrop : 0), nothing];
+    for (let i = 0; i < 190; i++) online.tick(buttons);
+    online.corrupt(1, 1);
+    online.corrupt(1, 2);
+    // The table throws if the host refuses a message.
+    for (let i = 0; i < 300; i++) online.tick(buttons);
+    const isAskedFor = online.sent[1]!.some((message) => message.type === "outOfStep" && message.seat === 2);
+    if (isAskedFor && online.rounds[0]!.desyncs.some(({ seat }) => seat === 2)) crossed++;
+    for (const round of online.rounds) round.paused = true;
+    online.drain(buttons);
+    for (const boards of online.boards()) expect(boards, `from frame ${start}`).toEqual(online.boards()[0]);
+  }
+  expect(crossed, "it came to that").toBeGreaterThan(0);
+});

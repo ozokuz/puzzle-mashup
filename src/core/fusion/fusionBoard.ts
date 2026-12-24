@@ -14,7 +14,7 @@ import { linkAttack, type FusionScore } from "./fusionAttack";
 import { BLOCKED, capsuleOf, cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked } from "./fusionCells";
 import { dealPieces, kindOf, placed, previewOf, shifted, type FusionPiece } from "./fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
-import { moveCursor, newSwapState, swapCells, type SwapState } from "./fusionSwap";
+import { moveCursor, newPanelSwap, swapCells, type PanelSwapState } from "./fusionSwap";
 import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./fusionViruses";
 
 interface FallingPiece {
@@ -69,7 +69,7 @@ export interface FusionState {
   chainFrames: number;
   score: FusionScore;
   /** Null without Panel. */
-  swap: SwapState | null;
+  swap: PanelSwapState | null;
   /** The button held right now shows the cursor and freezes the piece. */
   swapping: boolean;
   virusStream: RandomStream;
@@ -164,7 +164,7 @@ function create(setup: FusionBoardSetup, seeds: { pieces: number }): FusionState
     chain: 0,
     chainFrames: 0,
     score: { sparePoints: 0 },
-    swap: setup.games.includes("panel") ? newSwapState() : null,
+    swap: setup.games.includes("panel") ? newPanelSwap() : null,
     swapping: false,
     // From the seed all seats share, as in Capsule.
     virusStream: createStream(mixSeed(seeds.pieces, 1)),
@@ -358,7 +358,7 @@ function endChainIfOver(state: FusionState): void {
 }
 
 /** GDD 4.3: a frozen piece, a cursor, and a meter that runs down meanwhile. */
-function swapStep(state: FusionState, swap: SwapState, buttons: number, pressed: number, context: BoardContext): void {
+function swapStep(state: FusionState, swap: PanelSwapState, buttons: number, pressed: number, context: BoardContext): void {
   swap.meter--;
   moveCursor(swap, buttons, pressed);
   if (!(pressed & Button.Swap)) return;

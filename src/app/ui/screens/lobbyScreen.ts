@@ -1,8 +1,8 @@
 import { builtBoards, fusionBoards } from "../../../core/board";
-import { MAX_SEATS } from "../../../core/match";
+import { MATCH_TYPES, MAX_SEATS } from "../../../core/match";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
-  boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, HOST_COMPUTER, LOBBY_MATCH_TYPES, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
+  boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, HOST_COMPUTER, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
@@ -339,7 +339,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
 
   const items = (): MenuItem[] => [
     forHost(choice("Match type", () => MATCH_TYPE_NAMES[room.lobby.setup.matchType], (direction) =>
-      room.changeSetup({ matchType: cycle(LOBBY_MATCH_TYPES, LOBBY_MATCH_TYPES.indexOf(room.lobby.setup.matchType), direction) }),
+      room.changeSetup({ matchType: cycle(MATCH_TYPES, MATCH_TYPES.indexOf(room.lobby.setup.matchType), direction) }),
     )),
     forHost(choice("Game choice", () => (isShared() ? "Same for everyone" : "Each player picks"), () =>
       room.changeSetup({ selection: isShared() ? "perPlayer" : "shared" }),

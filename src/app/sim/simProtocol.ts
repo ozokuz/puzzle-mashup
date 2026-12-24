@@ -1,7 +1,7 @@
 import type { BoardView } from "../../core/boardView";
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchEvent } from "../../core/events";
-import type { TargetingChoice, TargetingInput } from "../../core/targeting";
+import type { TargetingChoice, TargetingFrame, TargetingInput } from "../../core/targeting";
 import type { MatchPhase, MatchSetup } from "../../core/match";
 
 export type SimCommand =
@@ -30,15 +30,6 @@ export interface SimFrame {
   waiting?: boolean;
   /** Left out where nobody can choose. */
   targeting?: TargetingFrame;
-}
-
-/** Who aims at whom after a frame, by seat. */
-export interface TargetingFrame {
-  /** Who the next attack goes to, or -1. */
-  targets: readonly number[];
-  choices: readonly TargetingChoice[];
-  /** Only for people's seats: whose garbage waits for them. Empty for the others. */
-  attackers: readonly (readonly number[])[];
 }
 
 /** The simulation threw. Setup, seed, buttons and targeting choices are enough to replay it in a test. */

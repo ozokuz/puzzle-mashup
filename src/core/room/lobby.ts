@@ -1,7 +1,7 @@
 import { fusionBoards, type FusionBoardSetup } from "../board";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../cpu/levels";
 import { FRAMES_PER_SECOND } from "../longRounds";
-import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type SeatSetup } from "../match";
+import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type MatchType, type SeatSetup } from "../match";
 import { checksumPlain, fields } from "../plainData";
 import { SWAP_SECONDS } from "../swap";
 import { DEFAULT_TUNING, readTuning, type MatchTuning } from "../tuning";
@@ -27,10 +27,8 @@ export interface BoardChoices {
   fusion: FusionChoice;
 }
 
-/** The match types that a lobby can offer: those with a choice above. */
-export type LobbyMatchType = keyof BoardChoices;
 /** What a player picks in the match type of the moment. `matchTypeOf` says which one it is for. */
-export type PlayerChoice = BoardChoices[LobbyMatchType];
+export type PlayerChoice = BoardChoices[MatchType];
 
 export type Selection = "shared" | "perPlayer";
 
@@ -47,7 +45,7 @@ export interface SeatPlan {
 
 /** Everything the host decides before a match. It is what gets saved, and changing any of it clears readiness. */
 export interface LobbySetup {
-  matchType: LobbyMatchType;
+  matchType: MatchType;
   selection: Selection;
   /** What everyone plays under shared selection. It belongs to the host, who may have no seat. */
   shared: BoardChoices;
@@ -89,7 +87,6 @@ const DEFAULT_CHOICES: BoardChoices = {
   swap: { boards: [{ gameMode: "tetra", rulePreset: "modern" }, { gameMode: "blob", rulePreset: "modern" }] },
   fusion: fusionBoards()[0]!,
 };
-export const LOBBY_MATCH_TYPES = MATCH_TYPES.filter((type): type is LobbyMatchType => type in DEFAULT_CHOICES);
 const personHere = (localPlayer: number): SeatPlayer => ({ kind: "person", computer: HOST_COMPUTER, localPlayer });
 
 export const DEFAULT_LOBBY_SETUP: LobbySetup = {
@@ -120,10 +117,18 @@ function named({ player, ready }: LobbySeat, seat: number): LobbySeat {
   return { player: { ...player, name }, ready };
 }
 
-/** The seat of the host, who is the first player at their own computer. Null if they only run the match. */
-export function hostSeat({ seats }: LobbySetup): number | null {
-  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === HOST_COMPUTER && player.localPlayer === 0);
+/** The seat of one of the people at a computer, or null. */
+export function seatOf({ seats }: LobbySetup, computer: number, localPlayer: number): number | null {
+  const seat = seats.findIndex(({ player }) => player.kind === "person" && player.computer === computer && player.localPlayer === localPlayer);
   return seat < 0 ? null : seat;
+}
+
+/** The computer that plays a seat. A CPU's is the host's. */
+export const computerOf = (player: SeatPlayer) => (player.kind === "person" ? player.computer : HOST_COMPUTER);
+
+/** The seat of the host, who is the first player at their own computer. Null if they only run the match. */
+export function hostSeat(setup: LobbySetup): number | null {
+  return seatOf(setup, HOST_COMPUTER, 0);
 }
 
 /** The level of the CPU that plays in each seat, or null for a person. */
@@ -150,7 +155,7 @@ function withSetup(lobby: Lobby, setup: LobbySetup, seats = lobby.seats): Lobby 
   return { setup, seats: seats.map((seat, i): LobbySeat => (i === host || seat.player.kind === "cpu" ? seat : { ...seat, ready: false })) };
 }
 
-export function matchTypeOf(choice: PlayerChoice): LobbyMatchType {
+export function matchTypeOf(choice: PlayerChoice): MatchType {
   if ("boards" in choice) return "swap";
   return choice.gameMode === "fusion" ? "fusion" : "versus";
 }
@@ -289,16 +294,22 @@ export function mayPause({ setup }: Lobby, seat: number): boolean {
   return !setup.hostOnlyPause || host === null || seat === host;
 }
 
+/** `MatchSetup.swapFrames`: how long each turn takes. Undefined outside Swap. */
+export function swapFramesOf({ matchType, swapSeconds }: LobbySetup): number | undefined {
+  return matchType === "swap" ? swapSeconds * FRAMES_PER_SECOND : undefined;
+}
+
 /** `players` are the seats that play, from `currentRound`. The round's own seats count within them. Left out, everyone plays. */
 export function matchSetupOf(lobby: Lobby, players: readonly number[] = lobby.seats.map((_, seat) => seat)): MatchSetup {
-  const { matchType, swapSeconds, tuning } = lobby.setup;
+  const { matchType, tuning } = lobby.setup;
+  const swapFrames = swapFramesOf(lobby.setup);
   const seats = players.map((seat): SeatSetup => {
     const choice = choiceOf(lobby, seat);
     if (!("boards" in choice)) return { board: { ...choice } };
     const [board, ...otherBoards] = choice.boards.map((own) => ({ ...own }));
     return { board: board!, otherBoards };
   });
-  return { matchType, seats, tuning, ...(matchType === "swap" ? { swapFrames: swapSeconds * FRAMES_PER_SECOND } : {}) };
+  return { matchType, seats, tuning, ...(swapFrames !== undefined && { swapFrames }) };
 }
 
 /** How the match will be decided, with the defaults for this many players. */
@@ -329,7 +340,7 @@ export function readLobbySetup(raw: unknown): LobbySetup {
   const { matchType, selection, swapSeconds, scoring, hostOnlyPause, eliminateAbsent, tuning } = fields(raw);
   const { shared, seats } = fields(raw).seats === undefined ? fromTwoSeats(fields(raw)) : fields(raw);
   return {
-    matchType: LOBBY_MATCH_TYPES.find((type) => type === matchType) ?? DEFAULT_LOBBY_SETUP.matchType,
+    matchType: MATCH_TYPES.find((type) => type === matchType) ?? DEFAULT_LOBBY_SETUP.matchType,
     selection: selection === "shared" || selection === "perPlayer" ? selection : DEFAULT_LOBBY_SETUP.selection,
     shared: readChoices(shared),
     seats: Array.isArray(seats) ? readSeats(seats) : DEFAULT_LOBBY_SETUP.seats,
