@@ -23,6 +23,15 @@ export function temporaryUserData(): { folder: string; remove(): void } {
 /** Room discovery stays inside this computer, apart from other test runs. */
 export const DISCOVERY = { host: "127.0.0.1", port: 20_000 + (process.pid % 10_000) };
 
+/** One layer of a track that started to play. Every track has its own length. */
+export interface MusicLoop {
+  seconds: number;
+  /** On the clock of the music, which stands still in a pause. */
+  when: number;
+  /** Seconds into the track. */
+  offset: number;
+}
+
 /** One running copy of the built app. Input goes through the automation driver, so window focus doesn't matter. */
 export class DesktopApp {
   /** Console errors, page errors and failed loads. Tests expect none. */
@@ -190,7 +199,18 @@ export class DesktopApp {
   async listenToMusic(): Promise<void> {
     await this.page.addInitScript(() => {
       const analysers = new Map<BaseAudioContext, AnalyserNode>();
-      const heard = { starts: 0, analysers, context: null as BaseAudioContext | null };
+      const heard = { starts: 0, analysers, context: null as BaseAudioContext | null, loops: [] as MusicLoop[], made: [] as number[], pitches: [] as number[] };
+      const createBuffer = BaseAudioContext.prototype.createBuffer;
+      BaseAudioContext.prototype.createBuffer = function (channels, length, rate) {
+        heard.made.push(length / rate);
+        return createBuffer.call(this, channels, length, rate);
+      };
+      // Sounds set the pitch of each tone once, and nothing else has a value above 20.
+      const setValueAtTime = AudioParam.prototype.setValueAtTime;
+      AudioParam.prototype.setValueAtTime = function (value, at) {
+        if (value > 20) heard.pitches.push(value);
+        return setValueAtTime.call(this, value, at);
+      };
       const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
       AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
         if (to instanceof AudioDestinationNode) {
@@ -202,17 +222,33 @@ export class DesktopApp {
       } as typeof AudioNode.prototype.connect;
       // Only music loops.
       const start = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (when) {
+      AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0) {
         if (this.loop) {
           heard.starts++;
           heard.context = this.context;
+          heard.loops.push({ seconds: this.buffer!.duration, when, offset });
         }
-        start.call(this, when);
+        start.call(this, when, offset);
       };
       Object.assign(window, { heardMusic: heard });
     });
     await this.page.reload();
     await this.screen("title");
+  }
+
+  /** Every layer of a track that has started since `listenToMusic()`. */
+  async musicLoops(): Promise<MusicLoop[]> {
+    return this.page.evaluate(() => (window as unknown as { heardMusic: { loops: MusicLoop[] } }).heardMusic.loops);
+  }
+
+  /** The length in seconds of every layer that has been made since then, heard or not. */
+  async musicMade(): Promise<number[]> {
+    return this.page.evaluate(() => (window as unknown as { heardMusic: { made: number[] } }).heardMusic.made);
+  }
+
+  /** The pitch in hertz of every tone since then that a sound began with. */
+  async soundPitches(): Promise<number[]> {
+    return this.page.evaluate(() => (window as unknown as { heardMusic: { pitches: number[] } }).heardMusic.pitches);
   }
 
   /** How loud the music is on its way to the speakers over the next seconds, 0 when it stands still, and how many loops have started. */

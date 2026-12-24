@@ -22,10 +22,20 @@ export function musicMood(views: readonly BoardView[], people: readonly number[]
   return { track: trackOf(own[0]), danger: Math.max(...own.map(dangerOf)) };
 }
 
+/**
+ * Every track that the round may need, the one that plays first in front. In Swap that takes views with
+ * everyone's other boards, as the first ones of a round are.
+ */
+export function tracksOf(views: readonly BoardView[], people: readonly number[]): GameMode[] {
+  const own = people.length > 0 ? people.flatMap((seat) => views[seat] ?? []) : views.slice(0, 1);
+  return [...new Set(own.flatMap((view) => [view, ...(view.swap?.others ?? [])]).map(trackOf))];
+}
+
 function trackOf(view: BoardView): GameMode {
   return view.gameMode === "fusion" ? view.fusionGames![0]! : view.gameMode;
 }
 
+/** In Swap only the active board counts, because nothing can end the round on the others until they are back. */
 function dangerOf(view: BoardView): number {
   if (!view.alive) return 0;
   const full = (stackHeight(view) + landingRows(view)) / view.visibleHeight;

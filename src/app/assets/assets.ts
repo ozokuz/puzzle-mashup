@@ -16,7 +16,9 @@ export type SoundName =
   | "hold"
   | "hardDrop"
   | "lock"
-  | "swap"
+  | "swap" // two panels
+  | "gameSwap" // in Swap, to the next board
+  | "swapWarning"
   | "clear"
   | "bigClear"
   | "perfectClear"

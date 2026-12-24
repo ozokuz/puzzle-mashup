@@ -217,7 +217,8 @@ export class OnlineRoom implements Room {
       playScreen(app, {
         play,
         // Those who only watch a tiebreak round can still pause.
-        people: players.flatMap((seat, i) => (own.includes(seat) ? [i] : [])),
+        // Local player 1 first, whichever seat they have: their game picks the music.
+        people: players.flatMap((seat, i) => (own.includes(seat) ? [i] : [])).sort((a, b) => this.localPlayer(players[a]!)! - this.localPlayer(players[b]!)!),
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
         pausers,
