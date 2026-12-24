@@ -24,6 +24,7 @@ test("a new match is Versus, First-to 3, and anyone can pause", () => {
   expect(setup.matchType).toBe("versus");
   expect(scoringOf(setup)).toEqual({ mode: "firstTo", wins: 3 });
   expect(setup.hostOnlyPause).toBe(false);
+  expect(setup.eliminateAbsent).toBe(false);
 });
 
 test("both seats must be ready to start", () => {
@@ -304,4 +305,14 @@ test("a setup saved before there was Placement keeps its wins, and more players 
   const { setup } = createLobby(readLobbySetup({ scoring: { mode: "firstTo", wins: 5 } }));
   expect(scoringOf(setup)).toEqual({ mode: "firstTo", wins: 5 });
   expect(scoringOf(addSeat(createLobby(setup), 3).setup).mode).toBe("placement");
+});
+
+test("whether lost players are eliminated is remembered, clears guests' readiness, and is off in older setups", () => {
+  const lobby = changeSetup(readied(), { eliminateAbsent: true });
+  expect(lobby.seats.map((seat) => seat.ready)).toEqual([true, false]);
+  const saved = JSON.parse(JSON.stringify(rememberedSetup(lobby.setup)));
+  expect(readLobbySetup(saved)).toMatchObject({ eliminateAbsent: true });
+  delete saved.eliminateAbsent;
+  expect(readLobbySetup(saved)).toMatchObject({ eliminateAbsent: false });
+  expect(readLobbySetup({ ...saved, eliminateAbsent: "yes" })).toMatchObject({ eliminateAbsent: false });
 });

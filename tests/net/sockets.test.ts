@@ -1,15 +1,18 @@
 // The same rooms over real sockets on this computer.
 import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { afterEach, expect, test } from "vitest";
-import { WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 import { createCpu } from "../../src/core/cpu/cpuPlayer";
 import { DEFAULT_PORT, formatAddress, parseAddress } from "../../src/net/address";
 import { GuestRoom } from "../../src/net/guestRoom";
 import { HostRoom } from "../../src/net/hostRoom";
+import type { Link } from "../../src/net/link";
 import { connectTo, MAX_MISSED_PINGS, openRoomServer, type RoomServer, type ServerLimits } from "../../src/net/node/sockets";
 import type { LeaveReason } from "../../src/net/room";
+import { layCable } from "../support/cable";
 import { hostAlone } from "../support/online";
 
+const newToken = () => crypto.randomUUID();
 let server: RoomServer | null = null;
 afterEach(async () => {
   await server?.close();
@@ -19,7 +22,7 @@ afterEach(async () => {
 async function openRoom(limits?: Partial<ServerLimits>): Promise<HostRoom> {
   const room = new HostRoom({
     setup: { ...hostAlone({ gameMode: "blob", rulePreset: "modern" }), scoring: { ...DEFAULT_SCORING, wins: 1 } },
-    code: "ABCD", randomSeed: () => 21, onState: () => {},
+    code: "ABCD", randomSeed: () => 21, newToken, onState: () => {},
   });
   server = await openRoomServer((link) => room.accept(link), 0, limits);
   return room;
@@ -28,7 +31,7 @@ async function openRoom(limits?: Partial<ServerLimits>): Promise<HostRoom> {
 async function join(code = "ABCD"): Promise<{ guest: GuestRoom; ended: LeaveReason[] }> {
   const link = await connectTo({ host: "127.0.0.1", port: server!.port });
   const ended: LeaveReason[] = [];
-  return { guest: new GuestRoom({ link, code, onState: () => {}, onEnd: (reason) => ended.push(reason) }), ended };
+  return { guest: new GuestRoom({ link, code, onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => {} }), ended };
 }
 
 const until = (done: () => boolean) => expect.poll(done, { timeout: 5000, interval: 5 }).toBe(true);
@@ -117,7 +120,7 @@ test("someone who connects and says nothing is hung up on", async () => {
 });
 
 test("tries at the room code from one address have to wait for each other", async () => {
-  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, newToken, onState: () => {} });
   server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 150 });
   const started = performance.now();
   const tries = await Promise.all(["AAAA", "BBBB", "CCCC", "ABCD"].map((code) => join(code)));
@@ -147,7 +150,7 @@ test("callers who say nothing take no places from guests", async () => {
 });
 
 test("more than thirty guests are in one room at once", async () => {
-  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, onState: () => {} });
+  const room = new HostRoom({ setup: hostAlone(), code: "ABCD", randomSeed: () => 1, newToken, onState: () => {} });
   server = await openRoomServer((link) => room.accept(link), 0, { retryMs: 0 });
   const joined: Awaited<ReturnType<typeof join>>[] = [];
   for (let i = 0; i < 32; i++) {
@@ -181,6 +184,72 @@ test("an oversized message ends that connection, and the room takes the next gue
   await until(() => host.state.lobby.seats.length === 1);
   const next = await join();
   await until(() => next.guest.state !== null);
+});
+
+test("a guest whose connection breaks is known again by its token, and gets the round as it stands", async () => {
+  const host = await openRoom({ retryMs: 0 });
+  const cable = await layCable(server!.port);
+  const connect = () => connectTo({ host: "127.0.0.1", port: cable.port });
+  let cutOffs = 0;
+  const ended: LeaveReason[] = [];
+  const guest = new GuestRoom({ link: await connect(), code: "ABCD", onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++ });
+  await until(() => guest.state !== null);
+  host.act({ type: "ready", seat: 0, ready: true });
+  guest.act({ type: "ready", seat: 1, ready: true });
+  await until(() => host.state.lobby.seats.every((seat) => seat.ready));
+  host.act({ type: "startMatch" });
+  await until(() => guest.state!.phase === "playing");
+  const tick = async (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      host.tick(() => 0);
+      guest.tick(() => 0);
+      await breathe();
+    }
+  };
+  await tick(100);
+  // As if the network had gone away: nobody says goodbye.
+  cable.cut();
+  await until(() => cutOffs === 1 && host.state.absent.length === 1);
+  await tick(20);
+  const [hostFrame, guestFrame] = [host.frame, guest.frame];
+  await expect(connect()).rejects.toThrow();
+  cable.mend();
+  guest.reconnect(await connect());
+  await until(() => !guest.state!.cutOff);
+  expect([host.frame, guest.frame]).toEqual([hostFrame, guestFrame]);
+  await until(() => JSON.stringify(host.views()) === JSON.stringify(guest.views()));
+  await tick(120);
+  expect(host.state).toMatchObject({ phase: "playing", absent: [], interruption: null });
+  expect(host.frame).toBeGreaterThan(hostFrame);
+  expect(ended).toEqual([]);
+  await cable.close();
+});
+
+test("a guest who reads too slowly is cut off before much waits for it, and nobody else notices", async () => {
+  const links: Link[] = [];
+  server = await openRoomServer((link) => links.push(link), 0, { retryMs: 0, backlog: 200_000 });
+  const connect = () => connectTo({ host: "127.0.0.1", port: server!.port });
+  const slow = new WebSocket(`ws://127.0.0.1:${server.port}`);
+  await until(() => links.length === 1);
+  const fast = await connect();
+  await until(() => links.length === 2);
+  slow.pause();
+  let got = 0;
+  fast.onMessage = () => got++;
+  const lost: boolean[] = [];
+  for (const link of links) link.onClose = (how) => lost.push(how);
+  // The system holds some megabytes on its own before anything has to wait here.
+  const text = "x".repeat(20_000);
+  let sent = 0;
+  while (lost.length === 0) {
+    expect(sent, "it goes on for ever").toBeLessThan(5000);
+    for (const link of links) link.send(text);
+    sent++;
+    await breathe();
+  }
+  await until(() => got === sent);
+  expect(lost).toEqual([true]);
+  slow.terminate();
 });
 
 test("a computer that no longer answers counts as lost, though nothing was closed", async () => {
