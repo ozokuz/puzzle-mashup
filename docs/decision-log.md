@@ -421,7 +421,7 @@ Seeds that are used up, so a later change needs others for its final check: 1000
 
 ## Issue 24: Versus balance
 
-Targets, evidence and results are in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so it is **[Start]**, not **[Tested]**.
+Targets, evidence and results are in the [balance report](reports/versus-balance/first-balance/README.md). Every value here comes from CPUs, so it is **[Start]**, not **[Tested]**.
 
 ### Numbers
 
@@ -451,7 +451,7 @@ All are matchup percentages in `core/tuning.ts`, `DEFAULT_TUNING`. Landing limit
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and the placements per unit missed too. They cancelled no clearly larger share of Blob's chains, but did of Panel's, which the bar left out. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | [Report](reports/versus-balance/README.md#the-chain-rule) |
+| **Should a chain's garbage wait until the chain ends?** | No, it lands as before. The rule was tried and missed the bar set beforehand: defenders got 0.8 more placements before the first hit, where at least one was asked for, and the placements per unit missed too. They cancelled no clearly larger share of Blob's chains, but did of Panel's, which the bar left out. With nearly final percentages it came closer and still just missed. The report has the results, and the owner may weigh them differently. | [Report](reports/versus-balance/first-balance/README.md#the-chain-rule) |
 | When does saved match tuning move to the new defaults? | If it equals the old defaults in every value and was saved before they changed. A host who picks the old values later keeps them, until the defaults change again (#67). | `renewTuning`, `DEFAULTS_VERSION` |
 | What does a guest do with a host's old values? | Plays with them. Only a computer's own saved setup moves. | `readLobbySetup` |
 | Can the old defaults still be picked? | Yes, each of them, 33% included | `TUNING_CHOICES` |
