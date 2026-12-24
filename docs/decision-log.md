@@ -848,4 +848,7 @@ Choices marked **(provisional)** wait for the owner.
 | And on the frame that a swap begins with? | It lets go of everything, because that frame is played on a board it doesn't see as active yet | `SwapCpu` |
 | Mistakes and preferences | Each board has its own random stream, so a CPU chooses differently on each | `createSeatCpu` |
 | Which interval does the benchmark use? | The shortest, 10 seconds, because then most boards go on after they were left | `tools/benchmark/lineups.ts` |
-| Can an older version play along? | No. `PROTOCOL_VERSION` was raised. The online part of #40 raises it again. | `net/protocol.ts` |
+| What do guests hear about garbage? | In Swap also which board it came from, which board its units count for, and the attack at its original strength. Every computer works out for itself what it is worth after a swap. | `net/protocol.ts`, `GarbageRow` |
+| Is a swap announced online? | No. It follows from the round frame, which is the same for everyone. | `core/swap.ts`, `activeBoard` |
+| What does a repair send? | All boards of the player at once, because a board that was left goes on by itself and can differ too | `net/onlineRound.ts` |
+| Can an older version play along? | No. `PROTOCOL_VERSION` is 22. | `net/protocol.ts` |

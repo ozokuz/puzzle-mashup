@@ -1,4 +1,4 @@
-import { createCpu } from "../../src/core/cpu/cpuPlayer";
+import { createSeatCpu } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import type { MatchSetup } from "../../src/core/match";
@@ -59,9 +59,13 @@ export class OnlineTable {
     if (!message || !this.rounds[computer]!.receive(message, from)) throw new Error(`Seed ${this.seed}: computer ${computer} refused ${text.slice(0, 500)}`);
   }
 
-  /** Damages one computer's copy of a board, as a bug or a bad memory chip would: its lowest rows get other tiles. */
-  corrupt(computer: number, seat: number): void {
-    const board = this.rounds[computer]!["seats"][seat]!.board as { cells?: number[]; tiles?: number[] };
+  /**
+   * Damages one computer's copy of a board, as a bug or a bad memory chip would: its lowest rows get other tiles.
+   * In Swap, `turns` 1 is the board that comes next, and so on.
+   */
+  corrupt(computer: number, seat: number, turns = 0): void {
+    const { board: active, swap } = this.rounds[computer]!["seats"][seat]!;
+    const board = (turns === 0 ? active : swap!.left[(swap!.active + turns) % swap!.left.length]!.state) as { cells?: number[]; tiles?: number[] };
     const cells = board.cells ?? board.tiles!;
     for (const x of [0, 1, 2]) cells[x] = cells[x] === 0 ? 1 : 0;
   }
@@ -97,7 +101,7 @@ export class OnlineTable {
   /** One CPU per seat, played on its owner's computer. */
   cpus(...levels: CpuLevel[]): Buttons[] {
     return levels.map((level, seat) => {
-      const cpu = createCpu(this.setup.seats[seat]!.board, level, this.seed, seat);
+      const cpu = createSeatCpu(this.setup.seats[seat]!, level, this.seed, seat);
       return () => cpu.buttons(this.rounds[this.owners[seat]!]!.view(seat));
     });
   }

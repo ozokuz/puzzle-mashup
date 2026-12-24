@@ -9,9 +9,10 @@ import { createReferee, finishingGroups, judgeFrame, type RefereeState } from ".
 import { HOST_COMPUTER } from "../core/room/lobby";
 import { isFullFinish } from "../core/room/series";
 import { attackersOf, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
+import { boardsOf } from "../core/swap";
 import { isTargetingChoice, type TargetingChoice } from "../core/targeting";
 import { InputWriter, readInputs, type InputFrame } from "./inputCode";
-import type { GuestRoundMessage, HostRoundMessage } from "./protocol";
+import type { GarbageRow, GuestRoundMessage, HostRoundMessage } from "./protocol";
 import type { RoomTargeting } from "./room";
 
 /** How often the copies of a board are compared. */
@@ -46,6 +47,18 @@ interface PlayedFrame {
 type PendingGarbage = GarbageDelivery & { sentAt: number };
 
 const NO_GARBAGE: readonly GarbageDelivery[] = [];
+
+function toRow({ seat, from, units, frame, readyFrame = frame, fromBoard, forBoard, attack }: GarbageDelivery): GarbageRow {
+  if (!attack) return [seat, from!, units, frame, readyFrame];
+  return [seat, from!, units, frame, readyFrame, fromBoard!, forBoard!, [attack.units, attack.growth, ...(attack.sameGame ?? [])]];
+}
+
+function fromRow([seat, from, units, frame, readyFrame, fromBoard, forBoard, attack]: GarbageRow): PendingGarbage {
+  const delivery = { seat, from, units, frame, readyFrame, sentAt: 0 };
+  if (!attack) return delivery;
+  const [original, growth, ...sameGame] = attack;
+  return { ...delivery, fromBoard: fromBoard!, forBoard: forBoard!, attack: { units: original!, ...(sameGame.length > 0 && { sameGame }), growth: growth! } };
+}
 
 export interface OnlineRoundOptions {
   setup: MatchSetup;
@@ -372,13 +385,14 @@ export class OnlineRound {
     const { clock, heard, garbage, inputs, out, targets, choices, checks } = message;
     const seats = this.seats.length;
     if (clock < host.clock || heard < host.knows || heard > this.clock) return false;
-    if (garbage.some(([to, from]) => to >= seats || from >= seats) || out.some((seat) => seat >= seats)) return false;
+    if (!garbage.every((row) => this.isPossible(row)) || out.some((seat) => seat >= seats)) return false;
     if (targets.some(([seat, target]) => seat >= seats || target >= seats)) return false;
     if (choices.some(([seat, choice]) => seat >= seats || !isTargetingChoice(choice, seat, seats))) return false;
     if (checks.some(([seat]) => seat >= seats)) return false;
 
-    for (const [seat, from, units, frame, readyFrame] of garbage) {
-      this.pending[seat]!.push({ seat, from, units, frame, readyFrame, sentAt: 0 });
+    for (const row of garbage) {
+      const [seat, from, units] = row;
+      this.pending[seat]!.push(fromRow(row));
       this.events.push({ type: "garbageSent", seat: from, to: seat, units });
     }
     for (const [seat, ...code] of inputs) {
@@ -399,6 +413,14 @@ export class OnlineRound {
       this.options.send({ type: "outOfStep", round: this.options.round, seat, frame }, HOST_COMPUTER);
     }
     return true;
+  }
+
+  /** In Swap it must say which boards it is about, and otherwise it can't. */
+  private isPossible([to, from, , , , fromBoard, forBoard]: GarbageRow): boolean {
+    const { seats, swapFrames } = this.options.setup;
+    if (!seats[to] || !seats[from]) return false;
+    if (fromBoard === undefined || forBoard === undefined) return swapFrames === undefined;
+    return swapFrames !== undefined && fromBoard < boardsOf(seats[from]).length && forBoard < boardsOf(seats[to]).length;
   }
 
   private keepChoice(seat: number, frame: number, choice: TargetingChoice): void {
@@ -584,9 +606,9 @@ export class OnlineRound {
       });
     const targets = this.showsTargets ? changes(this.referee.targets, news.targets) : [];
     const choices = this.showsTargets ? changes(this.referee.choices, news.choices) : [];
-    const garbage = news.garbage.splice(0).map((delivery): [number, number, number, number, number] => {
+    const garbage = news.garbage.splice(0).map((delivery) => {
       delivery.sentAt = clock;
-      return [delivery.seat, delivery.from!, delivery.units, delivery.frame, delivery.readyFrame ?? delivery.frame];
+      return toRow(delivery);
     });
     const out = news.out.splice(0);
     // Every board once a second, a few at a time.
