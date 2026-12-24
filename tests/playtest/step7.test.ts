@@ -115,19 +115,12 @@ describe("the plan in two halves, for CPUs that aren't final yet", () => {
     for (const test of plan) expect(own).toContainEqual(test);
   });
 
-  /** By hand from the matchup table, which goes by the receiver's preset. */
-  const boardsOf = ({ match }: (typeof plan)[number]) => match.seats.map(({ board }) => describeBoard(board));
-  const plays = (test: (typeof plan)[number], game: string) => boardsOf(test).some((board) => board.startsWith(`${game} `));
-  const hasLowTetra = (test: (typeof plan)[number]) => boardsOf(test).some((board, seat) => board === "tetra modern" && [1, 2, 3].includes((test.players[seat] as { level?: number }).level ?? 0));
-  const hasChangedMatchup = (test: (typeof plan)[number]) =>
-    (boardsOf(test).includes("capsule modern") && plays(test, "tetra")) || (boardsOf(test).includes("tetra modern") && plays(test, "capsule"));
-
-  test("keeps what #58 still changed for the second half: weak CPUs at Modern Tetra, and Modern Tetra with Capsule", () => {
-    expect(settled.filter((test) => hasLowTetra(test) || hasChangedMatchup(test)).map(({ name }) => name)).toEqual([]);
-    expect(waiting.filter((test) => !hasLowTetra(test) && !hasChangedMatchup(test)).map(({ name }) => name)).toEqual([]);
-    expect(waiting.some((test) => hasLowTetra(test) && !hasChangedMatchup(test))).toBe(true);
-    expect(waiting.some((test) => !hasLowTetra(test) && hasChangedMatchup(test))).toBe(true);
-    expect(settled.some(({ match }) => match.matchType === "versus")).toBe(true);
+  test("keeps every CPU of level 4 or 5 at Tetra for the second half, on either preset, and nothing else", () => {
+    const strongTetra = (test: (typeof plan)[number]) =>
+      test.players.some((player, seat) => player.kind === "cpu" && player.level > 3 && /^tetra (classic|modern)$/.test(describeBoard(test.match.seats[seat]!.board)));
+    expect(settled.filter(strongTetra).map(({ name }) => name)).toEqual([]);
+    expect(waiting.filter((test) => !strongTetra(test)).map(({ name }) => name)).toEqual([]);
+    expect(new Set(waiting.map(({ players }) => players.length))).toEqual(new Set([3, 4, 8]));
   });
 
   test("gives the report of a single run, whichever half comes first", () => {

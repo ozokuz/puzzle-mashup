@@ -30,6 +30,8 @@ To try online play on one computer, start the game several times and join `127.0
 
 **Provisional.** These numbers come from a trial with a tenth of the rounds: 551 rounds and matches on seeds of their own, 2,647 simulated minutes. The CPU players were final, the Versus percentages were not. The record plays 3,886 on seeds that nobody has used.
 
+**The record is under way,** on commit `f59a69e`. Its 41 cases with a level 4 or 5 CPU at Tetra stay provisional until #58 has looked into a possible bug in those CPUs. They have 3, 4 or 8 players.
+
 **The trial passes.** No round crashed, broke a rule check or replayed differently, and none lasted 30 minutes. The longest took 17:12.
 
 | | Players | Played | Median round | Longest |
