@@ -1,4 +1,4 @@
-import { builtBoards, type BoardSetup } from "../../src/core/board";
+import { builtBoards, fusionBoards, type BoardSetup } from "../../src/core/board";
 import type { MatchSetup } from "../../src/core/match";
 import { boardsOf, SWAP_SECONDS } from "../../src/core/swap";
 import { hasScriptedPlayer } from "../playtest/players";
@@ -7,7 +7,7 @@ import type { Recording } from "../playtest/recording";
 import { swapCrowd, swapMatch } from "../playtest/swapSets";
 
 const taking = (pool: BoardSetup[]) => (boards: number): MatchSetup => ({
-  matchType: "versus", seats: Array.from({ length: boards }, (_, i) => ({ board: pool[i % pool.length]! })),
+  matchType: pool[0]!.gameMode === "fusion" ? "fusion" : "versus", seats: Array.from({ length: boards }, (_, i) => ({ board: pool[i % pool.length]! })),
 });
 
 /** What the 99 players play. They take turns, so every game and preset gets an equal share. */
@@ -16,6 +16,8 @@ export const LINEUPS = {
   mixed: taking(builtBoards()),
   /** Every set of games, with 2 to 4 boards each. The shortest interval has the most boards that go on after they were left. */
   swap: (boards: number): MatchSetup => swapMatch(swapCrowd(boards), SWAP_SECONDS.least),
+  /** Every combination. Only for live CPUs, since nothing scripted plays Fusion. */
+  fusion: taking(fusionBoards()),
 };
 export type LineupName = keyof typeof LINEUPS;
 

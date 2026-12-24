@@ -1,15 +1,21 @@
 import { checksumPlain } from "../core/plainData";
 import {
-  addSeat, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, removeSeat, setCpu, setReady, type Lobby, type LobbySetup, type SeatPlayer,
+  addSeat, changeCpus, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, removeSeat, setCpu, setCpuCount, setReady, type BoardChoice, type Lobby,
+  type LobbySetup, type SeatPlayer,
 } from "../core/room/lobby";
 import { seatOf, type RoomAction } from "./room";
 
+const LOBBY_ACTIONS = ["choose", "ready", "addSeat", "removeSeat", "changeSetup", "setCpu", "setCpuCount", "changeCpus"] as const;
+
 /** What someone at a computer does to the lobby. */
-export type LobbyAction = Extract<RoomAction, { type: "choose" | "ready" | "addSeat" | "removeSeat" | "changeSetup" | "setCpu" }>;
+export type LobbyAction = Extract<RoomAction, { type: (typeof LOBBY_ACTIONS)[number] }>;
 
 export function isLobbyAction(action: RoomAction): action is LobbyAction {
-  return ["choose", "ready", "addSeat", "removeSeat", "changeSetup", "setCpu"].includes(action.type);
+  return LOBBY_ACTIONS.some((type) => type === action.type);
 }
+
+/** The match type may have changed since the games were chosen. */
+const fits = (board: BoardChoice, { matchType }: LobbySetup) => (board.gameMode === "fusion") === (matchType === "fusion");
 
 /** Where the player that an action was meant for sits now, or null if they are gone. Without a player it is whoever has the seat. */
 function seatNow(setup: LobbySetup, seat: number, player?: SeatPlayer): number | null {
@@ -27,7 +33,12 @@ export function applyLobbyAction(lobby: Lobby, action: LobbyAction, computer: nu
   const isHost = computer === HOST_COMPUTER;
   if (action.type === "changeSetup") return isHost ? changeSetup(lobby, action.changes) : lobby;
   if (action.type === "addSeat") return isHost || action.level === null ? addSeat(lobby, action.level, computer) : lobby;
-  if (action.type === "choose" && (action.board.gameMode === "fusion") !== (setup.matchType === "fusion")) return lobby;
+  if (action.type === "setCpuCount" || action.type === "changeCpus") {
+    const changes = action.type === "changeCpus" ? action.changes : action.added;
+    if (!isHost || !(changes.boards ?? []).every((board) => fits(board, setup))) return lobby;
+    return action.type === "changeCpus" ? changeCpus(lobby, changes) : setCpuCount(lobby, action.count, changes);
+  }
+  if (action.type === "choose" && !fits(action.board, setup)) return lobby;
   if (action.type === "choose" && action.seat === "shared") return isHost ? chooseBoard(lobby, "shared", action.board) : lobby;
 
   const seat = action.seat === "shared" ? null : seatNow(setup, action.seat, action.player);
