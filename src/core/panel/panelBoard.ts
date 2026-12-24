@@ -50,7 +50,7 @@ export interface PanelState {
   upDown: SidewaysRepeat;
   /** Out of `riseGoal`. */
   riseProgress: number;
-  /** The player is bringing in a whole row. */
+  /** The player is bringing in a whole row, or has asked for one during a clear or chain. */
   raising: boolean;
   /** Frames for which the stack doesn't rise. */
   pause: number;
@@ -202,7 +202,7 @@ function step(state: PanelState, buttons: number, context: BoardContext): void {
   fall(state, context);
   clearMatches(state, context);
   endChain(state, context);
-  rise(state, (buttons & Button.Raise) !== 0, context.speed);
+  rise(state, buttons, pressed, context.speed);
   bringInGarbage(state, context);
   watchTop(state, context);
 }
@@ -347,17 +347,18 @@ function clearMatches(state: PanelState, context: BoardContext): void {
   const { tiles, phases, chaining } = state;
   const cells = matchedCells((at) => (phases[at] === Phase.Still && isPanel(tiles[at]!) ? tiles[at]! : 0));
   if (cells.length > 0) {
+    const combo = comboBlocks(cells.length);
+    // A raise under way ends here. One pressed during this clear or its chain is remembered.
+    if (state.chain === 0) state.raising = false;
     const continues = state.chain > 0 && cells.some((at) => chaining[at] === 1);
     if (continues || state.chain === 0) state.chain++;
-    state.pause = Math.min(MAX_PAUSE_FRAMES, state.pause + PAUSE_FRAMES);
-    state.raising = false;
+    if (continues || combo.length > 0) state.pause = Math.min(MAX_PAUSE_FRAMES, state.pause + PAUSE_FRAMES);
     const blocks = blocksBeside(state, cells);
-    const garbageCells = blocks.reduce((sum, b) => sum + b.width * Math.min(b.height, PANEL_HEIGHT - b.y), 0);
-    const frames = clearFrames(cells.length + garbageCells);
+    const turningCells = blocks.reduce((sum, block) => sum + block.width, 0);
+    const frames = clearFrames(cells.length + turningCells);
     for (const block of blocks) block.turning = frames;
     for (const at of cells) setCell(state, at, tiles[at]!, Phase.Clearing, clearFrames(cells.length));
     context.emit({ type: "panelsCleared", panels: cells.length, chain: continues ? state.chain : 1, blocks: blocks.length });
-    const combo = comboBlocks(cells.length);
     if (combo.length > 0) {
       context.emit({ type: "attack", units: combo.reduce((sum, width) => sum + width, 0), sameGame: [...combo] });
     }
@@ -401,14 +402,18 @@ function reachesTop(state: PanelState): boolean {
   return state.blocks.some((block) => !block.entering && block.y + block.height > TOP_ROW);
 }
 
-function rise(state: PanelState, raise: boolean, speed: number): void {
-  if (isChaining(state)) return;
+function rise(state: PanelState, held: number, pressed: number, speed: number): void {
+  if (isChaining(state)) {
+    // It has to wait. Only a new press counts, or a button still held from the last row would bring another.
+    if (pressed & Button.Raise) state.raising = true;
+    return;
+  }
   if (reachesTop(state)) {
     state.raising = false;
     if (state.pause > 0) state.pause--;
     return;
   }
-  if (raise) state.raising = true;
+  if (held & Button.Raise) state.raising = true;
   if (state.raising) state.pause = 0;
   if (state.pause > 0) {
     state.pause--;

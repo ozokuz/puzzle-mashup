@@ -1,8 +1,8 @@
-import type { BoardContext, GameModule, GameBoardSetup } from "../board";
+import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
-import type { WaitingGarbage } from "../garbage";
+import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -10,7 +10,7 @@ import { Tile } from "../tiles";
 import { CAPSULE_COLORS, capsuleTile, clearLines, columnTop, countViruses, Form, linedUp, settle } from "./capsuleCells";
 import {
   CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack,
-  LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
+  GARBAGE_ROW_UNITS, LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
 } from "./capsuleRules";
 import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
 
@@ -47,6 +47,10 @@ export interface CapsuleState {
   virusStream: RandomStream;
   /** Which columns garbage lands in. */
   columnStream: RandomStream;
+  /** The viruses in garbage rows. */
+  rowStream: RandomStream;
+  /** Garbage takes turns: a garbage row comes next, not pieces. */
+  rowDue: boolean;
   heldBefore: number;
   sideways: SidewaysRepeat;
   fallProgress: number;
@@ -77,6 +81,8 @@ function create(setup: GameBoardSetup, seeds: BoardSeeds): CapsuleState {
     // From the seed all seats share, so that players of the same game get the same viruses.
     virusStream: createStream(mixSeed(seeds.pieces, 1)),
     columnStream: createStream(mixSeed(seeds.garbage, 1)),
+    rowStream: createStream(mixSeed(seeds.garbage, 2)),
+    rowDue: false,
     heldBefore: 0,
     sideways: { direction: 0, wait: 0 },
     fallProgress: 0,
@@ -263,25 +269,35 @@ function hasStalled(state: CapsuleState, context: BoardContext): boolean {
  */
 function raise(state: CapsuleState, context: BoardContext): boolean {
   const { cells, falling } = state;
-  const top = CAPSULE_HEIGHT - 1;
-  if (cells.slice(top * CAPSULE_WIDTH).some((tile) => tile !== Tile.Empty) || falling.y + (falling.upright ? 1 : 0) === top) return false;
-  shiftUp(cells);
+  if (falling.y + (falling.upright ? 1 : 0) === CAPSULE_HEIGHT - 1 || !canShiftUp(cells)) return false;
   falling.y++;
   state.lockDelay.lowestRow++;
   state.raiseWait = RAISE_WAIT;
   state.raiseAsked = false;
-  context.emit({ type: "virusesRaised", viruses: placeRaisedViruses(cells, state.virusStream) });
+  context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, state.virusStream) });
   return true;
 }
+
+function canShiftUp(cells: number[]): boolean {
+  return cells.slice((CAPSULE_HEIGHT - 1) * CAPSULE_WIDTH).every((tile) => tile === Tile.Empty);
+}
+
+/** Moves the stack up over a new row of viruses. Returns how many there are. */
+function addVirusRow(cells: number[], stream: RandomStream): number {
+  shiftUp(cells);
+  return placeRaisedViruses(cells, stream);
+}
+
+const noResult = (): MoveResult & { chain: number } => ({ chain: 0, lines: 0, viruses: 0, emptied: false });
 
 function lock(state: CapsuleState, context: BoardContext): void {
   for (const { x, y, tile } of tilesOf(state.falling)) state.cells[y * CAPSULE_WIDTH + x] = tile;
   settle(state.cells);
   context.emit({ type: "pieceLocked" });
-  state.settling = { frames: SETTLE_FRAMES, chain: 0, lines: 0, viruses: 0, emptied: false, garbageLanded: false };
+  state.settling = { ...noResult(), frames: SETTLE_FRAMES, garbageLanded: false };
 }
 
-/** Counts down, then clears lines, lands garbage, or deals the next capsule. */
+/** Counts down, then clears lines, or attacks, lands garbage and deals the next capsule. */
 function settleStep(state: CapsuleState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
   const cleared = clearLines(state.cells);
@@ -298,7 +314,10 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
   if (settling.chain > 0) {
     const { pieces, units } = capsuleAttack(settling);
     if (units > 0) context.emit({ type: "attack", units, sameGame: [pieces] });
-  } else if (!settling.garbageLanded) {
+    // Lines made by the garbage are a new move, because this attack is gone.
+    Object.assign(settling, noResult());
+  }
+  if (!settling.garbageLanded) {
     const landed = landGarbage(state, context);
     if (landed === "overflowed") {
       context.emit({ type: "toppedOut" });
@@ -321,10 +340,35 @@ function garbageColor({ roll }: WaitingGarbage, index: number): number {
   return mixSeed(roll, index % COLOR_PERIOD) % CAPSULE_COLORS;
 }
 
+type Landing = "none" | "landed" | "overflowed";
+
+/**
+ * What lands next: a garbage row if one is due and enough is ready to pay for it, and pieces otherwise. The
+ * row then stays due.
+ */
+function nextLanding(rowDue: boolean, take: BoardContext["takeGarbage"]): { isRow: boolean; garbage: WaitingGarbage[] } {
+  const row = rowDue ? take(GARBAGE_ROW_UNITS) : [];
+  return row.length > 0 ? { isRow: true, garbage: row } : { isRow: false, garbage: take() };
+}
+
+function landGarbage(state: CapsuleState, context: BoardContext): Landing {
+  const { isRow, garbage } = nextLanding(state.rowDue, context.takeGarbage);
+  if (garbage.length === 0) return "none";
+  state.rowDue = !isRow;
+  return isRow ? landRow(state, context) : landPieces(state, garbage, context);
+}
+
+/** Like a raise, but with its own random viruses and no wait. */
+function landRow({ cells, rowStream }: CapsuleState, context: BoardContext): Landing {
+  if (!canShiftUp(cells)) return "overflowed";
+  context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, rowStream), garbage: true });
+  context.emit({ type: "garbageLanded", units: GARBAGE_ROW_UNITS });
+  return "landed";
+}
+
 /** Drops halves into their columns, onto whatever is on top there. */
-function landGarbage(state: CapsuleState, context: BoardContext): "none" | "landed" | "overflowed" {
-  const colors = context.takeGarbage().flatMap((attack) => Array.from({ length: attack.units }, (_, i) => garbageColor(attack, i)));
-  if (colors.length === 0) return "none";
+function landPieces(state: CapsuleState, garbage: WaitingGarbage[], context: BoardContext): Landing {
+  const colors = garbage.flatMap((attack) => Array.from({ length: attack.units }, (_, i) => garbageColor(attack, i)));
   const columns = garbageColumns(colors.length, state.columnStream);
   let overflowed = false;
   for (const [i, color] of colors.entries()) {
@@ -360,11 +404,44 @@ function garbageShape(garbage: WaitingGarbage): PiecePreview {
   };
 }
 
+/** Plays the coming landings in advance. Rows show the viruses they would bring if the stack stayed as it is. */
+function incoming(state: CapsuleState, waiting: WaitingGarbage[], landingLimit: number, frame: number): IncomingPiece[] {
+  const pieces: IncomingPiece[] = [];
+  if (waiting.length === 0) return pieces;
+  const cells = [...state.cells];
+  const viruses: RandomStream = [...state.rowStream];
+  let { rowDue } = state;
+  // The next landing takes only what is ready. By the ones after it, the rest has arrived.
+  let readyBy = waiting[0]!.readyFrame <= frame ? frame : Infinity;
+  while (waiting.length > 0) {
+    const { isRow, garbage } = nextLanding(rowDue, (exactly) => takeGarbage(waiting, GARBAGE_SHAPES.capsule, landingLimit, readyBy, exactly));
+    if (garbage.length === 0) break;
+    if (isRow) {
+      addVirusRow(cells, viruses);
+      const readyFrame = Math.max(...garbage.map((part) => part.readyFrame));
+      pieces.push({ units: GARBAGE_ROW_UNITS, readyFrame, shape: rowShape(cells) });
+    } else pieces.push(...garbage.map((piece) => ({ ...piece, shape: garbageShape(piece) })));
+    rowDue = !isRow;
+    readyBy = Infinity;
+  }
+  return pieces;
+}
+
+function rowShape(cells: number[]): PiecePreview {
+  const row = cells.slice(0, CAPSULE_WIDTH).map((tile, x) => ({ x, y: 0, tile }));
+  return { width: CAPSULE_WIDTH, height: 1, cells: row.filter(({ tile }) => tile !== Tile.Empty) };
+}
+
 export const capsuleBoard: GameModule<CapsuleState> = {
   rulePresets: ["classic", "modern"],
   create,
-  step,
+  step(state, buttons, context) {
+    step(state, buttons, context);
+    // However the last of it went, the next garbage starts with pieces.
+    if (!context.garbageWaiting()) state.rowDue = false;
+  },
   garbageShape,
+  incoming,
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
     const { settling } = state;

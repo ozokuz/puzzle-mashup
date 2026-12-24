@@ -58,12 +58,14 @@ function dropSpent(waiting: WaitingGarbage[]): void {
 
 /**
  * Takes what may land on this frame, oldest first, in the receiver's shapes. An attack's rest joins
- * the next attack, or waits for one.
+ * the next attack, or waits for one. With `exactly`, it takes that many units regardless of the limit, or
+ * nothing if fewer are ready.
  */
-export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limit: number, frame: number): WaitingGarbage[] {
+export function takeGarbage(waiting: WaitingGarbage[], shape: GarbageShape, limit: number, frame: number, exactly?: number): WaitingGarbage[] {
   const landing: WaitingGarbage[] = [];
   const ready = waiting.filter((w) => w.readyFrame <= frame);
-  let room = limit;
+  if (exactly !== undefined && totalUnits(ready) < exactly) return landing;
+  let room = exactly ?? limit;
   for (const [i, attack] of ready.entries()) {
     const units = landable(Math.min(attack.units, room), shape);
     if (units > 0) {
@@ -90,12 +92,16 @@ export function cancelGarbage(waiting: WaitingGarbage[], units: number): void {
   dropSpent(waiting);
 }
 
+/** A copy of the waiting garbage in the order it can land. */
+export function inLandingOrder(waiting: readonly WaitingGarbage[], frame: number): WaitingGarbage[] {
+  const isReady = (w: WaitingGarbage) => w.readyFrame <= frame;
+  return [...waiting.filter(isReady), ...waiting.filter((w) => !isReady(w))].map((w) => ({ ...w }));
+}
+
 /** All waiting garbage as the pieces it would land in, soonest first, with no limit. */
 export function piecesWaiting(waiting: readonly WaitingGarbage[], shape: GarbageShape, frame: number): WaitingGarbage[] {
   if (waiting.length === 0) return [];
-  const isReady = (w: WaitingGarbage) => w.readyFrame <= frame;
-  const copy = [...waiting.filter(isReady), ...waiting.filter((w) => !isReady(w))].map((w) => ({ ...w }));
-  return takeGarbage(copy, shape, Infinity, Infinity);
+  return takeGarbage(inLandingOrder(waiting, frame), shape, Infinity, Infinity);
 }
 
 export function sumOf(parts: readonly number[]): number {

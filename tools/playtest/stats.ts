@@ -46,7 +46,7 @@ export function countEvent(counters: Counters, event: MatchEvent): void {
       add(counters, `links: ${event.chain}`);
       return raise(counters, "longest chain", event.chain);
     case "virusesRaised":
-      return add(counters, "raises");
+      return add(counters, event.garbage ? "garbage rows" : "raises");
     case "fusionCleared":
       add(counters, "lines", event.lines);
       add(counters, `links: ${event.chain}`);
