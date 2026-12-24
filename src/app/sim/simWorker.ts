@@ -1,7 +1,9 @@
 // Runs the match and its CPU players at 60 frames per second away from the UI thread.
-import { createCpu, type CpuPlayer } from "../../core/cpu/cpuPlayer";
+import type { CpuPlayer } from "../../core/cpu/cpuPlayer";
+import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
+import { startCpuThreads } from "./cpuThreads";
 import { FrameClock } from "./frameClock";
 import { HeldButtons } from "./heldButtons";
 import type { SimCommand, SimCrash, SimMessage } from "./simProtocol";
@@ -9,6 +11,8 @@ import type { SimCommand, SimCrash, SimMessage } from "./simProtocol";
 let match: Match | null = null;
 /** One per seat. People's seats have none. */
 let cpus: (CpuPlayer | null)[] = [];
+/** Started for the first round with a CPU, and kept. */
+let threads: CpuThreads | undefined;
 let held: HeldButtons[] = [];
 let recorded: number[][] = [];
 
@@ -45,10 +49,8 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
   switch (data.type) {
     case "start":
       match = createMatch(data.setup, data.seed);
-      cpus = data.setup.seats.map(({ board }, seat) => {
-        const level = data.cpus[seat] ?? null;
-        return level === null ? null : createCpu(board, level, data.seed, seat);
-      });
+      if (data.cpus.some((level) => level !== null)) threads ??= new CpuThreads(startCpuThreads());
+      cpus = createCpus(data.setup, data.cpus, data.seed, threads);
       held = data.setup.seats.map(() => new HeldButtons());
       recorded = [];
       sendFrame(match, []);
