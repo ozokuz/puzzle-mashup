@@ -1,70 +1,104 @@
+import { boardKind, wholeUnits } from "./attack";
 import { sumOf, takeFrom, type GarbageDelivery } from "./garbage";
 import type { MatchSetup } from "./match";
-import { opponentOf, type SeatReport } from "./seat";
+import { createStream } from "./random";
+import type { SeatReport } from "./seat";
+import { chooseTargets, type TargetingState } from "./targeting";
 import { DEFAULT_TUNING } from "./tuning";
 
+/** Players who fell on the same frame. */
+export interface Elimination {
+  frame: number;
+  seats: number[];
+}
+
 /**
- * Everything between players: cancelling on the same frame, travel and eliminations. Offline the match asks it
+ * Everything between players: targets, cancelling on the same frame, travel and eliminations. Offline the match asks it
  * after every frame. Online only the host does, once it has every seat's report for that frame.
  */
-export interface RefereeState {
-  alive: boolean[];
+export interface RefereeState extends TargetingState {
+  /** Per seat, what scaling the garbage it sent left over, in parts of a unit. */
+  fractions: number[];
+  /** In the order they fell. */
+  eliminations: Elimination[];
 }
 
 export interface Ruling {
   deliveries: GarbageDelivery[];
   /** One entry for each delivery, so a guest who only hears of deliveries counts the same. */
   sent: { seat: number; to: number; units: number }[];
+  /** Who fell on this frame. */
+  eliminated: number[];
   /** Null while the round goes on. Alone, nobody wins. */
   winners: number[] | null;
 }
 
-export function createReferee(setup: MatchSetup): RefereeState {
-  return { alive: setup.seats.map(() => true) };
+/** `seed` comes from `refereeSeed`. */
+export function createReferee(setup: MatchSetup, seed: number): RefereeState {
+  const perSeat = (value: number) => setup.seats.map(() => value);
+  const state: RefereeState = {
+    alive: setup.seats.map(() => true),
+    received: perSeat(0),
+    targets: perSeat(-1),
+    tieStream: createStream(seed),
+    fractions: perSeat(0),
+    eliminations: [],
+  };
+  chooseTargets(state);
+  return state;
 }
 
 /**
- * Judges one frame from every seat's report. The order of the seats makes no difference.
- * `nextFrame` is the first frame a seat hasn't played yet, for receivers that are ahead: garbage is
- * never stamped earlier than that.
+ * Judges one frame from every living seat's report. All attacks go by the targets from before the frame, so the
+ * order of the seats makes no difference. `nextFrame` is the first frame a seat hasn't played yet, for receivers
+ * that are ahead: garbage is never stamped earlier than that.
  */
 export function judgeFrame(
   state: RefereeState,
   setup: MatchSetup,
   frame: number,
-  reports: readonly SeatReport[],
+  reports: readonly (SeatReport | undefined)[],
   nextFrame: (seat: number) => number = () => frame + 1,
 ): Ruling {
   const tuning = setup.tuning ?? DEFAULT_TUNING;
   const before = state.alive.flatMap((alive, seat) => (alive ? [seat] : []));
-  for (const seat of before) if (reports[seat]!.toppedOut) state.alive[seat] = false;
+  const eliminated = before.filter((seat) => reports[seat]!.toppedOut);
+  for (const seat of eliminated) state.alive[seat] = false;
+  if (eliminated.length > 0) state.eliminations.push({ frame, seats: eliminated });
 
-  const attacks = before.flatMap((seat) => {
-    const to = opponentOf(setup, seat);
-    const parts = reports[seat]!.attacks;
-    if (to === null || parts.length === 0) return [];
-    return [{ seat, to, parts }];
-  });
+  /** By sender. */
+  const attacks = new Map<number, { to: number; parts: number[] }>();
+  for (const seat of before) {
+    const to = state.targets[seat]!;
+    const { attacks: reported } = reports[seat]!;
+    if (to < 0 || reported.length === 0) continue;
+    const kind = boardKind(setup.seats[to]!.board);
+    const { units, fraction } = wholeUnits(reported.flatMap((amounts) => amounts[kind]!), state.fractions[seat]!);
+    state.fractions[seat] = fraction;
+    attacks.set(seat, { to, parts: units });
+  }
 
-  for (const [i, attack] of attacks.entries()) {
-    const answer = attacks.slice(i + 1).find((other) => other.seat === attack.to && other.to === attack.seat);
-    if (!answer) continue;
+  for (const [seat, attack] of attacks) {
+    const answer = attacks.get(attack.to);
+    if (answer?.to !== seat || attack.to < seat) continue;
     const cancelled = Math.min(sumOf(attack.parts), sumOf(answer.parts));
     attack.parts = takeFrom(attack.parts, cancelled);
     answer.parts = takeFrom(answer.parts, cancelled);
   }
 
-  const ruling: Ruling = { deliveries: [], sent: [], winners: null };
-  for (const { seat, to, parts } of attacks) {
+  const ruling: Ruling = { deliveries: [], sent: [], eliminated, winners: null };
+  for (const [seat, { to, parts }] of attacks) {
     if (!state.alive[to]) continue;
     const effective = Math.max(frame + 1, nextFrame(to));
     const readyFrame = Math.max(frame + tuning.travelFrames, effective);
     for (const units of parts) {
       if (units === 0) continue;
+      state.received[to]! += units;
       ruling.sent.push({ seat, to, units });
-      ruling.deliveries.push({ seat: to, units, frame: effective, readyFrame });
+      ruling.deliveries.push({ seat: to, from: seat, units, frame: effective, readyFrame });
     }
   }
+  if (eliminated.length > 0 || ruling.deliveries.length > 0) chooseTargets(state);
 
   // The last player standing wins. Alone, play goes on until the top-out. Falling together is a shared win.
   const standing = before.filter((seat) => state.alive[seat]);
@@ -72,4 +106,12 @@ export function judgeFrame(
     ruling.winners = setup.seats.length === 1 ? [] : standing.length === 1 ? standing : before;
   }
   return ruling;
+}
+
+/**
+ * For comparing matches. Between two players everything but who is alive follows from the boards, or changes
+ * nothing, so it is left out.
+ */
+export function comparableReferee(state: RefereeState): Partial<RefereeState> {
+  return state.alive.length > 2 ? state : { alive: state.alive };
 }
