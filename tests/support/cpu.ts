@@ -129,12 +129,19 @@ function cpuTests(board: BoardSetup): void {
     return placed;
   }
 
-  // Both are dealt the same pieces. Playing alike to the frame, they would cancel every attack forever.
-  test("two CPUs of the highest level don't mirror each other", () => {
-    const cpus = [0, 1].map((seat) => createCpu(board, 5, 1, seat));
-    const masks: string[] = ["", ""];
-    playOn(createMatch(versus(board, board), 1), cpus, 600, (_, buttons) => buttons.forEach((mask, i) => (masks[i] += `${mask} `)));
-    expect(masks[0]).not.toBe(masks[1]);
+  // Both are dealt the same pieces. If they built the same boards, their attacks would be equal and cancel forever.
+  test.each([3, 5] as const)("garbage gets through between two CPUs of level %i", (level) => {
+    for (const seed of [1, 2, 3]) {
+      const match = createMatch(versus(board, board), seed);
+      const cpus = [0, 1].map((seat) => createCpu(board, level, seed, seat));
+      let landed = false;
+      // Until 3:00, when attacks start to grow.
+      while (!landed && match.phase === "playing" && match.roundFrame < 3 * 3600) {
+        const views = match.views();
+        landed = match.step(cpus.map((own, seat) => own.buttons(views[seat]!))).some(({ type }) => type === "garbageLanded");
+      }
+      expect(landed, `seed ${seed}`).toBe(true);
+    }
   });
 
   test("the highest level beats the lowest", () => {

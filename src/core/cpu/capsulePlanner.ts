@@ -7,7 +7,7 @@ import {
 import { shiftUp } from "../capsule/viruses";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
-import { hold, newPieceInPlay, tap, WAIT, type CpuPlanner } from "./planner";
+import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner } from "./planner";
 
 type Colors = readonly [number, number];
 
@@ -266,7 +266,7 @@ const isUpright = ([first, second]: readonly PlacedTile[]) => first!.x === secon
 export const capsulePlanner: CpuPlanner<Placement> = {
   // After a raise the board has changed too, so it thinks again.
   decides: newPieceInPlay,
-  *search(view: BoardView, skill: CpuSkill, report) {
+  *search(view: BoardView, skill: CpuCharacter, report) {
     const capsules = [colorsOf(view.falling), ...view.next.map(({ cells }) => colorsOf(cells))];
     // Raising leaves gaps, and what is above them falls once the capsule locks.
     const cells = view.cells.slice();

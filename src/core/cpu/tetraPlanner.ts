@@ -5,7 +5,7 @@ import { scoreClear } from "../tetra/tetraAttack";
 import { TETRA_PIECES } from "../tetra/tetraPieces";
 import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "../tetra/tetraRules";
 import { Tile } from "../tiles";
-import { beamSearch, type Candidate } from "./beamSearch";
+import { beamSearch, type Candidate, type Limits } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
 import { hold, newPieceInPlay, tap, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
 import {
@@ -237,7 +237,7 @@ function betterSequence(root: Node, { perfectClear, combo }: Sequences, otherwis
  * while the beam search runs and only for as long, so they don't delay the first input.
  */
 function* searchWithSequences(
-  root: Node, limits: { lookAhead: number; breadth: number }, expand: Expand, report?: ReportOptions<Placement>,
+  root: Node, limits: Limits, expand: Expand, report?: ReportOptions<Placement>,
 ): Generator<void, Placement[]> {
   /** The end that the beam search likes best, and what it sends on the way there. */
   let best = { score: -Infinity, worth: 0, depth: 0 };
@@ -286,12 +286,13 @@ export const tetraPlanner: CpuPlanner<Placement> = {
     const lookAhead = skill.tactics ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
     const breadth = skill.tactics ? skill.breadth * WIDER : skill.breadth;
     const expand: Expand = (node) => (node.queue.length > 0 ? expandWithTactics(node, rules) : expectAnyPiece(node, rules));
+    const limits = { lookAhead, breadth, preference: skill.preference };
     const root = readBoard(view, lookAhead);
     // The board shows a combo only from its second clear on, but a person knows of the first.
     if (skill.tactics && root.combo === 0 && before && hasJustCleared(before, view)) root.combo = 1;
-    if (skill.tactics && rules.bonuses) return searchWithSequences(root, { lookAhead, breadth }, expand, report);
+    if (skill.tactics && rules.bonuses) return searchWithSequences(root, limits, expand, report);
     const expandAny = skill.tactics ? expand : (node: Node) => expandTidily(node, rules);
-    return beamSearch<Placement, Node>(root, { lookAhead, breadth }, expandAny, report, BOARDS_PER_FRAME[view.rulePreset!]);
+    return beamSearch<Placement, Node>(root, limits, expandAny, report, BOARDS_PER_FRAME[view.rulePreset!]);
   },
   steer(view, plan, presses) {
     const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);

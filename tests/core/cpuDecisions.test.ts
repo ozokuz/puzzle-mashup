@@ -41,9 +41,11 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
     expect(followed.length).toBeGreaterThan(10);
     for (const { decision: { options } } of followed) {
       const best = options[0]!;
-      // As far ahead as anyone got, nothing did better.
-      const alike = options.flatMap(({ ahead }) => (ahead?.pieces === best.ahead?.pieces ? [ahead?.score ?? 0] : []));
-      expect(best.ahead!.score).toBe(Math.max(...alike));
+      // As far ahead as anyone got, nothing did better once the CPU's own preference is added.
+      const alike = options.filter(({ ahead }) => ahead?.pieces === best.ahead!.pieces);
+      expect(best.ahead!.score + best.preference!).toBe(Math.max(...alike.map(({ ahead, preference }) => ahead!.score + preference!)));
+      // And nothing was clearly better without it.
+      expect(best.ahead!.score).toBeGreaterThan(Math.max(...alike.map(({ ahead }) => ahead!.score)) - 4);
     }
   });
 

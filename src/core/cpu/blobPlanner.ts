@@ -8,7 +8,7 @@ import { Button } from "../buttons";
 import { Tile } from "../tiles";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
-import { hold, newPieceInPlay, tap, WAIT, type CpuPlanner } from "./planner";
+import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner } from "./planner";
 
 type Pair = readonly [pivot: number, satellite: number];
 
@@ -244,7 +244,7 @@ function rotationOf([pivot, satellite]: readonly PlacedTile[]): number {
 /** Builds chains if it looks ahead at all, and pops what it can if it doesn't. The best levels save up for long ones. */
 export const blobPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
-  search(view: BoardView, skill: CpuSkill, report) {
+  search(view: BoardView, skill: CpuCharacter, report) {
     const pairs = [pairOf(view.falling), ...view.next.map(({ cells }) => pairOf(cells))];
     const root: Node = { cells: view.cells.slice(), gained: 0, waiting: view.waitingGarbage };
     const taste: Taste = { seesChains: skill.lookAhead > 1, goal: skill.tactics ? LONG_CHAIN : LARGE_CHAIN };
