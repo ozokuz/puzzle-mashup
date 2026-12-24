@@ -619,7 +619,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 
 ## Issue 28: Rounds with any number of seats
 
-Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before. The app still offers two seats.
+Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before.
 
 | Question | Choice | Where |
 | --- | --- | --- |
@@ -666,7 +666,7 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
 | Sounds with more than two players | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
 | Order in the score | Most round wins first, then by seat | `ui/score.ts` |
-| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
+| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` is 15. | `net/protocol.ts` |
 
 ## Issue 30: Targeting
 
