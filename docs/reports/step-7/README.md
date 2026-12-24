@@ -111,18 +111,29 @@ Measured at one guest over the first 60 seconds of a round on simulated links, h
 
 | Room | A guest gets | In its worst second | A guest sends | The host sends to all |
 | --- | --- | --- | --- | --- |
-| 8 players | 9.4 kB/s, 60 messages/s | 9.7 kB | 6.4 kB/s | 65.7 kB/s (0.5 Mbit/s) |
-| 99 players | 24.9 kB/s, 15 messages/s | 30.9 kB | 0.8 kB/s | 2,436 kB/s (19.5 Mbit/s) |
+| 8 players | 9.5 kB/s, 60 messages/s | 9.9 kB | 7.4 kB/s | 66.4 kB/s (0.5 Mbit/s) |
+| 99 players | 25.1 kB/s, 15 messages/s | 29.4 kB | 1.2 kB/s | 2,464 kB/s (19.7 Mbit/s) |
 
 **A full room of 98 guests needs about 20 Mbit/s of upload from the host,** more than many home connections have. CPU players run on the host's computer, but guests still get their boards.
 
-At the end 6 of 8 and 75 of 99 players were still in. CPU players that press more or less often would change the numbers a little, so the record run measures them once more.
+At the end all 8 and 77 of 99 players were still in. Measured on commit `2fa01e4`.
 
 ## 99 live CPU players
 
-**Provisional: from #32, before the CPU players were finished.** On this computer, with CPUs of all games at level 5: 60 pictures a second with none of 720 missed. A frame of the game took 1.8 ms on average, 3.0 ms at the 99th percentile and 7.8 ms at the longest. All 99 in Fusion took 2.4, 3.8 and 8.5 ms. A frame has 16.7 ms.
+**60 pictures a second with 99 CPUs at every level, in Versus and in Fusion.** The rounds were measured in the real app at 1920 × 1080 on this computer, for 12 seconds each, with little else running:
 
-The final measurement is **not run yet**. It needs the finished CPUs and an otherwise idle computer.
+| 99 CPUs | Rules of a frame, 99% within | Everything in a frame, mean / 99% within / longest | Frames missed |
+| --- | --- | --- | --- |
+| All four games, level 1 | 0.5 ms | 2.2 / 3.5 / 4.1 ms | 0 of 720 |
+| All four games, level 3 | 0.3 ms | 2.0 / 3.2 / 3.6 ms | 0 of 720 |
+| All four games, level 5 | 0.6 ms | 2.6 / 4.8 / 5.7 ms | 0 of 720 |
+| Every Fusion combination, level 1 | 0.8 ms | 4.2 / 6.1 / 7.1 ms | 0 of 720 |
+| Every Fusion combination, level 3 | 1.3 ms | 4.0 / 6.4 / 7.5 ms | 0 of 720 |
+| Every Fusion combination, level 5 | 1.5 ms | 4.3 / 7.8 / 10.6 ms | 1 of 720 |
+
+The target for the rules is 4 ms, and a frame has 16.7 ms. Everything here includes the CPUs' part on the game's own thread. They think on other threads, and no search came too late. Level 4 in Fusion also missed one frame, so once in 12 seconds one picture can be shown twice there.
+
+Measured on commit `ef45db6`, which also has steps 8 and 9, and on which Tetra CPUs of level 4 and 5 still lacked their last fix. The fix changes what they choose at the edge of losing. It was not measured again.
 
 ## The real app
 
