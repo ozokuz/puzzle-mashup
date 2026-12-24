@@ -290,7 +290,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own. The whole plan takes about 70 minutes on 4 threads.
-- `step-10` repeats all of these on fresh seeds: 75,367 rounds, about five hours on 4 threads. See [below](#the-last-plan-in-shares).
+- `step-10` repeats all of these on fresh seeds: 75,367 rounds, about three hours on 4 threads. See [below](#the-last-plan-in-shares).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule, wrong score, disagreement between computers or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
@@ -325,13 +325,15 @@ pnpm playtest step-10 --join test-results/step-10/versus --join test-results/ste
   --join test-results/step-10/swap --join test-results/step-10/fusion --join test-results/step-10/open
 ```
 
-| Share | Holds | Rounds | Minutes on 4 threads, estimated |
+| Share | Holds | Rounds | Minutes on 4 threads |
 | --- | --- | --- | --- |
-| `versus` | Versus of steps 1 to 5 and 7, and the CPU levels of Panel and Capsule | 17,359 | 35 |
-| `balance` | The balance plan | 16,000 | 35 |
-| `swap` | Swap | 4,652 | 12 |
-| `fusion` | All Fusion, also of steps 6 and 7 | 10,640 | 90–120 |
-| `open` | Every round of any plan with an attack whose percentage is provisional (`OPEN_PERCENTAGES` in `step8.ts`) | 26,716 | 105 |
+| `versus` | Versus of steps 1 to 5 and 7, and the CPU levels of Panel and Capsule | 17,359 | 25 |
+| `balance` | The balance plan | 16,000 | 27 |
+| `swap` | Swap | 4,652 | 7 |
+| `fusion` | All Fusion, also of steps 6 and 7 | 10,640 | 55–75 |
+| `open` | Every round of any plan with an attack whose percentage is provisional (`OPEN_PERCENTAGES` in `step8.ts`) | 26,716 | 65 |
+
+Shares may come from different commits if nothing changed in between that the older ones use. Play some of their rounds again on the newer commit to check. The [step 10 report](reports/step-10/README.md#playtest-of-all-steps) did that.
 
 A change to Fusion only needs `fusion`, and a change to those percentages only `open`. A change to rules or CPUs of a single game touches several shares, so play them all again.
 

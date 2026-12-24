@@ -1226,11 +1226,13 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 | Fresh seeds | They start at 10,000,001, with 100,000 for each plan, so no round has been played before and none counts twice | `FIRST_SEED` |
 | Can only some of it be played again? | Yes, five shares are plans of their own, split by what can still change: `versus`, `balance`, `swap`, `fusion`, and `open` for every round with one of the four attacks whose percentages are provisional | `SHARES`, `shareOf` |
 | **Where do Fusion's rounds from steps 6 and 7 count?** | In `fusion`, not with their steps. A new value for Fusion changes them too. | `shareOf` |
-| Must all shares come from one commit? | Yes for the final report. The tool can't see it. | [architecture](architecture.md#playing-a-plan-in-parts) |
+| Must all shares come from one commit? | No, but nothing may change in between that the older shares use. The tool can't see that. In the final run, `fusion` came later than the other four, so 507 of their rounds were played again on its commit. All were identical. | [report](reports/step-10/README.md#playtest-of-all-steps) |
+| **Which percentages are still provisional?** | Modern Tetra to Capsule (25%), Modern Blob to Blob (12%), Modern Blob to Capsule (33%) and Classic Capsule to Capsule (240%), until the owner has played. After a change, only `open` is played again. | `OPEN_PERCENTAGES` |
+| **What happens with Fusion's length?** (#46) | No value changed. 5 of 11 combinations miss the aim, and no value tried fixes that: a smaller chain bonus helps the short ones, but makes others too long. Open for the owner to judge by playing. | [Fusion tuning](reports/fusion-tuning/README.md) |
 
 ## Issue 68: Versus balance per rule preset
 
-Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**, and **the owner approves them before they are merged.** Only matchup percentages changed.
+Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**. They are in the game now, and four stay [provisional](#issue-51-the-final-pass) until the owner has played. Only matchup percentages changed.
 
 **The receiver's preset alone picks the table** (#67), so the tables below are for a Classic and for a Modern receiver, whatever the sender plays. They were tuned with both players on the same preset. Mixed presets are neither tuned nor judged.
 
