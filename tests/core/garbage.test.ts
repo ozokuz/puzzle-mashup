@@ -15,15 +15,25 @@ const PLAIN = percentages({ tetra: { tetra: 100, blob: 50 }, blob: { tetra: 100,
 const FOUR_LINES_CAPSULE = start("capsule", FOUR_LINES, "RBYRBYRR");
 const EMPTY_CAPSULE = start("capsule", ["R......B"], "RBYRBYRR");
 const EMPTY_PANEL = panelSetup(["RGBYRG"]);
+const classic = (setup: BoardSetup): BoardSetup => ({ ...setup, rulePreset: "classic" }) as BoardSetup;
 const totalSent = (d: VersusDriver, seat: number) => d.of("garbageSent", seat).reduce((sum, e) => sum + e.units, 0);
 
 describe("matchup percentages (GDD 3.2)", () => {
-  test.each(["classic", "modern"] as const)("the whole table for %s", (rulePreset) => {
-    const matchups = DEFAULT_TUNING.matchups[rulePreset];
-    expect(matchups.tetra).toEqual({ tetra: 100, blob: 35, capsule: 75, panel: 25 });
-    expect(matchups.blob).toEqual({ tetra: 45, blob: 10, capsule: 33, panel: 10 });
-    expect(matchups.capsule).toEqual({ tetra: 200, blob: 60, capsule: 275, panel: 40 });
-    expect(matchups.panel).toEqual({ tetra: 100, blob: 40, capsule: 60, panel: 50 });
+  test("the whole table for each rule preset", () => {
+    expect(DEFAULT_TUNING.matchups).toEqual({
+      classic: {
+        tetra: { tetra: 100, blob: 35, capsule: 75, panel: 120 },
+        blob: { tetra: 50, blob: 15, capsule: 45, panel: 20 },
+        capsule: { tetra: 175, blob: 45, capsule: 240, panel: 150 },
+        panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
+      },
+      modern: {
+        tetra: { tetra: 100, blob: 15, capsule: 20, panel: 40 },
+        blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
+        capsule: { tetra: 175, blob: 90, capsule: 200, panel: 170 },
+        panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
+      },
+    });
   });
 
   test("Fusion has a single percentage (GDD 4.3)", () => {
@@ -31,7 +41,6 @@ describe("matchup percentages (GDD 3.2)", () => {
   });
 
   test("the receiver's rule preset decides which percentage counts, for sending and for cancelling", () => {
-    const classic = (setup: BoardSetup): BoardSetup => ({ ...setup, rulePreset: "classic" }) as BoardSetup;
     const blob = { gameMode: "blob" } as const;
     const tuning = setMatchup(setMatchup(DEFAULT_TUNING, "tetra", { ...blob, rulePreset: "classic" }, 100), "tetra", { ...blob, rulePreset: "modern" }, 50);
     // A double is 6 units on both presets. Classic has no hard drop.
@@ -48,13 +57,14 @@ describe("matchup percentages (GDD 3.2)", () => {
     }
   });
 
-  test("a Tetra quad is 24 units to Tetra and 8 to Blob", () => {
+  test("a Tetra quad is 24 units to Tetra, and 8 to Classic and 3 to Modern Blob", () => {
     expect(new VersusDriver(QUAD, EMPTY_TETRA).drop(0).waiting).toEqual([0, 24]);
-    expect(new VersusDriver(QUAD, EMPTY_BLOB).drop(0).waiting).toEqual([0, 8]); // 35% is 8.4
+    expect(new VersusDriver(QUAD, classic(EMPTY_BLOB)).drop(0).waiting).toEqual([0, 8]); // 35% is 8.4
+    expect(new VersusDriver(QUAD, EMPTY_BLOB).drop(0).waiting).toEqual([0, 3]); // 15% is 3.6
   });
 
-  test("a 5-unit Blob link is 2 to Tetra, and to Blob a fraction that waits for the next attack", () => {
-    for (const [board, units] of [[EMPTY_TETRA, 2], [EMPTY_BLOB, 0]] as const) {
+  test("a 5-unit Blob link is 2 to Classic and 1 to Modern Tetra, and to Blob a fraction that waits for the next attack", () => {
+    for (const [board, units] of [[classic(EMPTY_TETRA), 2], [EMPTY_TETRA, 1], [classic(EMPTY_BLOB), 0], [EMPTY_BLOB, 0]] as const) {
       const d = new VersusDriver(TWO_CHAIN, board).drop(0);
       d.until(() => d.of("attack", 0).length > 0);
       expect(d.of("attack", 0)).toMatchObject([{ units: 5 }]);
@@ -64,8 +74,24 @@ describe("matchup percentages (GDD 3.2)", () => {
 });
 
 describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
-  test("a Capsule clear reaches Panel at 40%, as a solid block", () => {
-    const d = new VersusDriver(FOUR_LINES_CAPSULE, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+  const OWN = percentages({ capsule: { panel: 40 }, panel: { capsule: 60 } });
+
+  test("by default 12 units are 20 to Modern and 18 to Classic Panel, and 6 and 5 to Capsule", () => {
+    for (const [board, units] of [[EMPTY_PANEL, 20], [classic(EMPTY_PANEL), 18]] as const) {
+      const d = new VersusDriver(FOUR_LINES_CAPSULE, board).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+      d.until(() => d.of("attack", 0).length > 0);
+      expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
+      expect(d.of("garbageSent", 0)).toMatchObject([{ units }]); // 170% is 20.4 and 150% is 18
+    }
+    for (const [board, units] of [[EMPTY_CAPSULE, 6], [classic(EMPTY_CAPSULE), 5]] as const) {
+      const d = new VersusDriver(panelSetup(["RRRGGG", "BBBYYY"]), board).frames(1);
+      expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
+      expect(d.of("garbageSent", 0)).toMatchObject([{ units }]); // 50% is 6 and 45% is 5.4
+    }
+  });
+
+  test("a Capsule clear reaches Panel at its percentage, as a solid block", () => {
+    const d = new VersusDriver(FOUR_LINES_CAPSULE, EMPTY_PANEL, OWN).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
     expect(d.of("garbageSent", 0)).toMatchObject([{ units: 4 }]);
@@ -76,17 +102,17 @@ describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
 
   test("a virus is worth 2 units to Panel before scaling", () => {
     const virus = start("capsule", ["bbb.....", "Rrr....."], "RBYRBYRR");
-    const d = new VersusDriver(virus, EMPTY_PANEL).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
+    const d = new VersusDriver(virus, EMPTY_PANEL, OWN).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     // Two lines (4), a virus (2) and an emptied bottle (12).
     expect(d.of("attack", 0)).toMatchObject([{ units: 18 }]);
     expect(d.of("garbageSent", 0)).toMatchObject([{ units: 7 }]);
   });
 
-  test("a Panel combo reaches Capsule at 60%, as loose halves", () => {
+  test("a Panel combo reaches Capsule at its percentage, as loose halves", () => {
     // Twelve panels at once: 6 + 6 units. 60% is 7.2, and the fraction waits for the next attack.
     const twelve = panelSetup(["RRRGGG", "BBBYYY"]);
-    const d = new VersusDriver(twelve, EMPTY_CAPSULE).frames(1);
+    const d = new VersusDriver(twelve, EMPTY_CAPSULE, OWN).frames(1);
     expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
     expect(d.of("garbageSent", 0)).toMatchObject([{ units: 7 }]);
     d.frames(30).frames(1, 0, Button.HardDrop);
@@ -117,9 +143,17 @@ describe("from clear to landing (GDD 3.3)", () => {
     const attackers = { tetra: QUAD, blob: TWO_CHAIN, capsule: FOUR_LINES_CAPSULE, panel: panelSetup(["RRRGGG", "BBBYYY"]) };
     const receivers = { tetra: EMPTY_TETRA, blob: EMPTY_BLOB, capsule: EMPTY_CAPSULE, panel: EMPTY_PANEL };
 
+    /** Each pair has its own, so that none passes with another's. */
+    const OWN = percentages({
+      tetra: { tetra: 100, blob: 35, capsule: 75, panel: 25 },
+      blob: { tetra: 45, blob: 10, capsule: 33, panel: 10 },
+      capsule: { tetra: 200, blob: 60, capsule: 275, panel: 40 },
+      panel: { tetra: 100, blob: 40, capsule: 60, panel: 50 },
+    });
+
     /** Seat 0 clears once with this much waiting. Returns what it cancelled and sent. */
     function clear(from: keyof typeof attackers, to: keyof typeof receivers, waiting: number): number[] {
-      const d = new VersusDriver(attackers[from], receivers[to], { multiplierPercent: 300, openerPlacements: 0 });
+      const d = new VersusDriver(attackers[from], receivers[to], { ...OWN, multiplierPercent: 300, openerPlacements: 0 });
       // Panel clears on the first frame. The others need a drop, turned first in Capsule.
       if (from === "capsule") d.frames(1, Button.RotateCcw).frames(1);
       if (from === "tetra") d.frames(1, Button.RotateCw);
@@ -177,7 +211,7 @@ describe("from clear to landing (GDD 3.3)", () => {
   });
 
   test("an attack too small to send anything cancels nothing yet", () => {
-    const d = new VersusDriver(TWO_CHAIN, EMPTY_BLOB).give(0, 5).drop(0); // 10% of 5 units
+    const d = new VersusDriver(TWO_CHAIN, EMPTY_BLOB, percentages({ blob: { blob: 10 } })).give(0, 5).drop(0); // 10% of 5 units
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.of("garbageCancelled", 0)).toEqual([]);
     expect(d.waiting).toEqual([5, 0]);

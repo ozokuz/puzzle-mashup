@@ -77,8 +77,9 @@ const CHAIN_WEIGHTS: Record<Mood, { best: number; average: number }> = {
   survive: { best: 3, average: 3 },
 };
 /**
- * How much of an attack cancels garbage: the lowest of Blob's percentages. The CPU knows neither its opponent's
- * game nor the match tuning, and expecting too much is worse than too little.
+ * How much of an attack cancels garbage: the lowest of Blob's percentages for the CPU's own rule preset. The CPU knows
+ * neither its opponent's game and preset nor the match tuning, and expecting too much is worse than too little.
+ * Against an opponent on the other preset, the real percentage can be lower still.
  */
 const CANCELLED_PERCENT: Record<RulePreset, number> = {
   classic: lowestPercent("classic"),

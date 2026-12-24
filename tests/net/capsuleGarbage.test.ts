@@ -23,7 +23,7 @@ const isRowDue = (online: OnlinePair) => online.rounds[1]!.view(1).incoming[0]?.
 
 describe.each(LINKS)("over a %s link", (_name, quality) => {
   test("Capsule's garbage rows come in alike on both computers", () => {
-    for (const [board, seed] of [[blob, 31], [capsule, 32]] as const) {
+    for (const [board, seed] of [[blob, 33], [capsule, 32]] as const) {
       const online = new OnlinePair(against(board), seed, quality);
       online.finish(online.cpus(5, 5));
       const [host, guest] = online.rounds as [OnlineRound, OnlineRound];
@@ -36,10 +36,13 @@ describe.each(LINKS)("over a %s link", (_name, quality) => {
   });
 
   test.each(PLACES)("Capsule's garbage keeps its turns after a board is repaired on %s's computer", (_where, side) => {
-    const online = new OnlinePair(against(blob), 31, quality);
+    const online = new OnlinePair(against(blob), 33, quality);
     const cpus = online.cpus(5, 5);
     // Pieces have landed and more waits, so a row is due.
-    while (!isRowDue(online)) online.tick(cpus);
+    while (!isRowDue(online)) {
+      if (online.rounds.some((round) => round.winners)) throw new Error(`Seed ${online.seed}: the round ended before a row was due`);
+      online.tick(cpus);
+    }
     online.corrupt(side, 1);
     const before = rowsLanded(online, side);
     online.finish(cpus);
