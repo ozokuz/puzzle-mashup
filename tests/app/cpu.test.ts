@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
 const HOST = "Player 1 (host)";
+/** With a CPU in it, the first seat isn't the host's any more. */
+const FIRST = "Player 1";
 const GUEST = "Player 2";
 
 let userData: ReturnType<typeof temporaryUserData>;
@@ -78,9 +80,9 @@ test("the host fills both seats with CPUs and watches a whole match", async () =
   await app.choose("Pausing");
   await app.choose("Played by", HOST);
   await app.choose("Played by", GUEST);
-  await setGame("Tetra Modern", HOST);
+  await setGame("Tetra Modern", FIRST);
   await setGame("Blob Modern", GUEST);
-  await setLevel(4, HOST);
+  await setLevel(4, FIRST);
   await setLevel(4, GUEST);
   // A fixed round of 52 seconds. With random seeds, half last longer than this test waits.
   await app.fixSeed(23);

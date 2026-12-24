@@ -25,7 +25,12 @@ async function launch(): Promise<DesktopApp> {
 
 async function chooseGame(app: DesktopApp, group: string, game: string): Promise<void> {
   await app.focus("Game", group);
-  for (let i = 0; i < 10 && (await app.focusedDetail()) !== game; i++) await app.press("ArrowRight");
+  for (let i = 0; i < 10 && (await app.focusedDetail()) !== game; i++) {
+    const before = await app.focusedDetail();
+    await app.press("ArrowRight");
+    // A guest sees the change once the host has answered.
+    await expect.poll(() => app.focusedDetail()).not.toBe(before);
+  }
   expect(await app.focusedDetail()).toBe(game);
 }
 
@@ -81,7 +86,7 @@ test("a Capsule CPU and a Panel CPU play a whole match", async () => {
   await oneWin(app);
   await app.choose("Played by", HOST);
   await app.choose("Played by", GUEST);
-  await chooseGame(app, HOST, "Capsule Classic");
+  await chooseGame(app, "Player 1", "Capsule Classic");
   await chooseGame(app, GUEST, "Panel Classic");
   // A fixed round of 69 seconds. With seeds 1–40, 24 last longer than this test waits.
   await app.fixSeed(332);

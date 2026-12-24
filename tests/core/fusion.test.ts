@@ -4,7 +4,7 @@ import type { BoardView, PiecePreview } from "../../src/core/boardView";
 import { Form, capsuleTile, formOf } from "../../src/core/capsule/capsuleCells";
 import type { GameMode } from "../../src/core/gameModes";
 import { createMatch, type MatchSetup } from "../../src/core/match";
-import { changeSetup, chooseBoard, createLobby, matchSetupOf, readLobbySetup, setCpu } from "../../src/core/room/lobby";
+import { changeSetup, chooseBoard, cpuLevels, createLobby, matchSetupOf, readLobbySetup, setCpu } from "../../src/core/room/lobby";
 import { Tile } from "../../src/core/tiles";
 import { Button } from "../support/drive";
 import { VersusDriver } from "../support/versus";
@@ -642,12 +642,12 @@ describe("match setup", () => {
     const there = changeSetup(versus, { matchType: "fusion" });
     expect(changeSetup(there, { matchType: "versus" }).setup).toEqual(versus.setup);
     expect(readLobbySetup(JSON.parse(JSON.stringify(there.setup)))).toEqual(there.setup);
-    expect(readLobbySetup({ matchType: "fusion", fusionBoards: [{ games: ["tetra"] }, null] }).fusionBoards).toEqual(fusionBoards().slice(0, 1).concat(fusionBoards().slice(0, 1)));
+    expect(readLobbySetup({ matchType: "fusion", fusionBoards: [{ games: ["tetra"] }, null] }).seats.map((seat) => seat.choices.fusion)).toEqual(fusionBoards().slice(0, 1).concat(fusionBoards().slice(0, 1)));
   });
 
   test("a CPU keeps its seat and level when the match type changes (GDD 5.6)", () => {
     const changed = changeSetup(setCpu(createLobby(), 1, 4), { matchType: "fusion" });
-    expect(changed.setup.cpus).toEqual([null, 4]);
+    expect(cpuLevels(changed.setup)).toEqual([null, 4]);
     expect(changed.seats[1]).toMatchObject({ player: { kind: "cpu", level: 4 }, ready: true });
     expect(readLobbySetup(JSON.parse(JSON.stringify(changed.setup)))).toEqual(changed.setup);
   });

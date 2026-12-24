@@ -1,7 +1,9 @@
 import type { BoardView, PiecePreview, PlacedTile, Streak } from "../../core/boardView";
 import type { Notice } from "../ui/notices";
 import type { AssetSet, Color } from "../assets/assets";
+import type { BoardPlace } from "./boardLayout";
 import { SpriteBatch } from "./spriteBatch";
+import { columnTops } from "./stackOutline";
 
 const WHITE: Color = [1, 1, 1, 1];
 const GHOST: Color = [1, 1, 1, 0.3];
@@ -13,13 +15,34 @@ const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBac
 const TILE_PIXELS = 64;
 /** Below this many pixels per cell, tiles are flat colors. */
 const DETAIL_CELL = 10;
-const MARGIN = 24;
+/** Below this, the stack is only an outline: single tiles can't be told apart any more. */
+const OUTLINE_CELL = 4;
+/** The stack inside its outline. */
+const STACK_SHADE = 0.45;
 /** Thickness of the bridge between joined tiles, in cells. */
 const JOIN = 0.56;
 /** Width of waiting garbage, in cells. */
 const INCOMING_CELLS = 4;
-/** Width of the column beside a board, in cells. */
-const SIDE_CELLS = 5;
+/** Laid over a board whose player is out. */
+const OUT_SHADE = 0.6;
+
+/** What a board is to the people at this computer. */
+export interface BoardMark {
+  /** Who aims at it, counted among them. */
+  aimedAtBy: readonly number[];
+  /** Its garbage waits for one of them. */
+  isAttacker: boolean;
+}
+
+/** What the canvas shows. The lists have one entry per seat. */
+export interface BoardScene {
+  views: readonly BoardView[];
+  notices: readonly (Notice | null)[];
+  places: readonly BoardPlace[];
+  marks?: readonly BoardMark[];
+}
+
+export const EMPTY_SCENE: BoardScene = { views: [], notices: [], places: [] };
 
 /** Draws every board on the one canvas. It reads views and changes nothing. */
 export class BoardRenderer {
@@ -32,35 +55,54 @@ export class BoardRenderer {
     this.batch = new SpriteBatch(canvas);
   }
 
-  /** Local players' boards, side by side at the largest size that fits. */
-  draw(views: readonly BoardView[], notices: readonly (Notice | null)[]): void {
-    this.drawFrame((width, height) => this.drawLocalBoards(views, notices, width, height));
-  }
-
-  /** One picture on the canvas. `paint` gets the canvas size and draws boards into it. */
-  drawFrame(paint: (width: number, height: number) => void): void {
-    const { width, height } = this.batch.begin(this.assets.colors.background);
-    paint(width, height);
+  /** Every board in its place. */
+  draw({ views, notices, places, marks }: BoardScene): void {
+    this.batch.begin(this.assets.colors.background);
+    views.forEach((view, seat) => {
+      const place = places[seat];
+      if (place) this.drawPlayer(view, notices[seat] ?? null, place, views.length > 1);
+      if (place && marks?.[seat]) this.drawMark(marks[seat], view, place);
+    });
     this.batch.end();
   }
 
-  /** Fills an area at the canvas's top left. */
-  drawLocalBoards(views: readonly BoardView[], notices: readonly (Notice | null)[], width: number, height: number): void {
-    const columnWidth = width / Math.max(1, views.length);
-    views.forEach((view, i) => {
-      const cell = Math.floor(
-        Math.min((height - MARGIN * 2) / view.height, (columnWidth - MARGIN * 2) / (view.width + SIDE_CELLS * 2)),
-      );
-      const x = Math.round(columnWidth * (i + 0.5) - (view.width * cell) / 2);
-      const y = Math.round((height - view.height * cell) / 2);
-      this.drawBoard(view, x, y, cell);
-      const top = y + (view.height - view.visibleHeight) * cell;
-      this.drawNext(view, x + view.width * cell + cell, top, cell);
+  /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
+  private drawPlayer(view: BoardView, notice: Notice | null, { x, y, cell, hasSides }: BoardPlace, marksOut: boolean): void {
+    this.drawBoard(view, x, y, cell);
+    const width = view.width * cell;
+    const top = y + (view.height - view.visibleHeight) * cell;
+    if (hasSides) {
+      this.drawNext(view, x + width + cell, top, cell);
       const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
       this.drawIncoming(view, x - cell, used, y + view.height * cell, cell);
-      const notice = notices[i];
-      if (notice) this.drawNotice(notice, x + (view.width * cell) / 2, top + cell * 4, view.width * cell, cell);
-    });
+    }
+    if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
+    else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + cell * 4, width, cell);
+  }
+
+  /** A frame for each player who aims at it, one inside the other, and corners for an attacker, so that they differ in more than color. */
+  private drawMark({ aimedAtBy, isAttacker }: BoardMark, view: BoardView, { x, y, cell }: BoardPlace): void {
+    const { targets, attacker } = this.assets.colors;
+    const line = Math.max(2, Math.min(5, Math.round(cell / 4)));
+    const hidden = (view.height - view.visibleHeight) * cell;
+    const frame = (inset: number, length: number, thick: number, color: Color) => {
+      const [left, top] = [x - thick + inset, y + hidden - thick + inset];
+      const [right, bottom] = [x + view.width * cell + thick - inset, y + view.height * cell + thick - inset];
+      const [across, down] = [(right - left) * length, (bottom - top) * length];
+      for (const edge of [top, bottom - thick]) for (const from of [left, right - across]) this.batch.rect(from, edge, across, thick, color);
+      for (const edge of [left, right - thick]) for (const from of [top, bottom - down]) this.batch.rect(edge, from, thick, down, color);
+    };
+    aimedAtBy.forEach((player, i) => frame(i * line, 0.5, line, targets[player % targets.length]!));
+    if (isAttacker) frame(0, 0.25, line * 1.5, attacker);
+  }
+
+  private drawOut(view: BoardView, x: number, y: number, cell: number): void {
+    const { colors, font } = this.assets;
+    const [red, green, blue] = colors.background;
+    const [width, height] = [view.width * cell, view.height * cell];
+    this.batch.rect(x, y, width, height, [red, green, blue, OUT_SHADE]);
+    const size = width * 0.3;
+    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, colors.label, { font, align: "center", outline: true, maxWidth: width });
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
@@ -87,7 +129,8 @@ export class BoardRenderer {
     // A rising stack stands a little above its place, and the next row shows below it.
     const bottom = y + view.height * cell - this.drawRising(view, x, y + view.height * cell, cell, line);
     if (cell >= DETAIL_CELL) this.joins(view, x, bottom, cell);
-    for (let i = 0; i < view.cells.length; i++) {
+    if (cell < OUTLINE_CELL) this.drawOutline(view, x, bottom, cell);
+    for (let i = 0; i < view.cells.length && cell >= OUTLINE_CELL; i++) {
       const tile = view.cells[i]!;
       if (tile === 0) continue;
       this.tile(tile, x + (i % view.width) * cell, bottom - (Math.floor(i / view.width) + 1) * cell, cell, WHITE);
@@ -99,10 +142,27 @@ export class BoardRenderer {
       }
     }
     if (view.alive) {
-      this.tiles(view.ghost, x, bottom, cell, GHOST);
+      if (cell >= OUTLINE_CELL) this.tiles(view.ghost, x, bottom, cell, GHOST);
       this.tiles(view.falling, x, bottom, cell, WHITE);
       if (view.cursor) this.drawCursor(view.cursor, x, bottom, cell);
     }
+  }
+
+  /** The stack as one shape with a bright edge, for the smallest boards. */
+  private drawOutline(view: BoardView, x: number, bottom: number, cell: number): void {
+    const [red, green, blue] = this.assets.colors.label;
+    const edge: Color = [red, green, blue, 1];
+    const tops = columnTops(view);
+    tops.forEach((top, i) => {
+      if (top === 0) return;
+      const [left, y] = [x + i * cell, bottom - top * cell];
+      this.batch.rect(left, y, cell, top * cell, [red, green, blue, STACK_SHADE]);
+      this.batch.rect(left, y, cell, 1, edge);
+      // The sides that stand out over the neighbors.
+      const over = (neighbor: number | undefined) => Math.max(0, top - (neighbor ?? top)) * cell;
+      this.batch.rect(left, y, 1, over(tops[i - 1]), edge);
+      this.batch.rect(left + cell - 1, y, 1, over(tops[i + 1]), edge);
+    });
   }
 
   private drawCursor(cursor: { x: number; y: number; width: number }, x: number, bottom: number, cell: number): void {

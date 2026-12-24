@@ -1,15 +1,26 @@
+import type { MatchEvent } from "../../../core/events";
 import type { App } from "../../app";
+import { cssColor } from "../../assets/assets";
+import { drawnAssets } from "../../assets/drawnAssets";
+import type { TargetingAction } from "../../input/bindings";
 import type { Press } from "../../input/device";
-import { escapeMayPause, heldOn, isPausePress, type SeatControls } from "../../input/seatControls";
-import type { RoundPlay, SimFrame } from "../../sim/simProtocol";
+import { escapeMayPause, heldOn, isPausePress, isPlayPress, type SeatControls } from "../../input/seatControls";
+import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
+import { placeBoards } from "../../render/boardLayout";
+import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
+import type { RoundPause, RoundPlay, SimFrame, TargetingFrame } from "../../sim/simProtocol";
 import { playMatchSounds } from "../../sound/matchSounds";
 import { el } from "../dom";
 import { Notices } from "../notices";
+import { boardMarks, targetText } from "../targetDisplay";
 import type { Screen } from "../screen";
-import { pauseScreen } from "./pauseScreen";
+import { pauseScreen, type PauseScreen } from "./pauseScreen";
+import { watchScreen } from "./watchScreen";
 
 /** How long the finished board stays in view before anything covers it. */
 const RESULTS_DELAY_MS = 900;
+/** Boards change size at most this often, unless a player here chooses. Even can change its target many times a second. */
+const RESIZE_FRAMES = 30;
 
 /** Counted over every seat. */
 export interface RoundSummary {
@@ -31,61 +42,148 @@ export interface RoundPlan {
   play: RoundPlay;
   /** The seats that people at this computer play. */
   people: readonly number[];
-  /** The seats whose pause input counts here. It works even if a CPU plays there. */
-  pausers: readonly number[];
-  /** One per seat, though only people's and pausers' matter. Asked again each time, because profiles can change while the round is paused. */
-  controls(): readonly SeatControls[];
-  /** Shown in a strip above the boards, one per seat. */
+  /** What one of these people plays with. Asked again each time, because profiles can change while the round is paused. */
+  controls(seat: number): SeatControls;
+  /** Whose pause input counts here. That includes someone who only watches. */
+  pausers(): readonly Pauser[];
+  /** For somebody who may only watch: they can't pause but want a way out. `note` is what they wait for, if anything. */
+  spectator?: { isWatching(): boolean; controls(): SeatControls; note: string };
+  /** How people here choose whom to attack. Left out where they can't. */
+  targeting?: TargetingControls;
+  /** Shown above the boards, one per seat. */
   captions?: readonly HTMLElement[];
-  mayPause(seat: number): boolean;
-  /** What the pause screen says when this seat pauses. Left out, just that the game is paused. */
-  pausedBy?(seat: number): string;
   /** The pause screen's way out. */
   quitLabel?: string;
-  /** Called a moment after the round ends. */
-  onOver(winners: readonly number[], summary: RoundSummary): void;
+  /** Called a moment after the round ends, with everyone who played, best first and in groups that share a position. */
+  onOver(finish: readonly (readonly number[])[], summary: RoundSummary): void;
+}
+
+export interface TargetingControls {
+  /** Asked again each time, like the controls for the board. */
+  controls(seat: number): SeatControls;
+  /** Which of the people here has the mouse. */
+  mouseSeat(): number;
+  /** One per seat. */
+  names: readonly string[];
+}
+
+/** Someone at this computer who can press pause. */
+export interface Pauser {
+  /** Where the pause counts as coming from. */
+  seat: number;
+  controls: SeatControls;
+  /** False while the host keeps pausing to themselves. */
+  mayPause: boolean;
 }
 
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
-export function playScreen(app: App, { play, people, pausers, controls, captions, mayPause, pausedBy, quitLabel, onOver }: RoundPlan): Screen {
+export function playScreen(app: App, { play, people, pausers, controls, spectator, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
-  const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for the other computer…");
+  const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
+  const secondsLeft = el("strong");
+  const countdown = el("div", { class: "countdown", role: "timer", hidden: "" }, "Play goes on in", secondsLeft);
+  const watching = el("p", { class: "watching" }, "You are watching · Escape opens a menu");
+  /** Someone can be put out in the middle of a round. */
+  const showWatching = () => (watching.hidden = !spectator?.isWatching());
   let overTimer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
-  const pauseControls = () => {
-    const all = controls();
-    return pausers.map((seat) => all[seat]!);
-  };
-  const pauserMay = (index: number) => mayPause(pausers[index]!);
-
   const sendButtons = () => {
-    const all = controls();
-    for (const seat of people) play.setButtons(seat, heldOn(all[seat]!));
+    for (const seat of people) play.setButtons(seat, heldOn(controls(seat)));
   };
-  const isPause = (press: Press) => pauseControls().some((own, i) => pauserMay(i) && isPausePress(own, press));
+  /** Who pauses with this press, if anyone may. */
+  const pauserOf = (press: Press): Pauser | undefined => {
+    const all = pausers();
+    if (press.input !== "Escape") return all.find((own) => own.mayPause && isPausePress(own.controls, press));
+    return escapeMayPause(all.map((own) => own.controls), (i) => all[i]!.mayPause) ? all.find((own) => own.mayPause) : undefined;
+  };
+  const isPause = (press: Press) => press.input !== "Escape" && pauserOf(press) !== undefined;
 
-  let paused = false;
-  /** Also when someone at another computer pauses or resumes. */
-  const onPaused = (by: number | null) => {
-    if (paused === (by !== null)) return;
-    paused = by !== null;
-    if (by === null) {
-      app.screens.returnTo(screen);
-      sendButtons();
-      return;
-    }
-    const resume = pausers.some(mayPause) ? () => play.resume() : null;
-    app.screens.push(pauseScreen(app, { isPause, resume, title: pausedBy?.(by) ?? "Paused", ...(quitLabel ? { quitLabel } : {}) }));
+  const targetLabels = people.map((_, i) => {
+    const label = el("span", { class: "target" });
+    // Not as an attribute, which the page's security policy refuses.
+    label.style.color = cssColor(drawnAssets.colors.targets[i]!);
+    return label;
+  });
+  if (targeting) people.forEach((seat, i) => captions?.[seat]?.append(targetLabels[i]!));
+  let aims: TargetingFrame | undefined;
+  let marks: readonly BoardMark[] = [];
+  let enlarged: ReadonlySet<number> = new Set();
+  let enlargedAt = 0;
+
+  /** The layout depends on the window, on the boards' sizes, which stay the same through a round, and on who is enlarged. */
+  const place = () => {
+    const { views } = app.boards;
+    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight, boards: views, local: people, captions: captions !== undefined, enlarged });
+    app.boards = { ...app.boards, places };
+    captions?.forEach((caption, seat) => {
+      const box = places[seat]?.caption;
+      caption.hidden = !box;
+      if (!box) return;
+      caption.classList.toggle("small", box.height < 40);
+      caption.classList.toggle("narrow", box.width < 130);
+      Object.assign(caption.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
+    });
   };
+
+  const showAims = (frame: number, isChosen: boolean) => {
+    if (!aims || !targeting) return;
+    marks = boardMarks(aims, people);
+    app.boards = { ...app.boards, marks };
+    captions?.forEach((caption, seat) => caption.classList.toggle("attacker", marks[seat]?.isAttacker ?? false));
+    people.forEach((seat, i) => {
+      const text = targetText(aims!, seat, targeting.names);
+      if (targetLabels[i]!.textContent !== text) targetLabels[i]!.textContent = text;
+    });
+    const wanted = new Set(marks.flatMap(({ aimedAtBy, isAttacker }, seat) => (aimedAtBy.length > 0 || isAttacker ? [seat] : [])));
+    const isSame = wanted.size === enlarged.size && [...wanted].every((seat) => enlarged.has(seat));
+    if (isSame || (!isChosen && frame < enlargedAt + RESIZE_FRAMES)) return;
+    enlarged = wanted;
+    enlargedAt = frame;
+    place();
+  };
+
+  /** `pointer` is where the mouse is, for whoever has it. */
+  const chooseTarget = (seat: number, actions: readonly TargetingAction[], pointer: Point | null) => {
+    if (!aims) return;
+    const situation = { ...aims, alive: app.boards.views.map((view) => view.alive), places: app.boards.places };
+    for (const action of actions) {
+      const choice = choiceFor(action, seat, situation, pointer);
+      if (choice !== null) play.chooseTarget(seat, choice);
+    }
+  };
+
+  let pauseShown: PauseScreen | null = null;
+  /** Also when someone at another computer pauses or resumes, or loses the connection. */
+  const onPaused = (pause: RoundPause | null) => {
+    showWatching();
+    countdown.hidden = !pause?.countdown;
+    secondsLeft.textContent = String(pause?.countdown ?? "");
+    if (pause && !pause.countdown) {
+      if (pauseShown) return pauseShown.update(pause);
+      pauseShown = pauseScreen(app, { pause, isPause, resume: () => play.resume(), ...(quitLabel ? { quitLabel } : {}) });
+      return app.screens.push(pauseShown);
+    }
+    if (!pauseShown) return;
+    pauseShown = null;
+    app.screens.returnTo(screen);
+  };
+
+  /** Beyond two players only those here are heard, and whoever goes out. */
+  const isHeard = (event: MatchEvent) =>
+    people.length === 0 || app.boards.views.length <= 2 || event.type === "toppedOut" || ("seat" in event && people.includes(event.seat));
 
   const onFrame = (frame: SimFrame) => {
-    app.views = frame.views;
+    const isFirst = app.boards.views.length !== frame.views.length;
     waiting.hidden = !frame.waiting;
     notices.add(frame.events, frame.frame);
-    app.notices = notices.at(frame.frame, frame.views.length);
-    playMatchSounds(app.sounds, frame.events);
+    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, frame.views.length) };
+    if (isFirst) place();
+    const before = aims;
+    aims = frame.targeting;
+    showAims(frame.frame, isFirst || people.some((seat) => before?.choices[seat] !== aims?.choices[seat]));
+    playMatchSounds(app.sounds, frame.events.filter(isHeard));
     summary.frames = frame.frame;
     for (const event of frame.events) {
       if (event.type === "pieceLocked") summary.pieces++;
@@ -105,7 +203,7 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
       }
       if (event.type === "roundOver") {
         over = true;
-        overTimer = setTimeout(() => onOver(event.winners, summary), RESULTS_DELAY_MS);
+        overTimer = setTimeout(() => onOver(event.finish, summary), RESULTS_DELAY_MS);
       }
     }
   };
@@ -116,19 +214,43 @@ export function playScreen(app: App, { play, people, pausers, controls, captions
       { class: "screen play", "data-screen": "play" },
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
       waiting,
+      countdown,
+      watching,
     ),
-    onOpen: () => play.start(onFrame, onPaused),
+    onOpen: () => {
+      window.addEventListener("resize", place);
+      showWatching();
+      play.start(onFrame, onPaused);
+    },
     onNav: () => {}, // menu commands share buttons with play, such as a controller's B
     onPress: (press) => {
       if (over) return;
-      if (press.input === "Escape" ? escapeMayPause(pauseControls(), pauserMay) : isPause(press)) play.pause(pausers[0]!);
+      const pauser = pauserOf(press);
+      if (pauser) return play.pause(pauser.seat);
+      if (spectator?.isWatching() && (press.input === "Escape" || isPausePress(spectator.controls(), press))) {
+        return app.screens.push(watchScreen(app, spectator.note, quitLabel ?? "Quit to title"));
+      }
+      if (!targeting) return;
+      for (const seat of people) {
+        // What someone else here plays with doesn't choose for this player too.
+        if (people.some((other) => other !== seat && isPlayPress(controls(other), press))) continue;
+        const actions = targetingActions(targeting.controls(seat), press);
+        chooseTarget(seat, actions, seat === targeting.mouseSeat() ? app.pointer : null);
+      }
+    },
+    onMouse: (input) => {
+      if (over || !targeting || people.length === 0) return;
+      const seat = targeting.mouseSeat();
+      chooseTarget(seat, mouseActions(targeting.controls(seat), input), app.pointer);
     },
     onHeldChanged: sendButtons,
+    // A button let go under another screen isn't held any more.
+    onReturn: sendButtons,
     onClose: () => {
       clearTimeout(overTimer);
       play.stop();
-      app.views = [];
-      app.notices = [];
+      window.removeEventListener("resize", place);
+      app.boards = EMPTY_SCENE;
     },
   };
   return screen;

@@ -21,11 +21,10 @@ export function roundTasks(cases: readonly PlaytestCase[]): RoundTask[] {
 }
 
 /**
- * Plays every round of every case on worker threads. Results come back in seed order, so the
+ * Plays every round of every case, or only `tasks`, on worker threads. Results come back in seed order, so the
  * number of workers never changes a report. Inputs of rounds with a problem go to `recordings`.
  */
-export async function playAll(cases: PlaytestCase[], recordings: string, workers: number): Promise<ReportedRound[][]> {
-  const tasks = roundTasks(cases);
+export async function playAll(cases: PlaytestCase[], recordings: string, workers: number, tasks: readonly RoundTask[] = roundTasks(cases)): Promise<ReportedRound[][]> {
   const results: ReportedRound[][] = cases.map(() => []);
   const setup: Setup = { playtestCases: cases, recordings };
   await runTasks<RoundTask, ReportedRound>(tasks, setup, workers, (index, round) => results[tasks[index]!.test]!.push(round));
@@ -37,8 +36,9 @@ export async function playAll(cases: PlaytestCase[], recordings: string, workers
 export function serveRounds(): boolean {
   return serveTasks(({ playtestCases, recordings }: Setup, task: RoundTask): ReportedRound => {
     const test = playtestCases[task.test]!;
+    const started = performance.now();
     const { problem, ...round } = playRound(test, task.seed);
-    const reported: ReportedRound = round;
+    const reported: ReportedRound = { ...round, took: Math.round(performance.now() - started) / 1000 };
     if (problem) {
       mkdirSync(recordings, { recursive: true });
       const file = join(recordings, `${test.name.replace(/[^\w]+/g, "-")}-seed-${task.seed}.json`);

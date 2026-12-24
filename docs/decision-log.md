@@ -29,7 +29,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
 | Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
 | Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
-| Results after playing alone | Time, lines and pieces, shown 0.9 seconds after the top-out. Input is ignored for the first 0.4 seconds, so mashed keys don't pick an item. | `ui/screens/resultsScreen.ts` |
+| Results after playing alone | Time, lines and pieces, shown 0.9 seconds after the top-out. Input is ignored for the first 0.4 seconds, so mashed keys don't pick an item. | `ui/screens/soloResultsScreen.ts` |
 | Keyboard layouts | Bindings name physical key positions, so the letters in GDD 6.1 are where they sit on a US keyboard | `input/bindings.ts` |
 
 ### Technology
@@ -78,7 +78,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | When 99 boards count as "under 4 ms per frame" | 99% of frames must be under it, not only the average. Only the simulation counts, not building views for the screen. | `tools/benchmark/results.ts` |
 | When the screen counts as 60 fps | At least 59.5 on average, and at most 1% of pictures over 25 ms after the last | `results.ts` |
 | Which GPU | The one the app gets by default, the integrated one on the reference machine | `tools/benchmark/screen.ts` |
-| What 99 boards look like | One large board and 98 in a grid. This is only for the benchmark; the real layout comes with step 7. | `tools/benchmark/screenPage.ts` |
+| What 99 boards look like | One large board and 98 in a grid. Since #29 this is the game's own layout. | `render/boardLayout.ts` |
 | Pressure on boards without an opponent | Some playtest cases send garbage from nobody | `tools/playtest/plans.ts` |
 | Rounds over 30 simulated minutes | Listed with their inputs, but they don't fail the command, because #3 makes them a finding | `tools/playtest/report.ts` |
 
@@ -111,18 +111,18 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Question | Choice | Where |
 | --- | --- | --- |
 | A draw that takes both players to the winning number | They share the match win. GDD 5.3 gives each tied player the round win and has tiebreaks only for Placement. | `core/room/series.ts` |
-| How many wins can be chosen | 1 to 9 | `core/room/lobby.ts`, `MAX_WINS` |
+| How many wins can be chosen | 1 to 9 | `core/room/series.ts`, `SCORING_NUMBERS` |
 | Defaults the GDD doesn't give | Per-player selection, and Tetra Modern for both | `lobby.ts`, `DEFAULT_LOBBY_SETUP` |
-| What counts as changing the setup | Selection, a game or preset, the number of wins, and who may pause. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
+| What counts as changing the setup | Anything in `LobbySetup`: the match type, selection, games, seats, scoring, who may pause, what a lost connection does, and the tuning. A player's own change counts too. Controls don't. Only guests lose readiness, as GDD 5.1 says, so the host stays ready. | `lobby.ts`, `changeSetup` |
 | The guest's choice while selection is shared | Kept, and back when selection is per player again | `lobby.ts`, `boardOf` |
 | Between rounds | The score shows for 2.2 seconds, then the next round starts by itself. It can't be paused there. | `ui/screens/roundResultScreen.ts` |
-| Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. | `room/localRoom.ts` |
+| Rematch | Starts at once with the same setup, without readying up again. Going back to match setup clears everyone's readiness. Online, the match setup opens instead while somebody waits for a seat ([Issue 36](#issue-36-spectators-and-joining-during-a-match)) or if only one player is left ([Issue 35](#issue-35-going-on-without-a-missing-player)). | `room/localRoom.ts` |
 
 ### Controls and interface
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Who moves through the lobby | Any device can change and ready either seat | `ui/screens/lobbyScreen.ts` |
+| Who moves through the lobby | Any device can change and ready every seat of this computer | `ui/screens/lobbyScreen.ts` |
 | Title screen | "Host" comes first, as in GDD 7. Playing alone stays below it. | `ui/screens/titleScreen.ts` |
 | Game and preset | One lobby item goes through every built pair | `lobbyScreen.ts` |
 
@@ -133,10 +133,10 @@ These replace ticket 8's temporary input choices.
 | Question | Choice | Where |
 | --- | --- | --- |
 | How two people at one keyboard get going | There are two profiles at first. "Standard" has the GDD's defaults. "Shared keyboard" is an ordinary profile already rebound, and player 2 starts with it. It can be changed, renamed or deleted, and restoring its defaults gives the GDD's. | `shared/profiles.ts`, `DEFAULT_PROFILES` |
-| Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting in step 7. It has no Fusion keys yet. | `profiles.ts`, `SECOND_KEYBOARD` |
+| Keys of "Shared keyboard" | J L move, K down, I U O turn, `;` drops, H holds, M raises, U or O swaps, Backspace pauses. No game's defaults in GDD 6.1 use them, but GDD 6.3 gives I J K L to targeting. See [Issue 30](#issue-30-targeting) for its targeting keys. | `profiles.ts`, `SECOND_KEYBOARD` |
 | Device and profile | Chosen separately per player. Two players may choose the same device, and the lobby then warns if they share inputs. | `shared/localPlayers.ts` |
 | Playing alone | Uses player 1's profile, on every device at once | `app.ts`, `soloControls` |
-| What counts as an overlap | The same input on the same device for both players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
+| What counts as an overlap | The same input on the same device for any two local players, in the games they have chosen now, pausing included | `input/seatControls.ts`, `sharedInputs` |
 | Escape when only the host may pause | It pauses only if the host is the only one at the keyboard. Otherwise the host uses their own pause input. | `seatControls.ts`, `escapeMayPause` |
 | One input for two actions of the same game | Allowed, and shown beside the input. GDD 6.1 itself does this in Fusion. | `ui/screens/bindingsScreen.ts` |
 | Actions without any input | Allowed, except pausing, which keeps at least one | `profiles.ts`, `canRemoveInput` |
@@ -154,15 +154,14 @@ These replace ticket 8's temporary input choices.
 | Question | Choice | Where |
 | --- | --- | --- |
 | When an attack reaches the other player | On the next frame, still on the way. It can be cancelled from then on, and can land 20 frames after the clear. | `core/referee.ts` |
-| Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/garbage.ts`, `cancelGarbage` |
+| Which waiting garbage is cancelled first | The oldest attack, whether on the way or about to land | `core/seat.ts`, `resolveAttack` |
 | **What opener protection leaves of a smaller attack** | Nothing is sent, even if cancelling double needed only part of it. Otherwise a smaller attack could send more than one as large as the waiting garbage. | `core/seat.ts`, `resolveAttack` |
 | When the first 14 placements end | The 14th piece and the chain it starts are still protected. Each link counts as its own attack. | `seat.ts`, `resolveAttack` |
 | Growing garbage strength | It multiplies the other scaling, so since #70 it counts for cancelling too. It rises once per whole second: 1.008 at 3:01. | `core/longRounds.ts` |
 | Growing speed | The first 10% comes at 3:30, which reaches 4× at 18:00 as the GDD says. Soft drop speeds up too, up to one row per frame. Lock and settling times stay. | `longRounds.ts` |
 | Playing alone after 3 minutes | Speeds up as well, since GDD 3.4 makes no exception | `longRounds.ts` |
-| Fractions | One remainder per sender, whoever they attack, kept exactly in integers | `seat.ts` |
+| Fractions | One remainder per sender, whoever they attack, kept in integers. #28 splits it when the opponents' boards differ. | `seat.ts` |
 | Garbage sent on the frame its sender tops out | Counts, because GDD 5.2 keeps sent garbage in play | `referee.ts` |
-| More than two seats | Attacks only cancel. Choosing a target is step 7's targeting. | `seat.ts`, `opponentOf` |
 
 ### Match tuning and display
 
@@ -195,8 +194,8 @@ These replace ticket 8's temporary input choices.
 | Whether a CPU looks at the opponent's board | No, only at its own, waiting garbage included | `cpuPlayer.ts` |
 | Spins and sliding under overhangs in Tetra | CPUs don't do them on purpose. Since #64, levels 4 and 5 do on Modern. | `tetraPlanner.ts` |
 | Readiness of CPU seats | Always ready. A person who takes the seat back isn't. | `core/room/lobby.ts`, `newSeat` |
-| "Only the host pauses" with a CPU in the host's seat | Anyone may pause, or nobody could | `lobby.ts`, `mayPause` |
-| Pausing while two CPUs play | Escape or either player's pause input | `ui/screens/playScreen.ts` |
+| "Only the host pauses" when the host has no seat | Anyone here may pause, or nobody could | `lobby.ts`, `mayPause` |
+| Pausing while only CPUs play | Escape or any local player's pause input | `room/localRoom.ts` |
 | Names | "CPU 2 (level 3)", numbered by seat | `lobby.ts` |
 | What "clearly stronger" means in the playtest | The 95% interval of the higher level's win rate lies above 50%. Draws are left out. | `tools/playtest/report.ts` |
 
@@ -210,26 +209,26 @@ These replace ticket 8's temporary input choices.
 | Attacks and top-outs on the same frame | Compared by round frame, not by when they arrive. A top-out one frame later wins, even if the host hears of it first. | `onlineRound.ts`, `judge` |
 | Boards that played past the deciding frame | They stop where they are and aren't rewound. The result still counts from the deciding frame. | `onlineRound.ts`, `finish` |
 | Where a pause stops the boards | Each at the frame it has reached, usually a few frames apart. Nobody's board jumps, and both computers know both frames. | `hostRoom.ts`, `setPaused` |
-| A computer that gets ahead of the other | Skips every 15th frame until level, or every 3rd when 30 or more ahead. This keeps garbage from arriving ever later after a stall. | `onlineRound.ts`, `holdsBack` |
-| Nothing heard from the other computer | Play waits after 5 seconds, the limit GDD 5.4 uses for disconnects | `onlineRound.ts`, `MAX_LEAD` |
+| A computer that falls behind the other | Catches up alone. Nobody waits for it. [Issue 33](#issue-33-online-with-several-guests) has the numbers. | `onlineRound.ts`, `isExtraDue` |
+| Nothing heard from the other computer's play | Play waits after 5 seconds. A connection that is silent altogether pauses the round after 2, see [Issue 34](#issue-34-disconnects-and-coming-back) | `onlineRound.ts`, `MAX_LEAD` |
 
 ### Rooms
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| How a room is opened to others | "Host" opens the lobby. Setting player 2 to "Online friend" starts listening and shows the address and code. Players who only play here never open a port. | `ui/screens/lobbyScreen.ts` |
+| How a room is opened to others | "Host" opens the lobby. "Guests" in it starts listening and shows the address and code, since [Issue 33](#issue-33-online-with-several-guests). Players who only play here never open a port. | `ui/screens/lobbyScreen.ts` |
 | Whether the room is online again next time | No. The setup is remembered, but the host opens the room anew. | `room/localRoom.ts` |
 | Port | 47600, or any free one if it is taken. The address shows a port only when it isn't 47600. | `net/address.ts` |
 | Address shown | Every IPv4 address of the computer, since only the players know which network or VPN they share | `net/node/sockets.ts` |
 | Room code | 4 letters without I and O, new for each room. Capitals don't matter when typing it. | `room/onlineRoom.ts` |
-| Names | "Player 1" and "Player 2", as offline, with "(you)" for the own seat. Profile names aren't sent. | `core/room/lobby.ts` |
-| Device and profile online | The first local player's, whichever seat they have | `room/onlineRoom.ts`, `controls` |
+| Names | By place in the list, as offline, with "(you)" for the own seats. Profile names aren't sent. | `core/room/lobby.ts` |
+| Device and profile online | Each local player's own, as offline | `app.localPlayer` |
 | Readiness that crosses a change of setup | Doesn't count. The guest says which setup they agree to. | `net/protocol.ts`, `ready` |
-| Removing a guest | Only by closing the room. Kicking comes with step 7. | `lobbyScreen.ts`, `playedBy` |
+| Removing a guest | "Remove" in the lobby, since [Issue 33](#issue-33-online-with-several-guests) | `net/lobbyActions.ts` |
 | Rematch online | The host decides, as offline. The guest can leave instead. | `ui/screens/matchResultsScreen.ts` |
 | Resuming | Anyone who may pause may also resume. It closes any Options screen that is open on the other computer. | `ui/screens/playScreen.ts`, `onPaused` |
-| "Only the host pauses" with a CPU in the host's seat | Online the host can still pause, so the guest can't | `core/room/lobby.ts`, `mayPauseOnline` |
-| A malformed or impossible message | Ends the connection, and the room goes on | `net/hostRoom.ts`, `drop` |
+| "Only the host pauses" when the host has no seat | Online the host can still pause, so the guests can't | `net/room.ts`, `mayPauseOnline` |
+| A malformed or impossible message | Ends that connection, and the room goes on | `net/hostRoom.ts`, `receive` |
 | WebSocket library | `ws`, since Node has no WebSocket server of its own | `net/node/sockets.ts` |
 
 ## Ticket 14: Online play on poor connections
@@ -239,10 +238,10 @@ These replace ticket 8's temporary input choices.
 | **Which copy counts when a board differs** | The host's, played again from its record of inputs and garbage. So damage on either computer is repaired, and a guest can't send a made-up board. | `net/onlineRound.ts`, `fellOut` |
 | Attacks that a damaged copy has already sent | They stay. Only frames the host hasn't judged yet are judged by the repaired board. | `onlineRound.ts`, `playAgain` |
 | What a player sees of a repair | Only the corrected board. What they played since then is played again on it, so no time is lost. | `onlineRound.ts`, `adopt` |
-| A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveInputs` |
-| **When a silent connection counts as lost** | After 10 seconds without an answer. From 5 seconds on, play waits and says so. GDD 5.4 pauses at once and lets players return, which comes with step 7. | `net/node/sockets.ts`, `MAX_MISSED_PINGS` |
-| Words for leaving and losing the connection | Different ones. Closing the game's window counts as losing it, because no goodbye is sent. | `app/room/onlineRoom.ts`, `app/app.ts` |
-| Someone who connects and says nothing | Cut off after 5 seconds. At most 16 connections are open at once. | `sockets.ts`, `ServerLimits` |
+| A guest that keeps back garbage | Refused as soon as its own messages show that the garbage had arrived. It can deny that for 5 seconds at most, because play waits then. | `onlineRound.ts`, `receiveFromGuest` |
+| When a silent connection counts as lost | After 2 seconds, since [Issue 34](#issue-34-disconnects-and-coming-back) | `net/link.ts`, `SILENCE_MS` |
+| Words for leaving and losing the connection | Different ones. Closing the game's window counts as leaving, since [Issue 34](#issue-34-disconnects-and-coming-back). | `app/room/onlineRoom.ts`, `app/app.ts` |
+| Someone who connects and says nothing | Cut off after 5 seconds. At most 16 such callers are connected at once. | `sockets.ts`, `ServerLimits` |
 | Guessing the room code | One try per half second and address. All 331,776 codes would take about two days. | `sockets.ts`, `ServerLimits` |
 | Links in the playtest, one way | Good is 17–33 ms, average 50–100 ms and poor 150–350 ms. On the poor one, 1% of messages take half a second longer. | `tools/playtest/plans.ts`, `LINKS` |
 
@@ -504,7 +503,7 @@ An attack is scaled first and then cancels. This changes steps 2 and 3 of GDD 3.
 | What does opener protection do with a fraction? | A smaller attack sends nothing, but the fraction that scaling leaves still goes to the next attack. It was never part of what the attack cancels or sends. | `core/seat.ts`, `resolveAttack` |
 | What if scaling leaves less than 1 unit? | Nothing is cancelled yet, and the fraction waits for the next attack | `resolveAttack` |
 | What scales an attack without an opponent? | The overall multiplier and the growth after 3 minutes, at 100% instead of a matchup percentage. Only playtests with garbage from nobody have such attacks. | `seatRules` |
-| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee. | `core/seat.ts`, `core/referee.ts` |
+| Where is the scaling done? | In the seat, because cancelling happens there and both computers must do it alike. Same-frame attacks still meet in the referee, which since #28 also picks the amount for the target. | `core/seat.ts`, `core/referee.ts` |
 | Playing with older versions | Not possible: `PROTOCOL_VERSION` is 11 | `net/protocol.ts` |
 
 ## Issue 61: The Panel CPU keeps playing
@@ -635,7 +634,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | --- | --- | --- |
 | Which attacks and cancelling does the receiver's preset scale? | Both, since #70 scales an attack once, before it cancels | `core/seat.ts`, `seatRules` |
 | Where is Fusion's percentage? | Beside the two tables, as `fusionPercent` | `core/tuning.ts` |
-| Which preset does the tuning screen show first? | The one player 1 last chose for Versus. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
+| Which preset does the tuning screen show first? | The shared one, or the one in the first seat. Guests can switch too, since it only changes what they see. | `tuningScreen.ts` |
 | Does "Restore defaults" restore both presets? | Yes, and everything else, as before | `tuningScreen.ts` |
 | How does the lobby show mixed presets? | It names the receiver's preset: "Tetra → Blob Classic 35%". With equal presets it shows only the games. | `ui/tuning.ts`, `tuningSummary` |
 | **Which saved tuning moves to the new defaults?** | Any that equals the first defaults or those of #56 in every value and was saved before this. That includes first defaults that a host picked again by hand after #56, because #58 counts both as old. | `OLD_DEFAULTS`, `renewTuning` |
@@ -643,6 +642,306 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, then 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Issue 28: Rounds with any number of seats
+
+Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. Two-player rounds play exactly as before.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What does "the least garbage" count for Even?** | Units after scaling, as they are delivered, cancelled later or not. That is "received garbage" in the glossary. A receiver with a low percentage, such as Blob, therefore draws more attacks than one with a high percentage. Garbage that cancels out on the same frame or disappears with its receiver doesn't count. | `core/referee.ts` |
+| When is a target chosen? | At the start of the round, and after every frame that delivered garbage or eliminated someone. All attacks of a frame go by the targets from before it. | `core/targeting.ts` |
+| What if the target falls on the frame of the attack? | The garbage disappears, like any for an eliminated player. The next attack goes to someone else. | `judgeFrame` |
+| How does an attack cancel garbage from several games? | Oldest first. Each piece uses up the share of the attack that it costs by its own sender's percentage, and by pieces if both play Capsule. The rest of the share goes to the target by the target's percentage. | `core/attack.ts` |
+| How exact is that share? | Between garbage of the same percentage it is exact. From one percentage to another it is rounded up to the next hundred-millionth of a unit, so nobody loses a unit to it. | `AttackShare` |
+| **Where do fractions go when opponents' boards differ?** | The seat can't know what sending leaves over, because that depends on the target. So the referee keeps that for the sender's next sent attack, and the seat keeps what cancelling leaves. An attack that gets through takes the seat's fraction along. Nothing is lost, but a fraction left by sending can't cancel. If all opponents have the same percentage, there is one remainder as before. | `seat.ts`, `referee.ts` |
+| When is an attack "smaller" for opener protection? | When it can't cancel everything that waits, whoever sent it. It then cancels as much once more, and nothing is sent. | `resolveAttack` |
+| Can small rests from different senders land together? | Yes, as rests from one sender always could. Until then each keeps its sender. | `core/garbage.ts`, `takeGarbage` |
+| Panel, with garbage from Panel and from others waiting | Up to 4 rows from the others land, and everything from Panel players. Panel garbage doesn't wait behind garbage that is over the limit. | `takeGarbage` |
+| Waiting garbage of an eliminated player | It isn't shown any more | `viewSeat` |
+| Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
+| Playing with older versions | Not possible. `PROTOCOL_VERSION` was raised, because a repaired board now says who sent its garbage. | `net/protocol.ts` |
+
+## Issue 29: Local matches with three or more players
+
+The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
+
+### Lobby
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Who is the host among several people here? (**provisional**) | Local player 1. Without a seat for them, the host only runs the match. | `core/room/lobby.ts`, `hostSeat` |
+| How does the host give up their seat? | By removing it or giving it to a CPU. The next person added here gets it back, at the end of the list. | `freeLocalPlayer` |
+| Fewest players for a match | 2. The lobby can have fewer meanwhile, but not start. | `MIN_SEATS` |
+| What does a new seat play? | Tetra Modern, or in Fusion the first combination | `DEFAULT_CHOICES` |
+| Does adding or removing a seat count as changing the setup? | Yes. It clears readiness, except the host's and CPUs'. | `withSetup` |
+| Names (**provisional**) | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
+| What is shared when "Same for everyone" is turned on? | The last shared choice. In a setup saved before this, it is the first seat's. | `LobbySetup.shared` |
+| Device of a third or later local player | The first connected controller that nobody holds, or else the keyboard, with the first profile. Remembered from then on. | `shared/localPlayers.ts`, `withLocalPlayer` |
+| How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
+| Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
+| Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
+| When can a friend join online? | Whenever the room is open to guests, since [Issue 33](#issue-33-online-with-several-guests) | `lobbyScreen.ts`, `GUESTS_ITEM` |
+
+### Match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Two players | Boards of equal size, as before | `render/boardLayout.ts` |
+| How large are opponents? (**provisional**) | The local boards get as much room as they can use. Opponents keep at least half their height or 150 pixels, up to what 55% of the window allows. They are at most 80% as tall as a local board. | `boardLayout.ts` |
+| Nobody plays here | All boards are in one grid | `boardLayout.ts` |
+| What is left out around small boards? | Next, hold, streaks and waiting garbage, where a board would have to shrink too much for them. Names go in slots under 70 pixels. | `boardLayout.ts` |
+| How is an eliminated player shown? | Their board is dimmed and says "OUT" | `render/boardRenderer.ts`, `drawOut` |
+| Sounds with more than two players (**provisional**) | Only those of the players here, and every top-out. With only CPUs, everyone's. | `ui/screens/playScreen.ts`, `isHeard` |
+| Order in the score | By position in the standings, then by seat. Placement counts points, First-to round wins. | `core/room/series.ts`, `standings` |
+| Do older versions play along? | No. The lobby message changed, so `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
+
+## Ticket 31: Placement
+
+All of these are **provisional** until the owner has seen them.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Which numbers can the host pick? | Wins 1–9 as before, a round limit of 1–20, and a target score of 5–300 in steps of 5 | `room/series.ts`, `SCORING_NUMBERS` |
+| **The default target score**, which GDD 5.3 doesn't give | 30 points. That is two first places on the 15-point curve, and at least four rounds with 8 players or fewer. | `DEFAULT_SCORING` |
+| When does a target score end the match? | After the round in which someone reaches it. Whoever then has the most points wins, not whoever got there first. | `recordRound` |
+| Does a tiebreak round give points? | No. It only decides the lead, so totals stay as they were. | `recordRound` |
+| Who stays in after a tiebreak round? | Its winner has won the match. If several fall together as the last ones, those play another. | `recordRound` |
+| **Tiebreak rounds that decide nothing (provisional, #37)** | After three in a row that everyone tied loses together, they share the match. With lost connections eliminating, a tie between players who are all away would otherwise never end. Three leaves them time to come back. | `recordRound`, `UNDECIDED_TIEBREAKS` |
+| Positions after a tiebreak | The winner is first. The others who were tied for the lead share second place, however long they lasted. | `standings` |
+| Do tiebreak rounds count toward the round limit? | No, they come after it | `recordRound` |
+| What do people watching a tiebreak round see? | Only the boards of those who play, in the large area if they are at this computer. Anyone who may pause still can. | `localRoom.ts` |
+| Players who are level in the standings | They share the position, and the next ones are skipped, as in a round | `standings` |
+| Setups saved before there was Placement | Their number of wins is kept. The mode follows the number of players, because nobody could have chosen it. | `readScoring` |
+| How long do standings show between rounds? | 4 seconds with three or more players or with Placement, and 2.2 as before for First-to between two | `roundResultScreen.ts` |
+| First-to with three or more players | Uses the same table, with round wins as the total. Two players keep their row of circles. | `ui/score.ts` |
+| Names in long standings | With more than 10 players there are several columns, and a CPU's level is left out to fit. Everyone stays in view without scrolling, even 99 at 960×600. | `ui/standings.ts` |
+
+## Issue 30: Targeting
+
+Choices marked **(provisional)** wait for the owner.
+
+### Rules
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **From when does a choice count?** | From the next frame on. An attack on the frame of the press still hits the target that was shown. | `core/referee.ts`, `judgeFrame` |
+| How is a stack measured for Eliminations? | Rows up to the highest cell at rest, divided by the board's visible rows, at the end of every frame. The piece in play and garbage on its way in don't count. | `BoardModule.stackHeight` |
+| When does Random pick again? | After each attack that sends at least 1 unit, also if it is cancelled on the way, and when its target falls. The new target can be the same player. Choosing Random twice doesn't pick again. | `core/targeting.ts` |
+| **Who "attacked you last" for Payback? (provisional)** | The sender of the last garbage that was delivered to the player, cancelled later or not. If that player falls, there is nobody, so it is random until the next attack. Earlier attackers aren't remembered. | `rememberAttackers` |
+| Several attackers on one frame | One of them at random. If the last one before is among them, they stay. | `rememberAttackers` |
+| Picking an opponent who is out already | Means Random, as if they had fallen just after. The app doesn't offer it, but an online guest may be late. | `chooseTargets` |
+| Random numbers | Random picks from a stream of its own, so it never changes how ties are broken | `RefereeState.randomStream` |
+
+### Choosing
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does moving around the grid do? | It picks the living opponent beside the current target at once. There is no separate cursor. | `input/targetPicker.ts` |
+| Where does cycling go from a specific opponent? | To Even, the first strategy | `choiceFor` |
+| Can the click be rebound? | Yes, to other mouse buttons or keys. In the menus, mouse buttons stand among the keyboard's inputs. Only targeting takes them. | `input/bindings.ts` |
+| **Keys of "Shared keyboard"** | 7, 8, 9 and 0 for the strategies, and T F V G to move. A saved copy from before this gets them too. | `profiles.ts`, `SECOND_TARGETING` |
+| **"Standard" and "Shared keyboard" at one keyboard (provisional)** | I J K L are the first's keys for moving around the grid (GDD 6.3) and the second's keys for playing. A key that someone else here plays with only plays. So the first player chooses with 1 to 4 and the mouse, or rebinds. The lobby warns only about inputs that act twice. | `playScreen.ts`, `seatControls.ts` |
+| Who has the mouse at first? | Local player 1. It can be changed in the lobby and under "Player profiles". If its owner isn't playing, the first local player has it. | `app.mouseOwner` |
+| Two players | There is nothing to choose, so targets are neither shown nor taken | `simWorker.ts` |
+
+### Display
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Who counts as an attacker? (provisional)** | A living opponent whose garbage waits for the player, on the way or about to land. Not everyone who aims at them: with Even that is often everybody. | `Match.attackers` |
+| How do target and attacker differ? | A whole frame in the player's color, and red corners with a red name. The strategy and target stand with the player's name, in the same color. | `render/boardRenderer.ts`, `drawMark` |
+| How much larger? | Up to twice the space of the others in the grid, as long as every other opponent keeps at least 60% of their size and their name. Where the grid leaves no room to grow, the others shrink to 75% instead. No opponent's board gets larger than a local one. | `render/boardLayout.ts`, `enlarge` |
+| How often do sizes change? | At most twice a second, or at once when a player here chooses. The frames and corners always change at once. | `playScreen.ts`, `RESIZE_FRAMES` |
+| A target or attacker at the same computer | Marked, but not enlarged, because local boards are the largest already | `boardLayout.ts` |
+
+## Issue 33: Online with several guests
+
+Choices marked **(provisional)** wait for the owner.
+
+### Rooms
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does the host open the room? | "Guests" in the lobby. Selecting it again closes the room, and says how many players that sends away. | `lobbyScreen.ts`, `GUESTS_ITEM` |
+| Which seat does a guest get? | A new one at the end. Nobody has to free one first, but whoever sat here to wait for a friend has to be removed. | `net/hostRoom.ts`, `greet` |
+| Can somebody join during a match? | Yes, see [Issue 36](#issue-36-spectators-and-joining-during-a-match) | `greet` |
+| What if a guest removes their last player? | They stay in the room and watch, see [Issue 36](#issue-36-spectators-and-joining-during-a-match) | `net/lobbyActions.ts` |
+| **What if the host removes a guest's last player? (provisional)** | The guest is out of the room and is told so. They can come back with the code. Spectators, who have no player to remove, stay. | `hostRoom.ts`, `dismiss` |
+| **Are guests' seats remembered? (provisional)** | No, only the host's players and CPUs. Before, a guest's seat became one for a person at the host's computer, which made up to 8 players that nobody had asked for. | `core/room/lobby.ts`, `rememberedSetup` |
+| Can the host choose or get ready for a guest? | No. They can only remove them. | `net/lobbyActions.ts` |
+| Do quick presses in the lobby all count? | Yes. The screen shows each press at once, and the next one goes on from there. Before, a press made before the last one's answer repeated it: two on "First to" took off only one. | `net/lobbyForecast.ts` |
+| What if the host refuses, or somebody else changed something meanwhile? | The host's answer counts, and the screen shows it. Changes to different things all stay. For the same thing the last one to reach the host wins. | `lobbyForecast.ts`, `RoomState.answered` |
+| What if seats move up while a press is on its way? | It is for the person who sat there, never for the one who does now | `lobbyActions.ts`, `seatNow` |
+| Who paused? | Everyone reads the player's name, or "the host" | `onlineRoom.ts`, `pausedBy` |
+| A guest who leaves during a match | The others go on without them, see [Issue 35](#issue-35-going-on-without-a-missing-player) | `hostRoom.ts`, `loseGuest` |
+
+### Rounds
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does a guest get? | One message with everything new: garbage, the other seats' inputs, who is out, targets and checksums. Nothing is sent per seat. | `net/protocol.ts`, `play` |
+| **How often? (provisional)** | 60 times per second up to 8 players, 30 up to 16, 20 up to 24, and 15 beyond. A round of 99 then shows others up to 50 ms later, and most of its bytes are inputs instead of headers. Own boards never wait. | `net/onlineRound.ts`, `ticksPerMessage` |
+| When is a frame judged? | Once every seat that isn't out has played it. Whoever is out holds up nothing, even if their computer falls silent. | `onlineRound.ts`, `judge` |
+| **How does a computer that fell behind catch up?** | Alone, as the owner's story 42 wants. It plays one extra frame every 4 ticks while it is 30 or more behind, so 25% faster, and otherwise every 15 ticks, from 2 frames on. After a freeze of 4 seconds that takes about 20 seconds. Everyone else plays on at normal speed. | `onlineRound.ts`, `isExtraDue` |
+| **Whom does it catch up with?** | A guest with the host. The host with the guests, once more than half of them are ahead, so one fast clock hurries nobody. | `isExtraDue` |
+| How is that measured? | A guest estimates it, less whatever a slow connection could explain. The host counts only frames that it has already heard of. If both estimated, they would hurry each other on. So a host may stay behind by as long as a message takes. | `onlineRound.ts`, `Peer.measure` |
+| A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
+| How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
+| Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
+| Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
+
+### Limits
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How many guests? (provisional)** | 198 computers: 99 with a player each and as many that watch. The GDD sets no limit for spectators. | `protocol.ts`, `MAX_GUESTS` |
+| Do callers take guests' places? | No. 16 may be connected without having said anything, on top of the guests. | `net/node/sockets.ts`, `ServerLimits` |
+| A guest who floods the host with messages | Put out after about 1,200 more than play needs. That is 10 seconds of catching up after a gap. | `ServerLimits`, `messagesAhead` |
+| Message size | A guest's have at most 8 KB. A host's have at most 256 KB, because a full lobby and a whole board are long. | `protocol.ts` |
+
+## Issue 34: Disconnects and coming back
+
+Choices marked **(provisional)** wait for the owner.
+
+### Pausing
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What counts as a disconnect? | A connection that breaks off, or 2 seconds in which nothing at all arrives. The game sends a sign of life four times a second, also in the lobby and in pauses. | `net/link.ts`, `net/node/sockets.ts` |
+| **Whose disconnect pauses? (provisional)** | That of every computer with a seat in the match, as GDD 5.4 says, even if all its players are already out or only watch a tiebreak round. A computer without a seat pauses nothing. | `net/hostRoom.ts`, `updatePause` |
+| From when do the 5 seconds count? | From the pause, by the host's clock, until everyone is back | `LONG_BREAK_TICKS` |
+| **Somebody else is lost during that pause or its countdown (provisional)** | It is still the same pause. The countdown stops, and the 5 seconds go on from the first loss. | `updatePause` |
+| **A disconnect while someone has paused (provisional)** | The 5 seconds count from the disconnect. Afterwards the player's own pause still holds. When it ends, the countdown follows, because play was interrupted as well. | `updatePause` |
+| **Pausing during a countdown (provisional)** | Possible for anyone who may pause. The countdown then starts again from its beginning. After a long break the host has to resume again. | `updatePause` |
+| An ordinary pause | Still ends at once, without a countdown. GDD 5.4 has one only for disconnects. | `setPaused` |
+| **Someone is away when a round begins (provisional)** | The round begins paused, before its first frame, and its 5 seconds count from there. That goes for a rematch too. | `startRound` |
+| Who stays away for good | The host can kick them, see [Issue 35](#issue-35-going-on-without-a-missing-player) | `drop` |
+
+### Coming back
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does the host know a computer again? | By a random token of 128 bits, which it got when it joined. It is kept in memory only, so a game that was restarted joins as a newcomer. | `greet`, `takeBack` |
+| Guessing a token | Refused after the same checks and waits as a wrong room code. The room code is needed too. | `greet`, `node/sockets.ts` |
+| Where do one's own boards go on? | At the last frame played there. What the host hadn't heard is played again on its copy, so nobody loses what they did during the 2 silent seconds. | `net/onlineRound.ts`, `arrive` |
+| How long does a guest try? | Until it is in, the host refuses it, or its players give up. About every 0.7 seconds. | `app/app.ts`, `reconnect` |
+| **A disconnect in the lobby (provisional)** | The seat waits there too, marked "Connection lost" and not ready. The host can remove it. | `loseContact` |
+| Coming back before the host has noticed the loss | Counts as a loss and a return, so there is a short pause with its countdown | `takeBack` |
+| Closing the game's window | Says goodbye now. Otherwise guests would go on trying to reach a room that is gone. | `app/main/roomBridge.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+| A message that is too long | Breaks the protocol, instead of counting as a lost connection | `node/sockets.ts` |
+
+## Issue 35: Going on without a missing player
+
+Choices marked **(provisional)** wait for the owner.
+
+### Falling by order
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| On which frame does somebody fall who is kicked, lost or gone? | On the first one that the host hasn't had from their computer. They don't play it, and their board stays as it was. All computers and replays use that frame. | `core/seat.ts`, `eliminateSeat`; `net/onlineRound.ts`, `eliminate` |
+| **Somebody else had already topped out on a later frame (provisional)** | The one who was lost still falls first, because positions go by frames. It can only happen within the last seconds before the pause. | `eliminate` |
+| Two who are kicked one after the other | The second falls at least one frame later, so they never share a position. If their computer had played less than that, they play the missing frames without pressing anything. | `eliminate`, `afterOthers` |
+| Lost together, with "eliminate instead of pausing" | They share a position. So do all who are still away when a round begins, from whichever computer, because all of them fall on its first frame. | `hostRoom.ts`, `eliminate` |
+| **Several who leave together from one computer (provisional)** | They share a position too, since they go at the same moment (GDD 5.3) | `loseGuest` |
+| **The only one left to win is away as well (provisional)** | The round ends without waiting for them, and they win it | `eliminate` |
+| **A kick leaves only one player who is still in the round (provisional)** | There is no countdown and nothing to resume. The round ends as soon as that player has played as far as the one who was kicked. | `updatePause`, `isDecided` |
+
+### Out of the match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Points for the round in which somebody is kicked | They get those of their position, and keep all that they had. The others' points go by everyone who started the round. | `core/room/series.ts`, `recordRound` |
+| Can somebody who was kicked still win? | No, not even with the most points or enough round wins. In Placement the best of the others does, and First-to goes on until one of them has enough. | `settle` |
+| **Their points reach the target score (provisional)** | The match still ends after that round | `recordRound` |
+| Only one player is left | They win the match at once, also between rounds, and stand first in the standings, whatever the points | `lastLeft`, `standings` |
+| **The last ones all go at the same moment (provisional)** | The best of the latest round win | `lastLeft` |
+| A player who was tied for the lead is kicked | The others who were tied go on. One alone wins without another round. | `settle` |
+| Kicking somebody whose board is already full, or who only watches a tiebreak round | Possible, because they hold up play too. They get no new position. | `drop` |
+| **Coming back after a kick (provisional)** | They watch the rest of the match and have their seat again in the next one. If they are still away when the lobby opens or a rematch begins, the seat is gone and so is their place in the room. | `staying` |
+| Leaving, or being put out for a broken message | As with a kick, but nothing pauses. The seat is gone after the match. | `loseGuest` |
+| **A pause by somebody who has gone (provisional)** | It ends, because nobody should have to end it for them. Somebody who was kicked can't pause any more. | `eliminate`, `mayPauseOnline` |
+| **A rematch when only one player is still there (provisional)** | The lobby opens instead | `rematch` |
+
+### The option and the screens
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where is the option? | In the lobby of an open room, as "Lost connection: Pauses the round / Eliminates the player". It is part of the match setup: everyone sees it, a change clears guests' readiness, and it is remembered. Off at first. | `LobbySetup.eliminateAbsent` |
+| Does a very short break count? | Yes, every lost connection does. A computer that is back after a second still watches until the next round. | `loseContact` |
+| Kicking with the option on | Possible while the game is paused. Without a kick they are in every round, and fall at once if they are away. | `pauseOf` |
+| Where does the host kick? | On the pause screen, with one entry for each player who is away. "Options" has the focus at first, so nobody is kicked by a key that was meant for the board. | `ui/screens/pauseScreen.ts` |
+| What the standings show for those who are out | "Out" instead of the points of a round that they weren't in | `ui/standings.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 36: Spectators and joining during a match
+
+Choices marked **(provisional)** wait for the owner.
+
+### Taking a seat or watching
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does somebody join as a spectator? | "Join as: Player / Spectator" on the join screen. Player is the default. | `joinScreen.ts` |
+| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again. Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
+| **Do spectators who joined during a match get a seat by themselves? (provisional)** | Yes, when the lobby opens after the match, if there is one and they joined as a player. Whoever joined as a spectator goes on watching. | `net/hostRoom.ts`, `seatWaiting` |
+| **A rematch while somebody waits for a seat (provisional)** | Opens the match setup instead, and both sides are told so beforehand. GDD 5.1 lets newcomers watch only "until the next one starts", and nobody may start without having been ready. | `hostRoom.ts`, `handle` |
+| **Joining a lobby with 99 players (provisional)** | Refused as before for a player, with the hint that a spectator may still get in. Nobody is made a spectator without asking for it. | `greet` |
+| **Can the host put a spectator out? (provisional)** | No, only by closing the room. The "Guests" row says how many there are. | `lobbyScreen.ts`, `guestsText` |
+| Do guests see who watches? | No. Only the host sees how many. | `RoomState.watching` |
+
+### During a match
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does a spectator see? | The grid with all boards, names, scores, targets of the others, standings and results, as an eliminated player does | `playScreen.ts` |
+| What does pressing pause do for them? | It opens a menu with the options and the way out. Play goes on behind it. | `watchScreen.ts` |
+| A spectator who asks the host for a pause, readiness or a game | Ignored, because the request may only have come too late. Inputs and targets in a round put them out, since no working game sends them. | `receiveFromGuest`, `OnlineRound.receive` |
+
+### Connections
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| A spectator is lost | Nothing pauses and nobody is told. They get back in by themselves, and see every board as it stands then. | `updateAbsent` |
+| **How long is a lost spectator's place kept? (provisional)** | Until a newcomer needs it, with 198 computers in the room | `freeComputer` |
+| **A connection too slow for the round (provisional)** | It is broken off once 1 MB waits for it, and the guest comes back to the boards as they are then. That is about 2 minutes of a round of 8 players or 40 seconds of one of 99. All 99 boards take 0.13 MB. The limit holds for players too, whose slowness already makes play wait after 5 seconds. | `net/link.ts`, `MAX_BACKLOG` |
+| Boards that need a repair | Players' come before spectators' | `onlineRound.ts`, `repairNext` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 32: 99 players on one computer
+
+The GDD leaves these open. Choices marked **provisional** wait for the owner's word.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 3 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
+| How many threads think? | Up to 6, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
+| When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
+| Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
+| Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
+| "A mix of all" games | CPUs take turns over every game and preset, or in Fusion over every combination | `cpusScreen.ts` |
+| Order of a long lobby (**provisional**) | With more than 4 seats, "Match" with readiness and start comes before the players, so that nobody scrolls past 99 rows to start | `ui/screens/lobbyScreen.ts` |
+| How does the host find who isn't ready? | "Readiness" counts them, and selecting it goes to the next one who isn't. "Start" names three. | `lobbyScreen.ts` |
+| When does a board become an outline? | Below 4 pixels per cell. The falling piece stays visible. | `render/boardRenderer.ts`, `OUTLINE_CELL` |
+| Who may change CPUs in bulk online? | Only the host. Guests' readiness is taken back, as after any change of the setup. | `net/lobbyActions.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 37: Step 7 playtest
+
+These settle how the playtest judges more than two players. They change no rule of the game.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How are targeting strategies compared? | Between equal CPUs with the same game that differ only in their strategy. Every strategy plays in every seat equally often. Among 99, each also gets every game equally often. | `tools/playtest/step7.ts`, `compareTargeting` |
+| What do CPUs target in play? | Even, always. Only the playtest gives them other strategies. | `core/match.ts` |
+| What is a win rate worth among many players? | The report also gives the mean finishing position, because with 99 players a win is too rare to compare. 100 is always first, 50 is chance. | `tools/playtest/crowds.ts` |
+| Rounds won by several together | They count as nobody's win, and those who share a position get the middle of the places they take up | `crowds.ts`, `compareGroups` |
+| What goes wrong online, and when? | Everything in `TROUBLES` happens in every round, at random moments that follow from the seed: short and long breaks, silence, a pulled cable, a kick, leaving, a pause, a spectator and a late player | `tools/playtest/playRoom.ts` |
+| Does a difference in strength between games or strategies fail the playtest? | No. It is reported, and the owner judges it. | `tools/playtest/report.ts` |
+| **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. Even counts garbage after the matchup percentages, which costs Blob 30 to 40 places in 100: at level 3 among 8 players it wins none of 80 rounds with Even and 25 with Random. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
+| Garbage from nobody in the target check | Doesn't count for Even, as in the game. The benchmark has such garbage. | `tools/playtest/crowdRules.ts` |
+| How is a record put together from runs on two commits? | By whole cases, with the plan's seeds. Only cases that the newer commit changes are played again, and a sample of the others is compared with their recordings. | `tools/playtest/combine.ts` |
 
 ## Issue 68: Versus balance per rule preset
 
@@ -702,5 +1001,5 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Why do levels 3 and 5 miss so often? | CPUs of one level gain differently from level to level (#53), and one percentage counts for all levels | – |
 | Which saved tuning moves to the new defaults? | Any saved before this that equals the first defaults or those of #56 and #67 in every value. One changed value keeps them all, for both presets. | `renewTuning`, `DEFAULTS_VERSION`, now 4 |
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |

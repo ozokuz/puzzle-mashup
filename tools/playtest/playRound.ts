@@ -1,8 +1,13 @@
 import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
+import type { ScoringChoices } from "../../src/core/room/series";
+import type { TargetingChoice } from "../../src/core/targeting";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { CaseRound } from "./caseRound";
+import { CrowdRules } from "./crowdRules";
 import { checkFrame, type FrameCheck } from "./invariants";
+import { playMatch, type PlayedMatch } from "./playMatch";
 import { playOnlineRound } from "./playOnline";
+import { playRoom, type RoomPlan } from "./playRoom";
 import type { PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
 import { countEvent, type Counters } from "./stats";
@@ -30,8 +35,24 @@ export interface PlaytestCase {
   /** Rounds use this seed and the ones after it. */
   firstSeed: number;
   pressure?: Pressure;
+  /** What each seat targets from the start. Left out, Even, which is all that CPUs use in play. */
+  targeting?: TargetingChoice[];
+  /** Everybody also chooses something new at random, about once in this many frames. */
+  choosing?: number;
+  /** Plays a whole match under this scoring instead of one round. The seed decides those of its rounds. */
+  scoring?: ScoringChoices;
+  /** With `scoring`: plays it in an online room, with this happening. */
+  room?: RoomPlan;
+  /** The report compares the finishing positions of the groups in this case. Cases with the same `where` add up. */
+  compared?: Compared;
   /** Plays online: seat 1 is the host's computer, seat 2 the guest's, over this connection. */
   link?: LinkQuality;
+}
+
+/** What sets the players of a case apart, and what to call the case in the report. */
+export interface Compared {
+  what: "game" | "targeting";
+  where: string;
 }
 
 export type RoundOutcome =
@@ -47,8 +68,12 @@ export interface RoundResult {
   outcome: RoundOutcome;
   frames: number;
   winners: number[];
+  /** Everyone who played, best first and in groups that share a position. Empty without an end. */
+  finish?: number[][];
   seats: Counters[];
   checksum: number;
+  /** For a whole match. `frames` are then those of all its rounds, and `winners` and `finish` the match's. */
+  match?: PlayedMatch;
   /** Set unless the round finished. */
   problem?: { message: string; recording: Recording };
 }
@@ -63,32 +88,42 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   const { frameLimit = ROUND_LIMIT_FRAMES, check = checkFrame } = options;
   const { match: setup } = test;
   if (test.players.length !== setup.seats.length) throw new Error(`${test.name}: one player per seat, please`);
+  if (test.room) return playRoom(test, test.room, seed, frameLimit, check);
+  if (test.scoring) return playMatch(test, test.scoring, seed, options);
   if (test.link) return playOnlineRound(test, test.link, seed, frameLimit, check);
-  const recording: Recording = { setup, seed, buttons: [], garbage: [] };
+  const recording: Recording = { setup, seed, buttons: [], garbage: [], targeting: [] };
   const seats: Counters[] = setup.seats.map(() => ({}));
   const checksums: number[] = [];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string) => ({
-    seed, outcome, frames, winners, seats, checksum,
+    seed, outcome, frames, winners, finish, seats, checksum,
     ...(message === undefined ? {} : { problem: { message, recording } }),
   });
 
   let frame = 0;
+  let finish: number[][] = [];
   try {
     const round = new CaseRound(test, seed);
     const { match } = round;
+    const crowd = new CrowdRules(match);
     while (match.phase === "playing" && match.roundFrame < frameLimit) {
       frame = match.roundFrame;
       const input = round.choose();
       recording.buttons.push(input.buttons);
       recording.garbage.push(...input.garbage);
+      recording.targeting!.push(...input.targeting);
 
       const before = round.views;
       round.play(input);
       round.events.forEach((events, seat) => events.forEach((event) => countEvent(seats[seat]!, event)));
-      round.views.forEach((view, i) => check(before[i]!, view, round.events[i]!));
+      round.views.forEach((view, i) => before[i]!.alive && check(before[i]!, view, round.events[i]!));
+      crowd.after({ frame, chosen: input.targeting, pressure: input.garbage, events: round.allEvents, views: round.views, shown: match });
+      finish = round.allEvents.find((event) => event.type === "roundOver")?.finish ?? finish;
       if (match.roundFrame % CHECKSUM_EVERY === 0) checksums.push(match.checksum());
     }
 
+    round.views.forEach((view, seat) => {
+      if (JSON.stringify(match.view(seat)) !== JSON.stringify(view)) throw new Error(`Seat ${seat} is out, but its board changed`);
+    });
     const checksum = match.checksum();
     const differs = firstDifference(recording, checksums, checksum);
     const winners = [...match.winners];

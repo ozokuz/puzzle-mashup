@@ -3,7 +3,7 @@ import { RULE_PRESETS, type BoardGame, type RulePreset } from "../../../core/gam
 import {
   DEFAULT_TUNING, matchupPercent, setLandingLimit, setMatchup, TUNING_CHOICES, type GarbageReceiver, type MatchTuning,
 } from "../../../core/tuning";
-import { boardOf, HOST_SEAT } from "../../../core/room/lobby";
+import { boardOf } from "../../../core/room/lobby";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
@@ -22,7 +22,8 @@ export function tuningScreen(app: App, room: Room): Screen {
   const chosen = () => room.lobby.seats.map((_, seat) => boardOf(room.lobby, seat).gameMode);
 
   /** Only what this screen shows, so everyone may change it. */
-  let shownPreset: RulePreset = room.lobby.setup.boards[HOST_SEAT]!.rulePreset;
+  const { selection, shared, seats } = room.lobby.setup;
+  let shownPreset: RulePreset = ((selection === "shared" ? undefined : seats[0]?.choices) ?? shared).versus.rulePreset;
   const receiverOf = (gameMode: BoardGame): GarbageReceiver => (gameMode === "fusion" ? { gameMode } : { gameMode, rulePreset: shownPreset });
 
   const number = (
