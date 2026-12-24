@@ -118,7 +118,7 @@ export class CpuPlayer implements Cpu {
     if (!input.held) {
       this.presses++;
       this.between = input.between ?? 0;
-      this.wait = this.skill.inputFrames - 1;
+      this.wait = (input.frames ?? this.skill.inputFrames) - 1;
     }
     return input.buttons;
   }

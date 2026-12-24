@@ -2,13 +2,13 @@ import type { BoardView } from "../boardView";
 import { Button, type ButtonName } from "../buttons";
 import { chainUnits, comboBlocks } from "../panel/panelAttack";
 import { isPanel, isPanelGarbage, matchedCells } from "../panel/panelCells";
-import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH } from "../panel/panelRules";
+import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH, RAISE_FRAMES } from "../panel/panelRules";
 import { UNITS_PER_ROW } from "../garbage";
 import { Tile } from "../tiles";
 import type { CpuSkill } from "./levels";
-import { tap, type CpuPlanner, type ReportOptions } from "./planner";
+import { tap, type CpuInput, type CpuPlanner, type ReportOptions } from "./planner";
 
-/** Presses, one after another. They are relative to the cursor, which rises with the stack. */
+/** Presses, one after another. They are relative to the cursor, which rises with the stack. A raise is a plan of its own. */
 type Plan = readonly number[];
 
 /** The left one of the two cells to swap. */
@@ -371,6 +371,16 @@ function heightAfterRaise({ cells, waitingGarbage }: BoardView): number {
   return highest + Math.ceil(waitingGarbage / UNITS_PER_ROW) + 1;
 }
 
+/**
+ * Holds the button until the row is in, because the stack stops as soon as it is let go. Looks again on every frame:
+ * the stack may have risen or garbage arrived since the CPU decided, or while it holds the button.
+ */
+function raiseRow(view: BoardView, framesHeld: number): CpuInput | null {
+  // It is less far up than the button has brought it, so the row is in, or something clears and holds it up.
+  const isOver = (view.rising!.sixteenths * RAISE_FRAMES) / 16 < framesHeld;
+  return isOver || heightAfterRaise(view) > RAISE_LIMIT ? null : { buttons: Button.Raise, held: false, frames: 1 };
+}
+
 function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>): Generator<void, Plan[]> {
   const cells = view.cells.slice();
   const cursor = view.cursor!;
@@ -462,9 +472,8 @@ export const panelPlanner: CpuPlanner<Plan> = {
   decides: (before) => before === null,
   search,
   steer(view, plan, presses) {
+    if (plan[0] === Button.Raise) return raiseRow(view, presses);
     if (presses >= plan.length) return null;
-    // The stack may have risen, or garbage arrived, since the CPU decided.
-    if (plan[presses] === Button.Raise && heightAfterRaise(view) > RAISE_LIMIT) return null;
     return tap(plan[presses]!);
   },
   // No button at all is waiting.

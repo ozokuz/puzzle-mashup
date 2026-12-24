@@ -17,6 +17,8 @@ export interface CpuInput {
   held: boolean;
   /** After a tap: what stays down until the next input. */
   between?: number;
+  /** After a tap: frames until the next input, instead of the CPU's own speed. With 1, taps of the same button hold it. */
+  frames?: number;
 }
 
 /** A plan in words and numbers, for tools. Columns and rows count from 0, and `buttons` are names of `Button`. */
