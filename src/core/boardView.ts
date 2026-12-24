@@ -7,10 +7,15 @@ export interface PlacedTile {
   tile: number;
 }
 
+/** The pieces that Fusion deals besides those of its bag (GDD 4.3). */
+export type HelperKind = "filler";
+
 export interface PiecePreview {
   width: number;
   height: number;
   cells: PlacedTile[];
+  /** Left out for an ordinary piece. */
+  helper?: HelperKind;
 }
 
 export interface Streak {
@@ -42,6 +47,8 @@ export interface BoardView {
   cells: Uint8Array;
   /** The piece in play. Empty while the board settles. Blob lists the pivot first. */
   falling: PlacedTile[];
+  /** What `helper` is for the next pieces, for the piece in play. */
+  fallingHelper?: HelperKind;
   ghost: PlacedTile[];
   /** Locked tiles about to clear. */
   clearing: PlacedTile[];

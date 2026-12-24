@@ -12,7 +12,7 @@ import { TETRA_LETTERS } from "../tetra/tetraPieces";
 import { Tile } from "../tiles";
 import { linkAttack, type FusionScore } from "./fusionAttack";
 import { BLOCKED, capsuleOf, cellsRemoved, dropFromTop, findMatches, fusionTile, isLoose, isVirus, removeCell, removeMatches, settle, unlinked } from "./fusionCells";
-import { dealBag, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
+import { dealPieces, kindOf, placed, previewOf, type FusionPiece } from "./fusionPieces";
 import { FUSION_HEIGHT, FUSION_LOSS_COLUMNS, FUSION_RULES, FUSION_VISIBLE_HEIGHT, FUSION_WIDTH } from "./fusionRules";
 import { moveCursor, newSwapState, swapCells, type SwapState } from "./fusionSwap";
 import { placeRaisedViruses, placeStartingViruses, shiftUp } from "./fusionViruses";
@@ -52,6 +52,8 @@ export interface FusionState {
   /** Upcoming pieces, always at least as many as are shown. */
   next: FusionPiece[];
   pieceStream: RandomStream;
+  /** For the helpers between the bag's pieces. */
+  helperStream: RandomStream;
   held: FusionPiece | null;
   /** Hold works once per piece. */
   holdUsed: boolean;
@@ -95,9 +97,18 @@ function tileOf(letter: string): number {
   throw new Error(`Unknown Fusion tile "${letter}"`);
 }
 
-/** Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels. */
+function parseFiller(word: string): FusionPiece {
+  const tiles = [...word].map(tileOf);
+  const game = fusionTile(tiles[0] ?? Tile.Empty)?.game;
+  if (!game || tiles.length > 2 || tiles.some((tile) => fusionTile(tile)!.game !== game || isVirus(tile))) throw new Error(`Unknown Fusion filler "${word}"`);
+  const isCapsule = game === "capsule" && tiles.length === 2;
+  return { game, tiles: isCapsule ? tiles.map((tile, i) => capsuleOf(fusionTile(tile)!.color, i === 0 ? Form.Left : Form.Right)) : tiles, helper: "filler" };
+}
+
+/** Pieces are separated by spaces: a Tetra letter, two blob letters with the pivot first, two capsule halves, or three panels. A "+" makes it a filler of one or two blocks of one game. */
 function parsePieces(pieces: string): FusionPiece[] {
   return pieces.split(" ").filter(Boolean).map((word) => {
+    if (word.startsWith("+")) return parseFiller(word.slice(1));
     const tiles = [...word].map(tileOf);
     if (word.length === 1 && TETRA_LETTERS.includes(word)) return { game: "tetra", tiles: Array<number>(4).fill(tiles[0]!) };
     if (word.length === 2 && [...word].every((letter) => BLOB_LETTERS.includes(letter))) return { game: "blob", tiles };
@@ -131,6 +142,8 @@ function create(setup: FusionBoardSetup, seeds: { pieces: number }): FusionState
     settling: null,
     next: parsePieces(start.pieces ?? ""),
     pieceStream: createStream(seeds.pieces),
+    // From the seed all seats share, so that players of the same games get the same helpers.
+    helperStream: createStream(mixSeed(seeds.pieces, 2)),
     held: null,
     holdUsed: false,
     heldBefore: 0,
@@ -159,7 +172,7 @@ function middleBlocked({ cells }: FusionState): boolean {
 
 /** Deals the next piece. False means it has no room. */
 function spawn(state: FusionState): boolean {
-  while (state.next.length < FUSION_RULES.nextShown + 1) state.next.push(...dealBag(state.games, state.pieceStream));
+  while (state.next.length < FUSION_RULES.nextShown + 1) state.next.push(...dealPieces(state.games, state.pieceStream, state.helperStream));
   return enter(state, state.next.shift()!);
 }
 
@@ -505,6 +518,7 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
     visibleHeight: FUSION_VISIBLE_HEIGHT,
     cells: Uint8Array.from(state.cells),
     falling: !hasPiece(state) ? [] : pieceCells(state.falling),
+    ...(hasPiece(state) && state.falling.piece.helper ? { fallingHelper: state.falling.piece.helper } : {}),
     ghost: !hasPiece(state) ? [] : landing(state),
     clearing: clearing(state),
     next: state.next.slice(0, FUSION_RULES.nextShown).map(previewOf),

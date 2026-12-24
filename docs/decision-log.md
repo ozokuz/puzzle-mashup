@@ -617,3 +617,17 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, now 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+
+## Ticket 42: Fillers in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When does a filler come? | Every piece has a chance of 1 in 10 to be one, by a roll of its own. So the share counts all pieces, and two fillers can follow each other. | `dealHelpers`, `FUSION_RULES.piecesPerHelper` |
+| Do players get the same fillers? | Yes, with the same games, as for the bag's pieces | `helperStream` |
+| One block or two? | Equally often, whatever the game | `dealFiller` |
+| Two blobs or two capsule halves | An ordinary blob pair or capsule, which plays as usual. It only counts as a filler for the share and the look. | `kindOf` |
+| Which Tetra block? | The color of the I piece for all of them. The color has no effect on play. | `FILLER_TILES` |
+| How do they turn? | Two Tetra blocks turn and kick like a capsule, and two panels trade places. Turning one block changes nothing, but counts as a turn for the lock delay, like turning an O. | `ONE_BLOCK`, `TWO_BLOCKS` |
+| Opener protection | A filler counts as a placement | `core/seat.ts` |
+| CPUs | The planner needed no rule for fillers: it tries every place, as for other pieces | `fusionPlanner.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |

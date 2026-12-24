@@ -60,7 +60,8 @@ const IS_SOLID = Uint8Array.from({ length: 256 }, (_, tile) => (IS_TETRA[tile] |
 /** The piece as it was dealt. A turned capsule's halves look different. */
 function pieceOf(cells: readonly PlacedTile[]): FusionPiece {
   const { game } = fusionTile(cells[0]!.tile)!;
-  const tiles = cells.map(({ tile }, i) => (game === "capsule" ? capsuleOf(COLOR[tile]!, i === 0 ? Form.Left : Form.Right) : tile));
+  // A single half is a filler, and it always looks the same.
+  const tiles = cells.map(({ tile }, i) => (game === "capsule" && cells.length > 1 ? capsuleOf(COLOR[tile]!, i === 0 ? Form.Left : Form.Right) : tile));
   return { game: game!, tiles };
 }
 

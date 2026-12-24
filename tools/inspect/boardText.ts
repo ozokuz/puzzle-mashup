@@ -1,4 +1,4 @@
-import type { BoardView, PlacedTile } from "../../src/core/boardView";
+import type { BoardView, HelperKind, PlacedTile } from "../../src/core/boardView";
 import { colorOf, Form, formOf, isCapsuleTile } from "../../src/core/capsule/capsuleCells";
 import { fusionTile } from "../../src/core/fusion/fusionCells";
 import type { BoardGame } from "../../src/core/gameModes";
@@ -43,16 +43,17 @@ function letterOf(game: BoardGame, tile: number): string {
 
 const at = (cells: readonly { x: number; y: number }[]) => cells.map(({ x, y }) => `${x},${y}`).join(" ");
 
-/** A Tetra piece is one letter, and others have one per cell. */
-function pieceName(game: BoardGame, cells: readonly PlacedTile[]): string {
+/** A Tetra piece is one letter, and others have one per cell. A filler has a "+" before all its cells. */
+function pieceName(game: BoardGame, cells: readonly PlacedTile[], helper?: HelperKind): string {
   const name = cells.map(({ tile }) => letterOf(game, tile)).join("");
+  if (helper === "filler") return `+${name}`;
   return cells[0]!.tile <= Tile.TetraZ ? name[0]! : name;
 }
 
 /** What a player sees, as a few lines of text. Positions are column,row from 0, and row 0 is the floor. */
 export function boardText(view: BoardView): string {
   const { gameMode: game, width, cells } = view;
-  const name = (own: readonly PlacedTile[]) => pieceName(game, own);
+  const name = (own: readonly PlacedTile[], helper?: HelperKind) => pieceName(game, own, helper);
   const lines: string[] = [];
   const top = cells.findLastIndex((tile) => tile !== Tile.Empty);
   for (let y = Math.floor(top / width); y >= 0; y--) {
@@ -60,11 +61,11 @@ export function boardText(view: BoardView): string {
     lines.push(`${String(y).padStart(2)} |${row}|${y >= view.visibleHeight ? " hidden" : ""}`);
   }
   lines.push(top < 0 ? "no locked tiles" : `rows above are empty, ${view.visibleHeight} are visible`);
-  lines.push(view.falling.length > 0 ? `falling ${name(view.falling)} at ${at(view.falling)}` : "no falling piece");
+  lines.push(view.falling.length > 0 ? `falling ${name(view.falling, view.fallingHelper)} at ${at(view.falling)}` : "no falling piece");
   if (view.clearing.length > 0) lines.push(`about to clear ${at(view.clearing)}`);
-  if (view.next.length > 0) lines.push(`next ${view.next.map((piece) => name(piece.cells)).join(" ")}`);
+  if (view.next.length > 0) lines.push(`next ${view.next.map((piece) => name(piece.cells, piece.helper)).join(" ")}`);
   const { hold, cursor, swapMeter, rising } = view;
-  lines.push(hold ? `hold ${hold.piece ? name(hold.piece.cells) : "empty"}, ${hold.available ? "available" : "used for this piece"}` : "no hold");
+  lines.push(hold ? `hold ${hold.piece ? name(hold.piece.cells, hold.piece.helper) : "empty"}, ${hold.available ? "available" : "used for this piece"}` : "no hold");
   if (cursor) lines.push(`cursor ${Array.from({ length: cursor.width }, (_, i) => `${cursor.x + i},${cursor.y}`).join(" and ")}`);
   if (swapMeter) lines.push(`swap meter ${swapMeter.left} of ${swapMeter.full}`);
   if (rising) lines.push(`risen ${rising.sixteenths}/16 of a row${rising.row.length > 0 ? `, coming in ${rising.row.map((tile) => letterOf(game, tile)).join("")}` : ""}`);

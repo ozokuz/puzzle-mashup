@@ -69,8 +69,8 @@ describe("board and pieces (GDD 4.3)", () => {
     const module = boardModule(setup);
     const kinds = new Set<string>();
     for (let seed = 1; seed <= 20; seed++) {
-      const state = module.create(setup, { pieces: seed, garbage: 0, other: 0 }) as { falling: { piece: { game: string; tiles: number[] } }; next: { game: string; tiles: number[] }[] };
-      const bag = [state.falling.piece, ...state.next].slice(0, 14);
+      const state = module.create(setup, { pieces: seed, garbage: 0, other: 0 }) as { falling: { piece: { game: string; tiles: number[]; helper?: string } }; next: { game: string; tiles: number[]; helper?: string }[] };
+      const bag = [state.falling.piece, ...state.next].filter(({ helper }) => !helper).slice(0, 14);
       expect(bag.filter(({ game }) => game === "tetra")).toHaveLength(7);
       expect(new Set(bag.filter(({ game }) => game === "tetra").map(({ tiles }) => tiles[0])).size).toBe(7);
       for (const { game, tiles } of bag) if (game === "blob") for (const tile of tiles) kinds.add(LETTERS[tile]!);
@@ -312,10 +312,10 @@ describe("choosing games (GDD 4.3)", () => {
   test.each(fusionBoards())("equal shares of every bag, in four shared colors: $games", (setup) => {
     const seen = new Set<number>();
     for (let seed = 1; seed <= 20; seed++) {
-      const state = boardModule(setup).create(setup, { pieces: seed, garbage: 0, other: 0 }) as { falling: { piece: { game: string; tiles: number[] } }; next: { game: string; tiles: number[] }[] };
+      const state = boardModule(setup).create(setup, { pieces: seed, garbage: 0, other: 0 }) as { falling: { piece: { game: string; tiles: number[]; helper?: string } }; next: { game: string; tiles: number[]; helper?: string }[] };
       const size = 7 * setup.games.length;
-      // The board only deals what it shows, so whole bags are what there is.
-      const bag = [state.falling.piece, ...state.next];
+      // The board only deals what it shows, so whole bags are what there is, besides fillers.
+      const bag = [state.falling.piece, ...state.next].filter(({ helper }) => !helper);
       expect(bag).toHaveLength(size);
       for (const game of setup.games) expect(bag.filter((piece) => piece.game === game), game).toHaveLength(7);
       for (const piece of bag) if (piece.game !== "tetra") for (const tile of piece.tiles) seen.add("rgbyuvwx1234".indexOf(LETTERS[tile]!) % 4);
@@ -373,6 +373,125 @@ describe("capsules and panels as pieces", () => {
     const d = all([], "uv O O O").tap(Button.Left).drop().drop();
     expect(d.rows).toEqual(["...v....", "...OO...", "..uOO..."]);
     expect(formOf(d.view(0).cells[2]!)).toBe(Form.Single);
+  });
+});
+
+describe("fillers (GDD 4.3)", () => {
+  interface Dealt { game: GameMode; tiles: number[]; helper?: string }
+
+  /** The first pieces of a round, from boards whose player holds nothing and never loses: only the queue is read. */
+  function dealt(setup: FusionBoardSetup, seed: number, count: number): Dealt[] {
+    const module = boardModule(setup);
+    const state = module.create({ ...setup, start: { rows: [] } }, { pieces: seed, garbage: 0, other: 0 }) as unknown as {
+      cells: number[]; falling: { piece: Dealt }; next: Dealt[];
+    };
+    const context = { speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
+    const pieces: Dealt[] = [];
+    let last: Dealt | null = null;
+    for (let frame = 0; pieces.length < count; frame++) {
+      if (state.falling.piece !== last) pieces.push((last = state.falling.piece));
+      module.step(state, frame % 2 ? Button.HardDrop : 0, context);
+      state.cells.fill(Tile.Empty);
+    }
+    return pieces;
+  }
+
+  test.each(fusionBoards())("1 in 10 pieces over a long run, evenly from the chosen games and in both sizes: $games", (setup) => {
+    const pieces = dealt(setup, 1, 20_000);
+    const fillers = pieces.filter(({ helper }) => helper === "filler");
+    // Four standard deviations are 0.85%.
+    expect(Math.abs(fillers.length / pieces.length - 0.1)).toBeLessThan(0.0085);
+    for (const game of setup.games) {
+      for (const size of [1, 2]) {
+        const share = fillers.filter((piece) => piece.game === game && piece.tiles.length === size).length / fillers.length;
+        expect(Math.abs(share * setup.games.length * 2 - 1), `${game}, ${size}`).toBeLessThan(0.3);
+      }
+    }
+    // Without them, what is left is whole bags.
+    const bags = pieces.filter(({ helper }) => !helper);
+    const size = 7 * setup.games.length;
+    for (let start = 0; start + size <= bags.length; start += size) {
+      const bag = bags.slice(start, start + size);
+      for (const game of setup.games) expect(bag.filter((piece) => piece.game === game)).toHaveLength(7);
+    }
+  });
+
+  test("everyone with the same games is dealt the same ones", () => {
+    const setup = fusionBoards().at(-1)!;
+    const views = createMatch({ matchType: "fusion", seats: [{ board: setup }, { board: setup }] }, 5).views();
+    expect(views[0]!.next).toEqual(views[1]!.next);
+  });
+
+  test("each game's blocks land where they are dropped", () => {
+    const land = (piece: string) => all([], `${piece} O O`).drop().rows;
+    expect(["+I", "+r", "+u", "+1"].map(land)).toEqual([["...I...."], ["...r...."], ["...u...."], ["...1...."]]);
+    expect(["+II", "+uv", "+12"].map(land)).toEqual([["...II..."], ["...uv..."], ["...12..."]]);
+    expect(land("+rg")).toEqual(["...g....", "...r...."]);
+  });
+
+  test("they move and turn", () => {
+    const turned = (piece: string, button: number = Button.RotateCw) => all([], `${piece} O O`).tap(button).tap(Button.Left, 3).drop().rows;
+    expect(turned("+II")).toEqual(["I.......", "I......."]);
+    expect(turned("+uv")).toEqual(["u.......", "v......."]);
+    expect(turned("+rg")).toEqual(["rg......"]);
+    expect(turned("+12")).toEqual(["21......"]);
+    expect(turned("+12", Button.RotateCcw)).toEqual(["21......"]);
+    for (const [piece, row] of [["+I", "I"], ["+r", "r"], ["+u", "u"], ["+1", "1"]]) expect(turned(piece!), piece).toEqual([`${row}.......`]);
+  });
+
+  test("against the wall and in a gap they turn like the pieces of their game", () => {
+    const upright = all(["......II"], "+II O O").tap(Button.RotateCw).tap(Button.Right, 4);
+    expect(upright.tap(Button.RotateCw).drop().rows).toEqual(["......II", "......II"]);
+  });
+
+  test("they fall and lock like any other piece", () => {
+    const d = all([], "+I O O");
+    d.frames(30);
+    expect(d.view(0).falling.map(({ y }) => y)).toEqual([15]);
+    d.frames(30, Button.SoftDrop).frames(31);
+    expect(d.of("pieceLocked", 0)).toHaveLength(1);
+  });
+
+  test("Tetra blocks sink, in ones and twos, and what they crush rains back in", () => {
+    expect(all(["...r....", "...g...."], "+I O O").drop().rows).toEqual(["...r....", "...g....", "...I...."]);
+    expect(all(["...rb...", "...gT..."], "+II O O").drop().rows).toEqual(["...rb...", "...II...", "...gT..."]);
+    expect(all(["...r....", "...#...."], "+II O O").tap(Button.RotateCw).drop().rows).toEqual(["...r....", "...I....", "...I...."]);
+  });
+
+  test("other fillers stay on top, are crushed, and come back in", () => {
+    expect(all(["...g...."], "+r O O").drop().rows).toEqual(["...r....", "...g...."]);
+    for (const [filler, tile] of [["+r", "r"], ["+u", "u"], ["+1", "1"]]) {
+      expect(all([], `${filler} O O O`).drop().drop().rows, filler).toEqual([`...${tile}....`, "...OO...", "...OO..."]);
+    }
+    expect(all([], "+uv O O O").drop().drop().rows).toEqual(["...uv...", "...OO...", "...OO..."]);
+  });
+
+  test("Tetra blocks fill a line", () => {
+    expect(all(["III.IIII"], "+I O O").drop().rows).toEqual([]);
+    expect(all(["III..III"], "+II O O").drop().of("fusionCleared", 0)).toMatchObject([{ games: ["tetra"], lines: 1, tiles: 8 }]);
+    expect(all(["III.IIII"], "+r O O").drop().rows).toEqual(["IIIrIIII"]);
+  });
+
+  test("each color matches by its game's rule", () => {
+    const cleared = (row: string, piece: string) => all([row], `${piece} O O`).drop().of("fusionCleared", 0).map(({ games }) => games);
+    expect(cleared("uuu.....", "+r")).toEqual([["blob", "capsule"]]);
+    expect(cleared("rrr.....", "+u")).toEqual([["blob", "capsule"]]);
+    expect(cleared(".rr.....", "+1")).toEqual([["panel"]]);
+    expect(cleared(".rr.....", "+u")).toEqual([]);
+    expect(cleared(".rr.....", "+r")).toEqual([]);
+  });
+
+  test("they show as fillers in play, in the next pieces and in hold", () => {
+    const d = all([], "+II T +r +12 O O");
+    const helpers = () => [d.view(0).fallingHelper, ...d.view(0).next.slice(0, 3).map(({ helper }) => helper)];
+    expect(helpers()).toEqual(["filler", undefined, "filler", "filler"]);
+    expect(d.view(0).next[1]).toMatchObject({ width: 1, height: 1 });
+    d.tap(Button.Hold);
+    expect(d.view(0).hold?.piece).toMatchObject({ width: 2, height: 1, helper: "filler" });
+    expect(helpers()).toEqual([undefined, "filler", "filler", undefined]);
+    d.drop().tap(Button.Hold);
+    expect(d.view(0).falling.map(({ tile }) => LETTERS[tile])).toEqual(["I", "I"]);
+    expect(d.view(0).fallingHelper).toBe("filler");
   });
 });
 

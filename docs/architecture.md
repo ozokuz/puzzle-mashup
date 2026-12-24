@@ -78,7 +78,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | --- | --- |
 | `fusionRules.ts` | Sizes, timings and `FUSION_GAMES`, from which `fusionCombinations` makes every combination of 2–4 |
 | `fusionCells.ts` | What each tile is (`fusionTile`: game, shared color, loose or solid), falling, `CLEAR_RULES` with one rule per game, and removing matches |
-| `fusionPieces.ts` | `KINDS`: per game how pieces look, spawn and turn, and its share of a bag |
+| `fusionPieces.ts` | `KINDS`: per game how pieces look, spawn and turn, and its share of a bag. `HELPERS`: what `dealPieces` puts between the bag's pieces |
 | `fusionAttack.ts` | `ATTACKS`: per game what its matches of one link send, plus the bonus for later links |
 | `fusionViruses.ts` | Starting viruses, and the row that a raise brings in |
 | `fusionSwap.ts` | The swap cursor, its meter, and trading two cells |
@@ -92,8 +92,9 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Loose pieces can float** after a raise or on a frozen piece. The next lock lets them fall.
 - **Rows for a new clear rule, piece or attack** go in `CLEAR_RULES`, `KINDS` and `ATTACKS`. Letters go in `tileOf` and `parsePieces` in `fusionBoard.ts`.
 - **A button without an effect so far:** `ChangeShifter` is bound as in GDD 6.
+- **Helpers** (fillers) come from `helperStream`. A piece says so in `helper`, and the view in `PiecePreview.helper` and `BoardView.fallingHelper`, for the look only: `kindOf` tells a piece's shape from its game and number of tiles. On the board, a filler's blocks are ordinary ones.
 - **CPUs:** `cpu/fusionPlanner.ts` makes one planner per combination, because the chosen games decide what clears. It tries placements on copies of the board with the functions of `fusionCells.ts`.
-- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs, `uvwx` single capsule halves, `RGBY` viruses, `1234` panels and `#` garbage, with colors always red, green, blue, yellow. `pieces` are separated by spaces, such as `"T rg uv 123"`. A prepared board gets no starting viruses. `tests/core/fusionCombinations/` plays random rounds of every combination, and `tests/core/cpu/fusion/` tests the CPU on each.
+- **Tests:** `tests/core/fusion.test.ts`. In prepared rows, `IJLOSTZ` are Tetra blocks, `rgby` blobs, `uvwx` single capsule halves, `RGBY` viruses, `1234` panels and `#` garbage, with colors always red, green, blue, yellow. `pieces` are separated by spaces, such as `"T rg uv 123"`, and a `+` marks a filler, such as `"+I +rg"`. A prepared board gets no starting viruses. `tests/core/fusionCombinations/` plays random rounds of every combination, and `tests/core/cpu/fusion/` tests the CPU on each.
 
 ## CPU players
 

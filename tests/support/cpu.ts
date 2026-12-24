@@ -104,10 +104,11 @@ function cpuTests(board: BoardSetup): void {
     // The same board, but every piece not shown yet and all later random choices are different.
     const saved = original.save();
     const seat = saved.state.round.seats[0]!;
-    const hidden = seat.board as { next: unknown[]; pieceStream: number[]; colorStream?: number[] };
+    const hidden = seat.board as { next: unknown[]; pieceStream: number[]; helperStream?: number[]; colorStream?: number[] };
     // Panel's next row may be showing already.
     if (board.gameMode !== "panel") hidden.next = hidden.next.slice(0, original.view(0).next.length);
     hidden.pieceStream = [5, 6, 7, 8];
+    if (hidden.helperStream) hidden.helperStream = [17, 18, 19, 20];
     if (hidden.colorStream) hidden.colorStream = [13, 14, 15, 16];
     seat.garbageStream = [9, 10, 11, 12];
     const other = restoreMatch(saved);

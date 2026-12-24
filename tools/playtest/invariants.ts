@@ -221,6 +221,8 @@ function checkFusionFrame(before: BoardView, after: BoardView, events: readonly 
     if (before.clearing.length !== event.tiles + event.garbage) throw new Error("The board showed other cells as clearing");
   }
   if (after.alive && gone !== expected) throw new Error(`${gone} viruses moved or went, not ${expected}`);
+  const small = [...(after.fallingHelper === "filler" ? [after.falling] : []), ...[...after.next, after.hold?.piece].flatMap((piece) => (piece?.helper === "filler" ? [piece.cells] : []))];
+  if (small.some((piece) => piece.length < 1 || piece.length > 2)) throw new Error("A filler has more than two blocks");
   const { swapMeter, cursor } = after;
   if (swapMeter && (swapMeter.left < 0 || swapMeter.left > swapMeter.full)) throw new Error("The swap meter left its range");
   if (cursor && (!swapMeter || cursor.x < 0 || cursor.x > width - 2 || cursor.y < 0 || cursor.y >= after.visibleHeight)) throw new Error("The cursor left the board");

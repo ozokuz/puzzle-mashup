@@ -1,4 +1,4 @@
-import type { PiecePreview, PlacedTile } from "../boardView";
+import type { HelperKind, PiecePreview, PlacedTile } from "../boardView";
 import { Form } from "../capsule/capsuleCells";
 import type { GameMode } from "../gameModes";
 import { nextInt, type RandomStream } from "../random";
@@ -13,9 +13,11 @@ export interface FusionPiece {
   game: GameMode;
   /** One per cell, in the order of the piece's shape. */
   tiles: number[];
+  /** Left out for a piece from the bag. Only its look depends on this: the number of tiles gives the shape. */
+  helper?: HelperKind;
 }
 
-/** How a game's pieces look and turn. */
+/** How pieces look and turn. */
 interface PieceKind {
   /** Cells from the piece's origin, in the order of its tiles. Rotation counts clockwise turns. */
   shape(piece: FusionPiece, rotation: number): readonly (readonly [number, number])[];
@@ -31,6 +33,10 @@ interface PieceKind {
   kicks(piece: FusionPiece, from: number, to: number): readonly (readonly [number, number])[];
   /** An upright piece stuck in a gap flips on the second try. */
   quickTurn: boolean;
+}
+
+/** A game's own pieces. */
+interface GamePieces extends PieceKind {
   /** The game's share of a bag. Every game's has the same number of pieces. */
   deal(stream: RandomStream): FusionPiece[];
 }
@@ -52,7 +58,7 @@ const anyColor = (stream: RandomStream) => nextInt(stream, FUSION_RULES.colors);
 
 const tetraPiece = (piece: FusionPiece) => TETRA_PIECES[piece.tiles[0]! - Tile.TetraI]!;
 
-const KINDS: Record<GameMode, PieceKind> = {
+const KINDS: Record<GameMode, GamePieces> = {
   tetra: {
     turns: 4,
     rigid: true,
@@ -99,18 +105,72 @@ const KINDS: Record<GameMode, PieceKind> = {
   },
 };
 
-export function kindOf({ game }: FusionPiece): PieceKind {
-  return KINDS[game];
+/** Where small pieces appear, as blobs, capsules and panels do. */
+const spawnSmall = () => ({ x: 3, y: FUSION_VISIBLE_HEIGHT });
+
+/** A filler of one block, of any game. */
+const ONE_BLOCK: PieceKind = { turns: 1, rigid: false, shape: () => [[0, 0]], spawn: spawnSmall, kicks: () => [[0, 0]], quickTurn: false };
+
+/** Fillers of two blocks whose game has no such piece. The others look and turn like a blob pair or a capsule. */
+const TWO_BLOCKS: Partial<Record<GameMode, PieceKind>> = {
+  tetra: {
+    turns: 4,
+    rigid: true,
+    shape: (_, rotation) => CAPSULE_SHAPES[rotation]!,
+    spawn: spawnSmall,
+    kicks: KINDS.capsule.kicks,
+    quickTurn: false,
+  },
+  // They trade places, as the panels of a whole row move along.
+  panel: { turns: 2, rigid: false, shape: (_, rotation) => [[rotation, 0], [1 - rotation, 0]], spawn: spawnSmall, kicks: () => [[0, 0]], quickTurn: false },
+};
+
+/** The game and the number of tiles say it all, so the cells on screen are enough to know a piece. */
+export function kindOf({ game, tiles }: FusionPiece): PieceKind {
+  if (tiles.length === 1) return ONE_BLOCK;
+  return (tiles.length === 2 && TWO_BLOCKS[game]) || KINDS[game];
+}
+
+/** Each game's blocks for a filler. Two halves are a whole capsule. All Tetra fillers look like a short I. */
+const FILLER_TILES: Record<GameMode, (size: number, stream: RandomStream) => number[]> = {
+  tetra: (size) => Array<number>(size).fill(Tile.TetraI),
+  blob: (size, stream) => Array.from({ length: size }, () => Tile.BlobRed + anyColor(stream)),
+  capsule: (size, stream) => (size === 1 ? [Form.Single] : [Form.Left, Form.Right]).map((form) => capsuleOf(anyColor(stream), form)),
+  panel: (size, stream) => Array.from({ length: size }, () => Tile.PanelRed + anyColor(stream)),
+};
+
+function dealFiller(games: readonly GameMode[], stream: RandomStream): FusionPiece {
+  const game = games[nextInt(stream, games.length)]!;
+  return { game, tiles: FILLER_TILES[game](1 + nextInt(stream, 2), stream), helper: "filler" };
+}
+
+/** Every kind of helper is one in `piecesPerHelper` of all pieces. A new kind only needs a line here. */
+const HELPERS: readonly ((games: readonly GameMode[], stream: RandomStream) => FusionPiece)[] = [dealFiller];
+
+/** The helpers that come before the next piece of the bag, mostly none. */
+function dealHelpers(games: readonly GameMode[], stream: RandomStream): FusionPiece[] {
+  const helpers: FusionPiece[] = [];
+  // Each piece is a helper or not by a roll of its own, so the shares are of all pieces, helpers included.
+  for (;;) {
+    const deal = HELPERS[nextInt(stream, FUSION_RULES.piecesPerHelper)];
+    if (!deal) return helpers;
+    helpers.push(deal(games, stream));
+  }
 }
 
 /** A shuffled bag with an equal share of each chosen game. */
-export function dealBag(games: readonly GameMode[], stream: RandomStream): FusionPiece[] {
+function dealBag(games: readonly GameMode[], stream: RandomStream): FusionPiece[] {
   const bag = games.flatMap((game) => KINDS[game].deal(stream));
   for (let i = bag.length - 1; i > 0; i--) {
     const j = nextInt(stream, i + 1);
     [bag[i], bag[j]] = [bag[j]!, bag[i]!];
   }
   return bag;
+}
+
+/** The pieces of the next bag, with helpers between them. Their own stream keeps them from changing the bags. */
+export function dealPieces(games: readonly GameMode[], bagStream: RandomStream, helperStream: RandomStream): FusionPiece[] {
+  return dealBag(games, bagStream).flatMap((piece) => [...dealHelpers(games, helperStream), piece]);
 }
 
 export function placed(piece: FusionPiece, x: number, y: number, rotation: number): PlacedTile[] {
@@ -127,10 +187,11 @@ export function previewOf(piece: FusionPiece): PiecePreview {
   const cells = placed(piece, 0, 0, 0);
   const left = Math.min(...cells.map(({ x }) => x));
   const low = Math.min(...cells.map(({ y }) => y));
-  const preview = {
+  const preview: PiecePreview = {
     width: Math.max(...cells.map(({ x }) => x)) - left + 1,
     height: Math.max(...cells.map(({ y }) => y)) - low + 1,
     cells: cells.map(({ x, y, tile }) => ({ x: x - left, y: y - low, tile })),
+    ...(piece.helper && { helper: piece.helper }),
   };
   PREVIEWS.set(piece, preview);
   return preview;
