@@ -1,7 +1,9 @@
 import type { BoardSetup, FusionBoardSetup } from "../board";
 import type { BoardView } from "../boardView";
 import type { GameMode } from "../gameModes";
+import type { SeatSetup } from "../match";
 import { createStream, mixSeed, nextInt, nextUint32, type RandomStream } from "../random";
+import { boardsOf } from "../swap";
 import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
 import { fusionPlanner } from "./fusionPlanner";
@@ -49,12 +51,18 @@ export interface CpuDecision {
 /** Called when a decision starts, while the CPU chooses its buttons for that frame. */
 export type CpuObserver = (decision: CpuDecision) => void;
 
+/** Plays a seat by its view, asked once for every frame. */
+export interface Cpu {
+  /** The buttons to hold on the next frame. `view` is the seat as it is before that frame. */
+  buttons(view: BoardView): number;
+}
+
 /**
- * Plays one seat with the buttons a person has. It is given only its own board's view, once for every
+ * Plays one board with the buttons a person has. It is given only its own board's view, once for every
  * frame, and the same views always get the same buttons. Those are ordinary per-frame masks, so
  * whoever runs the CPU can send them like any other player's.
  */
-export class CpuPlayer {
+export class CpuPlayer implements Cpu {
   private readonly random: RandomStream;
   /** See `CpuCharacter`. */
   private readonly preference: number;
@@ -115,16 +123,28 @@ export class CpuPlayer {
     return input.buttons;
   }
 
+  /** Call it when the board may have gone on by itself. The CPU then looks at it as if for the first time. */
+  lookAgain(): void {
+    // As in `decide`: whether the search had ended decides if it took a random number.
+    if (this.thought) this.choose(this.thought.settle());
+    this.thought = null;
+    this.before = null;
+    this.plan = null;
+    this.between = 0;
+    this.thinking = 0;
+    this.wait = 0;
+  }
+
   private decide(view: BoardView, before: BoardView | null): void {
     // Whether the last search had ended decides if it took a random number.
     if (this.thought) this.choose(this.thought.settle());
     const character = { ...this.skill, preference: this.decisions++ < PREFERRED_DECISIONS ? this.preference : null };
     // Begun even if a helper does the work: planners may remember their decisions.
     const search = this.planner.search(view, character, this.observer && this.watch(view, this.observer), before);
-    this.thought = new Thought(search, this.observer ? undefined : this.helper?.ask(view, character, before));
+    this.thinking = this.unevenly(this.skill.thinkFrames);
+    this.thought = new Thought(search, this.observer ? undefined : this.helper?.ask(view, character, before, this.thinking));
     this.plan = null;
     this.between = 0;
-    this.thinking = this.unevenly(this.skill.thinkFrames);
     this.presses = 0;
   }
 
@@ -178,4 +198,30 @@ export function newPlanner(board: CpuBoard): CpuPlanner<unknown> {
 /** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
 export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, helper?: ThinkingHelper): CpuPlayer {
   return new CpuPlayer(newPlanner(board), CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat), observer, helper);
+}
+
+/** Plays a seat in Swap: each board by its own game's planner, whenever that board is the active one. */
+class SwapCpu implements Cpu {
+  /** The board it looked at last. */
+  private active = 0;
+
+  constructor(private readonly players: readonly CpuPlayer[]) {}
+
+  buttons(view: BoardView): number {
+    const { active, framesLeft } = view.swap!;
+    // The next frame is already played on another board, where a press meant for this one would do something else.
+    if (framesLeft === 0) return 0;
+    const player = this.players[active]!;
+    if (active !== this.active) player.lookAgain();
+    this.active = active;
+    return player.buttons(view);
+  }
+}
+
+/** The CPU for a whole seat, in every match type. `helperFor` is asked once for each of its boards. */
+export function createSeatCpu(
+  setup: SeatSetup, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, helperFor?: (board: CpuBoard, turn: number) => ThinkingHelper | undefined,
+): Cpu {
+  const players = boardsOf(setup).map((board, i) => createCpu(board, level, i === 0 ? roundSeed : mixSeed(roundSeed, i), seat, observer, helperFor?.(board, i)));
+  return players.length === 1 ? players[0]! : new SwapCpu(players);
 }

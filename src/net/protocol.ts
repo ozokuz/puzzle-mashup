@@ -2,14 +2,15 @@ import { ALL_BUTTONS } from "../core/buttons";
 import { MAX_SEATS } from "../core/match";
 import { MAX_LOCAL_PLAYERS } from "../core/room/lobby";
 import type { TargetingChoice } from "../core/targeting";
-import { GAME_MODES, type GameMode, type RulePreset } from "../core/gameModes";
+import { GAME_MODES, RULE_PRESETS, type GameMode, type RulePreset } from "../core/gameModes";
+import { SWAP_BOARDS } from "../core/swap";
 
 /**
  * Both computers must have the same one. Raise it when a message changes, and also when the rules of any
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  */
-export const PROTOCOL_VERSION = 33;
+export const PROTOCOL_VERSION = 34;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
@@ -65,11 +66,22 @@ const inputs = (max: number): Check<[seat: number, ...code: number[]]> => {
   return (v): v is [number, ...number[]] => numbers(v) && seat(v[0]);
 };
 
+const units = integer(1, 1_000_000);
+const board = integer(0, SWAP_BOARDS.most - 1);
+/** The attack's units, its growth, and its pieces for a board with the sender's own game, if those differ. */
+const attack = list(integer(1, 100_000_000), 2, 100);
+
+/** Garbage on its way: whose, how much, and the first frames on which it counts and can land. The last three are there in Swap only, where the receiver's board works out what it comes to. */
+export type GarbageRow = [
+  to: number, from: number, units: number, frame: number, readyFrame: number,
+  ...inSwap: [] | [fromBoard: number, forBoard: number, attack: number[]],
+];
+const plainGarbage = row<[number, number, number, number, number]>(seat, seat, units, frame, frame);
+const swapGarbage = row<[number, number, number, number, number, number, number, number[]]>(seat, seat, units, frame, frame, board, board, attack);
+const garbage = sparse<GarbageRow>((v): v is GarbageRow => plainGarbage(v) || swapGarbage(v), 10_000);
+
 /** The seat's board after everything else in the message, to find boards that fell out of step. */
 const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SEATS);
-
-/** Garbage on its way: whose, how much, and the first frames on which it counts and can land. */
-const garbage = sparse(row<[to: number, from: number, units: number, frame: number, readyFrame: number]>(seat, seat, integer(1, 1_000_000), frame, frame), 10_000);
 
 /** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
 const token = text(64);
@@ -99,9 +111,13 @@ const FROM_GUEST = {
   addPlayer: {},
   /** After the last one the guest goes on watching. */
   removePlayer: { player },
-  choose: { player, gameMode: oneOf<GameMode>(...GAME_MODES), rulePreset: oneOf<RulePreset>("classic", "modern") },
+  choose: { player, gameMode: oneOf<GameMode>(...GAME_MODES), rulePreset: oneOf<RulePreset>(...RULE_PRESETS) },
   /** The same in a Fusion match. */
   chooseFusion: { player, games: list(oneOf<GameMode>(...GAME_MODES), 2, GAME_MODES.length) },
+  /** The same in a Swap match, in the order they take turns. */
+  chooseSwap: {
+    player, boards: list(row<[gameMode: GameMode, rulePreset: RulePreset]>(oneOf<GameMode>(...GAME_MODES), oneOf<RulePreset>(...RULE_PRESETS)), SWAP_BOARDS.least, SWAP_BOARDS.most),
+  },
   /** `setup` is the checksum of the setup the guest saw. Agreeing to an older one doesn't count. */
   ready: { player, ready: flag, setup: checksum },
   /** Asks the host, who answers everyone with `paused`. */

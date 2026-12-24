@@ -3,12 +3,12 @@ import { describe, expect, test } from "vitest";
 import { builtBoards } from "../../../src/core/board";
 import { CpuThreads } from "../../../src/core/cpu/cpuThreads";
 import { Thought } from "../../../src/core/cpu/thought";
-import { everyLevel, playCpus, SlowThread, testThreads } from "../../support/cpuThreads";
+import { everyLevel, playCpus, seatsOf, SlowThread, testThreads } from "../../support/cpuThreads";
 
-testThreads("Versus", builtBoards(), 1500);
+testThreads("Versus", seatsOf(builtBoards()), 1500);
 
 test("answers from the last round don't reach the next one", async () => {
-  const { setup, levels } = everyLevel(builtBoards());
+  const { setup, levels } = everyLevel(seatsOf(builtBoards()));
   const slow = [new SlowThread(() => 30)];
   const threads = new CpuThreads(slow);
   const nextFrame = () => slow.forEach((thread) => thread.nextFrame());
@@ -36,10 +36,10 @@ describe("a search whose answer doesn't come", () => {
 
   test("is spread over the last frames, and ends on the same one", () => {
     expect(stepsPerFrame(9, 8)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
-    expect(stepsPerFrame(9, 8, () => null)).toEqual([0, 0, 0, 0, 0, 3, 2, 2, 2]);
+    expect(stepsPerFrame(9, 8, () => null)).toEqual([0, 0, 0, 0, 0, 0, 3, 3, 3]);
   });
 
   test("goes on a step per frame when it needs longer than the CPU waits", () => {
-    expect(stepsPerFrame(7, 3, () => null)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(stepsPerFrame(7, 2, () => null)).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
 });

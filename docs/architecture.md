@@ -34,8 +34,10 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | File | Holds |
 | --- | --- |
 | `match.ts` | `Match`, the main interface: `createMatch(setup, seed)`, `step(buttons, garbage)`, `view`, `checksum`, `save`, `restoreMatch` |
-| `seat.ts` | One player's board and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
+| `seat.ts` | One player's board, or in Swap all their boards, and waiting garbage. An attack cancels its own waiting garbage here. `createSeat`, `seatRules`, `scheduleGarbage` and `stepSeat` work without a match, for a computer that runs only its own board. `stepSeat` returns a `SeatReport`: what is left of its attacks for each kind of opponent, and whether the player topped out |
 | `attack.ts` | Scaling. `AttackShare` is an attack on its way through waiting garbage from several games. `wholeUnits` rounds and keeps the fraction |
+| `swap.ts` | Swap: the clock (`activeBoard`), a seat's boards (`boardsOf`), what a match may ask for (`checkBoards`), leaving one board for another (`swapTo`), and the swap combo (`countClear`) |
+| `swapGarbage.ts` | Waiting garbage in Swap: how much of each attack is left, and what that is on the active board |
 | `referee.ts` | Everything between players. `judgeFrame` takes every living seat's report for one frame and returns garbage deliveries, who fell and the winners. `RefereeState.eliminations` lists who fell on which frame, together or not |
 | `targeting.ts` | GDD 5.2. `TargetingChoice` is a strategy or an opponent's seat, `TargetingInput` that choice with its seat and frame. `chooseTargets` works out who each player's next attack goes to, and `isTargetingChoice` checks untrusted data |
 | `tuning.ts` | `MatchTuning`, the five settings of GDD 3.5 with both 3.2 tables, by the receiver's rule preset. `matchupPercent` and `setMatchup` read and change a percentage, Fusion's single one included. Also the values a host can pick, and `readTuning` for untrusted data |
@@ -79,6 +81,20 @@ Rules to keep:
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
+### Swap
+
+`matchType: "swap"` gives each `SeatSetup` 1–3 `otherBoards` after its `board`, and the match its `swapFrames`.
+
+- **The active board follows from the round frame**, so nothing has to be sent and pauses hold it back. A swap happens at the start of a frame. What happened on the frame before it, such as a top-out, is already decided.
+- **`SeatState.board` is always the active board's state.** The others are in `SeatState.swap.left`. A seat stays one plain value, so saving, restoring, checksums and repair cover all its boards. Seats without Swap have no such field, and keep their checksums.
+- **A board knows that it was left by `context.left`.** It then finishes what it was doing and brings in no piece, garbage, row or raise. When `BoardModule.activity` says "rest", the seat stops playing it. The seat keeps track of whether the piece in play was touched, by the board's events and soft drop.
+- **Events carry `board`,** because a board that was left still clears and attacks. `BoardView` shows the active board, and `BoardView.swap` the clock and the others.
+- **Waiting garbage keeps its `attack` at original strength, its `fromBoard`, and what is `left` of it** in parts of a unit, measured by the board in `forBoard`. `units` is only what that comes to on the active board, and can be 0 while something is left. Boards still get plain pieces: `takeInSwap` offers them, and takes what they used off `left`. A delivery carries the same fields, and every copy of the receiver's board needs them.
+- **The swap combo is in `SwapState.combo`,** counted from the boards' clear events. Its bonus is part of the attack's `growth`, so it applies before cancelling. `BoardView.swap.combo` shows the bonus and the frames left.
+- **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys. The screen sends all masks, and the worker takes the one for the exact frame.
+- **In the lobby,** a `SwapChoice` lists the games in order. `choiceOf` gives a seat's choice in any match type, and `boardsOfSeat` its boards. `boardOf` is only the first one. `LobbySetup.swapSeconds` is the interval.
+- **On the screen,** `placeBoards` gets the sizes of all of a seat's boards, so that no slot moves at a swap. `BoardPlace.swap` says where the clock, the combo and the other boards go, or null without room. `playScreen` tells the simulation through `showOthers` which seats those are, and the views of all others leave `swap.others` empty. Only the first frame of a round has everyone's.
+
 ## Seats in the lobby
 
 - **`LobbySetup.seats` is a list of 0 to 99.** Each seat has a `player` and its own `choices`. It is what gets saved, sent and checksummed. `Lobby.seats` is a second list in the same order, with names, readiness and whether the player is here or elsewhere, as this computer sees it.
@@ -89,7 +105,7 @@ Rules to keep:
 
 ## Fusion
 
-A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; each seat's `choices` keep Versus and Fusion apart, and `boardOf` gives the one that counts.
+A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; each seat's `choices` keep the match types apart, and `choiceOf` gives the one that counts.
 
 | File in `src/core/fusion/` | Holds |
 | --- | --- |
@@ -114,7 +130,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 ## CPU players
 
-`createCpu(board, level, roundSeed, seat)` gives a `CpuPlayer`. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
+`createSeatCpu(seatSetup, level, roundSeed, seat)` gives the `Cpu` of a seat in any match type. Call `buttons(view)` once per frame with that seat's own view, and it returns an ordinary button mask for the next frame. Whoever runs the match runs its CPUs: `simWorker.ts` does so offline. Online, the host can send the masks like a person's. The setup and the round's seed decide all of a CPU's play.
 
 | File in `src/core/cpu/` | Holds |
 | --- | --- |
@@ -135,6 +151,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 | `fusionPlanner.ts` | One basic planner for every combination: places pieces, uses hold, raises when no virus is left, and makes a single swap when it clears at once and leaves a better best placement than there is without it, or when every placement without it loses |
 | `panelPlanner.ts` | Plans lists of cursor moves and swaps, and decides again after each. If nothing clears, it prepares a clear, evens out its columns, raises, looks for a clear over several swaps of any kind, or brings panels of a color closer together, in this order. With nothing useful left, it trades two panels, or moves one, only to keep moving. `Effort` counts the boards of all these searches together, so a decision never takes more than `DECISION_FRAMES`. Garbage never counts as panels. Everything in a plan is relative to the cursor, which rises with the stack |
 
+- **In Swap, each board has its own `CpuPlayer`,** with its own planner and random stream, and only the active one is asked. After a swap it `lookAgain`s: whatever it had planned for the board is gone, and it thinks before the first input, as for a new piece. On the frame that a swap begins with, the CPU presses nothing, because the view still shows the old board. It looks at the other boards no more than that. Planners know nothing of Swap.
 - **Thinking is counted in frames.** `search` is a generator, and one step is one frame's work. It must not use a clock or unseeded randomness. A longer search delays the CPU's first input, so check that a deeper level doesn't become a slower one.
 - **A planner sees only the `BoardView`.** Reading the board's state would be cheating.
 - **What a planner expects of garbage comes from `DEFAULT_TUNING`,** so new defaults change CPU play too. A host's own tuning can't be seen on the board.
@@ -145,11 +162,12 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 ### CPU threads
 
 - **Threads never change play.** A search takes as many frames as it has steps, wherever it runs. A thread runs all steps at once and sends the plans with the number of steps. `Thought` keeps them until the frame on which the search would have ended.
-- **Nobody waits for a thread.** `CpuPlayer.buttons` answers at once. If an answer isn't there 3 frames before the CPU needs it, the simulation does that search itself, spread over those frames. If every thread is lost, it does the same work as with no threads at all.
+- **Nobody waits for a thread.** `CpuPlayer.buttons` answers at once. If an answer isn't there 2 frames before the CPU needs it, the simulation does that search itself, spread over those frames. If every thread is lost, it does the same work as with no threads at all.
 - **A planner may remember things only when `search` is called,** not while the generator runs. All searches of one planner go to one thread in order, and the simulation begins each of them too, without running it. That keeps both copies of the memory equal.
+- **Many searches at once.** In Swap all 99 CPUs begin to think on the same frame. A thread therefore does the search that is due first (`due`, a round frame), whichever came first, and `CpuThreads.helper` shares out each turn's boards by how much work their games are. `tests/core/cpu/swapBurst.test.ts` counts, without a clock, that threads as slow as those of the measured app are in time.
 - **Plans are copied between threads.** If a planner compares part of a plan by identity, as Tetra does with `shape`, `cpuThreads.ts` must put the original back (`withOwnShape`).
 - **Warming up** takes about half a second. The lobby starts the threads when a CPU gets a seat (`app.sim.prepareCpus()`, or `roomWorker.ts` by itself for an online host), and a round waits up to 1.5 seconds for them before its first frame.
-- **In the app,** `sim/cpuThreads.ts` starts up to 6 `cpuWorker.ts`, fewer on small machines. Answers are messages, so the simulation's worker must return to its event loop between frames.
+- **In the app,** `sim/cpuThreads.ts` starts up to 8 `cpuWorker.ts`, fewer on small machines. Answers are messages, so the simulation's worker must return to its event loop between frames.
 - **Online,** only the host's `roomWorker.ts` has threads, and hands them to `HostRoom` as `cpuThreads`. Guests get the CPUs' buttons like anyone else's. `tests/net/several/cpuThreads.test.ts` compares whole rooms, with a pause and a late spectator.
 - `tests/core/cpu/threads.test.ts` and `fusion/threads.test.ts` play the same rounds on 0 to 4 threads, with delayed and lost answers, and on real threads.
 
@@ -169,7 +187,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 - **Computers and seats.** The host's computer is number 0 and guests count from 1, with the lowest free number for a newcomer. `SeatPlayer.computer` says who has which seat. A computer may have several seats, or none. The host's plays all CPUs. Everyone is connected only to the host.
 - **How a round works.** `owners` gives the computer of each of the round's seats. Each computer steps its own seats every tick and sends their buttons. It reproduces all other seats from the buttons that arrive, so those boards run some frames behind. The host judges frame N with `judgeFrame` once every seat that isn't out has played N. That is why attacks and top-outs of the same frame still meet, however far apart the computers are.
 - **One message each way.** `play` carries everything new. A guest sends its own seats' inputs, choices and checksums. The host sends each guest garbage, the inputs of all other seats, who is out, targets, choices and checksums, in the order in which they count. `ticksPerMessage` makes it rarer in large rooms. `tests/net/several/bandwidth.test.ts` measures it.
-- **Garbage.** The host sends deliveries in its order, stamped no earlier than the receiver's next frame as far as it knows. The receiver may have played on by then. So the receiver's computer lets garbage in at its next frame and says so in its inputs. All other computers let it in on the same frame.
+- **Garbage.** The host sends deliveries in its order, stamped no earlier than the receiver's next frame as far as it knows. The receiver may have played on by then. So the receiver's computer lets garbage in at its next frame and says so in its inputs. All other computers let it in on the same frame. In Swap a `GarbageRow` also carries `fromBoard`, `forBoard` and `attack`, without which no copy could work out what it is worth after a swap. A guest refuses a row that has them outside Swap, lacks them in Swap, or names a board that the seat doesn't have.
 - **Messages arrive in order, and a seat's copy never has to wait:** the garbage that inputs mention was sent before them. Inputs that skip a frame, or take garbage nobody sent, are refused.
 - **Targets.** A choice is sent with its frame, and the host hands it to the referee when it judges that frame. Only the host works out targets. Guests show what it says.
 - **Who is out** is for the host to say. A seat that has topped out on its own computer goes on sending empty frames until then, so a damaged copy can't hang the round.
@@ -196,9 +214,9 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
-- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `HeldButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed, buttons and targeting choices.
+- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `SeatButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed, buttons and targeting choices.
 - **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices and places. Boards use flat colors when cells are tiny, and below 4 pixels per cell the stack is only an outline (`stackOutline.ts`).
-- **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins and when the window changes, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves. `enlarged` gives opponents more of the grid without changing anyone's place or hiding anyone.
+- **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins, when the window changes and when boards swap, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves. `enlarged` gives opponents more of the grid without changing anyone's place or hiding anyone.
 - **Targeting:** `SimFrame.targeting` has every seat's target and choice, and whose garbage waits for the people here. Without it, as between two players, nothing is shown or taken. `input/targetPicker.ts` turns a press or click into a choice, `RoundPlay.chooseTarget` hands it to the match, and `ui/targetDisplay.ts` works out the marks and words. `seatAt` and `seatBeside` in `boardLayout.ts` find boards on the screen.
 - **Menus** are HTML above the canvas.
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
@@ -231,6 +249,10 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
+| `step8.ts` | The cases of `step-8` and `step-8-trial`, with their seeds and numbers of rounds |
+| `step8Matches.ts` | The cases of `step-8-matches`: whole Swap matches of 3 to 99 players, online with `TROUBLES` or on one computer |
+| `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
+| `swapUse.ts` | `compareSwaps`: between equal CPUs, by level and by set of games, how long rounds take, how many end before a swap, how often swap combos happen and how far they get, and how many players lose right after a swap |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |
 | `playRound.ts` | One round: play, check each frame, count, then replay and compare. Stops at 30 simulated minutes |
 | `crowdRules.ts` | `CrowdRules`: a second model of everything between players, checked on every frame. It works out all targets, the balance of garbage sent, landed and cancelled, and the finishing order by itself, and compares |
@@ -242,11 +264,13 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `parts.ts` | `splitRounds` for `--part`, and `join`, which puts the files of all parts together |
 | `combine.ts` | `combine`, for `--join` with a plan: puts plans that share out its cases back together |
 | `invariants.ts` | `checkFrame`: the rules a board must keep, per game mode |
-| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves |
+| `stats.ts` | `countEvent`: named counters. New ones reach the reports by themselves. `countSwap` adds Swap's: combos by the bonus they reached, clears on boards that were left, and placements, attacks, landed garbage and top-outs by game |
 | `pool.ts`, `report.ts` | Rounds on worker threads (`tools/workers.ts`); summaries as `report.json` and `report.md` in `test-results/playtest/<plan>/` |
 
 - `step-5` plays all four games: about 9 minutes on 8 threads.
 - `step-6` plays every Fusion combination: about 4 minutes on 18 threads, so about 10 on 8. `--case ", level "` plays only the comparison of CPU levels.
+- `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, over a poor link, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
+- `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
 - `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
 - `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own. The whole plan takes about 70 minutes on 4 threads.
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
@@ -263,7 +287,15 @@ pnpm playtest --join test-results/step-7                      # once all part fi
 
 Each part gets some rounds of every case, so parts take about equally long. It writes `part-1-of-8.json`, which also says how many seconds each round took. `--join` refuses parts of another plan and says which part is missing. The report is the same as from a single run.
 
-Cases of a plan can also be played as plans of their own, such as those that wait for a CPU to be finished. `pnpm playtest step-7 --join <folder> --join <folder>` puts them together. It refuses cases that are missing, there twice or not the plan's. It can't see whether they were played on the same code.
+`step-8` can also be played in two halves, for when some percentages may still change. `step-8-waiting` has the cases where those count (`OPEN_PERCENTAGES`), and `step-8-settled` the rest, with the same seeds:
+
+```sh
+pnpm playtest step-8-settled --part 1/12 --out test-results/step-8-settled
+pnpm playtest step-8-waiting --part 1/6 --out test-results/step-8-waiting
+pnpm playtest step-8 --join test-results/step-8-settled --join test-results/step-8-waiting
+```
+
+`--join` with a plan puts several folders together and refuses cases that are missing, there twice or not the plan's. It can't see whether other code changed in between, so check that nothing did that the settled cases use.
 
 ## Inspecting rounds
 
@@ -279,6 +311,7 @@ pnpm inspect --replay test-results/playtest/step-6/problems/<file>.json --frame 
 - **Many rounds** write one JSON line per decision and print a few lines of summary. The file can be 0.5 MB per round, so search or add it up with a script, and never print it. The same code and arguments give the same bytes. The file gets its name when every round is done; a run that was killed leaves a `.part` file. To see the board of a decision, inspect its `seed` and `frame`.
 - **A recording** has boards but no decisions, because it doesn't hold the CPU levels. To see those, inspect the case and seed it came from.
 - Rounds over simulated links and whole matches can't be inspected. A problem in an offline match is saved as a recording of its round, which `--replay` shows.
+- **In Swap,** a frame shows all of a seat's boards, the active one first, and a decision's `game` is the board it was for.
 
 A line of the file is a `DecisionRecord` (`tools/inspect/decisions.ts`). Seats count from 1, as in case names; in a saved state they count from 0. Columns, rows and frames count from 0.
 
@@ -301,7 +334,7 @@ In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for
 
 ## Benchmark
 
-`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`.
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed|swap` (mixed takes turns over every built game and preset, swap over every set of games, with a swap every 10 seconds), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`.
 
 `--cpus 1`–`5`, `mixed` (all levels in turns) or `all` (each of those, one after another) plays live CPUs instead, which send each other real garbage. With them, `--lineup fusion` takes turns over every combination. In Node all thinking is on the simulation's thread. In the app it runs on the CPU threads as in play, and the report counts the frames that the simulation missed and the answers that came late. A level takes about 30 seconds with `--seconds 12`.
 
@@ -319,13 +352,13 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 
 ## Tests
 
-- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end.
+- `tests/core/` drives the headless match. `SoloDriver` in `tests/support/drive.ts` plays one seat by frame, `VersusDriver` two and `CrowdDriver` in `tests/support/crowd.ts` more. `tests/core/crowds/` plays rounds of 3 to 99 seats to the end. `SwapDriver` in `tests/support/swap.ts` plays Swap seats, and can swap on any frame. `tests/core/swapSets/` plays every set of games.
 - Start from a prepared board with `start: { rows, pieces }`. Rows run top to bottom and rest on the floor. In Tetra, `.` is empty, `#` is garbage and `IJLOSTZ` are blocks. In Blob, `RGBYP` are colors and `pieces` are pairs, pivot first. `BlobDriver` in `tests/support/blob.ts` plays one. `pieces` are dealt before the random ones. Capsule: `RYB` are viruses, `ryb` single halves, `123` left halves whose partner is the letter to the right, and `456` bottom halves whose partner is above; `CapsuleDriver` is in `tests/support/capsule.ts`. Without `start`, a Capsule board gets random viruses. In Panel, letters are colors, each rectangle of `#` or `=` is one garbage block, and `pieces` are rows of six that rise first. `PanelDriver` in `tests/support/panel.ts` plays one.
 - `VersusDriver` in `tests/support/versus.ts` plays two boards against each other, with ready-made boards for a quad, a double and a two-link chain. `skipTo` moves the round clock.
 - `playRandomly` in `tests/support/randomPlay.ts` checks every frame with the playtest's `checkFrame`, prints the setup and seed of any failure and saves a recording to `test-results/recordings/`. `replay(recording)` plays it again.
 - `tests/inspect/` tests `pnpm inspect`: that it changes no round, what it prints and what it refuses. `tests/core/cpuDecisions.test.ts` tests what CPUs report. `CpuAlone` in `tests/support/cpu.ts` is one CPU playing alone on a prepared board, with or without garbage.
 - `tests/playtest/` tests the playtest runner and how the benchmark is judged, never its timing. The runner's own models of the rules are tested there too: they must agree with the game and notice frames that are broken on purpose.
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
-- `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests, whose connections can be `cut`, `silence`d and brought `back`. `several/disconnect.test.ts` breaks them at random moments of whole matches, and `several/spectators.test.ts` has people join at every point of one. `reliability.test.ts` has poor links, damaged boards, bad data and lost connections. `tests/support/twoApps.ts` launches two real apps, and `cable.ts` is a proxy between them that a test can cut, pull and mend.
+- `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests, whose connections can be `cut`, `silence`d and brought `back`. `swap/` plays every set of games between four computers and one that watches. There, `lobbyWithSwap` stands in for the lobby module, so that real rooms play Swap with games and an interval that a lobby doesn't offer. `swap/lobby.test.ts` goes through the real lobby. `several/disconnect.test.ts` breaks them at random moments of whole matches, and `several/spectators.test.ts` has people join at every point of one. `reliability.test.ts` has poor links, damaged boards, bad data and lost connections. `tests/support/twoApps.ts` launches two real apps, and `cable.ts` is a proxy between them that a test can cut, pull and mend.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.
-- `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. `prepare` starts rounds from given boards and `fixSeed` with a given seed. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.
+- `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. `prepare` starts rounds from given boards and `fixSeed` with a given seed. Both are for offline rounds; `watchOnline` lets a test read the views and events of an online one. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.

@@ -107,7 +107,7 @@ export function withoutOpening<T>(play: () => T): T {
 }
 
 /** Buttons that do something in each game, from GDD 6.1. */
-const USED: Partial<Record<BoardGame, number>> = {
+export const USED: Partial<Record<BoardGame, number>> = {
   tetra: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Hold,
   blob: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop,
   capsule: Button.Left | Button.Right | Button.SoftDrop | Button.RotateCw | Button.RotateCcw | Button.Rotate180 | Button.HardDrop | Button.Raise,

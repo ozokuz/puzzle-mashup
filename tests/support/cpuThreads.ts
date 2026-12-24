@@ -29,13 +29,40 @@ export class SlowThread implements ThreadLink {
   }
 }
 
+/**
+ * A thread inside this one that does this many steps of thinking per frame. What it has begun it finishes, and makes up
+ * for it on the next frames.
+ */
+export class SteadyThread implements ThreadLink {
+  onMessage: (message: ThinkingMessage) => void = () => {};
+  private readonly runs: (() => void)[] = [];
+  private readonly answers: ThinkingMessage[] = [];
+  private left = 0;
+  private readonly thread = new ThinkingThread((message) => {
+    if (message.type === "answer") this.left -= message.steps;
+    this.answers.push(structuredClone(message));
+  }, (run) => this.runs.push(run));
+
+  constructor(private readonly stepsPerFrame: number) {}
+
+  post(task: Parameters<ThreadLink["post"]>[0]): void {
+    if (task.type !== "warmUp") this.thread.receive(structuredClone(task));
+  }
+
+  nextFrame(): void {
+    this.left = Math.min(this.left, 0) + this.stepsPerFrame;
+    while (this.left > 0 && this.runs.length > 0) this.runs.shift()!();
+    for (const answer of this.answers.splice(0)) this.onMessage(answer);
+  }
+}
+
 /** A real thread that runs `ThinkingThread`. */
 export async function realThreads(count: number): Promise<{ links: ThreadLink[]; close(): Promise<void> }> {
   const { outputFiles } = await build({
     stdin: {
       contents: `import { parentPort } from "node:worker_threads";
         import { ThinkingThread } from "./src/core/cpu/cpuThreads";
-        const thread = new ThinkingThread((message) => parentPort.postMessage(message));
+        const thread = new ThinkingThread((message) => parentPort.postMessage(message), setImmediate);
         parentPort.on("message", (task) => thread.receive(task));`,
       resolveDir: resolve(import.meta.dirname, "../.."),
       loader: "ts",
@@ -73,10 +100,10 @@ export async function playCpus(
   return { buttons, checksum: match.checksum(), units };
 }
 
-/** Every board at every level. */
-export function everyLevel(boards: readonly BoardSetup[]): { setup: MatchSetup; levels: CpuLevel[] } {
-  const setup = seatsOf(boards, boards.length * CPU_LEVELS.length);
-  return { setup, levels: setup.seats.map((_, seat) => CPU_LEVELS[Math.floor(seat / boards.length)]!) };
+/** Each of these seats at every level. */
+export function everyLevel(round: MatchSetup): { setup: MatchSetup; levels: CpuLevel[] } {
+  const setup = { ...round, seats: CPU_LEVELS.flatMap(() => round.seats) };
+  return { setup, levels: setup.seats.map((_, seat) => CPU_LEVELS[Math.floor(seat / round.seats.length)]!) };
 }
 
 const SEED = 32;
@@ -89,10 +116,13 @@ const DELAYS: Record<string, () => number> = {
   never: () => Infinity,
 };
 
-/** That a round with each of these boards at every level is the same on any number of threads, however slow they are. */
-export function testThreads(name: string, boards: readonly BoardSetup[], frames: number): void {
+/**
+ * That a round with each of these seats at every level is the same on any number of threads, however slow they are.
+ * `parts` is how many rounds share the seats: each then gets that share of the slow threads, so that they stay too slow.
+ */
+export function testThreads(name: string, round: MatchSetup, frames: number, parts = 1): void {
   describe(`${name} with every board at every level`, () => {
-    const { setup, levels } = everyLevel(boards);
+    const { setup, levels } = everyLevel(round);
     let plain: ReturnType<typeof playCpus> | undefined;
     const expected = () => (plain ??= playCpus(setup, levels, SEED, frames));
 
@@ -109,6 +139,14 @@ export function testThreads(name: string, boards: readonly BoardSetup[], frames:
     test.each(Object.keys(DELAYS))("plays the same round when answers come %s", async (delay) => {
       const count = delay === "at once" ? 1 : 3;
       expect(await playWith(Array.from({ length: count }, () => DELAYS[delay]!))).toEqual(await expected());
+    });
+
+    test("plays the same round when threads are too slow for all of it, and choose what is urgent", async () => {
+      const slow = [new SteadyThread(6 / parts), new SteadyThread(3 / parts)];
+      const threads = new CpuThreads(slow);
+      expect(await playCpus(setup, levels, SEED, frames, threads, () => slow.forEach((thread) => thread.nextFrame()))).toEqual(await expected());
+      expect(threads.counts.late).toBeGreaterThan(0);
+      expect(threads.counts.late).toBeLessThan(threads.counts.asked);
     });
 
     test("plays the same round when one thread of three is lost", async () => {

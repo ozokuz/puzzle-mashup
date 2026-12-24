@@ -1,10 +1,11 @@
 import { builtBoards, fusionBoards } from "../../../core/board";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
-import { boardOf, cpuLevels, mostCpus, type BoardChoice } from "../../../core/room/lobby";
+import { choiceOf, cpuLevels, mostCpus, type PlayerChoice } from "../../../core/room/lobby";
+import { swapChoices } from "../../../core/room/swapChoice";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
-import { boardName } from "../names";
+import { choiceName } from "../names";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 
@@ -27,12 +28,16 @@ export function cpusScreen(app: App, room: Room): Screen {
   const count = () => cpus().length;
   const most = () => mostCpus(room.lobby);
 
-  const mixed = (): BoardChoice[] => (room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards());
+  const mixed = (): PlayerChoice[] => {
+    const { matchType } = room.lobby.setup;
+    if (matchType === "swap") return swapChoices();
+    return matchType === "fusion" ? fusionBoards() : builtBoards();
+  };
   /** Every game for all, and last the mix of all games, in which CPUs take turns. */
-  const choices = (): BoardChoice[][] => [...mixed().map((board) => [board]), mixed()];
-  const namesOf = (boards: readonly BoardChoice[]) => cpus().map((_, i) => boardName(boards[i % boards.length]!)).join("\n");
+  const choices = (): PlayerChoice[][] => [...mixed().map((board) => [board]), mixed()];
+  const namesOf = (boards: readonly PlayerChoice[]) => cpus().map((_, i) => choiceName(boards[i % boards.length]!)).join("\n");
   /** The choice that the CPUs have now, or -1 for any other. With fewer CPUs than two, a mix is just one game. */
-  const chosen = () => choices().findIndex((boards) => namesOf(boards) === cpus().map(({ seat }) => boardName(boardOf(room.lobby, seat))).join("\n"));
+  const chosen = () => choices().findIndex((boards) => namesOf(boards) === cpus().map(({ seat }) => choiceName(choiceOf(room.lobby, seat))).join("\n"));
 
   // For CPUs that are still to come: like the others, or as last chosen here.
   let newLevel: CpuLevel = common(cpus().map(({ level }) => level)) ?? DEFAULT_CPU_LEVEL;
@@ -51,7 +56,7 @@ export function cpusScreen(app: App, room: Room): Screen {
   const gamesText = () => {
     const at = count() > 1 ? chosen() : newGames;
     if (at < 0) return "Different games";
-    return at === choices().length - 1 ? "A mix of all" : boardName(choices()[at]![0]!);
+    return at === choices().length - 1 ? "A mix of all" : choiceName(choices()[at]![0]!);
   };
   const close = () => app.screens.pop();
   const menu = new Menu(app.sounds, [

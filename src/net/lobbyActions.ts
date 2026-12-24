@@ -1,7 +1,7 @@
 import { checksumPlain } from "../core/plainData";
 import {
-  addSeat, changeCpus, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, removeSeat, setCpu, setCpuCount, setReady, type BoardChoice, type Lobby,
-  type LobbySetup, type SeatPlayer,
+  addSeat, changeCpus, changeSetup, chooseBoard, HOST_COMPUTER, hostSeat, matchTypeOf, removeSeat, setCpu, setCpuCount, setReady, type Lobby, type LobbySetup,
+  type PlayerChoice, type SeatPlayer,
 } from "../core/room/lobby";
 import { seatOf, type RoomAction } from "./room";
 
@@ -15,7 +15,7 @@ export function isLobbyAction(action: RoomAction): action is LobbyAction {
 }
 
 /** The match type may have changed since the games were chosen. */
-const fits = (board: BoardChoice, { matchType }: LobbySetup) => (board.gameMode === "fusion") === (matchType === "fusion");
+const fits = (choice: PlayerChoice, { matchType }: LobbySetup) => matchTypeOf(choice) === matchType;
 
 /** Where the player that an action was meant for sits now, or null if they are gone. Without a player it is whoever has the seat. */
 function seatNow(setup: LobbySetup, seat: number, player?: SeatPlayer): number | null {

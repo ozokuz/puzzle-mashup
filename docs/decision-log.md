@@ -476,6 +476,7 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 | Viruses on a waiting row | The ones it would bring if the stack stayed as it is, so they can still change with the bottom rows | `incoming` |
 | A row that pushes something past the top | The player loses, and the row doesn't count as landed garbage | `landRow` |
 | CPUs | Unchanged here. They expect rows since #62. | `capsulePlanner.ts` |
+| Where is the combo shown? | Beside the clock: the bonus of the last clear, and a bar with the time left. On small boards, at the top edge. | `boardRenderer.ts` |
 | Playing with older versions | Not possible: this change made `PROTOCOL_VERSION` 9 | `net/protocol.ts` |
 
 ## Issue 60: Panel's waits
@@ -492,7 +493,7 @@ The numbers before and after are in the [report](reports/spec-58/issue-60.md).
 | **A raise after a clear, and the pause of a combo or chain** | A raise pressed during the clear or chain ends the pause, like any raise, even if the clear has just earned it. | `rise` |
 | Time to act at the top | The top-out rules are unchanged, but a plain clear there buys less: its own 42 frames instead of 73 and a pause of 60. A combo or chain link still adds its pause. | `watchTop` |
 | The other waits | Unchanged: swap 4, hover 9, panels made from garbage 21, and 60 between batches of garbage | `panelRules.ts` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 10 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 70: Cancelling costs as much as sending
 
@@ -641,7 +642,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 | What if a host had changed anything? | Every value stays, and each percentage now counts for both presets | `readTuning` |
 | What if a host picks old values from now on? | They stay until the defaults change again | `DEFAULTS_VERSION`, then 3 |
 | Which percentages can be picked? | As before, plus each preset's own default. Old defaults are offered for both. | `TUNING_CHOICES` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 13 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 28: Rounds with any number of seats
 
@@ -661,6 +662,63 @@ Rounds take 1–99 seats, and every attack goes to an opponent chosen by Even. T
 | Waiting garbage of an eliminated player | It isn't shown any more | `viewSeat` |
 | Garbage from nobody, in tests and playtests | Cancelled at 100%. Between two players it still counts as the opponent's. | `seatRules`, `stepSeat` |
 | Playing with older versions | Not possible. `PROTOCOL_VERSION` was raised, because a repaired board now says who sent its garbage. | `net/protocol.ts` |
+
+## Issue 38: Swap
+
+A player rotates through 2–4 boards. What happens to garbage and clears across them is under [issue 39](#issue-39-garbage-and-combos-across-boards).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| When exactly is a swap? | At the start of a round frame that is a multiple of the interval. The frame before it is judged first, so a top-out on it counts, and a blocked board loses on the first frame of its turn. | `core/swap.ts` |
+| Boards that haven't had their turn | They stand still, with their first piece in place | `LeftBoard.busy` |
+| When does an untouched piece vanish? (**provisional**) | On the frame after it reaches the ground, without waiting for the lock delay. If it was on the ground already, on the first frame of the swap. | the boards' `step` |
+| Does a move, turn or drop without effect touch the piece? (**provisional**) | A move or turn that has no room doesn't. Soft drop does as soon as it is held while the piece is in play, also on the ground. | `core/seat.ts`, `stepBoard` |
+| What about a piece that was moved and then held? | The piece that comes out is untouched | `stepBoard` |
+| When does the next piece appear? | On the first frame of the board's next turn, and buttons pressed on that frame already move it | `rest` in the boards' states |
+| **Raises in Capsule** (**provisional**) | None on a board that was left, neither asked for nor by stall protection. One that was asked for comes when the player is back. | `capsuleBoard.ts` |
+| **Panel** | Neither the stack nor a raise moves, and a pause that a clear earned waits as well. Garbage that was already coming in lands. Time at the top goes on where it was. | `panelBoard.ts` |
+| Which board does garbage count for when it is sent? | The one the target plays on the frame of the attack | `core/referee.ts` |
+| By which percentage is garbage cancelled? | By that of the sender's board it came from, also if that board was left by then | `BoardRules.tableOf` |
+| Buttons held through a swap | They do nothing until released, over any number of swaps. A direction keeps its rhythm if the key means the same in both games. | `swapTo`, `SeatButtons` |
+| A key pressed between the last frame of a turn and the next | It counts by the next game's bindings | `SeatButtons` |
+
+### In the app
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How are the games chosen? (**provisional**) | One row, "Games", shows them in order and opens a card with a place for each. Left and right change a place, and offer only games that no other place has. Selecting a game moves it one turn later. | `ui/screens/swapBoardsScreen.ts`, `core/room/swapChoice.ts` |
+| What does a new seat play? (**provisional**) | Tetra Modern, then Blob Modern | `DEFAULT_CHOICES` |
+| Which intervals can the host pick? (**provisional**) | 10 to 120 seconds in steps of 5 | `SWAP_INTERVALS` |
+| Where do the clock, combo and other boards go? (**provisional**) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
+| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.swap` |
+| And the other opponents? | Their active board, with the combo along its top edge. Their other boards aren't even worked out. | `boardRenderer.ts`, `drawSmallCombo`, `RoundPlay.showOthers` |
+| Who only watches many small boards? | One clock at the top of the window | `placeBoards` |
+| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. No sound yet: #49 brings Swap's music. | `drawWarning` |
+| Clear notices | They go with their board. What a board that was left still clears isn't announced over the active one. | `ui/notices.ts` |
+| Shared inputs in the lobby | Any two games of two players are compared, though some never meet, because their turns can differ in number | `sharedAmong` |
+
+## Issue 39: Garbage and combos across boards
+
+Waiting garbage fits the active game after every swap, and clears on different boards make a swap combo. Only Swap has any of this. Versus and Fusion rounds play as before.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does waiting garbage keep? | The attack before any percentage, the sender's board at that time, and how much is left. A swap changes none of these, only how many units they come to. | `core/swapGarbage.ts` |
+| How exact is it? | To a hundred-millionth of a unit, rounded up. That is done only when something lands or is cancelled, never at a swap. | `leftOn`, `takeInSwap` |
+| **What about fractions of waiting garbage?** | They aren't shown and can't land, but they stay. Fractions of all waiting attacks add up, oldest first, so ten attacks of a quarter unit count for two. Another board can make whole units of the same fraction. | `measureGarbage` |
+| And fractions left by sending? | They go to the sender's next attack, as in every match type. They were never sent, so a swap by the target doesn't change them. | `judgeFrame` |
+| Garbage on its way, or sent on the last frame of a turn | It counts for the board that is active when it arrives, and again after each swap | `stepSeat` |
+| Same-game garbage | Decided by the sender's board then and the receiver's board now. A Panel combo that is several blocks on Panel is one attack on any other board, and several blocks again when Panel is back. | `piecesInSwap` |
+| Attacks sent in Swap | Each is one delivery and one `garbageSent`, also a Panel combo of several blocks | `judgeFrame` |
+| Garbage from nobody, in tests and playtests | The same number of units on every board | `leftOn` |
+| **Does the clear that starts a swap combo get a bonus? (provisional)** | Yes, 25%, and the most is reached with the fourth clear after the first. The GDD says each further clear sends 25% more, and in its example the Blob pop after the quad is one. #39 can also be read as giving the bonus only from the clear after that. | `core/swap.ts`, `countClear` |
+| When is a clear in time? | Up to and including 300 round frames after the last clear, whichever board that was on. Pauses don't count. | `comboFramesLeft` |
+| Clears on one board only | They never start a combo, but the last of them can be what a clear on another board follows | `countClear` |
+| Which bonus does an attack get that comes after its clears, as in Capsule and at the end of a Panel chain? | That of the last clear on its own board. A clear elsewhere in between doesn't add to it. | `SwapCombo.bonuses` |
+| Clears without an attack | They count like any others | `CLEARS` |
+| Opener protection | A placement on any board uses up 1/14 of it and a Panel swap 1/23, by default. It lasts until more than all of it is used. | `seatRules`, `openerRules` |
+| Chains that hold back their garbage | Nothing to do: #25 tried it and didn't adopt it, so garbage of a chain on a board that was left is sent with each link, as always | [Issue 24](#issue-24-versus-balance) |
+| Playing with older versions | Not possible: `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 
 ## Issue 29: Local matches with three or more players
 
@@ -915,8 +973,9 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 3 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
-| How many threads think? | Up to 6, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
+| **What if a CPU's thinking isn't done in time?** | The simulation does that search itself, spread over the last 2 frames before the CPU acts. The CPU never waits or plays differently. | `core/cpu/thought.ts` |
+| Which search does a thread do first? | The one whose CPU acts first. On a swap 99 CPUs ask at once, and in the order of their seats the most urgent ones came too late. | `core/cpu/cpuThreads.ts` |
+| How many threads think? | Up to 8, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
 | When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
 | Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
 | Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
@@ -942,6 +1001,37 @@ These settle how the playtest judges more than two players. They change no rule 
 | **Blob and Even (open, for the owner)** | Left as GDD 5.2 and #29 have it. Blob players almost never win among three or more. Even counts garbage after the matchup percentages, which costs Blob 30 to 40 places in 100: at level 3 among 8 players it wins none of 80 rounds with Even and 25 with Random. Alternatives: count garbage before the percentages, which changes one line and every recorded round with three or more players; percentages of their own for more than two players; or nothing. | `core/targeting.ts`, [report](reports/step-7/README.md#games-against-each-other) |
 | Garbage from nobody in the target check | Doesn't count for Even, as in the game. The benchmark has such garbage. | `tools/playtest/crowdRules.ts` |
 | How is a record put together from runs on two commits? | By whole cases, with the plan's seeds. Only cases that the newer commit changes are played again, and a sample of the others is compared with their recordings. | `tools/playtest/combine.ts` |
+
+## Issue 40: Swap against CPUs and online
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How does a CPU move between its boards? | It plays each with its game's own planner, as if it were the only one. It doesn't prepare for a swap or play for swap combos. | `core/cpu/cpuPlayer.ts`, `SwapCpu` |
+| What does it do right after a swap? | It looks at the board anew and thinks for as long as over a new piece, at every level. What it had planned there before is forgotten. | `CpuPlayer.lookAgain` |
+| And on the frame that a swap begins with? | It lets go of everything, because that frame is played on a board it doesn't see as active yet | `SwapCpu` |
+| Mistakes and preferences | Each board has its own random stream, so a CPU chooses differently on each | `createSeatCpu` |
+| Which interval does the benchmark use? | The shortest, 10 seconds, because then most boards go on after they were left | `tools/benchmark/lineups.ts` |
+| What do guests hear about garbage? | In Swap also which board it came from, which board its units count for, and the attack at its original strength. Every computer works out for itself what it is worth after a swap. | `net/protocol.ts`, `GarbageRow` |
+| What does a guest get who comes back or begins to watch? | All boards of every player, with garbage that is still on its way in the same form as during play | `net/protocol.ts`, `state` |
+| Is a swap announced online? | No. It follows from the round frame, which is the same for everyone. | `core/swap.ts`, `activeBoard` |
+| What does a repair send? | All boards of the player at once, because a board that was left goes on by itself and can differ too | `net/onlineRound.ts` |
+| Can an older version play along? | No. `PROTOCOL_VERSION` was raised. | `net/protocol.ts` |
+
+## Issue 41: Step 8 playtest
+
+These settle how the playtest judges Swap. They change no rule and no number of the game. The results are in the [step 8 report](reports/step-8/README.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What are a short and a long interval? | 10 and 120 seconds, the ends of the range in GDD 4.2, beside the default of 30 | `tools/playtest/step8.ts`, `INTERVALS` |
+| At which interval must a CPU level beat the one below? | At all three, for each of the 11 sets of games by itself. Between equal CPUs, every round at 10 seconds gets past a swap. At 120 about two in three don't, so those steps mostly compare the first game of the set. | `step8.ts` |
+| Do both players of a level step have the same games? | Yes, in the same order and on the same presets, so that only the level differs. The set starts with another game at each interval. | `step8.ts` |
+| And equal CPUs? | Each has the set in another order, so that different games meet | `step8.ts` |
+| Which seeds? | From 8000001 for the record and from 8100001 for the trial, which has the same cases with fewer rounds. #40 used 4000001 onwards. | `RECORD_SEED`, `TRIAL_SEED` |
+| How many rounds has a level step? | 100, but 400 where the higher level won under 75% of the trial's rounds and 200 where it won under 85%. The trial had 30 rounds of each step up to level 3 and 40 of each one above, which were played again after #58's last fix to Tetra. So a real lead gives an interval above 50%, and a missing one still fails. | `STEP_ROUNDS`, `CLOSE_STEPS` |
+| In which order is the record played? | Cases where a percentage counts that the owner may still change come last, as a plan of their own, so that only they are repeated after a change. They are chosen from the finished plan, so all seeds and rounds are fixed beforehand all the same. | `step8.ts`, `OPEN_PERCENTAGES` |
+| What counts as a swap combo in the report? | One that got at least 25%, which the first clear on another board gives. Each is counted once for every bonus it reached. | `swapUse.ts` |
+| Does it matter for passing how often swap combos happen, or which games win? | No. It is reported, and the owner judges it. | `report.ts` |
 
 ## Issue 68: Versus balance per rule preset
 

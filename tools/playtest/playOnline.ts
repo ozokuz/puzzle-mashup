@@ -7,7 +7,7 @@ import type { FrameCheck } from "./invariants";
 import { createPlayer } from "./players";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
 import type { Recording } from "./recording";
-import { countEvent, type Counters } from "./stats";
+import { countEvent, countSwap, type Counters } from "./stats";
 
 /** After the end, time for everything on its way to arrive. */
 const DRAIN_TICKS = 300;
@@ -79,20 +79,25 @@ const ending = (rounds: readonly OnlineRound[]) =>
 export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: number, frameLimit: number, check: FrameCheck): RoundResult {
   const recording: OnlineRecording = { setup: test.match, seed, link, buttons: [[], []], garbage: [] };
   const seats: Counters[] = [{}, {}];
+  /** By the seat's own computer, because only that one sees every frame of the board. */
+  const swaps: Counters[] = [{}, {}];
   let finish: number[][] = [];
   const counted: Counters[][] = [[{}, {}], [{}, {}]];
   const result = (outcome: RoundOutcome, frames: number, winners: number[], checksum: number, message?: string): RoundResult => ({
     seed, outcome, frames, winners, finish, seats, checksum, ...(message === undefined ? {} : { problem: { message, recording } }),
   });
   try {
-    const players = test.players.map((spec, seat) => createPlayer(spec, test.match.seats[seat]!.board, seed, seat));
+    const players = test.players.map((spec, seat) => createPlayer(spec, test.match.seats[seat]!, seed, seat));
     const rounds = run(recording, frameLimit, {
       buttons(side, view, events) {
         const mask = players[side]!.buttons(view, events);
         recording.buttons[side]!.push(mask);
         return mask;
       },
-      played: (_side, before, after, events) => check(before, after, events),
+      played(side, before, after, events) {
+        check(before, after, events);
+        countSwap(swaps[side]!, before, after, events);
+      },
       seen(side, event) {
         if ("seat" in event) countEvent(counted[side]![event.seat]!, event);
       },
@@ -110,6 +115,7 @@ export function playOnlineRound(test: PlaytestCase, link: LinkQuality, seed: num
     if (JSON.stringify(sorted(counted[0]!)) !== JSON.stringify(sorted(counted[1]!))) {
       return result("failed", frames, winners, checksum, "The computers saw different events");
     }
+    seats.forEach((own, side) => Object.assign(own, swaps[side]));
     if (JSON.stringify(ending(replayOnline(recording))) !== JSON.stringify([host, guest])) {
       return result("replayDiffered", frames, winners, checksum, "The replay ends differently");
     }

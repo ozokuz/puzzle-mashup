@@ -1,13 +1,14 @@
 import type { BoardView } from "../core/boardView";
 import { boardModule } from "../core/board";
-import type { CpuPlayer } from "../core/cpu/cpuPlayer";
+import type { Cpu } from "../core/cpu/cpuPlayer";
 import { createCpus, type CpuThreads } from "../core/cpu/cpuThreads";
 import type { MatchEvent } from "../core/events";
 import {
   addSeat, canAddSeat, canStart, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
-  type SeatPlayer,
+  type PlayerChoice, type SeatPlayer,
 } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, recordRound, type MatchSeries } from "../core/room/series";
+import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
 import type { TargetingChoice } from "../core/targeting";
 import type { Link } from "./link";
@@ -59,7 +60,7 @@ export class HostRoom implements OnlineRoom {
   /** How the match stood when that round began. Whoever comes in later starts from it. */
   private playedSeries: MatchSeries | null = null;
   /** By seat of the round. */
-  private cpus = new Map<number, CpuPlayer>();
+  private cpus = new Map<number, Cpu>();
   /** Counts on through pauses. */
   private ticks = 0;
   /** What `state.interruption` is made from. `left` are the ticks of its countdown. */
@@ -426,7 +427,7 @@ export class HostRoom implements OnlineRoom {
     const everyLevel = cpuLevels(lobby.setup);
     const levels = players.map((seat) => everyLevel[seat] ?? null);
     const threads = levels.some((level) => level !== null) ? this.options.cpuThreads?.() : undefined;
-    this.cpus = new Map(createCpus(setup, levels, seed, threads).flatMap((cpu, seat): [number, CpuPlayer][] => (cpu ? [[seat, cpu]] : [])));
+    this.cpus = new Map(createCpus(setup, levels, seed, threads).flatMap((cpu, seat): [number, Cpu][] => (cpu ? [[seat, cpu]] : [])));
     this.play = new OnlineRound({
       setup, seed, round, owners: players.map((seat) => computerOf(lobby.setup.seats[seat]!.player)), computer: HOST_COMPUTER, guests: [...this.guests.keys()],
       send: (message, to) => this.guests.get(to)?.link?.send(writeMessage(message)),
@@ -456,7 +457,7 @@ export class HostRoom implements OnlineRoom {
     this.updatePause(1);
     const { play, cpus } = this;
     if (!play) return false;
-    const played = play.tick((seat) => cpus.get(seat)?.buttons(play.view(seat)) ?? buttons(seat));
+    const played = play.tick((seat) => cpus.get(seat)?.buttons(play.view(seat, false)) ?? buttons(seat));
     this.checkOver();
     return played;
   }
@@ -477,8 +478,8 @@ export class HostRoom implements OnlineRoom {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
   }
 
-  views(): BoardView[] {
-    return this.play?.views() ?? [];
+  views(withOthers?: (seat: number) => boolean): BoardView[] {
+    return this.play?.views(withOthers) ?? [];
   }
 
   takeEvents(): MatchEvent[] {
@@ -506,11 +507,17 @@ function lobbyActionOf(message: GuestMessage, computer: number): LobbyAction | n
   const whose = { seat: -1, player: { kind: "person", computer, localPlayer: message.player } } as const;
   if (message.type === "removePlayer") return { type: "removeSeat", ...whose };
   if (message.type === "ready") return { type: "ready", ...whose, ready: message.ready, setup: message.setup };
+  const board = choiceIn(message);
+  return board && { type: "choose", ...whose, board };
+}
+
+function choiceIn(message: Extract<GuestMessage, { type: `choose${string}` }>): PlayerChoice | null {
+  if (message.type === "chooseSwap") return readSwapChoice({ boards: message.boards.map(([gameMode, rulePreset]) => ({ gameMode, rulePreset })) }) ?? null;
   const board: BoardChoice =
     message.type === "choose" ? { gameMode: message.gameMode, rulePreset: message.rulePreset } : { gameMode: "fusion", games: message.games };
   try {
     boardModule(board);
-    return { type: "choose", ...whose, board };
+    return board;
   } catch {
     return null;
   }

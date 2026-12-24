@@ -1,11 +1,17 @@
-import { builtBoards, describeBoard, fusionBoards, type BoardSetup, type FusionBoardSetup } from "../../src/core/board";
+import { builtBoards, describeBoard, fusionBoards, type BoardSetup, type FusionBoardSetup, type GameBoardSetup } from "../../src/core/board";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import { RULE_PRESETS, type GameMode } from "../../src/core/gameModes";
+import type { MatchSetup } from "../../src/core/match";
+import { SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { wholeNumber } from "../wholeNumber";
 import type { PlaytestCase, Pressure } from "./playRound";
-import type { PlayerSpec } from "./players";
+import { describeSeat, type PlayerSpec } from "./players";
+import { describeInterval } from "./report";
 import { manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
+import { everySwap, hasOpenPercentage, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
+import { swapMatches } from "./step8Matches";
+import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
 /** Every game mode and preset of the given games that exists today. */
 const boards = (...gameModes: string[]): BoardSetup[] => builtBoards().filter((b) => gameModes.includes(b.gameMode));
@@ -44,19 +50,33 @@ function evenly(a: BoardSetup, b: BoardSetup, level: CpuLevel, rounds: number): 
   return against(a, b, `CPU level ${level}`, { kind: "cpu", level }, rounds);
 }
 
+const levels = (board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number), firstSeed?: number): PlaytestCase[] =>
+  levelSteps({ matchType: matchTypeOf(board), seats: [{ board }, { board }] }, roundsFor, firstSeed);
+
+/** The same in Swap, where both have these boards in this order. */
+export const swapLevels = (boards: readonly GameBoardSetup[], seconds: number, rounds: number, firstSeed?: number): PlaytestCase[] =>
+  levelSteps(swapMatch([boards, boards], seconds), rounds, firstSeed);
+
 /** Each level against the one below it, half of the rounds in each seat. The report adds the halves up. */
-function levels(board: BoardSetup, roundsFor: number | ((higher: CpuLevel) => number), firstSeed = 1): PlaytestCase[] {
+function levelSteps(match: MatchSetup, roundsFor: number | ((higher: CpuLevel) => number), firstSeed = 1): PlaytestCase[] {
   return CPU_LEVELS.slice(1).flatMap((level, i) => {
     const rounds = typeof roundsFor === "number" ? roundsFor : roundsFor(level);
     const pair: PlayerSpec[] = [level, CPU_LEVELS[i]!].map((own) => ({ kind: "cpu", level: own }));
     return [pair, [...pair].reverse()].map((players, seat) => ({
-      name: `${describeBoard(board)}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
-      match: { matchType: matchTypeOf(board), seats: [{ board }, { board }] },
+      name: `${describeSeat(match.seats[0]!)}${describeInterval(match)}, level ${level} vs ${level - 1}, higher in seat ${seat + 1}`,
+      match,
       players,
       rounds: rounds / 2,
       firstSeed: firstSeed + (seat * rounds) / 2,
     }));
   });
+}
+
+/** Swap between players of the same kind, one for each list of boards. */
+export function swapping(seats: readonly (readonly GameBoardSetup[])[], seconds: number, style: string, player: PlayerSpec, rounds: number): PlaytestCase {
+  const match = swapMatch(seats, seconds);
+  const who = seats.length > 2 ? `${seats.length} players from ${describeSeat(match.seats[0]!)} on` : match.seats.map(describeSeat).join(" vs ");
+  return { name: `${who}${describeInterval(match)}, ${style}`, match, players: seats.map(() => player), rounds, firstSeed: 1 };
 }
 
 /** Every pairing of these boards once, a board against itself included. */
@@ -162,6 +182,19 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
         CPU_LEVELS.flatMap((level) => balanced(a, b, level)),
       ),
     ),
+  /** A quick look at Swap: every set of games at every level, in another order for each player. */
+  swap: () => [
+    ...gameSets().flatMap((games) => {
+      const seats = [boardsFor(games, 0), boardsFor(games, 1)];
+      return [
+        ...CPU_LEVELS.map((level) => swapping(seats, SWAP_SECONDS.normal, `CPU level ${level}`, { kind: "cpu", level }, 2)),
+        swapping(seats, SWAP_SECONDS.least, "random buttons", { kind: "random" }, 5),
+        swapping(seats, SWAP_SECONDS.least, "careful scripts", careful, 1),
+        { ...swapping(seats, SWAP_SECONDS.least, "poor link", { kind: "cpu", level: 3 }, 1), link: LINKS.poor! },
+      ];
+    }),
+    swapping(swapCrowd(8), SWAP_SECONDS.least, "CPU level 3", { kind: "cpu", level: 3 }, 2),
+  ],
   /** Panel's CPU levels against each other, and Panel alone. The whole of step 5 has its own plan. */
   panel: () => [
     ...boards("panel").flatMap((board) => [
@@ -190,6 +223,15 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   "step-7": () => manyPlayers(RECORD_SEED, LINKS),
   /** The same cases with other seeds and one in ten rounds, to find mistakes before the record. */
   "step-7-trial": () => manyPlayers(TRIAL_SEED, LINKS, 10),
+  /** Swap: every set of games at a short, the default and a long interval, some of it online and with many players. */
+  "step-8": () => everySwap(SWAP_RECORD_SEED, LINKS),
+  /** Its two halves, which `--join` puts together: the cases without an attack whose percentage may still change, and those with one. */
+  "step-8-settled": () => PLANS["step-8"]!().filter((test) => !hasOpenPercentage(test)),
+  "step-8-waiting": () => PLANS["step-8"]!().filter(hasOpenPercentage),
+  /** Whole Swap matches, most of them in online rooms with trouble. */
+  "step-8-matches": () => swapMatches(LINKS),
+  /** The same cases on other seeds with fewer rounds, for choosing the rounds and finding mistakes. */
+  "step-8-trial": () => everySwap(SWAP_TRIAL_SEED, LINKS, true),
 };
 
 /** A plan's cases with the text in their name, and with other rounds or another first seed if given. For command lines. */

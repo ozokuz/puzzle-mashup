@@ -1,8 +1,8 @@
-import type { CpuPlayer } from "../../src/core/cpu/cpuPlayer";
+import type { Cpu } from "../../src/core/cpu/cpuPlayer";
 import { createCpus, type CpuThreads } from "../../src/core/cpu/cpuThreads";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import { createMatch, type Match } from "../../src/core/match";
-import { lineupSetup, type LineupName } from "./lineups";
+import { LINEUPS, type LineupName } from "./lineups";
 import { timing, type SimulationResult } from "./results";
 
 /** Every CPU at one level, or all levels in turns. */
@@ -20,7 +20,7 @@ export interface LiveRound {
 /** Plays rounds of CPUs that send each other garbage, frame by frame, as `simWorker.ts` does, and times each part. */
 export class TimedLive {
   private match!: Match;
-  private cpus: (CpuPlayer | null)[] = [];
+  private cpus: (Cpu | null)[] = [];
   /** The boards as they are now. The CPUs see what the screen shows. */
   private views: ReturnType<Match["views"]> = [];
   private rounds = 0;
@@ -44,14 +44,19 @@ export class TimedLive {
   /** Once somebody has won, another round begins. */
   private nextRound(): void {
     const { lineup, boards, seed, level } = this.job;
-    const setup = lineupSetup(lineup, boards);
+    const setup = LINEUPS[lineup](boards);
     // In groups over the whole lineup, so that every game has every level.
-    const kinds = new Set(setup.seats.map(({ board }) => JSON.stringify(board))).size;
+    const kinds = new Set(setup.seats.map((seat) => JSON.stringify(seat))).size;
     const levels = setup.seats.map((_, seat) => (level === "mixed" ? CPU_LEVELS[Math.floor(seat / kinds) % CPU_LEVELS.length]! : level));
     const roundSeed = seed + this.rounds++;
     this.match = createMatch(setup, roundSeed);
     this.cpus = createCpus(setup, levels, roundSeed, this.threads);
-    this.views = this.match.views();
+    this.views = this.look();
+  }
+
+  /** Like the app, which shows Swap's other boards for the people here only. */
+  private look(): ReturnType<Match["views"]> {
+    return this.match.views((seat) => seat === 0);
   }
 
   frame(): ReturnType<Match["views"]> {
@@ -62,7 +67,7 @@ export class TimedLive {
     const thought = performance.now();
     const events = match.step(buttons);
     const stepped = performance.now();
-    this.views = match.views();
+    this.views = this.look();
     const end = performance.now();
     this.thinking.push(thought - start);
     this.steps.push(stepped - thought);

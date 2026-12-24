@@ -1,3 +1,4 @@
+import type { BoardView } from "../../src/core/boardView";
 import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
 import type { ScoringChoices } from "../../src/core/room/series";
 import type { TargetingChoice } from "../../src/core/targeting";
@@ -10,7 +11,7 @@ import { playOnlineRound } from "./playOnline";
 import { playRoom, type RoomPlan } from "./playRoom";
 import type { PlayerSpec } from "./players";
 import { replay, type Recording } from "./recording";
-import { countEvent, type Counters } from "./stats";
+import { countEvent, countSwap, type Counters } from "./stats";
 
 /** The spec's limit: a round still going after 30 simulated minutes is reported. */
 export const ROUND_LIMIT_FRAMES = 30 * 60 * FRAMES_PER_SECOND;
@@ -83,6 +84,9 @@ export interface RoundOptions {
   check?: FrameCheck;
 }
 
+/** Swap's clock and combo go by the round's frame, also for a player who is out. */
+const withoutClock = (view: BoardView): BoardView => (view.swap ? { ...view, swap: { ...view.swap, framesLeft: 0, combo: null } } : view);
+
 /** Plays one round, checking every frame, then replays it from its inputs and compares. */
 export function playRound(test: PlaytestCase, seed: number, options: RoundOptions = {}): RoundResult {
   const { frameLimit = ROUND_LIMIT_FRAMES, check = checkFrame } = options;
@@ -115,14 +119,18 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
       const before = round.views;
       round.play(input);
       round.events.forEach((events, seat) => events.forEach((event) => countEvent(seats[seat]!, event)));
-      round.views.forEach((view, i) => before[i]!.alive && check(before[i]!, view, round.events[i]!));
+      round.views.forEach((view, i) => {
+        if (!before[i]!.alive) return;
+        check(before[i]!, view, round.events[i]!);
+        countSwap(seats[i]!, before[i]!, view, round.events[i]!);
+      });
       crowd.after({ frame, chosen: input.targeting, pressure: input.garbage, events: round.allEvents, views: round.views, shown: match });
       finish = round.allEvents.find((event) => event.type === "roundOver")?.finish ?? finish;
       if (match.roundFrame % CHECKSUM_EVERY === 0) checksums.push(match.checksum());
     }
 
     round.views.forEach((view, seat) => {
-      if (JSON.stringify(match.view(seat)) !== JSON.stringify(view)) throw new Error(`Seat ${seat} is out, but its board changed`);
+      if (JSON.stringify(withoutClock(match.view(seat))) !== JSON.stringify(withoutClock(view))) throw new Error(`Seat ${seat} is out, but its board changed`);
     });
     const checksum = match.checksum();
     const differs = firstDifference(recording, checksums, checksum);

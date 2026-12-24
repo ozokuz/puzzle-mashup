@@ -1,12 +1,12 @@
-import { describeBoard } from "../../src/core/board";
 import { relative } from "node:path";
-import { FRAMES_PER_SECOND } from "../../src/core/match";
+import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
 import type { PlaytestCase, RoundOutcome, RoundResult } from "./playRound";
-import { describePlayer } from "./players";
+import { describePlayer, describeSeat } from "./players";
 import { balanceMarkdown, type MatchupResult } from "./balance";
 import { groupsMarkdown, labelOf, type GroupResult } from "./crowds";
 import type { Traffic } from "./playRoom";
 import { table, time } from "./markdown";
+import { swapMarkdown, type SwapResult } from "./swapUse";
 import { mergeCounters, percentile, winRate, type Counters, type WinRate } from "./stats";
 
 /** A round as the report keeps it: a problem's inputs are in a file of their own. */
@@ -71,6 +71,8 @@ export interface PlaytestReport {
   matchups?: MatchupResult[];
   /** Only in plans with cases that are `compared`. */
   groups?: GroupResult[];
+  /** Only in plans where equal CPUs play Swap. */
+  swaps?: SwapResult[];
   cases: CaseSummary[];
 }
 
@@ -101,8 +103,8 @@ export function summarize(test: PlaytestCase, rounds: readonly ReportedRound[]):
 }
 
 function summarizeSeats(test: PlaytestCase, rounds: readonly ReportedRound[], finished: readonly ReportedRound[]): SeatSummary[] {
-  const seats = test.match.seats.map(({ board }, seat): SeatSummary => ({
-    label: `${describeBoard(board)} (${describePlayer(test.players[seat]!)}${test.targeting ? `, ${labelOf(test, seat)}` : ""})`,
+  const seats = test.match.seats.map((setup, seat): SeatSummary => ({
+    label: `${describeSeat(setup)} (${describePlayer(test.players[seat]!)}${test.targeting ? `, ${labelOf(test, seat)}` : ""})`,
     wins: finished.filter((r) => r.winners.length === 1 && r.winners[0] === seat).length,
     totals: mergeCounters(rounds.map((r) => r.seats[seat]!)),
   }));
@@ -129,7 +131,7 @@ function summarizeMatches(matches: readonly ReportedRound[]): MatchSummary {
 }
 
 /** Rounds over the limit don't fail a playtest by themselves: #3 has them investigated and reported. */
-export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], groups: GroupResult[] = []): PlaytestReport {
+export function buildReport(plan: string, cases: CaseSummary[], levels: LevelStep[] = [], matchups: MatchupResult[] = [], groups: GroupResult[] = [], swaps: SwapResult[] = []): PlaytestReport {
   const clean = cases.every((c) => c.rounds > 0 && c.outcomes.failed + c.outcomes.replayDiffered === 0);
   // #3: each level wins most rounds against the one below, and luck isn't a likely explanation.
   const ordered = levels.every(({ winRate }) => winRate.low > 50);
@@ -139,9 +141,13 @@ export function buildReport(plan: string, cases: CaseSummary[], levels: LevelSte
     ...(levels.length > 0 ? { levels } : {}),
     ...(matchups.length > 0 ? { matchups } : {}),
     ...(groups.length > 0 ? { groups } : {}),
+    ...(swaps.length > 0 ? { swaps } : {}),
     cases,
   };
 }
+
+/** For names of cases and in tables. Empty without Swap. */
+export const describeInterval = ({ swapFrames }: MatchSetup): string => (swapFrames === undefined ? "" : ` every ${swapFrames / FRAMES_PER_SECOND} s`);
 
 /** Adds up the cases in which two CPU levels play the same game and preset. `cases` and `summaries` go together. */
 export function compareLevels(cases: readonly PlaytestCase[], summaries: readonly CaseSummary[]): LevelStep[] {
@@ -149,7 +155,7 @@ export function compareLevels(cases: readonly PlaytestCase[], summaries: readonl
   cases.forEach(({ match, players }, i) => {
     if (players.length > 2) return;
     const [a, b] = players;
-    const [first, second] = match.seats.map(({ board }) => `${describeBoard(board)}`);
+    const [first, second] = match.seats.map((setup) => `${describeSeat(setup)}${describeInterval(match)}`);
     if (a?.kind !== "cpu" || b?.kind !== "cpu" || a.level === b.level || first !== second) return;
     const [higher, lower] = [Math.max(a.level, b.level), Math.min(a.level, b.level)];
     const key = `${first} ${higher} ${lower}`;
@@ -223,6 +229,7 @@ export function toMarkdown(report: PlaytestReport): string {
 
   if (report.matchups) lines.push(...balanceMarkdown(report.matchups));
   if (report.groups) lines.push(...groupsMarkdown(report.groups));
+  if (report.swaps) lines.push(...swapMarkdown(report.swaps));
 
   const versus = cases.filter((c) => c.seats.length > 1);
   if (versus.length > 0) {

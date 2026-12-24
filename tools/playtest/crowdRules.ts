@@ -40,6 +40,12 @@ function stackOf({ cells, width, height, visibleHeight, gameMode }: BoardView): 
   return { low: low / visibleHeight, high: high === height ? Infinity : high / visibleHeight };
 }
 
+/** The game of one of the player's boards in Swap, of which the view has the active one first. */
+function gameOn(view: BoardView, board = 0): BoardView["gameMode"] {
+  const boards = [view, ...(view.swap?.others ?? [])];
+  return boards[(board - (view.swap?.active ?? 0) + boards.length) % boards.length]!.gameMode;
+}
+
 /**
  * The rules between players, GDD 5.2 and 5.3, followed from what everyone can see: who is aimed at, who gets garbage,
  * and who finishes where. It works them out by itself instead of asking the referee. Call `after` for every frame.
@@ -54,6 +60,8 @@ export class CrowdRules {
   private readonly fromNobody: number[];
   /** Units that landed or were cancelled, by seat. */
   private readonly used: number[];
+  /** In Swap, what waits for each seat as its view last showed it. */
+  private readonly waited: { active: number; units: number }[];
   /** Per seat, those who may have been the last to attack it. More than one after attacks on the same frame. Null: it can't be seen. */
   private readonly attackers: (Set<number> | null)[];
   /** Who fell, in groups that fell together. */
@@ -67,6 +75,7 @@ export class CrowdRules {
     this.sentNow = perSeat(() => 0);
     this.fromNobody = perSeat(() => 0);
     this.used = perSeat(() => 0);
+    this.waited = perSeat(() => ({ active: 0, units: 0 }));
     this.attackers = perSeat(() => new Set<number>());
     this.checkTargets(new Set(), null);
   }
@@ -84,17 +93,23 @@ export class CrowdRules {
       if (view.alive !== alive[seat]) throw new Error(`Seat ${seat} is ${alive[seat] ? "in" : "out"}, but its board isn't`);
     });
 
+    const change = [...this.sentNow];
     this.sentNow.forEach((units, seat) => (this.sentTo[seat]! += units));
     this.sentNow.fill(0);
     for (const { seat, units } of pressure) {
       this.sentTo[seat]! += units;
+      change[seat]! += units;
       this.fromNobody[seat]! += units;
     }
     const attacked = new Set<number>();
     const senders = new Map<number, Set<number>>();
     for (const event of events) {
       if (event.type === "attack") attacked.add(event.seat);
-      if (event.type === "garbageLanded" || event.type === "garbageCancelled") this.used[event.seat]! += event.units;
+      if (event.type === "garbageLanded" || event.type === "garbageCancelled") {
+        this.used[event.seat]! += event.units;
+        // On Panel it stopped waiting when it fell in, which can be long before.
+        if (event.type === "garbageCancelled" || gameOn(views[event.seat]!, event.board) !== "panel") change[event.seat]! -= event.units;
+      }
       if (event.type !== "garbageSent") continue;
       const { seat, to, units } = event;
       if (to !== before[seat]) throw new Error(`Seat ${seat} aimed at ${before[seat]}, but hit ${to}`);
@@ -104,6 +119,10 @@ export class CrowdRules {
       senders.set(to, (senders.get(to) ?? new Set()).add(seat));
     }
     for (const seat of this.living()) {
+      if (views[seat]!.swap) {
+        this.checkSwapWaiting(seat, views[seat]!, change[seat]!);
+        continue;
+      }
       const rest = this.sentTo[seat]! - this.used[seat]!;
       const { waitingGarbage: waits, gameMode } = views[seat]!;
       // Panel's garbage waits no more once it falls in, but lands only at the bottom.
@@ -120,6 +139,19 @@ export class CrowdRules {
     if (over) return this.checkFinish(over.winners, over.finish);
     if (this.living().length < 2 && alive.length > 1) throw new Error("One player is left, but the round goes on");
     this.checkTargets(new Set([...attacked, ...chosen.map(({ seat }) => seat)]), views, before);
+  }
+
+  /**
+   * A swap makes other units of what waits, so in Swap the balance runs from frame to frame, and starts anew at each swap.
+   * Fractions of units wait unseen. Together they can make a unit more, or a unit less once something was cancelled.
+   */
+  private checkSwapWaiting(seat: number, { swap, waitingGarbage: units, gameMode }: BoardView, change: number): void {
+    const before = this.waited[seat]!;
+    const { active } = swap!;
+    this.waited[seat] = { active, units };
+    if (active !== before.active) return;
+    const expected = before.units + change;
+    if (units > expected + 1 || (gameMode !== "panel" && units < expected - 1)) throw new Error(`${units} garbage waits for seat ${seat}, not about ${expected}`);
   }
 
   private living(): number[] {

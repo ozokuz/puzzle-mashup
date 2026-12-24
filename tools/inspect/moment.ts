@@ -1,9 +1,10 @@
-import { describeBoard } from "../../src/core/board";
+import { describeBoard, type BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import type { PlanInfo, RatedPlan } from "../../src/core/cpu/planner";
 import type { Match, SavedMatch } from "../../src/core/match";
+import { boardsOf } from "../../src/core/swap";
 import { ROUND_LIMIT_FRAMES, type PlaytestCase } from "../playtest/playRound";
-import { describePlayer, type PlayerSpec } from "../playtest/players";
+import { describePlayer, describeSeat, type PlayerSpec } from "../playtest/players";
 import { replay, type Recording } from "../playtest/recording";
 import { boardText, LEGEND } from "./boardText";
 import { DecisionLog, type DecisionRecord } from "./decisions";
@@ -15,6 +16,8 @@ export interface Moment {
   views: BoardView[];
   saved: SavedMatch;
   seats: {
+    /** In Swap, all of the seat's boards. */
+    boards: BoardSetup[];
     game: string;
     /** Null for a recording, which doesn't say. */
     player: PlayerSpec | null;
@@ -57,27 +60,40 @@ export function recordingMoment(recording: Recording, frame: number): Moment | E
   return momentOf(match, recording.setup.seats.map(() => ({ player: null, decision: null })));
 }
 
-function momentOf(match: Match, seats: Omit<Moment["seats"][number], "game">[]): Moment {
+function momentOf(match: Match, seats: Omit<Moment["seats"][number], "game" | "boards">[]): Moment {
   return {
     ended: false, frame: match.roundFrame, views: match.views(), saved: match.save(),
-    seats: seats.map((seat, i) => ({ game: describeBoard(match.setup.seats[i]!.board), ...seat })),
+    seats: seats.map((seat, i) => ({ boards: boardsOf(match.setup.seats[i]!), game: describeSeat(match.setup.seats[i]!), ...seat })),
   };
 }
 
 export function describeMoment({ frame, views, seats }: Moment): string {
-  const games = [...new Set(views.map(({ gameMode }) => gameMode))];
+  const games = [...new Set(views.flatMap((view) => [view, ...(view.swap?.others ?? [])]).map(({ gameMode }) => gameMode))];
   const isRecording = seats.some(({ player }) => player === null);
   return [
     `Before frame ${frame} is played. Positions are column,row from 0; row 0 is the floor.`,
     ...games.map((game) => `${game}: ${LEGEND[game]}`),
     ...(isRecording ? ["CPU decisions aren't available: a recording doesn't say which seats were CPUs, or their levels."] : []),
-    ...seats.flatMap(({ game, player, decision }, i) => [
+    ...seats.flatMap(({ boards, game, player, decision }, i) => [
       "",
       `seat ${i + 1}: ${game}${player === null ? "" : `, ${describePlayer(player)}`}`,
-      boardText(views[i]!),
+      ...swapLines(views[i]!, boards),
       ...(player === null ? [] : decision ? decisionLines(decision) : [player.kind === "cpu" ? "no decision yet" : "no decisions: only CPUs have them"]),
     ]),
   ].join("\n");
+}
+
+/** The active board. In Swap also the others, in the order in which they come, and the clock. */
+function swapLines(view: BoardView, boards: readonly BoardSetup[]): string[] {
+  const { swap } = view;
+  if (!swap) return [boardText(view)];
+  const { active, framesLeft, others, combo } = swap;
+  const name = (at: number) => `board ${at + 1} of ${boards.length}, ${describeBoard(boards[at]!)},`;
+  return [
+    `${name(active)} is active. Swap in ${framesLeft} frames${combo ? `. Swap combo +${combo.bonusPercent}%, ${combo.framesLeft} frames left` : ""}`,
+    boardText(view),
+    ...others.flatMap((other, i) => [`${name((active + 1 + i) % boards.length)} was left`, boardText(other)]),
+  ];
 }
 
 function decisionLines({ frame, options, optionCount, chosen, mistake, placements, followed }: DecisionRecord): string[] {

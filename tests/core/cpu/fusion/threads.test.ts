@@ -1,4 +1,4 @@
 import { fusionBoards } from "../../../../src/core/board";
-import { testThreads } from "../../../support/cpuThreads";
+import { seatsOf, testThreads } from "../../../support/cpuThreads";
 
-testThreads("Fusion", fusionBoards(), 900);
+testThreads("Fusion", seatsOf(fusionBoards()), 900);
