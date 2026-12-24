@@ -249,6 +249,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 3–5 and both seat orders at each of them, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `step8.ts` | The cases of `step-8` and `step-8-trial`, with their seeds and numbers of rounds |
+| `step8Matches.ts` | The cases of `step-8-matches`: whole Swap matches of 3 to 99 players, online with `TROUBLES` or on one computer |
 | `swapSets.ts` | Swap's `gameSets`, `boardsFor` (a set in another order, with alternating presets), `swapMatch` and `swapCrowd` |
 | `swapUse.ts` | `compareSwaps`: between equal CPUs, by level and by set of games, how long rounds take, how many end before a swap, how often swap combos happen and how far they get, and how many players lose right after a swap |
 | `caseRound.ts` | `CaseRound`: a round of a case, frame by frame, with its players and outside garbage. `playRound.ts` and `pnpm inspect` both play it |

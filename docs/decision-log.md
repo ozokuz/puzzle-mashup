@@ -1085,5 +1085,5 @@ Blob → Capsule (33%) and Tetra → Tetra (100%) stay.
 | Why do levels 3 and 5 miss so often? | CPUs of one level gain differently from level to level (#53), and one percentage counts for all levels | – |
 | Which saved tuning moves to the new defaults? | Any saved before this that equals the first defaults or those of #56 and #67 in every value. One changed value keeps them all, for both presets. | `renewTuning`, `DEFAULTS_VERSION`, now 4 |
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
-| Do older versions play along? | No, `PROTOCOL_VERSION` is 14 | `net/protocol.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |

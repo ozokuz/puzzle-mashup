@@ -5,7 +5,6 @@ import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { boardsOf } from "../../src/core/swap";
 import { combine } from "../../tools/playtest/combine";
 import { PLANS } from "../../tools/playtest/plans";
-import { TROUBLES } from "../../tools/playtest/playRoom";
 import type { PlaytestCase } from "../../tools/playtest/playRound";
 import { roundTasks } from "../../tools/playtest/pool";
 import { buildReport, toMarkdown, type ReportedRound } from "../../tools/playtest/report";
@@ -53,19 +52,8 @@ describe("the plan", () => {
     const crowds = plan.filter(({ players }) => players.length > 2);
     for (const seconds of [10, 30, 120]) {
       const own = crowds.filter(({ match }) => match.swapFrames === seconds * 60);
-      expect([...new Set(own.filter(({ room }) => !room).map(({ players }) => players.length))].sort((a, b) => a - b)).toEqual([3, 4, 8, 12, 99]);
+      expect([...new Set(own.map(({ players }) => players.length))].sort((a, b) => a - b)).toEqual([3, 4, 8, 12, 99]);
       for (const test of own.filter(({ players }) => players.length >= 12)) expect(new Set(test.match.seats.map((_, seat) => gamesOf(test, seat).sort().join())).size).toBe(11);
-    }
-  });
-
-  test("plays whole matches of 3, 8 and 99 players online, with everything going wrong", () => {
-    const rooms = plan.filter(({ room }) => room);
-    expect([...new Set(rooms.map(({ players }) => players.length))].sort((a, b) => a - b)).toEqual([3, 8, 99]);
-    expect(new Set(rooms.map(({ match }) => match.swapFrames)).size).toBe(3);
-    for (const { room, scoring, players } of rooms) {
-      expect(scoring).toBeDefined();
-      expect(room!.trouble).toEqual(TROUBLES);
-      expect(room!.hostPeople + room!.guests.reduce((sum, { people }) => sum + people, 0)).toBeLessThanOrEqual(players.length);
     }
   });
 

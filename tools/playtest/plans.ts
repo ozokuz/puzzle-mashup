@@ -10,6 +10,7 @@ import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
 import { hasLowModernTetra, manyPlayers, RECORD_SEED, TRIAL_SEED } from "./step7";
 import { everySwap, hasLowModernTetra as swapsLowModernTetra, RECORD_SEED as SWAP_RECORD_SEED, TRIAL_SEED as SWAP_TRIAL_SEED } from "./step8";
+import { swapMatches } from "./step8Matches";
 import { boardsFor, gameSets, swapCrowd, swapMatch } from "./swapSets";
 
 /** Every game mode and preset of the given games that exists today. */
@@ -226,6 +227,8 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
   /** Its two halves, which `--join` puts together: the cases without a level 1 to 3 CPU on Modern Tetra, and those with one. */
   "step-8-settled": () => PLANS["step-8"]!().filter((test) => !swapsLowModernTetra(test)),
   "step-8-modern-tetra": () => PLANS["step-8"]!().filter(swapsLowModernTetra),
+  /** Whole Swap matches, most of them in online rooms with trouble. */
+  "step-8-matches": () => swapMatches(LINKS),
   /** The same cases on other seeds with fewer rounds, for choosing the rounds and finding mistakes. */
   "step-8-trial": () => everySwap(SWAP_TRIAL_SEED, LINKS, true),
 };
