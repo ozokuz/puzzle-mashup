@@ -161,7 +161,7 @@ export class CpuThreads {
           thread.post({ type: "forget", search });
         };
         this.open.set(search, ({ plans, steps }) => (found = { plans: board.gameMode === "tetra" ? plans.map(withOwnShape) : plans, steps }));
-        thread.post({ type: "search", planner, search, due: frame() + framesLeft, view, character, before });
+        thread.post({ type: "search", planner, search, due: frame() + framesLeft, view: withoutOthers(view), character, before: before && withoutOthers(before) });
         return { answer: () => found, onLate, forget };
       },
     };
@@ -172,6 +172,11 @@ export class CpuThreads {
     this.open.get(search)?.({ plans, steps });
     this.open.delete(search);
   }
+}
+
+/** Swap's other boards are most of a view, and a planner has no use for them. */
+function withoutOthers(view: BoardView): BoardView {
+  return view.swap ? { ...view, swap: { ...view.swap, others: [] } } : view;
 }
 
 /** About how long the first search on such a board takes, compared with the others. It only decides who thinks where. */

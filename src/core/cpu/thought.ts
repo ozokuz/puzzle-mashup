@@ -24,7 +24,7 @@ export interface Asked {
 }
 
 /** With this many frames left, the CPU stops relying on its helper and starts on the search itself. */
-const SPARE_FRAMES = 3;
+const SPARE_FRAMES = 2;
 
 /**
  * One decision's search. By the rules of `CpuPlanner` it does one step per frame, and a CPU may use its plans only

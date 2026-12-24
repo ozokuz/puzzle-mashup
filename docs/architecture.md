@@ -162,11 +162,12 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 ### CPU threads
 
 - **Threads never change play.** A search takes as many frames as it has steps, wherever it runs. A thread runs all steps at once and sends the plans with the number of steps. `Thought` keeps them until the frame on which the search would have ended.
-- **Nobody waits for a thread.** `CpuPlayer.buttons` answers at once. If an answer isn't there 3 frames before the CPU needs it, the simulation does that search itself, spread over those frames. If every thread is lost, it does the same work as with no threads at all.
+- **Nobody waits for a thread.** `CpuPlayer.buttons` answers at once. If an answer isn't there 2 frames before the CPU needs it, the simulation does that search itself, spread over those frames. If every thread is lost, it does the same work as with no threads at all.
 - **A planner may remember things only when `search` is called,** not while the generator runs. All searches of one planner go to one thread in order, and the simulation begins each of them too, without running it. That keeps both copies of the memory equal.
+- **Many searches at once.** In Swap all 99 CPUs begin to think on the same frame. A thread therefore does the search that is due first (`due`, a round frame), whichever came first, and `CpuThreads.helper` shares out each turn's boards by how much work their games are. `tests/core/cpu/swapBurst.test.ts` counts, without a clock, that threads as slow as those of the measured app are in time.
 - **Plans are copied between threads.** If a planner compares part of a plan by identity, as Tetra does with `shape`, `cpuThreads.ts` must put the original back (`withOwnShape`).
 - **Warming up** takes about half a second. The lobby starts the threads when a CPU gets a seat (`app.sim.prepareCpus()`, or `roomWorker.ts` by itself for an online host), and a round waits up to 1.5 seconds for them before its first frame.
-- **In the app,** `sim/cpuThreads.ts` starts up to 6 `cpuWorker.ts`, fewer on small machines. Answers are messages, so the simulation's worker must return to its event loop between frames.
+- **In the app,** `sim/cpuThreads.ts` starts up to 8 `cpuWorker.ts`, fewer on small machines. Answers are messages, so the simulation's worker must return to its event loop between frames.
 - **Online,** only the host's `roomWorker.ts` has threads, and hands them to `HostRoom` as `cpuThreads`. Guests get the CPUs' buttons like anyone else's. `tests/net/several/cpuThreads.test.ts` compares whole rooms, with a pause and a late spectator.
 - `tests/core/cpu/threads.test.ts` and `fusion/threads.test.ts` play the same rounds on 0 to 4 threads, with delayed and lost answers, and on real threads.
 

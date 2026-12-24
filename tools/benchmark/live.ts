@@ -51,7 +51,12 @@ export class TimedLive {
     const roundSeed = seed + this.rounds++;
     this.match = createMatch(setup, roundSeed);
     this.cpus = createCpus(setup, levels, roundSeed, this.threads);
-    this.views = this.match.views();
+    this.views = this.look();
+  }
+
+  /** Like the app, which shows Swap's other boards for the people here only. */
+  private look(): ReturnType<Match["views"]> {
+    return this.match.views((seat) => seat === 0);
   }
 
   frame(): ReturnType<Match["views"]> {
@@ -62,7 +67,7 @@ export class TimedLive {
     const thought = performance.now();
     const events = match.step(buttons);
     const stepped = performance.now();
-    this.views = match.views();
+    this.views = this.look();
     const end = performance.now();
     this.thinking.push(thought - start);
     this.steps.push(stepped - thought);
