@@ -1,0 +1,13 @@
+// #28: a match with any number of seats plays two of them exactly as before. The rounds were recorded with the
+// code of 18ad9b6, by CPUs of levels 4 and 5 and by random buttons.
+import { expect, test } from "vitest";
+import { goldenPairings, goldenRounds, randomPairings, startGolden, sumUp, unpackButtons } from "../support/goldenRounds";
+
+test.each(goldenRounds().map((round) => [round.name, round] as const))("%s: the same checksums as before", (_, { setup, seed, startFrame, buttons, frames, checksum, sent, cancelled }) => {
+  const masks = unpackButtons(buttons);
+  expect(sumUp(startGolden(setup, seed, startFrame), (frame) => masks[frame])).toEqual({ frames, checksum, sent, cancelled });
+});
+
+test.each(randomPairings().map(({ name, checksum }) => [name, checksum] as const))("%s with random buttons: the same checksums as before", (name, checksum) => {
+  expect(checksum()).toBe(goldenPairings()[name]);
+});
