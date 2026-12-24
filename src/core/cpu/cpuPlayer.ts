@@ -77,6 +77,8 @@ export class CpuPlayer implements Cpu {
   private presses = 0;
   /** Held until the next press. */
   private between = 0;
+  /** Held besides everything else it does, for so many frames now. */
+  private kept: { buttons: number; frames: number } | null = null;
   /** The current decision, for the observer. */
   private watched: CpuDecision | null = null;
 
@@ -99,6 +101,18 @@ export class CpuPlayer implements Cpu {
     const { before } = this;
     this.before = view;
     if (!view.alive) return 0;
+    const buttons = this.nextInput(view, before);
+    if (!this.kept) return buttons;
+    if (!this.planner.keepsHolding?.(view, this.kept.frames)) {
+      const { buttons: kept } = this.kept;
+      this.kept = null;
+      return buttons & ~kept;
+    }
+    this.kept.frames++;
+    return buttons | this.kept.buttons;
+  }
+
+  private nextInput(view: BoardView, before: BoardView | null): number {
     if (this.planner.decides(before, view)) this.decide(view, before);
     this.think();
     if (this.thinking > 0) {
@@ -118,7 +132,8 @@ export class CpuPlayer implements Cpu {
     if (!input.held) {
       this.presses++;
       this.between = input.between ?? 0;
-      this.wait = (input.frames ?? this.skill.inputFrames) - 1;
+      this.wait = this.skill.inputFrames - 1;
+      if (input.keeps) this.kept = { buttons: input.buttons, frames: 0 };
     }
     return input.buttons;
   }
@@ -131,6 +146,7 @@ export class CpuPlayer implements Cpu {
     this.before = null;
     this.plan = null;
     this.between = 0;
+    this.kept = null;
     this.thinking = 0;
     this.wait = 0;
   }

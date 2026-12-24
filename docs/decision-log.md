@@ -282,7 +282,7 @@ The timings come from an open-source clone of the original that was tuned agains
 | What counts as touching the top | A panel or landed garbage in the top visible row or above it. The rise stops then. | `panelBoard.ts`, `reachesTop` |
 | **What counts as an idle frame there** | One in which nothing clears, hovers or falls and no pause is left. A clear holds the count, and an empty top row resets it. | `watchTop` |
 | **Garbage reaching past the top** | Counts as touching the top. It doesn't lose at once, though the glossary calls overflowing garbage a top-out, because GDD 2.4 gives Panel its own rule. | `watchTop` |
-| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause and never pushes anything past the top. For a press during a clear or chain, see issue 60. | `rise` |
+| Raising by hand | One row in 16 frames, only while held since issue 85. It ends the pause and never pushes anything past the top. | `rise` |
 | Swaps that aren't possible | With garbage, clearing or hovering panels, under a hovering panel, and between two empty cells. The last don't count for opener protection. | `canSwap`, `swap` |
 | What continues a chain | Panels that fall because of a clear, and panels made from garbage, until they have landed without clearing | `finishClears`, `clearMatches` |
 | When attacks are sent | A combo's at once, a chain's when the chain is over. A clear can count for both. | `clearMatches`, `endChain` |
@@ -481,7 +481,7 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 
 ## Issue 60: Panel's waits
 
-The numbers before and after are in the [report](reports/spec-58/issue-60.md).
+The numbers before and after are in the [report](reports/spec-58/issue-60.md). Issue 85 replaced everything here about raises: no press is remembered anymore.
 
 | Question | Choice | Where |
 | --- | --- | --- |
@@ -517,7 +517,7 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either,** from level 3 on it looks through orders of a few swaps for a clear, as many as the time for a decision allows (`slide`). Without one, any level brings panels of a color closer together (`gather`). With nothing useful left at all, it trades the nearest two panels, or moves one if no two can trade, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
 | How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
 | Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
-| Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |
+| Raising during a clear | It doesn't, because the stack holds still then | `isBusy` |
 | Panels carried over gaps | They may slide over a gap with something right below it, such as along the floor | `carries` |
 | When it still waits | While something clears and no swap helps, and when garbage locks in every panel. High garbage that forbids a raise no longer makes it wait: it uses `gather` or `pastime`. | `search` |
 | Do higher levels do more? | Only levels 3 to 5 drop panels to prepare a clear and use `slide`. Every level evens out, raises, and uses `gather` and `pastime`. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
@@ -1292,3 +1292,17 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
+
+## Issue 85: Raising in Panel while the button is held
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How fast? | As before, 16 frames for a row, but only on frames with the button held. What rises beyond a whole row is kept, so holding on never jumps. | `panelBoard.ts`, `rise` |
+| **A press during a clear or chain** | Does nothing by itself. Only a button that is still held afterwards raises then, and ends the pause. This replaces the remembered press of issue 60. | `rise` |
+| **A button still held after its own row has cleared** | Goes on raising after the clear. Issue 60 wanted a new press, because a row came in whole. Now the player just lets go. | `rise` |
+| A tap | Ends the pause and brings the stack up by a sixteenth of a row | `rise` |
+| **How does the CPU raise?** | It keeps Raise down until the row is in, and thinks and swaps on meanwhile, as a person can. A first version waited for the row before it decided again: the others' share of the wins at levels 3 to 5 went from 51% to 60%. | `panelPlanner.ts`, `keepsHolding`; `cpuPlayer.ts`, `kept` |
+| When does the CPU let go early? | When a clear begins, when the stack is held up, or when waiting garbage would bring it above `RAISE_LIMIT`. Before, a raise under way couldn't be stopped. | `keepsHolding` |
+| Did the CPU get weaker? | No. `pnpm playtest balance --case panel --rounds 40`, the others' share of the wins at levels 3 to 5, before → after: Classic Tetra 49 → 43%, Blob 53 → 59%, Capsule 50 → 49%; Modern Tetra 59 → 62%, Blob 46 → 50%, Capsule 51 → 48%. Each has 240 rounds and is uncertain by about 6 points. | – |
+| Other games | Capsule and Fusion still raise a whole row per press, and so do their CPUs | – |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
