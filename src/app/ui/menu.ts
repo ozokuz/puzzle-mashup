@@ -83,6 +83,14 @@ export class Menu {
     this.focus(this.focused);
   }
 
+  /** Replaces the list and stays on the same item, wherever it is now. Without it, focus stays at the same place. */
+  replaceItems(items: readonly MenuItem[]): void {
+    const { label } = this.items[this.focused]!;
+    const { group } = this.rows[this.focused]!.row.dataset;
+    this.setItems(items);
+    this.focusItem(label, group ?? "");
+  }
+
   onNav(command: NavCommand): void {
     const item = this.items[this.focused]!;
     const partner = this.partnerOf(this.focused);

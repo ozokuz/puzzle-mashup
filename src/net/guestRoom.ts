@@ -1,12 +1,12 @@
 import type { BoardView } from "../core/boardView";
 import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
-import { createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, readLobbySetup, setOnlineSeat, setReady } from "../core/room/lobby";
+import { createLobby, matchSetupOf, readLobbySetup, setReady } from "../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../core/room/series";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
 import { PROTOCOL_VERSION, readHostMessage, type GuestMessage, type HostMessage } from "./protocol";
-import { GUEST_SEAT, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState } from "./room";
+import { GUEST_COMPUTER, GUEST_SEAT, mayPauseOnline, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState } from "./room";
 
 export interface GuestRoomOptions {
   /** An open connection to the host. */
@@ -60,11 +60,10 @@ export class GuestRoom implements OnlineRoom {
       return true;
     }
     if (message.type === "lobby") {
+      const fresh = createLobby(readLobbySetup(message.setup), GUEST_COMPUTER);
+      if (fresh.seats.length !== message.ready.length || fresh.seats[GUEST_SEAT]!.player.kind !== "local") return false;
       this.play = null;
-      // On this computer the guest's seat is the local one, and a person hosting is somewhere else.
-      const fresh = createLobby(readLobbySetup(message.setup));
-      const seated = fresh.setup.cpus[HOST_SEAT] === null ? setOnlineSeat(fresh, HOST_SEAT, "remote") : fresh;
-      const lobby = message.ready.reduce((all, ready, seat) => setReady(all, seat, ready), seated);
+      const lobby = message.ready.reduce((all, ready, seat) => setReady(all, seat, ready), fresh);
       const { series = null, round = 0 } = this.state ?? {};
       this.change({ ownSeat: GUEST_SEAT, phase: "lobby", lobby, series, round, pausedBy: null, notice: null });
       return true;

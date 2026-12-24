@@ -31,6 +31,22 @@ export function escapeMayPause(controls: readonly SeatControls[], mayPause: (sea
   return (atKeyboard.length > 0 ? atKeyboard : seats).every(mayPause);
 }
 
+/** Two players of this computer whose inputs overlap. */
+export interface SharedInputs {
+  names: [string, string];
+  inputs: string[];
+}
+
+/** Every pair among these players for whom one press would act twice. */
+export function sharedAmong(players: readonly { name: string; controls: SeatControls }[]): SharedInputs[] {
+  return players.flatMap((a, i) =>
+    players.slice(i + 1).flatMap((b): SharedInputs[] => {
+      const inputs = sharedInputs(a.controls, b.controls);
+      return inputs.length > 0 ? [{ names: [a.name, b.name], inputs }] : [];
+    }),
+  );
+}
+
 /** Inputs that act for both seats at once. */
 export function sharedInputs(a: SeatControls, b: SeatControls): string[] {
   const shared = new Set<string>();

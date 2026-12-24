@@ -44,7 +44,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `garbage.ts` | Waiting garbage: accepting, cancelling, landing, and the shapes each game receives (`GARBAGE_SHAPES`) |
 | `boardView.ts` | `BoardView`: what a person can see. The renderer and CPUs read only this |
 | `buttons.ts`, `repeat.ts` | Button bitmasks and sideways repeat |
-| `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `setReady`, `canStart`, `matchSetupOf` |
+| `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `addSeat`, `removeSeat`, `setCpu`, `setReady`, `canStart`, `matchSetupOf`. See [Seats in the lobby](#seats-in-the-lobby) |
 | `room/series.ts` | `MatchSeries`: the rounds, round wins and winners of one match. `currentRound` gives the next seed, `recordRound` adds a result |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
@@ -74,9 +74,17 @@ Rules to keep:
 - **Lobby and series are plain JSON data.** Functions return a new value and never change the old one, so any computer can hold a copy. They know nothing about screens or devices.
 - **Pausing means not stepping**, so every clock counted in frames stops too.
 
+## Seats in the lobby
+
+- **`LobbySetup.seats` is a list of 0 to 99.** Each seat has a `player` and its own `choices`. It is what gets saved, sent and checksummed. `Lobby.seats` is a second list in the same order, with names, readiness and whether the player is here or elsewhere, as this computer sees it.
+- **A person is a `computer` and a `localPlayer`** on it, both from 0. The host's computer is 0. Removing a seat never changes anyone else's device or profile, though names count places and do change.
+- **The host may have no seat.** `hostSeat(setup)` is the seat of computer 0's local player 0, or null. The shared choice is in `LobbySetup.shared`.
+- **To add a match type,** add its choice to `BoardChoices`, its default to `DEFAULT_CHOICES` and its check to `readChoices`.
+- **`readLobbySetup` also reads setups from before #29,** which had exactly two seats in three lists.
+
 ## Fusion
 
-A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; the lobby keeps each seat's Versus and Fusion choices apart, and `boardOf` gives the one that counts.
+A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with no rule preset. `BoardView.rulePreset` is null for it. `fusionBoards()` lists the combinations that can be played, and `builtBoards()` stays the single games. The match type is in `LobbySetup.matchType`; each seat's `choices` keep Versus and Fusion apart, and `boardOf` gives the one that counts.
 
 | File in `src/core/fusion/` | Holds |
 | --- | --- |
@@ -152,16 +160,20 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
 - **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `HeldButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed and buttons.
-- **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.drawBoard(view, x, y, cell)` draws any board at any size, using flat colors when cells are tiny. Menus are HTML above the canvas.
+- **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices and places. Boards use flat colors when cells are tiny.
+- **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins and when the window changes, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves.
+- **Menus** are HTML above the canvas.
 - **Assets:** `assets/assets.ts` defines `AssetSet`: tiles, which tiles join up with equal neighbors, the mark on `BoardView.clearing` tiles, colors, font and sounds. `drawnAssets.ts` is the current set and `synthSounds.ts` its sounds. To replace them, pass another set in `app.ts`. A `SoundSource` may also play a decoded file.
 - **Sounds:** `sound/matchSounds.ts` maps match events to sound names; `SoundPlayer` plays them.
 - **Clear notices:** `ui/notices.ts` turns `linesCleared` and `blobsPopped` events into words. The renderer draws them, and hold and streaks from the `BoardView`.
 - **Input:** `Keyboard` and `Controllers` are `InputDevice`s that report a `Press`, a `NavCommand` or a change in what is held. `input/bindings.ts` holds the defaults as data, per game mode and device. `heldButtons(bindings, devices)` makes a board's mask. `SeatControls` in `input/seatControls.ts` is one seat's bindings and devices. `app.localControls(seat, gameMode)` and `app.soloControls(gameMode)` make them from the current profiles, and `sharedInputs` finds overlaps. Each controller is its own device.
 - **Profiles:** `shared/profiles.ts` holds `Profile` and the functions that change one. A profile stores only rebound actions, so `bindingsOf(profile, set)` follows the defaults for the rest, and a new game needs nothing there. A binding set is a game mode or `fusion`; the screens list every set that has defaults. `shared/localPlayers.ts` says which device and profile each local player uses. Change them through `app.saveProfiles`, `updateProfile` and `setLocalPlayer`.
 - **Screens:** a `Screen` has an element and handlers, and `ScreenStack` shows, pushes and pops them. Only the top one gets input. Start work in `onOpen`, not while building the screen, because the replaced screen's `onClose` runs in between.
-- **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. When another computer changes the lobby, screens get `onRoomChanged`.
-- **CPU seats:** `LobbySetup.cpus` holds a level or null per seat, set with `setCpu`. They are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
-- **Rounds:** `playScreen` plays any `RoundPlan`: who plays and may pause here, controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
+- **Rooms:** `Room` in `room/room.ts` is what the lobby and results screens draw and call. `LocalRoom` has everyone at this computer. `OnlineRoom` is this computer's side of an online room. Choosing "Online friend" for player 2 swaps one for the other. It is offered only while the lobby has two seats, because an online room has two until #33. When another computer changes the lobby, screens get `onRoomChanged`.
+- **CPU seats:** `cpuLevels(setup)` gives a level or null per seat. CPUs are always ready. `MatchSetup` doesn't mention them, because CPUs play by the same rules.
+- **The lobby's list:** up to four seats show all their rows. With more, each seat has one row that opens a card with the same rows (`seatRows` in `lobbyScreen.ts`). New setup rows go in `items`, and the list is made again when the seats change.
+- **Local players:** `settings.localPlayers` has a device and profile for each, up to 8. A seat's `localPlayer` says which one plays there. `app.localPlayer(index)` adds one when its seat is new.
+- **Rounds:** `playScreen` plays any `RoundPlan`: who plays here, who may pause (`pausers`, also someone who only watches, with any device), controls per seat, captions, and what happens after. Its `RoundPlay` runs the round, offline from `app.sim.round(...)` or from an online room. Playing alone is in `soloResultsScreen.ts`.
 - **Menus:** `Menu` has one focused item and takes `NavCommand`s from any device. Items can have a value that left and right change. `setItems` replaces a list whose length changes, usually from `onReturn`, which runs when a screen above has closed. `menuCard` wraps a menu in a titled card whose list scrolls. An item with `beside` shares a row with the one before it, as Classic and Modern do on the title. Items can stand under a heading, be hidden or be dimmed. Options opens over any screen with `app.openOptions()`.
 - **Typing text:** `textEntryScreen(app, { title, initial, maxLength, onDone })` takes a keyboard or, for controllers, keys on the screen. `characters` replaces the rows of keys.
 - **Match tuning:** `ui/screens/tuningScreen.ts` changes it over the lobby, for every built game. It shows the percentages of one rule preset at a time; which one isn't part of the setup. `ui/tuning.ts` words it, also for the summary that the lobby always shows.
@@ -229,7 +241,7 @@ In a plan, `x` is where a piece goes: the leftmost column in Tetra (with `y` for
 
 ## Benchmark
 
-`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". The large-lobby layout lives in `screenPage.ts`, not in the game.
+`pnpm benchmark` records a round first and then measures a replay, so players' thinking isn't counted. It measures in Node and in the built app, with the game's own renderer. Options: `--lineup tetra|mixed` (mixed takes turns over every built game and preset), `--window`, `--size`, `--seconds`, `--boards`, `--switches` for Chromium, `--skip-screen`, `--out`. Only the reference machine with a real GPU can give "met" or "missed"; anything else is "unverified". It uses the game's own layout, with one local board.
 
 ## Adding a game mode
 

@@ -1,12 +1,19 @@
 import type { BoardView } from "../core/boardView";
 import type { MatchEvent } from "../core/events";
-import type { BoardChoice, Lobby, LobbySetup } from "../core/room/lobby";
+import type { BoardChoice, Lobby, SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { RefusalReason } from "./protocol";
 
-/** The seat of the guest. Build step 4 has one. */
+/** An online room has two seats, until #33: one for the host's computer, where a CPU can play, and one for the guest. */
+export const HOST_SEAT = 0;
 export const GUEST_SEAT = 1;
+export const GUEST_COMPUTER = 1;
+
+/** The host is a person even when a CPU plays in their seat, so the limit always holds. */
+export function mayPauseOnline({ setup }: Lobby, seat: number): boolean {
+  return !setup.hostOnlyPause || seat === HOST_SEAT;
+}
 
 /** Something the host should hear about in the lobby. */
 export type RoomNotice = "guestLeft" | "guestLost" | "guestBroke";
@@ -33,7 +40,7 @@ export type RoomAction =
   | { type: "ready"; ready: boolean }
   | { type: "pause"; paused: boolean }
   /** The rest is for the host. */
-  | { type: "changeSetup"; changes: Partial<LobbySetup> }
+  | { type: "changeSetup"; changes: SetupChanges }
   | { type: "setCpu"; level: CpuLevel | null }
   /** Also a rematch. */
   | { type: "startMatch" }
