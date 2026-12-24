@@ -4,7 +4,8 @@ import type { GarbageDelivery } from "../core/garbage";
 import type { MatchSetup } from "../core/match";
 import { checksumPlain, clonePlain } from "../core/plainData";
 import { refereeSeed, seedsForSeat } from "../core/random";
-import { createReferee, judgeFrame, type RefereeState } from "../core/referee";
+import { createReferee, finishingGroups, judgeFrame, type RefereeState } from "../core/referee";
+import { isFullFinish } from "../core/room/series";
 import { createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
 import type { RoundMessage } from "./protocol";
 
@@ -50,6 +51,8 @@ export interface OnlineRoundOptions {
 export class OnlineRound {
   /** Null while the round goes on. */
   winners: readonly number[] | null = null;
+  /** With the winners, everyone who played, best first and in groups that share a position. */
+  result: readonly (readonly number[])[] = [];
   /** Nothing plays here while this is set. What the other computer had already played still arrives. */
   paused = false;
   /** Checksums that didn't match. The board was repaired after each. */
@@ -164,8 +167,8 @@ export class OnlineRound {
     if (this.referee) return false;
     if (message.type === "state") return this.adopt(message.seat, message.frame, message.state);
     if (message.type === "roundOver") {
-      if (message.winners.length === 0 || message.winners.some((seat) => !this.seats[seat])) return false;
-      this.finish(message.winners);
+      if (!isFullFinish(message.finish, this.seats.length)) return false;
+      this.finish(message.finish);
       return true;
     }
     const { seat, units, frame, readyFrame } = message;
@@ -274,15 +277,17 @@ export class OnlineRound {
       }
       for (const attack of ruling.sent) this.events.push({ type: "garbageSent", ...attack });
       if (!ruling.winners) continue;
-      this.finish(ruling.winners);
-      send({ type: "roundOver", round, winners: [...ruling.winners] });
+      const finish = finishingGroups(ruling.winners, this.referee.eliminations);
+      this.finish(finish);
+      send({ type: "roundOver", round, finish });
     }
   }
 
-  private finish(winners: readonly number[]): void {
+  private finish(result: readonly (readonly number[])[]): void {
     if (this.winners) return;
-    this.winners = [...winners];
-    this.events.push({ type: "roundOver", winners: [...winners] });
+    this.result = result;
+    this.winners = [...result[0]!];
+    this.events.push({ type: "roundOver", winners: [...this.winners], finish: result.map((group) => [...group]) });
   }
 
   /** One seat's board as far as it has been played here. Comparable between computers at the same frame. */

@@ -215,9 +215,10 @@ export function mayPause({ setup }: Lobby, seat: number): boolean {
   return !setup.hostOnlyPause || host === null || seat === host;
 }
 
-export function matchSetupOf(lobby: Lobby): MatchSetup {
+/** `players` are the seats that play, from `currentRound`. The round's own seats count within them. Left out, everyone plays. */
+export function matchSetupOf(lobby: Lobby, players: readonly number[] = lobby.seats.map((_, seat) => seat)): MatchSetup {
   const { matchType, tuning } = lobby.setup;
-  return { matchType, seats: lobby.seats.map((_, i) => ({ board: { ...boardOf(lobby, i) } })), tuning };
+  return { matchType, seats: players.map((seat) => ({ board: { ...boardOf(lobby, seat) } })), tuning };
 }
 
 /** How the match will be decided, with the defaults for this many players. */

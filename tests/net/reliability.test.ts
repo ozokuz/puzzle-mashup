@@ -149,7 +149,7 @@ describe("bad data during a match", () => {
     ["too many frames", { ...inputs, buttons: Array(61).fill(0), garbage: Array(61).fill(0) }],
     ["garbage it never got", { ...inputs, garbage: [3] }],
     ["garbage for the host", { type: "garbage", round: 1, seat: 0, units: 600, frame: 1, readyFrame: 1 }],
-    ["its own victory", { type: "roundOver", round: 1, winners: [1] }],
+    ["its own victory", { type: "roundOver", round: 1, finish: [[1], [0]] }],
     ["a board for the host", { type: "state", round: 1, seat: 0, frame: 10, state: {} }],
     ["a checksum of the host's board", { type: "checksum", round: 1, seat: 0, frame: 10, value: 1 }],
     ["a repair of its own board", { type: "outOfStep", round: 1, seat: 1, frame: 10 }],

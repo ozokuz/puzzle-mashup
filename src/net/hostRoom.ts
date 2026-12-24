@@ -5,7 +5,7 @@ import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
 import {
   type BoardChoice,
-  canStart, changeSetup, chooseBoard, createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, setCpu, setOnlineSeat, setReady,
+  canStart, changeSetup, chooseBoard, createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, setCpu, setOnlineSeat, setReady, scoringOf,
   type Lobby, type LobbySetup,
 } from "../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../core/room/series";
@@ -170,14 +170,14 @@ export class HostRoom implements OnlineRoom {
 
   private startMatch(): void {
     const { lobby } = this.state;
-    this.startRound(createSeries(lobby.seats.length, lobby.setup.scoring, this.options.randomSeed()));
+    this.startRound(createSeries(lobby.seats.length, scoringOf(lobby.setup), this.options.randomSeed()));
   }
 
   private startRound(series: MatchSeries): void {
     const { lobby } = this.state;
-    const { number, seed } = currentRound(series);
+    const { number, seed, players } = currentRound(series);
     const round = this.state.round + 1;
-    const setup = matchSetupOf(lobby);
+    const setup = matchSetupOf(lobby, players);
     const level = lobby.setup.cpus[HOST_SEAT] ?? null;
     this.cpu = level === null ? null : createCpu(setup.seats[HOST_SEAT]!.board, level, seed, HOST_SEAT);
     this.play = new OnlineRound({ setup, seed, round, ownSeat: HOST_SEAT, isHost: true, send: (message) => this.send(message as HostMessage) }); // only the guest sends the other kind
@@ -194,7 +194,7 @@ export class HostRoom implements OnlineRoom {
 
   private checkOver(): void {
     if (this.state.phase !== "playing" || !this.play?.winners) return;
-    const series = recordRound(this.state.series!, this.play.winners);
+    const series = recordRound(this.state.series!, this.play.result);
     this.change({ phase: series.winners.length > 0 ? "matchOver" : "roundOver", series, pausedBy: null });
   }
 

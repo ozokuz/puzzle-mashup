@@ -1,7 +1,7 @@
 import type { BoardView } from "../core/boardView";
 import type { MatchEvent } from "../core/events";
 import { checksumPlain } from "../core/plainData";
-import { createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, readLobbySetup, setOnlineSeat, setReady } from "../core/room/lobby";
+import { createLobby, HOST_SEAT, matchSetupOf, mayPauseOnline, readLobbySetup, scoringOf, setOnlineSeat, setReady } from "../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../core/room/series";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
@@ -81,7 +81,7 @@ export class GuestRoom implements OnlineRoom {
     if (!this.play.receive(message)) return false;
     if (message.type === "roundOver") {
       if (state.phase !== "playing") return false;
-      const series = recordRound(state.series!, message.winners);
+      const series = recordRound(state.series!, message.finish);
       this.change({ ...state, phase: series.winners.length > 0 ? "matchOver" : "roundOver", series, pausedBy: null });
     }
     return true;
@@ -89,12 +89,12 @@ export class GuestRoom implements OnlineRoom {
 
   private startRound(state: RoomState, { round, matchSeed, number }: Extract<HostMessage, { type: "round" }>): boolean {
     const { lobby } = state;
-    const series: MatchSeries | null = number === 1 ? createSeries(lobby.seats.length, lobby.setup.scoring, matchSeed) : state.series;
+    const series: MatchSeries | null = number === 1 ? createSeries(lobby.seats.length, scoringOf(lobby.setup), matchSeed) : state.series;
     if (state.phase === "playing" || round <= state.round || !series || series.winners.length > 0) return false;
     const next = currentRound(series);
     if (next.number !== number || series.seed !== matchSeed) return false;
     this.play = new OnlineRound({
-      setup: matchSetupOf(lobby), seed: next.seed, round, ownSeat: GUEST_SEAT, isHost: false, send: (sent) => this.send(sent as GuestMessage), // only the host sends the other kinds
+      setup: matchSetupOf(lobby, next.players), seed: next.seed, round, ownSeat: GUEST_SEAT, isHost: false, send: (sent) => this.send(sent as GuestMessage), // only the host sends the other kinds
     });
     this.change({ ...state, phase: "playing", series, round, pausedBy: null });
     return true;

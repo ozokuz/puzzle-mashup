@@ -5,7 +5,7 @@ import type { MatchEvent } from "./events";
 import type { GarbageDelivery } from "./garbage";
 import { checksumPlain, clonePlain } from "./plainData";
 import { refereeSeed, seedsForSeat } from "./random";
-import { comparableReferee, createReferee, judgeFrame, type Elimination, type RefereeState } from "./referee";
+import { comparableReferee, createReferee, finishingGroups, judgeFrame, type Elimination, type RefereeState } from "./referee";
 import { comparableSeat, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatRules, type SeatState } from "./seat";
 import type { MatchTuning } from "./tuning";
 
@@ -117,7 +117,7 @@ export class Match {
     if (winners) {
       this.state.winners = winners;
       this.state.phase = "finished";
-      events.push({ type: "roundOver", winners: [...winners] });
+      events.push({ type: "roundOver", winners: [...winners], finish: finishingGroups(winners, round.referee.eliminations) });
     }
     return events;
   }

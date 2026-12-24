@@ -121,7 +121,7 @@ test("a round refuses inputs for the wrong seat, out of order, or taking garbage
   expect(receive({ from: 1 })).toBe(false);
   expect(receive({ garbage: [1] })).toBe(false);
   expect(receive({ garbage: [0, 0] })).toBe(false);
-  expect(host.receive({ type: "roundOver", round: 1, winners: [1] })).toBe(false);
+  expect(host.receive({ type: "roundOver", round: 1, finish: [[1], [0]] })).toBe(false);
   expect(host.receive({ type: "garbage", round: 1, seat: 0, units: 6, frame: 1, readyFrame: 1 })).toBe(false);
   expect(receive({})).toBe(true);
   expect(guest.receive({ type: "garbage", round: 1, seat: 5, units: 6, frame: 1, readyFrame: 1 })).toBe(false);
