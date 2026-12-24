@@ -1,8 +1,10 @@
-# Experiment: Tetra CPUs that open with a 4-wide
+# Tetra CPUs that open with a 4-wide
 
-**Recommendation: don't adopt it.** An opener won no more rounds at any share, and it costs many quads and T-spins, long after it is over. The code is there but off (`TACTICS.openerPercent` is 0), and then every CPU presses the same buttons as before.
+**In use: CPUs of level 4 and 5 open 25% of their Modern rounds with a 4-wide.** The owner decided this for variety, after seeing the numbers below (`TACTICS.openerPercent`).
 
-"Old" is `65b03e2`. All rounds are Modern. Final seeds and round counts were fixed before running.
+**What it costs:** an opener won no more rounds at any share, and it takes away many quads and T-spins, long after it is over. The experiment itself had recommended against it. With 0, every CPU presses the same buttons as before.
+
+In the experiment, "old" is `65b03e2` and "today" is the CPU without openings. All rounds are Modern. Final seeds and round counts were fixed before running. [The end](#in-use-checked-again) has the checks of the version in use.
 
 ## What was built
 
@@ -101,7 +103,7 @@ With 25%, three existing tests fail, because their rounds from an empty board ha
 - "Clears mostly quads while nobody attacks" at level 5: 49.5% of lines, and it asks for more than 50%.
 - "Builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak" at levels 4 and 5: 6 T-spin doubles, and it asks for 9.
 
-They were left as they are, and pass with the opener off. Anyone who turns it on has to decide what they should ask for in a round with an opener.
+Now they play rounds without an opening, with the same thresholds. So does the test of #65 that CPUs build a 4-wide under attack, so that it still tests that. `tetraOpener.test.ts` tests the openings.
 
 ## Tuning
 
@@ -116,6 +118,22 @@ Every round opens, level 5 against the old one, 60 rounds each, seeds 5840200–
 
 No variant was clearly better, so the simplest one stayed. Other tuning seeds: 5840000–5840023, 5840100–5840111 and 5840300–5840315.
 
+## In use, checked again
+
+With the higher limit for the second search from [issue-65.md](issue-65.md#a-higher-limit), and 25% on both sides where both CPUs are new:
+
+| Levels, 80 rounds each | Modern | Classic |
+| --- | --- | --- |
+| 2 vs 1 | 80.0% (70.0–87.3) | 71.3% (60.5–80.0) |
+| 3 vs 2 | 100% (95.4–100) | 97.5% (91.3–99.3) |
+| 4 vs 3 | 100% (95.4–100) | 97.5% (91.3–99.3) |
+| 5 vs 4 | 97.5% (91.3–99.3) | 92.5% (84.6–96.5) |
+
+- Seeds 5856400–5856479 for Modern and 5856480–5856559 for Classic.
+- **Classic is unchanged:** all five levels, and levels 1–3 on Modern, press the same buttons as at `a98a4fe`. 10 rounds each, seeds 1–10, the first two minutes.
+- **The first input isn't later:** 9.00 frames on average at level 5 and 17.97 at level 4. The CPU of `3a76acf` needs 9.00 and 18.00 in the same rounds.
+- Not every opening gets its long combo. In 2 of the 5 level 4 rounds of the test, an early perfect clear or a short combo used it up first.
+
 ## Not run
 
-`pnpm test:app`, `pnpm cpu-cost`, playtest plans, Fusion rounds, and rounds against people.
+`pnpm test:app`, `pnpm cpu-cost`, playtest plans, Fusion rounds, and rounds against people. The mix of quads and T-spins wasn't measured again with the higher limit.
