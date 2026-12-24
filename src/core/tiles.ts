@@ -28,3 +28,10 @@ export const Tile = {
   /** The first of 16: see JOINED in panel/panelCells.ts. */
   PanelGarbage: 72,
 } as const;
+
+/** The rows up to the highest cell that isn't empty. Bottom row first, as every board keeps its cells. */
+export function rowsUsed(cells: readonly number[], width: number): number {
+  let last = cells.length - 1;
+  while (last >= 0 && cells[last] === Tile.Empty) last--;
+  return Math.floor(last / width) + 1;
+}

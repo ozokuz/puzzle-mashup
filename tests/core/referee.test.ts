@@ -11,7 +11,7 @@ import { EMPTY_TETRA, QUAD } from "../support/versus";
 const setup: MatchSetup = { matchType: "versus", seats: [{ board: QUAD }, { board: EMPTY_TETRA }] };
 /** A report of one attack on a Modern Tetra player, or of none. */
 const report = (parts: number[] = [], toppedOut = false): SeatReport => ({
-  attacks: parts.length > 0 ? [{ "tetra modern": parts.map((units) => units * UNIT) }] : [], toppedOut,
+  attacks: parts.length > 0 ? [{ "tetra modern": parts.map((units) => units * UNIT) }] : [], toppedOut, stack: { rows: 0, of: 20 },
 });
 
 test("seats played apart with a referee and no delay give the same boards as a match", () => {
