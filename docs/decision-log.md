@@ -646,7 +646,7 @@ Classic and Modern have their own matchup percentages, and the receiver's rule p
 
 Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**, and **the owner approves them before they are merged.** Only matchup percentages changed.
 
-The numbers in the tables are from tuning: wins at levels 3 / 4 / 5, or a median over the three levels. Most were confirmed in 100 rounds per level. Tetra vs Panel on Classic and Panel vs Panel rest on smaller scans.
+The numbers in the tables are from tuning: wins at levels 3 / 4 / 5, or a median over the three levels. The chosen values were confirmed in 100 rounds per level. Values next to them often had fewer.
 
 ### Classic
 
@@ -665,8 +665,8 @@ Tetra → Blob (35%), Tetra → Capsule (75%) and Tetra → Tetra (100%) stay.
 | Capsule → Panel | 40% | 150% | Capsule won under 1% |
 | Panel → Capsule | 60% | 45% | The same. Wins are at 51% together, but levels 3 and 5 miss: 89 / 58 / 6%. |
 | Tetra → Panel | 25% | 120% | Tetra won no round. Old values took three quarters of its attack away. |
-| Panel → Tetra | 100% | 90% | The same. In two scans Tetra won 50% and 60%. |
-| Panel → Panel | 50% | 70% | Panel's CPU survives longer. 60% took 4:29 to 5:03 per level, 70% at most 4:15. |
+| Panel → Tetra | 100% | 90% | The same. Tetra now wins 25 / 64 / 60% in 2:13, inside every target. |
+| Panel → Panel | 50% | 70% | Panel's CPU survives longer. 50% took over 5 minutes at every level, 70% takes 4:08 / 3:47 / 3:35. |
 
 ### Modern
 
@@ -675,7 +675,7 @@ Blob → Capsule (33%) and Tetra → Tetra (100%) stay.
 | Sender → receiver | Old | New | Reason |
 | --- | --- | --- | --- |
 | Tetra → Blob | 35% | 15% | Tetra won 75%, in 27 seconds |
-| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:14 now. Levels 3 and 5 miss with every pair tried: 5 / 49 / 97%. |
+| Blob → Tetra | 45% | 30% | Rounds have to last a minute: they take 1:14 now. Tetra wins 5 / 49 / 97%, and no pair tried met both levels 3 and 5. |
 | Blob → Blob | 10% | 12% | Blob should send more. **The length misses: 0:48.** |
 | Capsule → Blob | 60% | 90% | Blob won 87%. Wins are even now, but **the length misses: 0:50.** |
 | Blob → Panel | 10% | 25% | Blob should send more, and it won 1% |
@@ -685,9 +685,9 @@ Blob → Capsule (33%) and Tetra → Tetra (100%) stay.
 | Capsule → Capsule | 275% | 200% | Capsule should send less. 185% took 5 minutes, 200% takes 4:38. |
 | Capsule → Panel | 40% | 170% | Capsule won no round |
 | Panel → Capsule | 60% | 50% | Together with the last one: 66 / 43 / 32% in 4:09 |
-| Tetra → Panel | 25% | 40% | At 25% Tetra won 3% at level 3 and 38% together, in 5:30 |
+| Tetra → Panel | 25% | 40% | At 25% Tetra won 5% at level 3 and 31% together, in 5:54 |
 | Panel → Tetra | 100% | 120% | Balances the last one: 13 / 64 / 77% in 4:29, so only level 3 misses. 170% against 65% had rounds of 0:45 at level 5. |
-| Panel → Panel | 50% | 70% | At 50% the median was 5:23, once Panel's CPU no longer swapped itself to death |
+| Panel → Panel | 50% | 70% | The same as on Classic: 50% took over 5 minutes at every level, 70% takes 4:35 / 3:41 / 2:43 |
 
 ### Choices
 
