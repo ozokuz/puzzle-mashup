@@ -13,6 +13,8 @@ export interface GuestRoomOptions {
   /** An open connection to the host. */
   link: Link;
   code: string;
+  /** Joins as a spectator, without a seat. */
+  watches?: boolean;
   onState(state: RoomState): void;
   /** The guest is out, for a reason that isn't their own choice. */
   onEnd(reason: LeaveReason): void;
@@ -51,7 +53,7 @@ export class GuestRoom implements OnlineRoom {
   }
 
   private connect(link: Link): void {
-    const { code, version = PROTOCOL_VERSION } = this.options;
+    const { code, watches = false, version = PROTOCOL_VERSION } = this.options;
     this.link = link;
     this.isWelcome = false;
     link.onMessage = (text) => {
@@ -67,7 +69,7 @@ export class GuestRoom implements OnlineRoom {
       if (lost && this.token !== null) this.cutOff();
       else this.end(lost ? "hostLost" : "hostLeft");
     };
-    this.send({ type: "hello", version, code, token: this.token });
+    this.send({ type: "hello", version, code, token: this.token, watches });
   }
 
   /** The boards stand still until the host has let this computer back in. */
@@ -162,7 +164,7 @@ export class GuestRoom implements OnlineRoom {
     if (!lobby) return false;
     this.play = null;
     const { series = null, round = 0, absent = [], answered = 0 } = state ?? {};
-    this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, interruption: null, absent, kicked: [], cutOff: false, notice: null, answered });
+    this.change({ computer, phase: "lobby", lobby, series, round, pausedBy: null, interruption: null, absent, kicked: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered });
     return true;
   }
 
@@ -178,7 +180,14 @@ export class GuestRoom implements OnlineRoom {
     const isSame = play !== null && state?.round === round;
     const entered = isSame ? play : this.newRound(lobby, series, round, computer);
     entered.awaitBoards();
-    this.entering = { play: entered, state: { computer, phase: "playing", lobby, series, round, ...pauseIn(message), absent, kicked, cutOff: false, notice: null, answered: 0 } };
+    const hasSeat = lobby.seats.some(({ player }) => player.kind === "local");
+    this.entering = {
+      play: entered,
+      state: {
+        computer, phase: "playing", lobby, series, round, ...pauseIn(message), absent, kicked, cutOff: false, watching: 0,
+        waitingForSeat: state?.waitingForSeat ?? (hasSeat || this.options.watches ? 0 : 1), notice: null, answered: 0,
+      },
+    };
     return true;
   }
 

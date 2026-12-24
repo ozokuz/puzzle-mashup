@@ -39,11 +39,8 @@ export function applyLobbyAction(lobby: Lobby, action: LobbyAction, computer: nu
       return isOwn && setup.selection === "perPlayer" ? chooseBoard(lobby, seat, action.board) : lobby;
     case "setCpu":
       return isOwn && isHost ? setCpu(lobby, seat, action.level) : lobby;
-    case "removeSeat": {
-      // A guest leaves the room instead of removing their last player.
-      const own = setup.seats.filter((other) => other.player.kind === "person" && other.player.computer === computer).length;
-      return isHost || (isOwn && own > 1) ? removeSeat(lobby, seat) : lobby;
-    }
+    case "removeSeat":
+      return isHost || isOwn ? removeSeat(lobby, seat) : lobby;
     case "ready": {
       const { ready, setup: agreedTo } = action;
       // A change of setup leaves the host ready (GDD 5.1), so one on the way doesn't matter to them.

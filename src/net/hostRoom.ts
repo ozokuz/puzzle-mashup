@@ -37,6 +37,8 @@ interface Member {
   link: Link | null;
   /** Whoever has it is this computer. It leaves here only in its own `welcome`. */
   token: string;
+  /** Joined to play while a match was on, so it gets a seat when that is over. */
+  wantsSeat: boolean;
 }
 
 const computerOf = (player: SeatPlayer) => (player.kind === "person" ? player.computer : HOST_COMPUTER);
@@ -66,7 +68,7 @@ export class HostRoom implements OnlineRoom {
     const seats = setup.seats.filter(({ player }) => computerOf(player) === HOST_COMPUTER);
     this.state = {
       computer: HOST_COMPUTER, phase: "lobby", lobby: createLobby({ ...setup, seats }), series: null, round: 0, pausedBy: null,
-      interruption: null, absent: [], kicked: [], cutOff: false, notice: null, answered: 0,
+      interruption: null, absent: [], kicked: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered: 0,
     };
   }
 
@@ -105,7 +107,7 @@ export class HostRoom implements OnlineRoom {
     caller.close();
   }
 
-  private greet(link: Link, { version, code, token }: Extract<GuestMessage, { type: "hello" }>): void {
+  private greet(link: Link, { version, code, token, watches }: Extract<GuestMessage, { type: "hello" }>): void {
     const refuse = (reason: RefusalReason) => {
       link.send(writeMessage({ type: "refused", reason }));
       this.hangUp(link);
@@ -117,18 +119,41 @@ export class HostRoom implements OnlineRoom {
       const known = [...this.guests].find(([, own]) => own.token === token);
       return known ? this.takeBack(known[0], known[1], link) : refuse("token");
     }
-    if (phase !== "lobby") return refuse("playing");
-    if (this.guests.size >= MAX_GUESTS || !canAddSeat(lobby, "cpu")) return refuse("full");
+    if (phase === "lobby" && !watches && !canAddSeat(lobby, "cpu")) return refuse("full");
+    const computer = this.freeComputer();
+    if (computer === null) return refuse("full");
     this.callers.delete(link);
-    let computer = HOST_COMPUTER + 1;
-    // Those who left in the middle of a match still have their seats in it.
-    while (this.guests.has(computer) || lobby.setup.seats.some(({ player }) => computerOf(player) === computer)) computer++;
-    const own = this.options.newToken();
-    this.guests.set(computer, { link, token: own });
-    link.send(writeMessage({ type: "welcome", computer, token: own }));
+    const member = { link, token: this.options.newToken(), wantsSeat: !watches };
+    this.guests.set(computer, member);
     this.change({ notice: null });
-    this.setLobby(addSeat(lobby, null, computer));
-    if (this.state.absent.length > 0) link.send(writeMessage({ type: "absent", computers: [...this.state.absent] }));
+    this.bringIn(computer, member, link);
+  }
+
+  /** The number for a newcomer. Null if the room is full, even without the spectators who were lost. */
+  private freeComputer(): number | null {
+    if (this.guests.size >= MAX_GUESTS) {
+      const lost = [...this.guests].find(([computer, { link }]) => !link && !this.hasSeat(computer));
+      if (!lost) return null;
+      this.guests.delete(lost[0]);
+    }
+    // A seat can outlast the computer it belongs to.
+    for (let computer = HOST_COMPUTER + 1; computer <= MAX_GUESTS; computer++) if (!this.guests.has(computer) && !this.hasSeat(computer)) return computer;
+    return null;
+  }
+
+  private hasSeat(computer: number, { setup } = this.state.lobby): boolean {
+    return setup.seats.some(({ player }) => computerOf(player) === computer);
+  }
+
+  /** Those who joined during a match to play get a seat, as long as there are any. */
+  private seatWaiting(lobby: Lobby): Lobby {
+    let all = lobby;
+    for (const [computer, member] of this.guests) {
+      if (!member.wantsSeat || !member.link) continue;
+      member.wantsSeat = false;
+      all = addSeat(all, null, computer);
+    }
+    return all;
   }
 
   /** The connection broke. The computer can come back, and until then its seats wait for it. */
@@ -178,6 +203,11 @@ export class HostRoom implements OnlineRoom {
     }
     this.callers.delete(link);
     member.link = link;
+    this.bringIn(computer, member, link);
+  }
+
+  /** Tells a computer that is new or back how the room stands. From here on it hears what the others hear. */
+  private bringIn(computer: number, member: Member, link: Link): void {
     const send = (message: HostMessage) => link.send(writeMessage(message));
     send({ type: "welcome", computer, token: member.token });
     const { phase, lobby: { setup, seats }, round, pausedBy, interruption, absent, kicked } = this.state;
@@ -189,12 +219,17 @@ export class HostRoom implements OnlineRoom {
       send({ type: "match", setup, ready, round, series: this.playedSeries!, absent: [...absent], kicked: [...kicked], ...pauseFields(pausedBy, interruption) });
       this.play.bringIn(computer);
     }
+    if (phase === "lobby") this.setLobby(this.seatWaiting(this.state.lobby));
     this.updateAbsent();
   }
 
-  /** After somebody has gone, come back or been removed. */
+  /** After somebody has come, gone, been removed, or taken or given up a seat. Spectators are missed by nobody. */
   private updateAbsent(): void {
-    const absent = [...this.guests].flatMap(([computer, { link }]) => (link ? [] : [computer]));
+    const present = [...this.guests].filter(([, { link }]) => link);
+    const watching = present.filter(([computer]) => !this.hasSeat(computer)).length;
+    const waitingForSeat = present.filter(([, { wantsSeat }]) => wantsSeat).length;
+    if (watching !== this.state.watching || waitingForSeat !== this.state.waitingForSeat) this.change({ watching, waitingForSeat });
+    const absent = [...this.guests].flatMap(([computer, { link }]) => (link || !this.hasSeat(computer) ? [] : [computer]));
     if (absent.join() !== this.state.absent.join()) {
       this.change({ absent });
       this.send({ type: "absent", computers: absent });
@@ -243,6 +278,7 @@ export class HostRoom implements OnlineRoom {
     const notice = { what, players: theirs.map((seat) => lobby.seats[seat]!.player.name) };
     this.guests.delete(computer);
     this.play?.setAway(computer);
+    if (theirs.length === 0) return this.updateAbsent();
     this.change({ notice });
     if (phase === "lobby") this.setLobby(theirs.reduceRight(removeSeat, lobby));
     else this.drop(theirs);
@@ -288,11 +324,11 @@ export class HostRoom implements OnlineRoom {
     this.play = null;
     this.broken = null;
     const { notice } = this.state;
-    const { setup } = this.staying();
-    const lobby = createLobby(setup);
-    this.dismiss(lobby);
+    const staying = this.staying();
+    this.dismiss(staying);
+    const lobby = this.seatWaiting(createLobby(staying.setup));
     this.change({ phase: "lobby", lobby, pausedBy: null, interruption: null, kicked: [], notice });
-    this.send({ type: "lobby", setup, ready: lobby.seats.map((seat) => seat.ready), answered: false });
+    this.send({ type: "lobby", setup: lobby.setup, ready: lobby.seats.map((seat) => seat.ready), answered: false });
     this.updateAbsent();
   }
 
@@ -315,7 +351,10 @@ export class HostRoom implements OnlineRoom {
     const action = lobbyActionOf(message, computer);
     if (!action) return false;
     this.asking = computer;
-    if (phase === "lobby") this.setLobby(applyLobbyAction(lobby, action, computer));
+    if (phase === "lobby") {
+      this.setLobby(applyLobbyAction(lobby, action, computer));
+      this.updateAbsent();
+    }
     if (this.asking !== null) this.guests.get(computer)?.link?.send(writeMessage({ type: "unchanged" }));
     this.asking = null;
     return true;
@@ -349,15 +388,16 @@ export class HostRoom implements OnlineRoom {
     } else if (phase === "roundOver") {
       if (action.type === "nextRound") this.startRound(series!);
     } else if (phase === "matchOver") {
-      if (action.type === "startMatch") this.rematch();
-      else if (action.type === "openLobby") this.toLobby();
+      // Whoever joined during the match plays the next one (GDD 5.1), and nobody plays without having been ready.
+      if (action.type === "openLobby" || (action.type === "startMatch" && this.state.waitingForSeat > 0)) this.toLobby();
+      else if (action.type === "startMatch") this.rematch();
     }
   }
 
-  /** A guest whose last player the host has removed is out of the room. */
-  private dismiss({ setup }: Lobby): void {
+  /** A guest whose last player the host has removed is out of the room. Spectators stay. */
+  private dismiss(after: Lobby): void {
     for (const [computer, { link }] of this.guests) {
-      if (setup.seats.some(({ player }) => computerOf(player) === computer)) continue;
+      if (!this.hasSeat(computer) || this.hasSeat(computer, after)) continue;
       this.guests.delete(computer);
       link?.send(writeMessage({ type: "removed" }));
       link?.close();
@@ -393,7 +433,7 @@ export class HostRoom implements OnlineRoom {
     });
     this.playedSeries = series;
     this.broken = null;
-    for (const computer of this.state.absent) this.play.setAway(computer);
+    for (const [computer, { link }] of this.guests) if (!link) this.play.setAway(computer);
     this.send({ type: "round", round, matchSeed: series.seed, number });
     this.change({ phase: "playing", series, round, kicked: series.kicked, pausedBy: null, interruption: null, notice: null });
     if (lobby.setup.eliminateAbsent) return this.eliminate(absentSeats(this.state));

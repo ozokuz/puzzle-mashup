@@ -678,7 +678,9 @@ export class OnlineRound {
   /** One at a time, so that nobody can keep the host busy with them. */
   private repairNext(): void {
     if (this.repairs.length === 0 || this.ticks - this.lastRepair < REPAIR_TICKS) return;
-    const { seat, to } = this.repairs.shift()!;
+    // Those who only watch wait for those who play.
+    const next = Math.max(0, this.repairs.findIndex(({ to }) => this.stillPlays(to)));
+    const [{ seat, to }] = this.repairs.splice(next, 1) as [{ seat: number; to: Peer }];
     this.lastRepair = this.ticks;
     to.asked.set(seat, this.ticks);
     this.playAgain(seat);

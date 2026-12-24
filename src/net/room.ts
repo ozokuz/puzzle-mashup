@@ -60,6 +60,10 @@ export interface RoomState {
   kicked: readonly number[];
   /** This guest's own connection is gone, and it is trying to get back. The rest is as it was then. */
   cutOff: boolean;
+  /** For the host: guests' computers that are here without a seat. */
+  watching: number;
+  /** How many of them joined during a match and get a seat when it is over. A guest knows only of itself. */
+  waitingForSeat: number;
   notice: RoomNotice | null;
   /** How many calls of `act` here have been settled, the refused ones too. The state shows what came of them. */
   answered: number;
@@ -90,7 +94,7 @@ export type RoomAction =
   | { type: "pause"; seat: number; paused: boolean }
   /** One more person at this computer, or for the host a CPU of this level. */
   | { type: "addSeat"; level: CpuLevel | null }
-  /** The host can remove anyone. A guest leaves the room instead of removing their last player. */
+  /** The host can remove anyone. A guest who removes their last player goes on watching. */
   | ({ type: "removeSeat" } & ForSeat)
   /** The rest is for the host. */
   | { type: "changeSetup"; changes: SetupChanges }

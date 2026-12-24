@@ -221,18 +221,31 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
 
   let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;
   const here = () => seats().filter((seat) => room.localPlayer(seat) !== null).length;
+  const counted = (count: number, what: string) => (count === 0 ? "" : `${count} ${what}${count === 1 ? "" : "s"}`);
+  const isWatching = () => !room.isHost && here() === 0;
   const guestsText = () => {
     if (!room.online) return "Open the room to other computers";
     const guests = room.lobby.setup.seats.filter(({ player }) => player.kind === "person" && player.computer !== room.computer).length;
-    return guests === 0 ? "Open · Select to close it" : `Open · Select to close it and send ${guests === 1 ? "1 player" : `${guests} players`} away`;
+    const away = [counted(guests, "player"), counted(room.watching, "spectator")].filter(Boolean);
+    return away.length === 0 ? "Open · Select to close it" : `Open · Select to close it and send ${joinNames(away)} away`;
   };
   const adding = (): MenuItem[] => [
     {
       heading: "Players",
       label: "Add a player here",
-      detail: () => `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`,
+      detail: () => (isWatching() ? "You are watching · Select to play" : `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`),
       dimmed: () => !canAddSeat(room.lobby, "person", room.computer),
       run: () => room.addSeat(null),
+    },
+    {
+      hidden: () => room.isHost || isWatching(),
+      label: "Only watch",
+      detail: "Gives up your seats",
+      run: () => {
+        // From the end, so that the others stay where they are.
+        for (const seat of seats().reverse()) if (room.localPlayer(seat) !== null) room.removeSeat(seat);
+        menu.focusItem("Add a player here", "Players");
+      },
     },
     {
       hidden: () => !room.isHost,

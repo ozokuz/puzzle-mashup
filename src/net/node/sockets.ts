@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_PORT, formatAddress, type Address } from "../address";
-import { SILENCE_MS, type Link } from "../link";
+import { MAX_BACKLOG, SILENCE_MS, type Link } from "../link";
 import { MAX_GUEST_MESSAGE_LENGTH, MAX_GUESTS, MAX_MESSAGE_LENGTH } from "../protocol";
 
 const CONNECT_TIMEOUT_MS = 5000;
@@ -22,11 +22,13 @@ export interface ServerLimits {
    */
   messagesPerSecond: number;
   messagesAhead: number;
+  /** Bytes that may wait for a guest whose connection is slow. */
+  backlog: number;
 }
 
 const CALLERS = 16;
 const SERVER_LIMITS: ServerLimits = {
-  introductionMs: 5000, retryMs: 500, connections: MAX_GUESTS + CALLERS, callers: CALLERS, messagesPerSecond: 120, messagesAhead: 1200,
+  introductionMs: 5000, retryMs: 500, connections: MAX_GUESTS + CALLERS, callers: CALLERS, messagesPerSecond: 120, messagesAhead: 1200, backlog: MAX_BACKLOG,
 };
 
 /** Says of each message whether it still fits. */
@@ -44,7 +46,7 @@ function floodGate({ messagesPerSecond, messagesAhead }: ServerLimits): () => bo
 /** After this many pings without any sign of life the connection counts as lost. */
 export const MAX_MISSED_PINGS = SILENCE_MS / PING_MS;
 
-function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = () => true): Link {
+function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = () => true, maxBacklog = MAX_BACKLOG): Link {
   let closedHere = false;
   // An unplugged cable closes nothing by itself. Pings are counted, not timed, so a computer that was
   // busy or asleep doesn't blame the other one.
@@ -60,7 +62,9 @@ function socketLink(socket: WebSocket, pingMs = PING_MS, fits: () => boolean = (
   socket.on("ping", alive);
   const link: Link = {
     send: (text) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(text);
+      if (socket.readyState !== WebSocket.OPEN) return;
+      if (socket.bufferedAmount > maxBacklog) socket.terminate();
+      else socket.send(text);
     },
     close: () => {
       closedHere = true;
@@ -126,7 +130,7 @@ export async function openRoomServer(onLink: (link: Link) => void, preferredPort
     };
     socket.once("message", introduced);
     socket.once("close", introduced);
-    onLink(socketLink(socket, PING_MS, floodGate(limits)));
+    onLink(socketLink(socket, PING_MS, floodGate(limits), limits.backlog));
   });
   server.on("error", () => {});
   const { port } = server.address() as { port: number };

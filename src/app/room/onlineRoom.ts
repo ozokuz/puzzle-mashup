@@ -80,8 +80,8 @@ export class OnlineRoom implements Room {
     this.app.screens.roomChanged();
   }
 
-  join(code: string): void {
-    this.send({ type: "join", code });
+  join(code: string, watches: boolean): void {
+    this.send({ type: "join", code, watches });
   }
 
   addConnection(port: MessagePort): void {
@@ -132,7 +132,7 @@ export class OnlineRoom implements Room {
         this.roundResult = null;
         this.app.screens.push(matchResultsScreen(this.app, this, state.series!));
       }
-      if (state.absent !== before?.absent) this.app.screens.roomChanged();
+      if (state.absent !== before?.absent || state.waitingForSeat !== before.waitingForSeat) this.app.screens.roomChanged();
     }
   }
 
@@ -209,6 +209,7 @@ export class OnlineRoom implements Room {
         controls: (i) => controls(players[i]!),
         targeting: roundTargeting(app, this, players),
         pausers,
+        ...(own.length === 0 && !isHost ? { spectator: { controls: () => app.soloControls(boardOf(lobby, 0).gameMode), note: this.waitingForSeat > 0 ? "You get a seat once the match is over" : "" } } : {}),
         captions: scoreCaptions(lobby, series!, own),
         quitLabel: this.leaveLabel,
         onOver: () => {
@@ -274,10 +275,16 @@ export class OnlineRoom implements Room {
     return absentSeats({ ...this.state!, lobby: this.lobby }).includes(seat);
   }
 
-  /** A guest's last player goes by leaving the room. */
+  get watching(): number {
+    return this.state!.watching;
+  }
+
+  get waitingForSeat(): number {
+    return this.state!.waitingForSeat;
+  }
+
   canRemove(seat: number): boolean {
-    if (this.isHost) return true;
-    return this.localPlayer(seat) !== null && this.lobby.seats.filter((_, other) => this.localPlayer(other) !== null).length > 1;
+    return this.isHost || this.localPlayer(seat) !== null;
   }
 
   startMatch(): void {

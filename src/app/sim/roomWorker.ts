@@ -9,8 +9,8 @@ import { HeldButtons } from "./heldButtons";
 import type { RoomCommand, RoomMessage } from "./roomProtocol";
 
 let room: OnlineRoom | null = null;
-/** A guest's room code, until the connection is there. */
-let code = "";
+/** How a guest wants to come in, until the connection is there. */
+let join = { code: "", watches: false };
 /** By seat of the round. */
 const held = new Map<number, HeldButtons>();
 let round = 0;
@@ -75,13 +75,13 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
         break;
       }
       case "join":
-        code = data.code;
+        join = { code: data.code, watches: data.watches };
         break;
       case "link": {
         const link = portLink(ports[0]!);
         if (room instanceof HostRoom) room.accept(link);
         else if (room instanceof GuestRoom) room.reconnect(link);
-        else room = new GuestRoom({ link, code, onState, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
+        else room = new GuestRoom({ link, ...join, onState, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
         break;
       }
       case "act":

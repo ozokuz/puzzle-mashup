@@ -18,10 +18,12 @@ describe("the lobby", () => {
     table.wait(40);
     expect(kinds(first.guest)).toEqual(["remote", "local", "remote", "remote"]);
     expectAgreement(table);
-    // The last one goes by leaving the room.
+    // After the last one the guest stays, and watches.
     first.guest.act({ type: "removeSeat", seat: 1 });
     table.wait(40);
-    expect(table.host.state.lobby.seats).toHaveLength(4);
+    expect(kinds(first.guest)).toEqual(["remote", "remote", "remote"]);
+    expect(first.ended).toEqual([]);
+    expectAgreement(table);
   });
 
   test("a computer has at most 8 players", () => {
@@ -135,14 +137,10 @@ describe("a match", () => {
     expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [1] } });
   });
 
-  test("nobody new comes in while it is on, and it goes on when a guest leaves", () => {
+  test("it goes on when a guest leaves", () => {
     const { table, first, second } = threeComputers();
     start(table);
     run(table, 50);
-    const late = table.join();
-    run(table, 20);
-    expect(late.ended).toEqual(["playing"]);
-    table.guests.pop();
     second.guest.leave();
     run(table, 20);
     expect(table.host.state).toMatchObject({ phase: "playing", interruption: null, kicked: [3], notice: { what: "left", players: ["Player 4"] } });
