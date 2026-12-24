@@ -683,7 +683,7 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | --- | --- | --- |
 | The tracks | Tetra: D minor, 132 beats per minute. Blob: F major, swung, 112. Capsule: C minor with half steps, 120. Panel: A major, 144. Each has 16 bars, 27–34 seconds. | `assets/synthMusic.ts` |
 | How music intensifies | A second layer fades in over the first: drums, a faster bass and a fast run of notes. Speed and pitch stay. | `synthMusic.ts` |
-| Stack height | Rows from the bottom up to the first empty one, so pieces still in the air don't count | `sound/musicMood.ts` |
+| Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicMood.ts` |
 | Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicMood.ts` |
 | When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicMood.ts` |
 | How fast it changes | Two thirds of the way in 0.6 seconds | `sound/musicPlayer.ts` |
@@ -904,6 +904,7 @@ Choices marked **(provisional)** wait for the owner.
 | A computer that can't keep up at all | Falls further behind. Once it is 5 seconds behind, the existing limit makes everyone wait for it. | `MAX_LEAD` |
 | How much does the host keep for repairs? | The last 10 to 20 seconds of each board, instead of the whole round for up to 99 boards. Boards are compared once a second, so an error is found long before. | `onlineRound.ts`, `SNAPSHOT_FRAMES` |
 | Many boards to repair at once | One every 10 ticks, so that the host keeps playing | `onlineRound.ts`, `REPAIR_TICKS` |
+| A guest asks for a board that the host is already repairing | Once is allowed if the host found the error itself, because both can find it at the same time when that player goes out. Whoever asks more often is put out. | `Peer.mayAskAgain` |
 | Do older versions play along? | No. The messages of a round are new, and so are the host's answers in the lobby. `PROTOCOL_VERSION` is 18. | `net/protocol.ts` |
 
 ### Limits
@@ -1012,6 +1013,9 @@ Choices marked **(provisional)** wait for the owner.
 | --- | --- | --- |
 | What does a spectator see? | The grid with all boards, names, scores, targets of the others, standings and results, as an eliminated player does | `playScreen.ts` |
 | What does pressing pause do for them? | It opens a menu with the options and the way out. Play goes on behind it. | `watchScreen.ts` |
+| Who counts as watching? | Everyone at a computer without a player in the match. That includes a guest whose players were all kicked and who came back, for the rest of the match. | `net/room.ts`, `seatsInMatch` |
+| **A guest who plays while only the host can pause (provisional)** | Their pause input opens the same menu, titled "The round goes on". Their board plays on without input meanwhile. | `input/seatControls.ts`, `asksForMenu` |
+| **Two players at one computer, one of them kicked (provisional)** | The kicked one's pause input does nothing. The other one can pause, and the pause screen has the way out. A menu would take away the input of whoever still plays. | `asksForMenu` |
 | A spectator who asks the host for a pause, readiness or a game | Ignored, because the request may only have come too late. Inputs and targets in a round put them out, since no working game sends them. | `receiveFromGuest`, `OnlineRound.receive` |
 
 ### Connections

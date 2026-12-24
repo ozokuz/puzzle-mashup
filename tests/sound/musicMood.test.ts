@@ -1,7 +1,8 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { musicMood, tracksOf } from "../../src/app/sound/musicMood";
 import type { BoardSetup, GameBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
+import { capsuleTile, Form } from "../../src/core/capsule/capsuleCells";
 import { createMatch } from "../../src/core/match";
 import { game, SwapDriver } from "../support/swap";
 
@@ -48,6 +49,43 @@ test("tiles still in the air above the stack are no danger", () => {
   const falling = view(tetra(3));
   falling.cells.fill(1, 18 * falling.width, 19 * falling.width);
   expect(musicMood([falling], [0])!.danger).toBe(0);
+});
+
+/** A board of either game that knows viruses. Rows are written top first; capital letters are viruses. */
+const capsule = (rows: string[]): BoardSetup => ({ gameMode: "capsule", rulePreset: "modern", start: { rows, pieces: "RYBY" } });
+const fusion = (rows: string[]): BoardSetup => ({ gameMode: "fusion", games: ["tetra", "capsule"], start: { rows, pieces: "O O O" } });
+
+describe.each([
+  { name: "Capsule", board: capsule, half: "r" },
+  { name: "Fusion", board: fusion, half: "u" },
+])("$name's viruses never fall, so an empty row below them changes nothing", ({ board, half }) => {
+  /** Viruses in every row up to a height, except in one row. */
+  const viruses = (height: number, emptyRow?: number) =>
+    Array.from({ length: height }, (_, i) => (height - i === emptyRow ? "........" : i % 2 ? "R......." : "B......."));
+  const danger = (rows: string[]) => musicMood([view(board(rows))], [0])!.danger;
+
+  test("viruses above an empty row are as dangerous as without it", () => {
+    // 14 of the 16 rows.
+    expect(danger(viruses(14))).toBeCloseTo(0.9375);
+    expect(danger(viruses(14, 7))).toBeCloseTo(0.9375);
+  });
+
+  test("halves that rest on such a virus count too", () => {
+    const loaded = [...Array<string>(2).fill(`${half}.......`), ...viruses(12, 7)];
+    expect(danger(loaded)).toBeCloseTo(0.9375);
+  });
+
+  test("halves in the air above it don't", () => {
+    const falling = view(board(viruses(10, 7)));
+    const calm = musicMood([falling], [0])!.danger;
+    falling.cells[13 * falling.width] = capsuleTile(0, Form.Single);
+    expect(musicMood([falling], [0])!.danger).toBe(calm);
+  });
+});
+
+test("Tetra blocks in Fusion stay where they are too when what held them up is gone", () => {
+  const rows = Array.from({ length: 14 }, (_, i) => (i === 7 ? "........" : "OO......"));
+  expect(musicMood([view(fusion(rows))], [0])!.danger).toBeCloseTo(0.9375);
 });
 
 test("the first local player's game picks the track, and whoever is in most danger the intensity", () => {

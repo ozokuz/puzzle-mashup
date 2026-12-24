@@ -3,8 +3,13 @@ import { Menu } from "../menu";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 
-/** A spectator's menu during a round, which goes on behind it. */
-export function watchScreen(app: App, note: string, leaveLabel: string): Screen {
+export interface WatchText {
+  title: string;
+  note: string;
+}
+
+/** The menu during a round for those who can't pause, such as spectators. The round goes on behind it. */
+export function watchScreen(app: App, { title, note }: WatchText, leaveLabel: string): Screen {
   const back = () => app.screens.pop();
   const menu = new Menu(
     app.sounds,
@@ -15,5 +20,5 @@ export function watchScreen(app: App, note: string, leaveLabel: string): Screen 
     ],
     back,
   );
-  return { ...menuCard("watch", "You are watching", menu, note), onReturn: () => menu.refresh() };
+  return { ...menuCard("watch", title, menu, note), onReturn: () => menu.refresh() };
 }

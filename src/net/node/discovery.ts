@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { createSocket, type Socket } from "node:dgram";
-import { networkInterfaces } from "node:os";
 import { DEFAULT_PORT, formatAddress } from "../address";
 import { MAX_ANNOUNCEMENT_SIZE, readAnnouncement, writeAnnouncement, type FoundRoom } from "../discovery";
 import { PROTOCOL_VERSION } from "../protocol";
+import { ipv4Interfaces } from "./interfaces";
 
 /** A multicast group for private use. Routers don't pass it on, so it stays on the local network. */
 export const DISCOVERY_GROUP = "239.255.47.60";
@@ -29,8 +29,7 @@ export interface Discovery {
 
 /** Loopback too, so that two copies of the game find each other without any network. */
 function everyInterface(): string[] {
-  const all = Object.values(networkInterfaces()).flatMap((addresses) => addresses ?? []);
-  return all.filter(({ family }) => family === "IPv4").map(({ address }) => address);
+  return ipv4Interfaces().map(({ address }) => address);
 }
 
 /** Tells the local network about a room until stopped. A network that doesn't allow it is left alone. */

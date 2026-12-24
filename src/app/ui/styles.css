@@ -265,6 +265,10 @@ dd {
   display: none;
 }
 
+.watching[hidden] {
+  display: none;
+}
+
 /* Says it once, and then leaves the boards alone. */
 .watching {
   position: absolute;

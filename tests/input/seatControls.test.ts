@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { InputDevice } from "../../src/app/input/device";
-import { controlsFor, escapeMayPause, heldOn, isPausePress, sharedAmong, sharedInputs } from "../../src/app/input/seatControls";
+import { asksForMenu, controlsFor, escapeMayPause, heldOn, isPausePress, pauserOf, sharedAmong, sharedInputs, type Pauser } from "../../src/app/input/seatControls";
 import { withLocalPlayer } from "../../src/app/shared/localPlayers";
 import { overlapText } from "../../src/app/ui/overlaps";
 import { boundSets, bindingsOf, DEFAULT_PROFILES } from "../../src/app/shared/profiles";
@@ -77,6 +77,19 @@ test("Escape pauses only when nobody who could have pressed it is barred from pa
   expect(escapeMayPause([on("keyboard"), on("keyboard", second)], hostOnly)).toBe(false);
   expect(escapeMayPause([on("controller1"), on("keyboard")], hostOnly)).toBe(false);
   expect(escapeMayPause([on("controller1"), on("controller2")], hostOnly)).toBe(false);
+});
+
+test("whoever can't pause gets a menu, unless somebody else here can pause", () => {
+  const { on } = rig();
+  const [p, start, escape] = [{ device: "keyboard", input: "KeyP" }, { device: "controller", input: "Start", pad: 0 }, { device: "keyboard", input: "Escape" }] as const;
+  const guest = (mayPause: boolean, controls = on("keyboard")): Pauser => ({ seat: 1, controls, mayPause });
+  const answer = (all: Pauser[], press: Parameters<typeof pauserOf>[1]) => (pauserOf(all, press) ? "pause" : asksForMenu(all, press) ? "menu" : "nothing");
+  expect([p, escape, start].map((press) => answer([guest(true)], press))).toEqual(["pause", "pause", "nothing"]);
+  expect([p, escape, start].map((press) => answer([guest(false)], press))).toEqual(["menu", "menu", "nothing"]);
+  // Even with a controller, there is a keyboard with Escape.
+  expect([p, escape, start].map((press) => answer([guest(false, on("controller1"))], press))).toEqual(["nothing", "menu", "menu"]);
+  // The pause screen of the one who may has the way out too, and a menu would take their input.
+  expect([p, escape, start].map((press) => answer([guest(false), guest(true, on("controller1"))], press))).toEqual(["nothing", "nothing", "pause"]);
 });
 
 test("settings from before profiles existed still load", () => {

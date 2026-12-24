@@ -10,13 +10,11 @@ import type { LinkQuality } from "../../src/net/simulatedLink";
 import { hostAlone, OnlinePair, RoomTable, type Buttons } from "../support/online";
 import { Button } from "../support/drive";
 import { percentages } from "../support/percentages";
+import { setupOf } from "../support/severalGuests";
 import { EMPTY_TETRA, QUAD } from "../support/versus";
 
 const tetra = { gameMode: "tetra", rulePreset: "modern" } as const;
 const blob = { gameMode: "blob", rulePreset: "modern" } as const;
-const setupOf = (...boards: MatchSetup["seats"][number]["board"][]): MatchSetup => ({
-  matchType: "versus", seats: boards.map((board) => ({ board })),
-});
 const LINKS: [string, LinkQuality][] = [
   ["good", { delay: 1, jitter: 1 }],
   ["average", { delay: 3, jitter: 3 }],

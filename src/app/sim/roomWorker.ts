@@ -1,7 +1,6 @@
 // Runs one online room, the host's or a guest's side of it, away from the UI thread.
 import { CpuThreads } from "../../core/cpu/cpuThreads";
-import { FRAMES_PER_SECOND } from "../../core/longRounds";
-import { cpuLevels, HOST_COMPUTER } from "../../core/room/lobby";
+import { cpuLevels, HOST_COMPUTER, swapFramesOf } from "../../core/room/lobby";
 import { activeBoard } from "../../core/swap";
 import { GuestRoom } from "../../net/guestRoom";
 import { HostRoom } from "../../net/hostRoom";
@@ -39,10 +38,8 @@ function guarded(run: () => void): void {
 }
 
 function buttonsOf(seat: number): number {
-  const { matchType, swapSeconds } = room!.state!.lobby.setup;
-  const swapFrames = matchType === "swap" ? swapSeconds * FRAMES_PER_SECOND : undefined;
   const own = held.get(seat);
-  return own?.next(activeBoard(swapFrames, own.count, room!.frame)) ?? 0;
+  return own?.next(activeBoard(swapFramesOf(room!.state!.lobby.setup), own.count, room!.frame)) ?? 0;
 }
 
 /** Keeps going through pauses and after the round, because the other board may still have frames to show. */

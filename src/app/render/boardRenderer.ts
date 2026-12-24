@@ -442,7 +442,7 @@ export class BoardRenderer {
     const [left, top, width] = [x + cursor.x * cell, bottom - (cursor.y + 1) * cell, cursor.width * cell];
     if (cell < DETAIL_CELL) return this.batch.rect(left, top + cell / 3, width, cell / 3, color);
     const pixels = cursor.width * TILE_PIXELS;
-    // Pictures are square, so the cursor is painted in the top part of one.
+    // Painted in the top part of a square picture.
     const paint = (context: CanvasRenderingContext2D) => this.assets.drawCursor(context, pixels, TILE_PIXELS);
     this.batch.picture(`cursor ${cursor.width}`, pixels, paint, left, top, width, width, color);
   }

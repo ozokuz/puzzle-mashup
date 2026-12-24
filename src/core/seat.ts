@@ -26,7 +26,7 @@ export interface SeatState {
   /** Only in Swap. */
   swap?: SwapState;
   /** Delivered, but stamped for a frame that hasn't come yet. */
-  scheduled: { units: number; frame: number; readyFrame: number; from?: number; fromBoard?: number }[];
+  scheduled: (Omit<GarbageDelivery, "seat"> & { readyFrame: number })[];
   waiting: WaitingGarbage[];
   garbageStream: RandomStream;
   /**
@@ -171,10 +171,10 @@ export function stepSeat(
   const report: SeatReport = { attacks: [], toppedOut: false, stack: { rows: 0, of: 1 } };
   if (seat.toppedOutFrame >= 0) return report;
   if (seat.scheduled.length > 0) {
-    const nobody = rules.soleOpponent === null ? {} : { from: rules.soleOpponent };
+    const defaultOrigin = rules.soleOpponent === null ? {} : { from: rules.soleOpponent };
     for (const due of seat.scheduled) {
       if (due.frame !== frame) continue;
-      acceptGarbage(seat.waiting, due.units, due.readyFrame, seat.garbageStream, { ...nobody, ...originOf(due) });
+      acceptGarbage(seat.waiting, due.units, due.readyFrame, seat.garbageStream, { ...defaultOrigin, ...originOf(due) });
     }
     seat.scheduled = seat.scheduled.filter((later) => later.frame > frame);
   }
@@ -330,8 +330,7 @@ export function comparableSeat(seat: SeatState, { soleOpponent }: SeatRules): Se
   return { ...seat, waiting, scheduled: [] };
 }
 
-/** `frame` is the next one to be played. */
-/** `withOthers` false leaves out Swap's other boards, for those who don't look at them. */
+/** `frame` is the next one to be played. `withOthers` false leaves out Swap's other boards, for those who don't look at them. */
 export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, frame: number, withOthers = true): BoardView {
   const { swap } = seat;
   const { board: setup, landingLimit } = boards[swap?.active ?? 0]!;

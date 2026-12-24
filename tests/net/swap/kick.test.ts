@@ -23,7 +23,7 @@ test.each(LINKS)("over %s links, kicked players fall on the same frame and board
   play(30);
   table.host.act({ type: "kick", seat: 1 });
   play(200);
-  expect(table.host.state).toMatchObject({ kicked: [1, 2], phase: "playing", interruption: null });
+  expect(table.host.state).toMatchObject({ outOfMatch: [1, 2], phase: "playing", interruption: null });
   // Whoever comes back only watches from here on.
   first.back();
   play(200);

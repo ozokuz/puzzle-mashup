@@ -3,6 +3,7 @@ import type { BoardEvent } from "./events";
 import type { GameMode, RulePreset } from "./gameModes";
 import type { WaitingGarbage } from "./garbage";
 import type { BoardSeeds } from "./random";
+import type { SidewaysRepeat } from "./repeat";
 import type { StackHeight } from "./targeting";
 import { blobBoard } from "./blob/blobBoard";
 import { fusionBoard } from "./fusion/fusionBoard";
@@ -92,7 +93,15 @@ export interface BoardModule<State = unknown, Setup extends BoardSetup = BoardSe
   incoming?(state: State, waiting: WaitingGarbage[], landingLimit: number, frame: number): IncomingPiece[];
 }
 
-export interface GameModule<State = unknown> extends BoardModule<State, GameBoardSetup> {
+/** A swap reads and changes these, so that a direction still held goes on from one board to the next (`swapTo`). */
+export interface HeldInput {
+  /** The buttons of the frame before. */
+  heldBefore: number;
+  sideways: SidewaysRepeat;
+}
+
+/** Any game can be one of Swap's boards, so its state has to have `HeldInput`. */
+export interface GameModule<State extends HeldInput = HeldInput> extends BoardModule<State, GameBoardSetup> {
   readonly rulePresets: readonly RulePreset[];
   activity(state: State): Activity;
 }
