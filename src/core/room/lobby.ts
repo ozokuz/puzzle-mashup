@@ -294,16 +294,22 @@ export function mayPause({ setup }: Lobby, seat: number): boolean {
   return !setup.hostOnlyPause || host === null || seat === host;
 }
 
+/** `MatchSetup.swapFrames`: how long each turn takes. Undefined outside Swap. */
+export function swapFramesOf({ matchType, swapSeconds }: LobbySetup): number | undefined {
+  return matchType === "swap" ? swapSeconds * FRAMES_PER_SECOND : undefined;
+}
+
 /** `players` are the seats that play, from `currentRound`. The round's own seats count within them. Left out, everyone plays. */
 export function matchSetupOf(lobby: Lobby, players: readonly number[] = lobby.seats.map((_, seat) => seat)): MatchSetup {
-  const { matchType, swapSeconds, tuning } = lobby.setup;
+  const { matchType, tuning } = lobby.setup;
+  const swapFrames = swapFramesOf(lobby.setup);
   const seats = players.map((seat): SeatSetup => {
     const choice = choiceOf(lobby, seat);
     if (!("boards" in choice)) return { board: { ...choice } };
     const [board, ...otherBoards] = choice.boards.map((own) => ({ ...own }));
     return { board: board!, otherBoards };
   });
-  return { matchType, seats, tuning, ...(matchType === "swap" ? { swapFrames: swapSeconds * FRAMES_PER_SECOND } : {}) };
+  return { matchType, seats, tuning, ...(swapFrames !== undefined && { swapFrames }) };
 }
 
 /** How the match will be decided, with the defaults for this many players. */
