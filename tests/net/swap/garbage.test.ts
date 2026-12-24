@@ -109,7 +109,7 @@ test("four boards of one player fit into one message, also late in a round", () 
     online.tick(cpus);
     if (tick % 200 !== 0) continue;
     for (const [seat, state] of online.rounds[0]!["seats"].entries()) {
-      longest = Math.max(longest, writeMessage({ type: "state", round: 1, seat, frame: tick, state }).length);
+      longest = Math.max(longest, writeMessage({ type: "state", round: 1, seat, frame: tick, state, pending: [] }).length);
     }
   }
   expect(online.rounds[0]!.frame).toBeGreaterThan(2400);

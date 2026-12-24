@@ -27,13 +27,16 @@ import { titleScreen } from "./ui/screens/titleScreen";
 const LEAVE_MESSAGES: Record<LeaveReason, string> = {
   version: "The host has a different version of the game. Everyone needs the same one.",
   code: "That room code is wrong. Check it with the host.",
-  full: "The room is full.",
-  playing: "A match is on in that room. Try again when it is over.",
+  full: "The room is full. You may still get in as a spectator.",
+  token: "The room has no place for you any more. Join again to get a new one.",
   removed: "The host removed you from the room.",
   hostLeft: "The host closed the room.",
   hostLost: "The connection to the host was lost.",
   hostBroke: "The connection to the host failed.",
 };
+
+/** Between two tries to get back into a room. The host's computer lets each address try twice per second. */
+const RETRY_MS = 700;
 
 /** Wires the parts together. Screens get this and nothing global. */
 export class App {
@@ -174,8 +177,28 @@ export class App {
     this.screens.show(joinScreen(this));
   }
 
+  /** The address of the room that this computer has joined. */
+  private roomAddress = "";
+
+  /** When the latest try to get back into it began. */
+  private triedAt = -Infinity;
+
+  /** Goes on trying until there is a connection to the same room again, or the room is left. The first try is at once. */
+  async reconnect(room: OnlineRoom): Promise<void> {
+    while (this.onlineRoom === room) {
+      // A connection can also break again as soon as it is made, which calls this anew.
+      const wait = this.triedAt + RETRY_MS - performance.now();
+      if (wait > 0) {
+        await new Promise((done) => setTimeout(done, wait));
+        continue;
+      }
+      this.triedAt = performance.now();
+      if ((await window.desktop.joinRoom(this.roomAddress, true)) === "connected") return;
+    }
+  }
+
   /** Tries to enter a room. The join screen stays until the lobby can be shown, and says what went wrong. */
-  async join(address: string, code: string): Promise<void> {
+  async join(address: string, code: string, watches: boolean): Promise<void> {
     const screen = this.screens.top as JoinScreen;
     const fail = (message: string) => {
       this.leaveOnlineRoom();
@@ -187,7 +210,8 @@ export class App {
       else fail(reason === "hostLeft" || reason === "hostLost" ? "The host's computer hung up. Try again." : LEAVE_MESSAGES[reason]);
     });
     this.onlineRoom = room;
-    room.join(code);
+    this.roomAddress = address;
+    room.join(code, watches);
     const result = await window.desktop.joinRoom(address);
     if (this.onlineRoom !== room) return;
     if (result === "badAddress") fail("That isn't an address. It looks like 192.168.1.5 or 192.168.1.5:47600.");

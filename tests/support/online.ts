@@ -148,9 +148,18 @@ export function hostAlone(game: GameChoice = { gameMode: "tetra", rulePreset: "m
 export interface Joined {
   guest: GuestRoom;
   ended: LeaveReason[];
-  /** Their end of the link, for sending what no guest would. */
+  /** Their end of the first link, for sending what no guest would. */
   raw: Link;
+  /** Breaks their newest connection. */
   cut(): void;
+  /** Pulls their cable, or puts it back in. */
+  silence(isSilent: boolean): void;
+  /** Connects them anew, as the app does by itself. */
+  back(): void;
+  /** Characters that the host has sent them and that haven't arrived. */
+  backlog(): number;
+  /** How often they asked for a new connection. */
+  cutOffs(): number;
 }
 
 /** A host and any number of guests, with a pretend connection each. Several `quality`s take turns. */
@@ -160,23 +169,34 @@ export class RoomTable {
   readonly hostStates: RoomState[] = [];
   private readonly links: SimulatedLink[] = [];
   private seeds = 100;
+  private tokens = 0;
 
   constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality | readonly LinkQuality[] = { delay: 0, jitter: 0 }) {
     this.host = new HostRoom({
-      setup: { ...hostAlone(), ...setup }, code: "ABCD", randomSeed: () => this.seeds++, onState: (state) => this.hostStates.push(state),
+      setup: { ...hostAlone(), ...setup }, code: "ABCD", randomSeed: () => this.seeds++, newToken: () => `secret ${this.tokens++}`, onState: (state) => this.hostStates.push(state),
     });
   }
 
-  /** Connects somebody. */
-  join(code = "ABCD", version?: number): Joined {
-    const quality = "delay" in this.quality ? this.quality : this.quality[this.links.length % this.quality.length]!;
-    const link = createSimulatedLink(quality, 7 + this.links.length);
-    this.links.push(link);
-    this.host.accept(link.ends[0]);
+  /** Connects somebody. `watches` asks for no seat, and `quality` is this guest's own connection. */
+  join(how: string | { code?: string; watches?: boolean; quality?: LinkQuality } = {}, version?: number): Joined {
+    const { code = "ABCD", watches = false, quality: own } = typeof how === "string" ? { code: how } : how;
+    const quality = own ?? ("delay" in this.quality ? this.quality : this.quality[this.guests.length % this.quality.length]!);
+    const connect = () => {
+      const link = createSimulatedLink(quality, 7 + this.links.length);
+      this.links.push(link);
+      this.host.accept(link.ends[0]);
+      return link;
+    };
+    let link = connect();
+    let cutOffs = 0;
     const ended: LeaveReason[] = [];
-    const guest = new GuestRoom({ link: link.ends[1], code, onState: () => {}, onEnd: (reason) => ended.push(reason), ...(version === undefined ? {} : { version }) });
+    const guest = new GuestRoom({ link: link.ends[1], code, watches, onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++, ...(version === undefined ? {} : { version }) });
     this.guests.push(guest);
-    return { guest, ended, raw: link.ends[1], cut: () => link.cut() };
+    const back = () => {
+      link = connect();
+      guest.reconnect(link.ends[1]);
+    };
+    return { guest, ended, raw: link.ends[1], cut: () => link.cut(), silence: (isSilent) => link.silence(isSilent), backlog: () => link.backlog(1), back, cutOffs: () => cutOffs };
   }
 
   /** Time passes for the connections only. */

@@ -8,7 +8,7 @@ import { refereeSeed, seedsForSeat } from "../core/random";
 import { createReferee, finishingGroups, judgeFrame, type RefereeState } from "../core/referee";
 import { HOST_COMPUTER } from "../core/room/lobby";
 import { isFullFinish } from "../core/room/series";
-import { attackersOf, createSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
+import { attackersOf, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
 import { boardsOf } from "../core/swap";
 import { isTargetingChoice, type TargetingChoice } from "../core/targeting";
 import { InputWriter, readInputs, type InputFrame } from "./inputCode";
@@ -21,6 +21,8 @@ export const CHECKSUM_FRAMES = 60;
 export const MAX_LEAD = 300;
 /** The host keeps a copy of every board that is at least this old, and up to twice as old, to repair it from. */
 const SNAPSHOT_FRAMES = 2 * MAX_LEAD;
+/** Frames in one message of those that are sent once more, few enough for its longest length. */
+const FRAMES_SENT_AGAIN = 30;
 /** Between two repairs, which can take a while. */
 const REPAIR_TICKS = 10;
 /** How far the computers are apart is measured over this many frames. */
@@ -41,6 +43,10 @@ export function ticksPerMessage(seats: number): number {
 interface PlayedFrame {
   buttons: number;
   garbage: readonly GarbageDelivery[];
+  /** For a guest's own seat: the host's clock as far as was known here. */
+  knew?: number;
+  /** The seat fell on this frame by order, instead of playing it. */
+  isElimination?: boolean;
 }
 
 /** `sentAt` is how many frames the host had played when it sent this to the guests. */
@@ -53,12 +59,15 @@ function toRow({ seat, from, units, frame, readyFrame = frame, fromBoard, forBoa
   return [seat, from!, units, frame, readyFrame, fromBoard!, forBoard!, [attack.units, attack.growth, ...(attack.sameGame ?? [])]];
 }
 
+/** On a guest's computer, where `sentAt` doesn't count. */
 function fromRow([seat, from, units, frame, readyFrame, fromBoard, forBoard, attack]: GarbageRow): PendingGarbage {
   const delivery = { seat, from, units, frame, readyFrame, sentAt: 0 };
   if (!attack) return delivery;
   const [original, growth, ...sameGame] = attack;
   return { ...delivery, fromBoard: fromBoard!, forBoard: forBoard!, attack: { units: original!, ...(sameGame.length > 0 && { sameGame }), growth: growth! } };
 }
+
+type BoardMessage = Extract<HostRoundMessage, { type: "state" }>;
 
 export interface OnlineRoundOptions {
   setup: MatchSetup;
@@ -92,6 +101,8 @@ class Peer {
   sent = { clock: 0, heard: 0 };
   /** For the host: per seat, when it last asked for a repair. */
   readonly asked = new Map<number, number>();
+  /** For the host: its connection is gone, so nothing is sent to it. */
+  isAway = false;
 
   constructor(readonly computer: number) {}
 
@@ -148,7 +159,7 @@ export class OnlineRound {
 
   private readonly isHost: boolean;
   private readonly own: readonly number[];
-  private readonly peers: readonly Peer[];
+  private readonly peers: Peer[];
   private readonly seats: SeatState[];
   private readonly rules: SeatRules[];
   /** Frames this computer has played. */
@@ -160,6 +171,13 @@ export class OnlineRound {
   private readonly played: number[];
   /** Per seat, whether the referee has eliminated it. Until then its owner goes on sending, even after a top-out. */
   private readonly out: boolean[];
+  /**
+   * Per seat, whether its owner plays it no more, although the referee hasn't come to its last frame yet. So it is with
+   * players who were eliminated by order.
+   */
+  private readonly given: boolean[];
+  /** For the host: the last frame on which somebody fell by order. */
+  private lastOrdered = -1;
   /** Per seat, garbage from the host that hasn't taken effect, oldest first. */
   private readonly pending: PendingGarbage[][];
   /** What was played since the last message. */
@@ -186,14 +204,18 @@ export class OnlineRound {
   private readonly choices = new Map<number, Map<number, TargetingChoice>>();
   /** For the host, per seat: older copies of the board. The first is from `historyStart`. */
   private readonly snapshots: SeatState[][];
-  private readonly repairs: { seat: number; to: Peer }[] = [];
+  private repairs: { seat: number; to: Peer }[] = [];
   private lastRepair = -REPAIR_TICKS;
-  private readonly news: { garbage: PendingGarbage[]; out: number[]; targets: number[]; choices: TargetingChoice[] };
+  private readonly news: { garbage: PendingGarbage[]; out: number[]; eliminate: [seat: number, frame: number][]; targets: number[]; choices: TargetingChoice[] };
 
   /** For a guest: boards it has asked the host for. */
   private readonly askedFor = new Set<number>();
   private unsentFrames = 0;
   private unsentChoices: [seat: number, frame: number, choice: TargetingChoice][] = [];
+  /** Sent, but the host may not have had them. */
+  private sentChoices: [seat: number, frame: number, choice: TargetingChoice][] = [];
+  /** While this computer enters a round that is on: the boards that have come so far. */
+  private arriving: Map<number, BoardMessage> | null = null;
   /** The host's clock when the last frame here was played. */
   private knewAtLastFrame = 0;
 
@@ -207,6 +229,7 @@ export class OnlineRound {
     this.rules = setup.seats.map((_, seat) => seatRules(setup, seat));
     this.played = perSeat(() => 0);
     this.out = perSeat(() => false);
+    this.given = perSeat(() => false);
     this.pending = perSeat(() => []);
     this.unsent = perSeat(() => new InputWriter());
     this.history = perSeat(() => []);
@@ -215,12 +238,12 @@ export class OnlineRound {
     this.snapshots = this.isHost ? this.seats.map((state) => [clonePlain(state)]) : [];
     this.referee = createReferee(setup, refereeSeed(seed, 0));
     this.showsTargets = setup.seats.length > 2;
-    this.news = { garbage: [], out: [], targets: [...this.referee.targets], choices: [...this.referee.choices] };
+    this.news = { garbage: [], out: [], eliminate: [], targets: [...this.referee.targets], choices: [...this.referee.choices] };
   }
 
   /** Frames this computer has played. For one that only watches, as many as the host has. */
   get frame(): number {
-    return this.isHost || this.own.some((seat) => !this.out[seat]) ? this.clock : Math.max(this.clock, this.peers[0]!.clock);
+    return this.isHost || this.own.some((seat) => !this.isGone(seat)) ? this.clock : Math.max(this.clock, this.peers[0]!.clock);
   }
 
   framesPlayed(seat: number): number {
@@ -235,16 +258,21 @@ export class OnlineRound {
   private isTooFarAhead(): boolean {
     if (this.playing().length === 0 && !this.isHost) return false;
     const limit = this.clock - MAX_LEAD;
-    return (!this.isHost && this.peers[0]!.clock <= limit) || this.seats.some((_, seat) => !this.out[seat] && !this.isOwn(seat) && this.played[seat]! <= limit);
+    return (!this.isHost && this.peers[0]!.clock <= limit) || this.seats.some((_, seat) => !this.isGone(seat) && !this.isOwn(seat) && this.played[seat]! <= limit);
   }
 
   private isOwn(seat: number): boolean {
     return this.options.owners[seat] === this.options.computer;
   }
 
-  /** This computer's seats that aren't out. */
+  /** Whether nobody plays this seat any more. */
+  private isGone(seat: number): boolean {
+    return this.out[seat]! || this.given[seat]!;
+  }
+
+  /** This computer's seats that still play. */
   private playing(): number[] {
-    return this.own.filter((seat) => !this.out[seat]);
+    return this.own.filter((seat) => !this.isGone(seat));
   }
 
   /**
@@ -267,8 +295,7 @@ export class OnlineRound {
     // Everyone sees the boards as they were before this frame.
     const masks = seats.map((seat) => buttons(seat) & ALL_BUTTONS);
     seats.forEach((seat, i) => {
-      const due = this.pending[seat]!.findIndex((delivery) => delivery.frame > frame);
-      this.play(seat, masks[i]!, due < 0 ? this.pending[seat]!.length : due);
+      this.playWithDue(seat, masks[i]!);
       const choice = this.chosen.get(seat);
       if (choice === undefined) return;
       if (this.isHost) this.keepChoice(seat, frame, choice);
@@ -298,12 +325,12 @@ export class OnlineRound {
   }
 
   private stillPlays({ computer }: Peer): boolean {
-    return this.options.owners.some((owner, seat) => owner === computer && !this.out[seat]);
+    return this.options.owners.some((owner, seat) => owner === computer && !this.isGone(seat));
   }
 
   /** Who this seat's attacks go to, once the frame it plays next has been judged. The choice must be one it can make. */
   chooseTarget(seat: number, choice: TargetingChoice): void {
-    if (this.isOwn(seat) && !this.out[seat] && this.showsTargets && isTargetingChoice(choice, seat, this.seats.length)) this.chosen.set(seat, choice);
+    if (this.isOwn(seat) && !this.isGone(seat) && this.showsTargets && isTargetingChoice(choice, seat, this.seats.length)) this.chosen.set(seat, choice);
   }
 
   /** Per seat, who its next attack goes to and how it chooses, as the host last said. Null where nobody can choose. */
@@ -319,7 +346,81 @@ export class OnlineRound {
 
   /** The living opponents whose garbage waits for this seat. */
   private attackers(seat: number): number[] {
-    return this.out[seat] ? [] : attackersOf(this.seats[seat]!).filter((from) => !this.out[from]);
+    return this.isGone(seat) ? [] : attackersOf(this.seats[seat]!).filter((from) => !this.isGone(from));
+  }
+
+  /**
+   * For the host: these players fall on the next frame that they haven't played (GDD 5.4), all of them together. Their
+   * computers must be away. With `afterOthers` they fall later than everyone before them who fell by
+   * order, so that they don't share a position.
+   */
+  eliminate(seats: readonly number[], afterOthers = false): void {
+    const falling = seats.filter((seat) => !this.isGone(seat));
+    if (this.winners || falling.length === 0) return;
+    const frame = Math.max(...falling.map((seat) => this.played[seat]!), afterOthers ? this.lastOrdered + 1 : 0);
+    this.lastOrdered = Math.max(this.lastOrdered, frame);
+    for (const seat of falling) {
+      this.given[seat] = true;
+      while (this.played[seat]! < frame) this.playWithDue(seat, 0);
+      this.fall(seat);
+      this.news.eliminate.push([seat, frame]);
+    }
+    this.judge();
+    // Nobody has to come back only to win.
+    const [last, ...others] = this.seats.flatMap((_, seat) => (this.isGone(seat) ? [] : [seat]));
+    if (this.winners || last === undefined || others.length > 0) return;
+    if (!this.peers.some((peer) => peer.isAway && peer.computer === this.options.owners[last])) return;
+    this.given[last] = true;
+    while (this.played[last]! <= this.lastOrdered) this.playWithDue(last, 0);
+    this.judge();
+  }
+
+  /** At most one player is left, so the round ends as soon as everyone has played up to the last elimination. */
+  get isDecided(): boolean {
+    return this.seats.length > 1 && this.seats.filter((_, seat) => !this.isGone(seat)).length < 2;
+  }
+
+  /** For the host: a guest's connection is gone. Its seats can't play until it is back. */
+  setAway(computer: number): void {
+    const peer = this.peers.find((own) => own.computer === computer);
+    if (!peer) return;
+    peer.isAway = true;
+    this.repairs = this.repairs.filter(({ to }) => to !== peer);
+  }
+
+  /**
+   * For the host: sends a guest everything it needs to follow the round from here, whether it is back or new. Its own
+   * seats go on from the last frame that arrived here, and it sends once more what it had played since then.
+   */
+  bringIn(computer: number): void {
+    this.setAway(computer);
+    // The others get what is new. From here on this guest gets the same as they do.
+    this.flush();
+    const before = this.peers.find((own) => own.computer === computer);
+    const peer = new Peer(computer);
+    if (before) Object.assign(peer, { clock: before.clock, knows: before.knows });
+    this.peers.splice(before ? this.peers.indexOf(before) : this.peers.length, before ? 1 : 0, peer);
+
+    const { round, send } = this.options;
+    this.seats.forEach((state, seat) => send({ type: "state", round, seat, frame: this.played[seat]!, state, pending: this.pending[seat]!.map(toRow) }, computer));
+    const { clock, referee } = this;
+    peer.sent = { clock, heard: peer.clock };
+    send({
+      type: "play", round, clock, heard: peer.clock, garbage: [], inputs: [], checks: [],
+      out: this.seats.flatMap((_, seat) => (this.isGone(seat) ? [seat] : [])), eliminate: [],
+      targets: this.showsTargets ? referee.targets.map((target, seat): [number, number] => [seat, target]) : [],
+      choices: this.showsTargets ? referee.choices.map((choice, seat): [number, TargetingChoice] => [seat, choice]) : [],
+    }, computer);
+    if (this.winners) send({ type: "roundOver", round, finish: copyGroups(this.result) }, computer);
+  }
+
+  /** For a guest: the host is about to send every board. Until they are all here, nothing else changes. */
+  awaitBoards(): void {
+    this.arriving = new Map();
+  }
+
+  get isArriving(): boolean {
+    return this.arriving !== null;
   }
 
   /** Takes a message of this round from another computer. False if it can't be right. */
@@ -330,6 +431,7 @@ export class OnlineRound {
       if (message.type === "play" && "from" in message) return this.receiveFromGuest(peer, message);
       return message.type === "outOfStep" && this.receiveRequest(peer, message);
     }
+    if (this.arriving) return this.arrive(this.arriving, message);
     if (message.type === "play" && "clock" in message) return this.receiveFromHost(peer, message);
     if (message.type === "state") return this.adopt(message.seat, message.frame, message.state);
     if (message.type !== "roundOver" || !isFullFinish(message.finish, this.seats.length)) return false;
@@ -350,7 +452,7 @@ export class OnlineRound {
       did.set(seat, all);
     }
     // Only for a seat that is out may frames be missing. Nobody else can hold up the round by leaving some out.
-    if (owned.some((seat) => !this.out[seat] && did.get(seat)?.length !== frames)) return false;
+    if (owned.some((seat) => !this.isGone(seat) && did.get(seat)?.length !== frames)) return false;
     const chosen = new Set<string>();
     for (const [seat, frame, choice] of targeting) {
       const isTheirs = frame >= from && frame < from + (did.get(seat)?.length ?? 0);
@@ -374,7 +476,7 @@ export class OnlineRound {
 
   private receiveRequest(peer: Peer, { seat, frame }: Extract<GuestRoundMessage, { type: "outOfStep" }>): boolean {
     const isTheirs = this.options.owners[seat] === peer.computer;
-    if (!this.seats[seat] || (isTheirs && !this.out[seat]) || frame > this.played[seat]!) return false;
+    if (!this.seats[seat] || (isTheirs && !this.isGone(seat)) || frame > this.played[seat]!) return false;
     // It never asks twice before it has got the board, and compares boards once a second.
     if (this.ticks - (peer.asked.get(seat) ?? -Infinity) < CHECKSUM_FRAMES / 2 || this.isQueued(seat, peer)) return false;
     this.fellOut(seat, peer);
@@ -382,13 +484,8 @@ export class OnlineRound {
   }
 
   private receiveFromHost(host: Peer, message: Extract<HostRoundMessage, { type: "play" }>): boolean {
-    const { clock, heard, garbage, inputs, out, targets, choices, checks } = message;
-    const seats = this.seats.length;
-    if (clock < host.clock || heard < host.knows || heard > this.clock) return false;
-    if (!garbage.every((row) => this.isPossible(row)) || out.some((seat) => seat >= seats)) return false;
-    if (targets.some(([seat, target]) => seat >= seats || target >= seats)) return false;
-    if (choices.some(([seat, choice]) => seat >= seats || !isTargetingChoice(choice, seat, seats))) return false;
-    if (checks.some(([seat]) => seat >= seats)) return false;
+    const { clock, heard, garbage, inputs, eliminate, out, targets, choices, checks } = message;
+    if (clock < host.clock || heard < host.knows || heard > this.clock || !this.namesRealSeats(message)) return false;
 
     for (const row of garbage) {
       const [seat, from, units] = row;
@@ -399,12 +496,18 @@ export class OnlineRound {
       const all = readInputs(code, Infinity);
       if (!all || !this.seats[seat] || this.isOwn(seat) || !this.playAll(seat, all)) return false;
     }
+    for (const [seat, frame] of eliminate) {
+      if (this.isOwn(seat) || this.played[seat] !== frame) return false;
+      this.given[seat] = true;
+      this.fall(seat);
+    }
     for (const seat of out) this.out[seat] = true;
     for (const [seat, target] of targets) this.referee.targets[seat] = target;
     for (const [seat, choice] of choices) this.referee.choices[seat] = choice;
     Object.assign(host, { clock, knows: heard, heardFrom: true });
     // The host never sends a board from before the frames it has had.
     for (const seat of this.own) this.forget(seat, heard);
+    if (this.sentChoices.length > 0) this.sentChoices = this.sentChoices.filter(([, frame]) => frame >= heard);
     for (const [seat, value] of checks) {
       if (this.askedFor.has(seat) || value === this.checksum(seat)) continue;
       const frame = this.played[seat]!;
@@ -421,6 +524,94 @@ export class OnlineRound {
     if (!seats[to] || !seats[from]) return false;
     if (fromBoard === undefined || forBoard === undefined) return swapFrames === undefined;
     return swapFrames !== undefined && fromBoard < boardsOf(seats[from]).length && forBoard < boardsOf(seats[to]).length;
+  }
+
+  private namesRealSeats({ garbage, eliminate, out, targets, choices, checks }: Extract<HostRoundMessage, { type: "play" }>): boolean {
+    const seats = this.seats.length;
+    return (
+      garbage.every((row) => this.isPossible(row)) &&
+      eliminate.every(([seat]) => seat < seats) &&
+      out.every((seat) => seat < seats) &&
+      targets.every(([seat, target]) => seat < seats && target < seats) &&
+      choices.every(([seat, choice]) => seat < seats && isTargetingChoice(choice, seat, seats)) &&
+      checks.every(([seat]) => seat < seats)
+    );
+  }
+
+  /** The boards come one by one. The first `play` after them puts all in place at once. */
+  private arrive(boards: Map<number, BoardMessage>, message: HostRoundMessage | GuestRoundMessage): boolean {
+    if (message.type === "state") {
+      if (!this.seats[message.seat] || boards.has(message.seat)) return false;
+      boards.set(message.seat, message);
+      return true;
+    }
+    if (message.type !== "play" || !("clock" in message) || boards.size !== this.seats.length || !this.namesRealSeats(message)) return false;
+    const { clock, heard, out, targets, choices } = message;
+    const isOut = (seat: number) => out.includes(seat);
+    const living = this.own.filter((seat) => !isOut(seat));
+    // The host has had the same frames of all of them.
+    if (living.some((seat) => boards.get(seat)!.frame !== heard)) return false;
+    // What this computer played before the connection broke isn't lost. In a round that is new to it there is nothing.
+    const goesOn = living.length > 0 && living.every((seat) => this.historyStart[seat]! <= heard && heard <= this.played[seat]!);
+    const arrived: { state: SeatState; pending: PendingGarbage[]; again: PlayedFrame[] }[] = [];
+    try {
+      this.seats.forEach((_, seat) => {
+        const { frame, state: sent, pending: rows } = boards.get(seat)!;
+        const state = clonePlain(sent) as SeatState;
+        const pending = rows.map(fromRow);
+        if (!rows.every((row) => row[0] === seat && this.isPossible(row))) throw new Error("Garbage for another seat");
+        const again = goesOn && living.includes(seat) ? this.history[seat]!.slice(frame - this.historyStart[seat]!) : [];
+        again.forEach(({ buttons, garbage }, i) => {
+          const taken = pending.splice(0, garbage.length);
+          if (taken.length !== garbage.length) throw new Error("Garbage has gone missing");
+          this.advance(state, seat, frame + i, { buttons, garbage: taken }, () => {});
+        });
+        checksumPlain(state);
+        viewSeat(state, this.rules[seat]!, frame + again.length);
+        arrived.push({ state, pending, again });
+      });
+    } catch {
+      return false;
+    }
+
+    arrived.forEach(({ state, pending, again }, seat) => {
+      const { frame } = boards.get(seat)!;
+      this.seats[seat] = state;
+      this.pending[seat] = pending;
+      this.history[seat] = again;
+      this.historyStart[seat] = frame;
+      this.played[seat] = frame + again.length;
+      this.out[seat] = isOut(seat);
+      this.unsent[seat]!.take();
+    });
+    for (const [seat, target] of targets) this.referee.targets[seat] = target;
+    for (const [seat, choice] of choices) this.referee.choices[seat] = choice;
+    this.clock = living.length > 0 ? this.played[living[0]!]! : Math.max(this.clock, heard);
+    this.peers[0] = Object.assign(new Peer(HOST_COMPUTER), { clock, knows: heard });
+    this.askedFor.clear();
+    this.arriving = null;
+    this.sendAgain(living, heard);
+    return true;
+  }
+
+  /** Sends what the host hasn't had of these seats, with what was known here at the time. */
+  private sendAgain(seats: readonly number[], start: number): void {
+    const choices = [...this.sentChoices, ...this.unsentChoices].filter(([seat, frame]) => frame >= start && seats.includes(seat));
+    this.unsentFrames = 0;
+    this.unsentChoices = [];
+    this.sentChoices = choices;
+    if (seats.length === 0) return;
+    for (let from = start; from < this.clock; from += FRAMES_SENT_AGAIN) {
+      const end = Math.min(this.clock, from + FRAMES_SENT_AGAIN);
+      const inputs = seats.map((seat): [number, ...number[]] => {
+        const writer = new InputWriter();
+        for (const { buttons, garbage } of this.history[seat]!.slice(from - start, end - start)) writer.add(buttons, garbage.length);
+        return [seat, ...writer.take()];
+      });
+      const knows = this.history[seats[0]!]![end - 1 - start]!.knew ?? 0;
+      const targeting = choices.filter(([, frame]) => frame >= from && frame < end);
+      this.options.send({ type: "play", round: this.options.round, from, frames: end - from, knows, inputs, targeting, checks: [] }, HOST_COMPUTER);
+    }
   }
 
   private keepChoice(seat: number, frame: number, choice: TargetingChoice): void {
@@ -440,14 +631,28 @@ export class OnlineRound {
   }
 
   private play(seat: number, buttons: number, garbage: number): void {
+    const played: PlayedFrame = { buttons, garbage: garbage > 0 ? this.pending[seat]!.splice(0, garbage) : NO_GARBAGE };
+    if (!this.isHost && this.isOwn(seat)) played.knew = this.peers[0]!.clock;
+    if (this.isHost || this.isOwn(seat)) this.unsent[seat]!.add(buttons, garbage);
+    this.playOn(seat, played);
+  }
+
+  /** Lets in all garbage that is due, as a seat's own computer does. */
+  private playWithDue(seat: number, buttons: number): void {
+    const due = this.pending[seat]!.findIndex((delivery) => delivery.frame > this.played[seat]!);
+    this.play(seat, buttons, due < 0 ? this.pending[seat]!.length : due);
+  }
+
+  /** By order. It takes the place of the seat's next frame. */
+  private fall(seat: number): void {
+    this.playOn(seat, { buttons: 0, garbage: NO_GARBAGE, isElimination: true });
+  }
+
+  private playOn(seat: number, played: PlayedFrame): void {
     const frame = this.played[seat]!;
-    const played = { buttons, garbage: garbage > 0 ? this.pending[seat]!.splice(0, garbage) : NO_GARBAGE };
     const report = this.advance(this.seats[seat]!, seat, frame, played, (event) => this.events.push({ ...event, seat }));
     this.played[seat] = frame + 1;
-    if (this.isHost || this.isOwn(seat)) {
-      this.unsent[seat]!.add(buttons, garbage);
-      this.history[seat]!.push(played);
-    }
+    if (this.isHost || this.isOwn(seat)) this.history[seat]!.push(played);
     if (!this.isHost) return;
     if (!this.winners && !this.out[seat]) this.reports[seat]!.push(report);
     // Not every seat on the same frame, because copying takes time.
@@ -469,7 +674,8 @@ export class OnlineRound {
     this.historyStart[seat] = start;
   }
 
-  private advance(state: SeatState, seat: number, frame: number, { buttons, garbage }: PlayedFrame, emit: (event: SeatEvent) => void): SeatReport {
+  private advance(state: SeatState, seat: number, frame: number, { buttons, garbage, isElimination }: PlayedFrame, emit: (event: SeatEvent) => void): SeatReport {
+    if (isElimination) return eliminateSeat(state, frame, emit);
     for (const delivery of garbage) {
       scheduleGarbage(state, { ...delivery, frame, readyFrame: Math.max(delivery.readyFrame ?? frame, frame) });
     }
@@ -489,13 +695,15 @@ export class OnlineRound {
   /** One at a time, so that nobody can keep the host busy with them. */
   private repairNext(): void {
     if (this.repairs.length === 0 || this.ticks - this.lastRepair < REPAIR_TICKS) return;
-    const { seat, to } = this.repairs.shift()!;
+    // Those who only watch wait for those who play.
+    const next = Math.max(0, this.repairs.findIndex(({ to }) => this.stillPlays(to)));
+    const [{ seat, to }] = this.repairs.splice(next, 1) as [{ seat: number; to: Peer }];
     this.lastRepair = this.ticks;
     to.asked.set(seat, this.ticks);
     this.playAgain(seat);
     // Then the guest has played this seat just as far, unless it is their own.
     this.flush();
-    this.options.send({ type: "state", round: this.options.round, seat, frame: this.played[seat]!, state: this.seats[seat]! }, to.computer);
+    this.options.send({ type: "state", round: this.options.round, seat, frame: this.played[seat]!, state: this.seats[seat]!, pending: [] }, to.computer);
   }
 
   /** Rebuilds a board from what was played. What the host hasn't judged yet is then judged by the right board. */
@@ -558,7 +766,7 @@ export class OnlineRound {
       const finish = finishingGroups(ruling.winners, this.referee.eliminations);
       this.finish(finish);
       this.flush();
-      for (const { computer } of this.peers) this.options.send({ type: "roundOver", round: this.options.round, finish }, computer);
+      for (const { computer, isAway } of this.peers) if (!isAway) this.options.send({ type: "roundOver", round: this.options.round, finish }, computer);
     }
   }
 
@@ -566,7 +774,7 @@ export class OnlineRound {
     if (this.winners) return;
     this.winners = [...finish[0]!];
     this.result = finish;
-    this.events.push({ type: "roundOver", winners: [...finish[0]!], finish: finish.map((group) => [...group]) });
+    this.events.push({ type: "roundOver", winners: [...finish[0]!], finish: copyGroups(finish) });
   }
 
   /** Sends what has happened since the last time, if anything has. */
@@ -587,13 +795,14 @@ export class OnlineRound {
     const checks = isCheckDue ? inputs.map(([seat]): [number, number] => [seat, this.checksum(seat)]) : [];
     this.options.send({ type: "play", round: this.options.round, from, frames, knows: this.knewAtLastFrame, inputs, targeting: this.unsentChoices, checks }, HOST_COMPUTER);
     this.unsentFrames = 0;
+    this.sentChoices.push(...this.unsentChoices);
     this.unsentChoices = [];
   }
 
   private sendToGuests(): void {
     const { round, send, owners } = this.options;
     const { news, clock } = this;
-    if (this.peers.length === 0) return;
+    // Even if nobody gets it. Whoever comes in later has it from the boards.
     const inputs = this.unsent.flatMap((writer, seat): [number, ...number[]][] => {
       const code = writer.take();
       return code.length > 0 ? [[seat, ...code]] : [];
@@ -611,18 +820,21 @@ export class OnlineRound {
       return toRow(delivery);
     });
     const out = news.out.splice(0);
+    const eliminate = news.eliminate.splice(0);
+    const present = this.peers.filter((peer) => !peer.isAway);
+    if (present.length === 0) return;
     // Every board once a second, a few at a time.
     const period = Math.ceil(CHECKSUM_FRAMES / ticksPerMessage(this.seats.length));
     const turn = Math.floor(this.ticks / ticksPerMessage(this.seats.length)) % period;
     const checks = this.seats.flatMap((_, seat): [number, number][] => (this.ticks >= CHECKSUM_FRAMES && seat % period === turn ? [[seat, this.checksum(seat)]] : []));
-    const hasNews = [inputs, garbage, out, targets, choices, checks].some((list) => list.length > 0);
+    const hasNews = [inputs, garbage, eliminate, out, targets, choices, checks].some((list) => list.length > 0);
 
-    for (const peer of this.peers) {
+    for (const peer of present) {
       if (!hasNews && peer.sent.clock === clock && peer.sent.heard === peer.clock) continue;
       peer.sent = { clock, heard: peer.clock };
       const theirs = inputs.filter(([seat]) => owners[seat] !== peer.computer);
       // One's own board is further than the host's copy, until it is out.
-      const comparable = checks.filter(([seat]) => owners[seat] !== peer.computer || this.out[seat]);
+      const comparable = checks.filter(([seat]) => owners[seat] !== peer.computer || this.isGone(seat));
       const parts = inParts(theirs);
       parts.forEach((part, i) => {
         const [isFirst, isLast] = [i === 0, i === parts.length - 1];
@@ -630,7 +842,7 @@ export class OnlineRound {
           type: "play", round, clock, heard: peer.clock,
           garbage: isFirst ? garbage : [],
           inputs: part,
-          out: isLast ? out : [], targets: isLast ? targets : [], choices: isLast ? choices : [], checks: isLast ? comparable : [],
+          eliminate: isLast ? eliminate : [], out: isLast ? out : [], targets: isLast ? targets : [], choices: isLast ? choices : [], checks: isLast ? comparable : [],
         }, peer.computer);
       });
     }
@@ -656,6 +868,8 @@ export class OnlineRound {
     return events;
   }
 }
+
+const copyGroups = (groups: readonly (readonly number[])[]) => groups.map((group) => [...group]);
 
 /** Nearly always one part. After the host's computer was busy for seconds there can be more than fits in a message. */
 function inParts(inputs: readonly [number, ...number[]][]): [number, ...number[]][][] {

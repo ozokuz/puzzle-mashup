@@ -14,10 +14,10 @@ export function winnersText(lobby: Lobby, winners: readonly number[], prize: str
 }
 
 /**
- * The name and score of everyone who plays the next round, in the order of its seats. In First-to there is one pip per
+ * The name and score of everyone who plays the next round, in the order of its seats, or of these `seats`. In First-to there is one pip per
  * win needed, in Placement the points so far. The seats in `own` are marked as yours.
  */
-export function scoreCaptions(lobby: Lobby, series: MatchSeries, own: readonly number[] = []): HTMLElement[] {
+export function scoreCaptions(lobby: Lobby, series: MatchSeries, own: readonly number[] = [], seats = currentRound(series).players): HTMLElement[] {
   const { scoring } = series;
   const score = (seat: number) => {
     if (scoring.mode === "placement") return el("span", { class: "points" }, String(series.points[seat]));
@@ -25,7 +25,7 @@ export function scoreCaptions(lobby: Lobby, series: MatchSeries, own: readonly n
     const pips = Array.from({ length: scoring.wins }, (_, i) => el("i", { class: i < wins ? "pip won" : "pip" }));
     return el("span", { class: "pips", "data-wins": String(wins) }, ...pips);
   };
-  return currentRound(series).players.map((seat) => {
+  return seats.map((seat) => {
     const { player } = lobby.seats[seat]!;
     // What stands in brackets gives way where there is little room.
     const [short, ...rest] = (own.includes(seat) ? `${player.name} (you)` : player.name).split(" (");
@@ -36,7 +36,7 @@ export function scoreCaptions(lobby: Lobby, series: MatchSeries, own: readonly n
 
 /** The score after a round or a match: circles for First-to between two players, and otherwise the standings. */
 export function scoreTable(lobby: Lobby, series: MatchSeries, own: readonly number[]): HTMLElement {
-  if (!hasStandings(series)) return el("div", { class: "score" }, ...scoreCaptions(lobby, series));
+  if (!hasStandings(series)) return el("div", { class: "score" }, ...scoreCaptions(lobby, series, [], lobby.seats.map((_, seat) => seat)));
   return standingsTable(lobby, series, own);
 }
 

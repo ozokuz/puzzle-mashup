@@ -1,0 +1,140 @@
+// GDD 5.4: two copies of the game go on without a player who is gone.
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { layCable, type Cable } from "../support/cable";
+import { DesktopApp, temporaryUserData } from "../support/desktopApp";
+import { detail, heading, HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top, warning } from "../support/twoApps";
+
+const OPTION = "Lost connection";
+const FIRST = "Player 2 (you)";
+const SECOND = "Player 3 (you)";
+
+let host: DesktopApp;
+let guest: DesktopApp;
+let close: (() => Promise<void>) | undefined;
+let line: Cable | undefined;
+
+beforeEach(async () => {
+  line = undefined;
+  ({ host, guest, close } = await launchTwo());
+});
+
+afterEach(async () => {
+  await close?.();
+  await line?.close();
+});
+
+/** The guest joins through a cable, with this many players. */
+async function join(players: 1 | 2): Promise<Cable> {
+  const { address, code } = await openRoom(host);
+  line = await layCable(Number(address.split(":")[1] ?? 47600));
+  await joinRoom(guest, { address: `127.0.0.1:${line.port}`, code });
+  if (players === 2) {
+    await guest.choose("Add a player here");
+    await shows(host, "Played by", "Player 3", "On another computer");
+  }
+  return line;
+}
+
+async function startMatch(players: 1 | 2): Promise<void> {
+  await guest.choose("Ready", FIRST);
+  if (players === 2) await guest.choose("Ready", SECOND);
+  await host.choose("Ready", HOST_SEAT);
+  await shows(host, "Start", undefined, "");
+  await host.choose("Start");
+  await Promise.all([top(host, "play"), top(guest, "play")]);
+}
+
+const items = (app: DesktopApp) =>
+  app.page.locator(".screen:last-child .menu-item:visible").evaluateAll((rows) => rows.map((row) => row.firstChild!.textContent));
+const standings = (app: DesktopApp) => app.page.locator(".screen:last-child .standing:not(.header)").allTextContents();
+
+test("the host kicks both players of a lost computer, wins the match, and they come back for the next one", async () => {
+  const cable = await join(2);
+  await startMatch(2);
+  await host.press("Space");
+  cable.cut();
+  await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);
+  expect(await heading(host)).toBe("Player 2 and Player 3 lost the connection");
+  await expect.poll(() => items(host)).toEqual(["Kick Player 2", "Kick Player 3", "Options", "Close the room"]);
+  // Nobody is kicked by a key that was meant for the board.
+  expect(await host.focusedItem()).toBe("Options");
+  await host.focus("Kick Player 2");
+  await host.screenshotSizes("kick-host");
+  await host.choose("Kick Player 2");
+  await expect.poll(() => heading(host)).toBe("Player 3 lost the connection");
+  await expect.poll(() => items(host)).toEqual(["Kick Player 3", "Options", "Close the room"]);
+  await host.choose("Kick Player 3");
+  await top(host, "match-results", 5000);
+  expect(await heading(host)).toBe("Player 1 wins the match");
+  await host.screenshotSizes("kick-results-host");
+  expect(await standings(host)).toHaveLength(3);
+
+  cable.mend();
+  await top(guest, "match-results", 8000);
+  expect(await heading(guest)).toBe("Player 1 wins the match");
+  await expect.poll(() => standings(guest)).toHaveLength(3);
+  await host.page.waitForTimeout(500);
+  await host.choose("Match setup");
+  await Promise.all([top(host, "lobby"), top(guest, "lobby")]);
+  await shows(host, "Played by", "Player 3", "On another computer");
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
+test("with the option on, nothing pauses, and whoever comes back plays the next round", async () => {
+  const cable = await join(1);
+  expect(await detail(guest, OPTION)).toBe("Pauses the round");
+  await host.choose(OPTION);
+  await Promise.all([shows(host, OPTION, undefined, "Eliminates the player"), shows(guest, OPTION, undefined, "Eliminates the player")]);
+  // A guest only looks at it.
+  await guest.choose(OPTION);
+  await guest.page.waitForTimeout(200);
+  expect(await detail(host, OPTION)).toBe("Eliminates the player");
+  await Promise.all([host.screenshotSizes("eliminate-lobby-host"), guest.screenshotSizes("eliminate-lobby-guest")]);
+  await startMatch(1);
+  cable.cut();
+  await Promise.all([top(host, "round-result", 5000), top(guest, "reconnect", 2000)]);
+  expect(await heading(host)).toBe("Player 1 wins the round");
+  cable.mend();
+  await Promise.all([top(host, "play", 8000), top(guest, "play", 8000)]);
+  await guest.page.waitForTimeout(500);
+  expect([await host.topScreen(), await guest.topScreen()]).toEqual(["play", "play"]);
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
+test("a guest who leaves during a round loses the match, and has no seat after it", async () => {
+  await join(1);
+  await startMatch(1);
+  await guest.press("Escape");
+  await top(guest, "pause");
+  await guest.choose("Leave the room");
+  await top(guest, "title");
+  await top(host, "match-results", 5000);
+  expect(await heading(host)).toBe("Player 1 wins the match");
+  await host.page.waitForTimeout(500);
+  await host.choose("Match setup");
+  await top(host, "lobby");
+  expect(await warning(host)).toBe("Player 2 left the room.");
+  expect(await detail(host, "Start")).toBe("Needs two players");
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
+test("the host's choice is there again after a restart", async () => {
+  const userData = temporaryUserData();
+  let app = await DesktopApp.launch(userData.folder);
+  try {
+    await openRoom(app);
+    await app.choose(OPTION);
+    await shows(app, OPTION, undefined, "Eliminates the player");
+    await app.page.waitForTimeout(500);
+    await app.close();
+    app = await DesktopApp.launch(userData.folder);
+    await app.choose("Host");
+    await app.screen("lobby");
+    await app.choose("Guests");
+    await shows(app, OPTION, undefined, "Eliminates the player");
+    expect(app.errors).toEqual([]);
+  } finally {
+    await app.close();
+    userData.remove();
+  }
+});
