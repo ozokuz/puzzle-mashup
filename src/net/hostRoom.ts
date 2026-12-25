@@ -57,6 +57,9 @@ export class HostRoom implements OnlineRoom {
   private readonly guests = new Map<number, Member>();
   /** Connected, but not in the room yet. */
   private readonly callers = new Set<Link>();
+  /** Computers that are no longer in the room, but may still fetch the recordings of a finished match. */
+  private readonly leavers = new Set<Link>();
+  private closed = false;
   /** The guest whose request is being handled and not answered yet. */
   private asking: number | null = null;
   private play: OnlineRound | null = null;
@@ -84,10 +87,12 @@ export class HostRoom implements OnlineRoom {
 
   /** Somebody connected. They are in once their first message has the right version and code. */
   accept(link: Link): void {
+    if (this.closed) return link.close();
     this.callers.add(link);
     link.onMessage = (text) => this.receive(link, readGuestMessage(text));
     link.onClose = (lost) => {
       this.callers.delete(link);
+      this.leavers.delete(link);
       const computer = this.computerAt(link);
       if (computer === null) return;
       if (lost) this.loseContact(computer);
@@ -103,13 +108,25 @@ export class HostRoom implements OnlineRoom {
   private receive(link: Link, message: GuestMessage | null): void {
     const computer = this.computerAt(link);
     if (computer !== null) {
+      if (message?.type === "leaving") {
+        this.leavers.add(link);
+        return this.loseGuest(computer, "left");
+      }
       if (message && this.receiveFromGuest(computer, message)) return;
       link.close();
       this.loseGuest(computer, "broke");
     } else if (this.callers.has(link)) {
       if (message?.type === "hello") this.greet(link, message);
       else this.hangUp(link);
+    } else if (this.leavers.has(link)) {
+      // Anything else was on its way before the guest heard that the room is closed.
+      if (message?.type === "wantRecording") this.sendRecording(link, message);
+      else if (!message) link.close();
     }
+  }
+
+  private sendRecording(link: Link, { round, part }: Extract<GuestMessage, { type: "wantRecording" }>): void {
+    link.send(writeMessage(this.recordings.part(round, part)));
   }
 
   private hangUp(caller: Link): void {
@@ -355,7 +372,7 @@ export class HostRoom implements OnlineRoom {
       return true;
     }
     if (message.type === "wantRecording") {
-      this.guests.get(computer)?.link?.send(writeMessage(this.recordings.part(message.round, message.part)));
+      this.sendRecording(this.guests.get(computer)!.link!, message);
       return true;
     }
     if (message.type === "play" || message.type === "outOfStep") {
@@ -515,10 +532,16 @@ export class HostRoom implements OnlineRoom {
     return this.play?.takeEvents() ?? [];
   }
 
-  /** Closes the room for everyone. */
+  /** Closes the room for everyone. Guests hang up themselves, once they have the recordings that they still want. */
   leave(): void {
-    for (const link of [...this.callers, ...[...this.guests.values()].map((guest) => guest.link)]) link?.close();
+    this.closed = true;
+    for (const caller of this.callers) caller.close();
     this.callers.clear();
+    for (const { link } of this.guests.values()) {
+      if (!link) continue;
+      this.leavers.add(link);
+      link.send(writeMessage({ type: "closing" }));
+    }
     this.guests.clear();
     this.play = null;
   }

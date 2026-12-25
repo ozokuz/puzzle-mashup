@@ -1,5 +1,5 @@
 // #91: every computer in a room gets the same replay of a finished match, whatever happened on the way.
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { DEFAULT_SCORING } from "../../src/core/room/series";
 import type { PlayedMatch } from "../../src/net/room";
 import { midMatch } from "../support/midMatch";
@@ -111,4 +111,69 @@ test("a guest who loses the connection as a round ends still gets the replay, bu
   expect(table.host.state.phase).toBe("playing");
   expectOneReplay(table, [0, 1]);
   expect(table.replays[2]).toEqual([]);
+});
+
+describe("leaving right after the match", () => {
+  /** Two rounds, and nobody but the host has seen the end of the second yet. */
+  const decided = (quality = GOOD) => {
+    const { table, first, second } = midMatch({}, { quality });
+    endRound(table, [3, 1, 2]);
+    table.host.act({ type: "nextRound" });
+    table.play(roundCpus(table, [3, 1, 2]), () => table.host.state.phase === "matchOver");
+    return { table, first, second };
+  };
+
+  test.each(LINKS)("over %s links: a guest who leaves as soon as they see the result still gets the replay, and is gone for the others at once", (_, quality) => {
+    const { table, first } = decided(quality);
+    table.play(Array(99).fill(() => 0), () => first.guest.state!.phase === "matchOver");
+    expect(table.replays[1]).toEqual([]);
+    first.guest.leave();
+    run(table, 200);
+    expect(first.ended).toEqual([]);
+    expectOneReplay(table);
+    expect(table.host.state.notice).toMatchObject({ what: "left" });
+    // Nothing is kept open for them any more.
+    expect(table.host["leavers"].size).toBe(0);
+    table.host.act({ type: "startMatch" });
+    run(table, 60);
+    expect(table.host.state.lobby.seats).toHaveLength(2);
+  });
+
+  test.each(LINKS)("over %s links: so do all guests when the host closes the room right then", (_, quality) => {
+    const { table, first, second } = decided(quality);
+    table.host.leave();
+    run(table, 300);
+    expect([first.ended, second.ended]).toEqual([["hostLeft"], ["hostLeft"]]);
+    expectOneReplay(table);
+  });
+
+  test("and when both leave", () => {
+    const { table, first, second } = decided();
+    table.play(Array(99).fill(() => 0), () => first.guest.state!.phase === "matchOver" && second.guest.state!.phase === "matchOver");
+    first.guest.leave();
+    table.host.leave();
+    second.guest.leave();
+    run(table, 200);
+    expectOneReplay(table);
+  });
+
+  test("nobody gets into a room that is closing", () => {
+    const { table } = decided();
+    table.host.leave();
+    const late = table.join();
+    run(table, 200);
+    expect(late.ended).toEqual(["hostLeft"]);
+    expect(late.guest.state).toBeNull();
+  });
+});
+
+test("a spectator gets the replay of a match that ends between two rounds, when they had all of it already", () => {
+  const { table, first, second } = midMatch({ scoring: { ...DEFAULT_SCORING, rounds: 3, tie: "shared" } });
+  table.join({ watches: true });
+  endRound(table, [3, 1, 2]);
+  first.guest.leave();
+  second.guest.leave();
+  run(table, 100);
+  expect(table.host.state.phase).toBe("matchOver");
+  expectOneReplay(table, [0, 3]);
 });

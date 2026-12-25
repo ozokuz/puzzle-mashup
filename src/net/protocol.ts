@@ -145,6 +145,8 @@ const FROM_GUEST = {
   },
   /** Asks for one part of a finished round's recording. It asks for the next one when this has arrived, so nothing piles up. */
   wantRecording: { round, part: integer(0, MAX_RECORDING_PARTS - 1) },
+  /** The people here have left the room. All that still follows is `wantRecording`, and then the guest closes the connection. */
+  leaving: {},
   /** The guest's copy of a board differed from the host's checksum at `frame`. Asks for `state`. */
   outOfStep: { round, seat, frame },
 };
@@ -198,6 +200,8 @@ const FROM_HOST = {
   paused: { round, ...PAUSE },
   /** The answer to `wantRecording`: a piece of a `RoundRecording` as JSON. No `parts` means that the host doesn't have it any more. */
   recording: { round, part: integer(0, MAX_RECORDING_PARTS - 1), parts: integer(0, MAX_RECORDING_PARTS), text: text(RECORDING_PART_LENGTH) },
+  /** The host has closed the room. It still answers `wantRecording`, until the guest closes the connection. */
+  closing: {},
   /** Everyone who played, best first and in groups that share a position. */
   roundOver: { round, finish: list(list(seat, 1, MAX_SEATS), 1, MAX_SEATS) },
 };

@@ -66,6 +66,32 @@ test("two computers join, play a match and agree on boards, garbage and the winn
   expect(sent[0]).toBe(sent[1]);
 });
 
+test("a server that closes takes nobody in, and gives its guests a moment to hang up", async () => {
+  const links: Link[] = [];
+  const open = async () => {
+    server = await openRoomServer((link) => links.push(link), 0, { retryMs: 0 });
+    return connectTo({ host: "127.0.0.1", port: server.port });
+  };
+  const guest = await open();
+  const heard: string[] = [];
+  guest.onMessage = (text) => heard.push(text);
+  await until(() => links.length === 1);
+  let isClosed = false;
+  const closing = server!.close(60_000).then(() => (isClosed = true));
+  await expect(connectTo({ host: "127.0.0.1", port: server!.port })).rejects.toThrow();
+  links[0]!.send("still here");
+  await until(() => heard.length === 1);
+  expect(isClosed).toBe(false);
+  guest.close();
+  await closing;
+
+  const stubborn = await open();
+  let wasLost: boolean | null = null;
+  stubborn.onClose = (lost) => (wasLost = lost);
+  await server!.close(50);
+  await until(() => wasLost === false);
+});
+
 test("a refused guest hears why, and leaving reaches the other side", async () => {
   const host = await openRoom();
   const wrong = await join("NOPE");

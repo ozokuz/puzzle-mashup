@@ -12,6 +12,9 @@ const randomName = () => `Room ${randomInt(100, 1000)}`;
 /** A try that began while the network was down can hang for long after it is back. */
 const RETURN_TIMEOUT_MS = 1500;
 
+/** How long guests of a closed room can go on fetching the replay of a match. */
+const FAREWELL_MS = 2000;
+
 /**
  * Sockets live here, and rooms live in the page's worker. Every connection gets its own port to the page.
  * On a port, text is a message. A `PortClosed` or null means that the link is closed.
@@ -63,8 +66,8 @@ export function serveRooms(
       announcement = null;
     }
   };
-  const close = async () => {
-    closing = Promise.all([closing, server?.close()]);
+  const close = async (patienceMs?: number) => {
+    closing = Promise.all([closing, server?.close(patienceMs)]);
     server = null;
     updateAnnouncement();
     await closing;
@@ -106,7 +109,7 @@ export function serveRooms(
   });
   ipc.handle("room:close", () => {
     request++;
-    return close();
+    return close(FAREWELL_MS);
   });
 
   const stopSearch = () => {

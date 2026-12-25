@@ -27,9 +27,9 @@ async function pileUp(app: DesktopApp): Promise<void> {
 const own = ({ info }: Replay) => info.players.map(({ isOwn }) => isOwn);
 
 /** From the results to the end of the only round. */
-async function watch(app: DesktopApp, leave: string, end: string): Promise<void> {
+async function watch(app: DesktopApp, leave: string | null, end: string): Promise<void> {
   await app.page.waitForTimeout(500);
-  await app.choose(leave);
+  if (leave) await app.choose(leave);
   await top(app, "title");
   await app.choose("Replays");
   await app.screen("replays");
@@ -63,7 +63,7 @@ test("host and guest both save the match and see it end as it did", async () => 
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
-test("somebody who only watched has the match too", async () => {
+test("somebody who only watched has the match too, although the host closes the room at once and opens another", async () => {
   const invitation = await openRoom(host);
   await host.focus("First to");
   await host.press("ArrowLeft", "ArrowLeft");
@@ -75,10 +75,13 @@ test("somebody who only watched has the match too", async () => {
   await Promise.all([top(host, "play"), top(guest, "play")]);
   await pileUp(host);
   await Promise.all([top(host, "match-results"), top(guest, "match-results")]);
+  await host.choose("Close the room");
+  await Promise.all([top(host, "title"), top(guest, "title")]);
+  await openRoom(host);
   await expect.poll(async () => (await saved(guest)).length, { timeout: 5000 }).toBe(1);
   const [[atHost], [atGuest]] = await Promise.all([saved(host), saved(guest)]);
   expect(atGuest!.rounds).toEqual(atHost!.rounds);
   expect(own(atGuest!)).toEqual([false, false]);
-  await watch(guest, "Leave the room", "CPU 2 (level 3) wins the round");
+  await watch(guest, null, "CPU 2 (level 3) wins the round");
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });

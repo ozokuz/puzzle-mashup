@@ -68,8 +68,12 @@ export class GuestRoom implements OnlineRoom {
     this.link = link;
     this.isWelcome = false;
     link.onMessage = (text) => {
-      if (this.ended || this.link !== link) return;
+      if (this.link !== link) return;
       const message = readHostMessage(text);
+      if (this.ended) {
+        if (message?.type === "recording") this.takeRecording(message);
+        return;
+      }
       if (message && this.receive(message)) return;
       link.close();
       this.end("hostBroke");
@@ -118,10 +122,17 @@ export class GuestRoom implements OnlineRoom {
     // The rounds of the match that is on come along bit by bit, so that there is little left to send at its end.
     const isOn = phase === "playing" || phase === "roundOver";
     this.recordings.want([...this.finished.flatMap(roundsOf), ...(isOn ? roundsOf({ series: series!, last: phase === "playing" ? round - 1 : round }) : [])]);
+    // A match that ends between two rounds may have been here already.
+    this.handOverReplays();
   }
 
   private takeRecording(message: Extract<HostMessage, { type: "recording" }>): void {
     this.recordings.receive(message);
+    this.handOverReplays();
+    if (this.ended) this.finishUp();
+  }
+
+  private handOverReplays(): void {
     this.finished = this.finished.filter((match) => {
       const recordings = roundsOf(match).map((round) => this.recordings.get(round));
       if (recordings.includes(undefined)) return true;
@@ -132,9 +143,23 @@ export class GuestRoom implements OnlineRoom {
     });
   }
 
+  /** The room is over for the people here. The connection closes once the replays of finished matches have arrived. */
+  private finishUp(): void {
+    if (this.finished.length > 0) this.recordings.want(this.finished.flatMap(roundsOf));
+    else {
+      this.link?.close();
+      this.link = null;
+    }
+  }
+
   private receive(message: HostMessage): boolean {
     if (message.type === "refused" || message.type === "removed") {
       this.end(message.type === "removed" ? "removed" : message.reason);
+      return true;
+    }
+    if (message.type === "closing") {
+      this.end("hostLeft");
+      this.finishUp();
       return true;
     }
     if (message.type === "welcome") {
@@ -347,7 +372,8 @@ export class GuestRoom implements OnlineRoom {
     if (this.ended) return;
     this.ended = true;
     this.play = null;
-    this.link?.close();
+    if (this.finished.length > 0) this.send({ type: "leaving" });
+    this.finishUp();
   }
 }
 
