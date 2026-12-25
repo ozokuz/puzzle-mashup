@@ -32,7 +32,7 @@ test("a controller is enough to join, and the guest is told when the host closes
       await guest.pressPad("A");
     }
   };
-  await go("Join");
+  await go("Join a room");
   await guest.pressPad("A");
   await guest.screen("join");
   await guest.pressPad("A");

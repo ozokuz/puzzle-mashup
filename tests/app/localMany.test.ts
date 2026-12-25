@@ -127,7 +127,7 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
     await go(label, group);
     await app.pressPad("A");
   };
-  await pick("Host");
+  await pick("Host a room");
   await app.screen("lobby");
   await pick("Game choice");
   await go("Game");

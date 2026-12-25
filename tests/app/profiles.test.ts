@@ -98,9 +98,7 @@ test("with a controller alone, a player makes, rebinds, renames and deletes a pr
     await go(label);
     await app.pressPad("A");
   };
-  // Options stands beside Replays.
-  await go("Replays");
-  await app.pressPad("DpadRight", "A");
+  await pick("Options");
   await pick("Player profiles");
   await pick("New profile");
   await onTop("text-entry");

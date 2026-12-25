@@ -23,6 +23,10 @@ export interface MenuItem {
   key?: string;
   /** Left and right change a value. */
   adjust?(direction: -1 | 1): void;
+  /** Stands under the label and the detail, over the whole width of the item. */
+  below?: HTMLElement;
+  /** Where the item and its heading go, for a menu that isn't one list. They are added after what is there. */
+  into?: HTMLElement;
 }
 
 /** The value after or before this one, going around. */
@@ -55,6 +59,8 @@ export class Menu {
     private readonly sounds: SoundPlayer,
     items: readonly MenuItem[],
     private readonly onBack?: () => void,
+    /** Asked before the mouse moves the focus: a menu that stays on show under another screen can only be clicked. */
+    private readonly takesFocus: () => boolean = () => true,
   ) {
     this.setItems(items);
     // The list gets shorter when the window does, or when something appears beside it.
@@ -71,8 +77,9 @@ export class Menu {
     this.rows = items.map((item, i) => {
       const detail = el("small");
       const icons = item.games ? el("span", { class: "game-icons" }) : null;
-      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), detail);
+      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), detail, ...(item.below ? [item.below] : []));
       onPointerMoved(row, () => {
+        if (!this.takesFocus()) return;
         if (this.partnerOf(i) !== null) this.rightSide = item.beside ?? false;
         this.focus(i);
       });
@@ -80,12 +87,12 @@ export class Menu {
       return { row, detail, icons };
     });
     let group = "";
-    items.forEach(({ heading }, i) => {
-      if (heading) this.element.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
+    items.forEach(({ heading, into = this.element }, i) => {
+      if (heading) into.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
       const { row } = this.rows[i]!;
       row.dataset.group = group;
       if (this.partnerOf(i) !== null) row.classList.add("paired");
-      this.element.append(row);
+      into.append(row);
     });
     this.refresh();
     this.focused = Math.min(this.focused, items.length - 1);
@@ -99,6 +106,11 @@ export class Menu {
     const { group } = this.rows[this.focused]!.row.dataset;
     this.setItems(items);
     this.focusItem(label, group ?? "");
+  }
+
+  /** Its place among the items. */
+  get focusedIndex(): number {
+    return this.focused;
   }
 
   onNav(command: NavCommand): void {

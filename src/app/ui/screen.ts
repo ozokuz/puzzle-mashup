@@ -3,7 +3,10 @@ import type { NavCommand, Press } from "../input/device";
 
 /** One screen or overlay. Only the top one receives input. */
 export interface Screen {
+  /** Has the class "screen", and "modal" if nothing below may be clicked meanwhile although it can be seen. */
   readonly element: HTMLElement;
+  /** Its menu stays on the left while what it opens stands to the right of it. */
+  readonly menuStays?: true;
   /** A round is played here, so nothing may take the players' input unasked. */
   readonly isPlay?: true;
   onNav(command: NavCommand): void;
@@ -55,6 +58,9 @@ export class ScreenStack {
 
   /** Opens a screen over the current one, which stays visible. */
   push(screen: Screen): void {
+    // What these open in turn stands there too. Only a replay takes the whole window. The style sheet does the rest.
+    const isBeside = this.top !== undefined && (this.top.menuStays || this.top.element.classList.contains("beside")) && !screen.element.classList.contains("play");
+    screen.element.classList.toggle("beside", isBeside);
     this.stack.push(screen);
     this.root.append(screen.element);
     this.onSwitch();

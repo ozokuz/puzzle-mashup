@@ -141,7 +141,7 @@ test("the lobby can be completed with a controller alone", async () => {
     }
     throw new Error(`Never reached ${label}`);
   };
-  await go("Host");
+  await go("Host a room");
   await app.pressPad("A");
   await app.screen("lobby");
   await go("Controls", GUEST);

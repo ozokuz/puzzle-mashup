@@ -320,8 +320,35 @@ export class DesktopApp {
     }, [label, group] as const);
   }
 
+  /** On the title, the games are a step further, on cards beside each other. "Host" and "Join" are short for what the menu says. */
+  private async focusOnTitle(label: string): Promise<void> {
+    const [, game, preset] = /^(Tetra|Blob|Capsule|Panel) (Classic|Modern)$/.exec(label)!;
+    await this.choose("Play alone");
+    await this.screen("play-alone");
+    for (let i = 0; i < 8; i++) {
+      const isGame = (await this.page.locator(".screen:last-child .focused").getAttribute("data-group")) === game;
+      if (isGame && (await this.focusedItem()) === preset) return;
+      await this.press("ArrowRight");
+    }
+    throw new Error(`No card for ${label}`);
+  }
+
+  /** The same with a controller, from the title to the start of the round. */
+  async playAloneByPad(game: string, preset: "Classic" | "Modern"): Promise<void> {
+    while ((await this.focusedItem()) !== "Play alone") await this.pressPad("DpadUp");
+    await this.pressPad("A");
+    await this.screen("play-alone");
+    const focused = this.page.locator(".screen:last-child .focused");
+    for (let i = 0; i < 8 && ((await focused.getAttribute("data-group")) !== game || (await this.focusedItem()) !== preset); i++) await this.pressPad("DpadRight");
+    await this.pressPad("A");
+  }
+
   /** Moves down the top menu to an item, or up if that is much shorter. `group` is the heading it stands under. */
   async focus(label: string, group?: string): Promise<void> {
+    if ((await this.topScreen()) === "title") {
+      if (/ (Classic|Modern)$/.test(label)) return this.focusOnTitle(label);
+      if (label === "Host" || label === "Join") label += " a room";
+    }
     const towards = (await this.isFarDown(label, group)) ? "ArrowUp" : "ArrowDown";
     for (let i = 0; i < 60; i++) {
       const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");

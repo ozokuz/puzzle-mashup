@@ -43,7 +43,7 @@ function waitForFile(app: App, title: string): (heading?: string, text?: string)
   let isOpen = true;
   const showMessage = () => message && app.screens.pushOutsidePlay(message);
   const waiting: Screen = {
-    element: card("file-dialog", title, "Choose the file in the window that opened."),
+    element: card("file-dialog", "modal", title, "Choose the file in the window that opened."),
     onNav: () => {},
     // An online match may have opened something over this in the meantime.
     onReturn: () => message !== undefined && app.screens.pop(),
@@ -64,13 +64,13 @@ function waitForFile(app: App, title: string): (heading?: string, text?: string)
 function messageScreen(app: App, heading: string, text: string): Screen {
   const close = () => app.screens.pop();
   const menu = new Menu(app.sounds, [{ label: "OK", run: close }], close);
-  return { element: card("message", heading, text, menu.element), onNav: (command) => menu.onNav(command) };
+  return { element: card("message", "", heading, text, menu.element), onNav: (command) => menu.onNav(command) };
 }
 
-function card(name: string, heading: string, text: string, ...rest: Node[]): HTMLElement {
+function card(name: string, kind: string, heading: string, text: string, ...rest: Node[]): HTMLElement {
   return el(
     "section",
-    { class: "screen overlay", "data-screen": name },
+    { class: `screen overlay ${kind}`, "data-screen": name },
     el("div", { class: "card" }, el("h2", {}, heading), el("p", { class: "message" }, text), ...rest),
   );
 }
