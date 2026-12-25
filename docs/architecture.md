@@ -326,7 +326,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
 - `balance` plays every same-preset Versus matchup between CPUs of the top level, 200 rounds each, and judges it by the targets of #93 ([ADR 2](adr/0002-same-game-baseline-and-top-cpu-balance.md)). A missed target is shown but doesn't fail the playtest. Its seeds are for the final run only. Use `--seed` with others while tuning; the used ones are in the [balance report](reports/versus-balance/README.md).
 - `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own. The whole plan takes about 70 minutes on 4 threads.
-- `step-10` repeats all of these on fresh seeds: 75,367 rounds, about three hours on 4 threads. See [below](#the-last-plan-in-shares).
+- `step-10` repeats all of these on fresh seeds: 75,367 rounds in the final run, about three hours on 4 threads. Fewer since #93, which shortened `balance`. See [below](#the-last-plan-in-shares).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
 - A crash, broken rule, wrong score, disagreement between computers or different replay fails the playtest. A round over 30 minutes is listed but doesn't fail it.
 - Every problem saves its inputs. `pnpm playtest --replay <file>` plays them again with the same checks.
@@ -361,10 +361,12 @@ pnpm playtest step-10 --join test-results/step-10/versus --join test-results/ste
   --join test-results/step-10/swap --join test-results/step-10/fusion --join test-results/step-10/open
 ```
 
+The rounds and minutes are those of the final run in step 10, before #93:
+
 | Share | Holds | Rounds | Minutes on 4 threads |
 | --- | --- | --- | --- |
 | `versus` | Versus of steps 1 to 5 and 7, and the CPU levels of Panel and Capsule | 17,359 | 25 |
-| `balance` | The balance plan. It had 16,000 rounds in the final run, and has 4,000 since #93 | 16,000 | 27 |
+| `balance` | The balance plan. It has had 3,200 rounds since #93, and 800 more in `open` | 16,000 | 27 |
 | `swap` | Swap | 4,652 | 7 |
 | `fusion` | All Fusion, also of steps 6 and 7 | 10,640 | 55–75 |
 | `open` | Every round of any plan with an attack whose percentage is provisional (`OPEN_PERCENTAGES` in `step8.ts`) | 26,716 | 65 |

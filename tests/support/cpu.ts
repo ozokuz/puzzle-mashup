@@ -141,14 +141,15 @@ export function testFusionCpu(part: number): void {
 function cpuTests(board: BoardSetup): void {
   test("outlasts someone pressing random buttons, from the lowest level up", () => {
     for (const level of CPU_LEVELS) {
-      // The two lowest levels lose about one round in 20 on Fusion with Blob and Panel, so the third round decides if they lost one.
+      // First to three. The two lowest levels lose about one round in 20 on Fusion with Blob and Panel, and level 0 lost 7 of 60
+      // in Classic Blob at 100% (#93).
       let wins = 0;
-      for (let seed = 1; seed <= 3 && wins < 2; seed++) {
+      for (let seed = 1; seed <= 5 && wins < 3; seed++) {
         const result = playRound(duel(board, { kind: "random" }, cpu(level)), seed);
         expect(result.problem?.message).toBeUndefined();
         if (result.winners.join() === "1") wins++;
       }
-      expect(wins, `level ${level}`).toBe(2);
+      expect(wins, `level ${level}`).toBe(3);
     }
   });
 

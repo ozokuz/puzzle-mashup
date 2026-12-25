@@ -193,7 +193,7 @@ Garbage is measured in **units**. 6 units equal one Tetra row.
 | Capsule | Loose colored halves, 1 unit each, taking turns with garbage rows of viruses, 8 units each **[Start]** (3.3) |
 | Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
 
-**Against the same game, everything arrives at 100% (3.2),** so Tetra, Blob and Panel keep the attacks of their originals. Capsule vs Capsule has raising and virus attacks, which the original doesn't.
+**Against the same game, attacks arrive at 100% by default (3.2),** so Tetra, Blob and Panel keep the attacks of their originals. Capsule vs Capsule has raising and virus attacks, which the original doesn't.
 
 ### 3.2 Matchup percentages
 
@@ -217,7 +217,7 @@ Each sender and receiver has one percentage for Classic and one for Modern. **Th
 | **Capsule** | 415% **[Start]** | 90% **[Start]** | 100% | 200% **[Start]** |
 | **Panel** | 160% **[Start]** | 33% **[Start]** | 48% **[Start]** | 100% |
 
-**A game against itself is always at 100%,** and the host can still change that. Early on, Blob vs Blob and Panel vs Panel were weakened to make rounds last a minute. Short rounds are fine now.
+**A game against itself is at 100% by default.** The host can change it, as the others. Early on, Blob vs Blob and Panel vs Panel were weakened to make rounds last a minute. Short rounds are fine now.
 
 The other values come from rounds between CPUs of the top level, 6 ([balance report](docs/reports/versus-balance/README.md)). They aim at 40–60% of the wins for each game and at most 5 minutes for the median round. Lower levels aren't balanced, because CPUs gain differently from level to level. Nobody has played with these values yet.
 

@@ -1,4 +1,4 @@
-import type { CpuLevel } from "../../src/core/cpu/levels";
+import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import { FRAMES_PER_SECOND } from "../../src/core/match";
 import { table, time } from "./markdown";
 import type { PlaytestCase } from "./playRound";
@@ -6,7 +6,7 @@ import type { ReportedRound } from "./report";
 import { percentile, winRate, type WinRate } from "./stats";
 
 /** The only level that Versus is balanced at: the top one. See docs/adr/0002. */
-export const BALANCED_LEVEL: CpuLevel = 6;
+export const BALANCED_LEVEL = CPU_LEVELS[CPU_LEVELS.length - 1]!;
 /**
  * The balance targets of #93. The share is in percent, and there is no lower limit to a round's length.
  * With fewer rounds than `rounds`, or only one seat order, a matchup isn't judged.

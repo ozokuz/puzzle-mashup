@@ -80,6 +80,7 @@ export interface MoveResult {
  * between Capsule players they send more, or rounds would last too long (#93).
  */
 export function capsuleAttack({ lines, viruses, emptied }: MoveResult): { pieces: number; units: number } {
-  const rest = Math.max(0, Math.min(lines, 4) - 1) * 4 + (emptied ? 12 : 0);
-  return { pieces: rest + viruses * 3, units: rest + viruses * 2 };
+  const size = Math.min(lines, 4);
+  const withoutViruses = (size >= 2 ? (size - 1) * 4 : 0) + (emptied ? 12 : 0);
+  return { pieces: withoutViruses + viruses * 3, units: withoutViruses + viruses * 2 };
 }

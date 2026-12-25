@@ -1247,7 +1247,7 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 
 ## Issue 68: Versus balance per rule preset
 
-Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results are in the [report of that time](reports/versus-balance/per-preset/README.md). **#93 replaced the targets and all of these numbers,** see [below](#issue-93-100-in-same-game-matches-and-balance-at-the-top-level). Every value here comes from CPUs, so all are **[Start]**. They are in the game now, and four stay [provisional](#issue-51-the-final-pass) until the owner has played. Only matchup percentages changed.
+Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results are in the [report of that time](reports/versus-balance/per-preset/README.md). **#93 replaced the targets, set every same-game percentage to 100% and changed most of the others,** see [below](#issue-93-100-in-same-game-matches-and-balance-at-the-top-level). Every value here comes from CPUs, so all are **[Start]**. They were in the game until #93, and four stayed [provisional](#issue-51-the-final-pass) until the owner has played. Only matchup percentages changed.
 
 **The receiver's preset alone picks the table** (#67), so the tables below are for a Classic and for a Modern receiver, whatever the sender plays. They were tuned with both players on the same preset. Mixed presets are neither tuned nor judged.
 
@@ -1445,7 +1445,7 @@ Why is in [ADR 2](adr/0002-same-game-baseline-and-top-cpu-balance.md), and the r
 | --- | --- | --- |
 | **How does Capsule vs Capsule stay under 5 minutes at 100%?** | By a stronger attack. Its lines and the emptied bottle now send as much as against other games: 4 / 8 / 12 and 12. A virus sends 3 pieces instead of 1. That is about what 240% did, and more than 200%. | `capsuleAttack` |
 | Why not by better CPUs? | Tried first. CPUs that raise more often or value attacks more still took about 7 to 9 minutes with the old attack, because a CPU that attacks better also defends better. | [Report](reports/versus-balance/README.md#capsule-against-itself) |
-| Did any CPU change? | No. One that values attacks more won somewhat more often, 55–68% of 60 rounds, but that isn't a clear weakness. | – |
+| Did any CPU change? | Not its code. A CPU that values attacks more won somewhat more often, 55–68% of 60 rounds, but that isn't a clear weakness. **Capsule CPUs still play a little differently:** they guess what a clear cancels as if against another Capsule player, and that is more now. The guess is right there, and too high against most other games. All percentages were measured with it. | `capsulePlanner.ts`, `runMove` |
 | Why does a virus count 3 there and 2 elsewhere? | With 2, Classic rounds took 5:19 (50 rounds). Viruses are the ammunition, so they got the extra. | `capsuleAttack` |
 | `GARBAGE_ROW_UNITS` | Still 8. At 6, rounds against every other game would have changed too, and it wasn't needed. | `capsuleRules.ts` |
 | **Capsule sends 415% to Modern Tetra** | Up to 200%, even rounds took over 6 minutes. Only when both send much do they end in time: with Tetra at 25%, 400–415% did. | `DEFAULT_TUNING` |
@@ -1455,5 +1455,6 @@ Why is in [ADR 2](adr/0002-same-game-baseline-and-top-cpu-balance.md), and the r
 | The provisional percentages of [issue 51](#issue-51-the-final-pass) | Two of them are same-game matchups, which are 100% now. `OPEN_PERCENTAGES` still lists all four, because it only splits plans for a repeat. | `step8.ts` |
 | Fusion and Swap | Not balanced. Fusion's attack from Capsule clears is the one for other games, so it is the same. Swap uses the new percentages. | – |
 | Golden two-player rounds | Only the two of Modern Capsule against itself changed. CPUs of levels 4 and 5 played them anew. | `tests/core/twoPlayers.test.ts` |
-| Which saved tuning moves to the new defaults? | Any that equals an earlier set of defaults in every value, now also those of #68. `DEFAULTS_VERSION` is 5. | `renewTuning` |
+| Which saved tuning moves to the new defaults? | Any that equals an earlier set of defaults in every value, now also those of #68. `DEFAULTS_VERSION` is 5. **A host who changed any value keeps all of them,** also 240% or 200% for Capsule vs Capsule, which is much stronger with the new attack. | `renewTuning` |
 | Older versions and replays | Don't fit: `PROTOCOL_VERSION` is 43 and `RULES_VERSION` 4 | `net/protocol.ts`, `replay.ts` |
+| **The weakest Blob CPU against random buttons** | At 100%, level 0 loses 7 of 60 rounds in Classic Blob, and lost 4 of 60 before. Left as it is, because the issue changes no CPU for that. The test asks for 3 wins of 5 now instead of 2 of 3, which goes less by luck. | `tests/support/cpu.ts` |

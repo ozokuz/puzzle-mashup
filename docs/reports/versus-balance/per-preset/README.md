@@ -1,5 +1,7 @@
 # Versus balance report
 
+> This is the report of #68. #93 set same-game matchups to 100% and measured the others again at the top CPU level only: see the [current report](../README.md).
+
 2026-12-24, for #68. **12 of the 20 matchups between two games now meet every target. With the old percentages it was 6.**
 
 A matchup percentage says how much of an attack arrives, for each pair of games. Two CPUs of equal level should win about equally often, in rounds of 1–5 minutes.
