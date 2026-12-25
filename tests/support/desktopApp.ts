@@ -406,11 +406,16 @@ export class DesktopApp {
     );
   }
 
+  /** Changes the window's size and waits until it is drawn: only then has a menu scrolled to its focused item again. */
+  async resize(width: number, height: number): Promise<void> {
+    await this.page.setViewportSize({ width, height });
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+
   /** The same screen in a new window's size and in the smallest one, whatever the desktop made of the real window. */
   async screenshotSizes(name: string): Promise<void> {
     for (const [width, height] of [[960, 600], [1280, 800]] as const) {
-      await this.page.setViewportSize({ width, height });
-      await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await this.resize(width, height);
       await this.screenshot(`${name}-${width}x${height}`);
     }
   }
