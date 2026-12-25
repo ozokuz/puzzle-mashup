@@ -88,7 +88,7 @@ export async function playCpus(
   setup: MatchSetup, levels: readonly CpuLevel[], seed: number, frames: number, threads?: CpuThreads, afterFrame?: () => void | Promise<void>,
 ): Promise<{ buttons: string[]; checksum: number; units: number }> {
   const match = createMatch(setup, seed);
-  const cpus = createCpus(setup, levels, seed, threads);
+  const cpus = createCpus(setup, levels, seed, threads && { threads });
   const buttons: string[] = [];
   let units = 0;
   for (let frame = 0; frame < frames && match.phase === "playing"; frame++) {

@@ -183,6 +183,8 @@ These replace ticket 8's temporary input choices.
 
 ## Ticket 12: CPU players
 
+Levels are numbered 1 to 5 here and in every section before [issue 90](#issue-90-cpu-levels-0-to-6-and-playstyles). Since then, 1 and 2 are the same numbers, and 3, 4 and 5 are 4, 5 and 6.
+
 | Question | Choice | Where |
 | --- | --- | --- |
 | What each level does | Thinks for 48, 34, 24, 15 or 8 frames, presses every 12, 9, 6, 4 or 2 frames, looks at 1, 1, 2, 2 or 3 pieces, and makes mistakes in 30, 16, 8, 3 or 0% of decisions. These are starting values, tested only against each other. | `core/cpu/levels.ts` |
@@ -1394,3 +1396,23 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Whose boards are large? | Those of the players who were at this computer. Whoever only watched has everyone alike. | `ReplayPlayer.isOwn` |
 | Music and sounds | As in play and at normal pitch, whatever the speed. Music waits while the replay does. | `replayScreen.ts` |
 | Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 90: CPU levels 0 to 6 and playstyles
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does each level do? | As the issue says. Levels 1, 2, 4, 5 and 6 have the speed, look-ahead and mistakes of the old 1 to 5. Levels 0 and 3 are new. A saved lobby keeps its number, so an old level 3 to 5 is now one step weaker. | `cpu/levels.ts` |
+| **How are the traits rolled?** | Speed evenly between 85 and 115%. Aggression and variation more often near the middle than at the ends, so that extreme CPUs are rare. **[Start]** | `rollPersonality` |
+| What does aggression change? | How high a stack may get before the CPU gives up on attacks, and what an attack is worth to it | `boldness` in each planner |
+| What does variation change? | The more, the less its playstyle's own aims count, and the sooner it takes something else that the board offers | `devotion` in each planner |
+| Who is a CPU in a tiebreak round? | The same as before. It goes by the lobby seat, because the round numbers its seats anew. | `RoundOfMatch` |
+| **When does a CPU for 4-wides open with one?** | In every round. This replaces the 25% of rounds from issue 65, because the playstyle now makes the variety. | `cpu/tetraPlanner.ts`, `Opener` |
+| A 4-wide on Classic | Only as an opening. Classic pays nothing for combos and shows one piece, so it clears a few lines in a row from a high stack and then plays for quads. | `TACTICS.cashIn` |
+| **What is a DT cannon?** | A CPU that values slots for T-spin doubles and triples most, and quads least. It has no fixed order of pieces for an opening, so it makes far fewer triples than a person who knows one. | `CANNON` |
+| Which levels take perfect clears and combos on Modern? | All that look ahead, if these send enough more. For the matching playstyle, much less is enough. | `styleOf` |
+| Tetra at level 2 | It still looks at one piece. Its playstyle keeps the right column open, as levels 1 to 3 did before. Quads stay rare. Playing it like the higher levels made it weaker than level 1 on Classic. | `expandTidily` |
+| Names | `CPU 2 (Medium)`. Where a level is chosen, `3 · Medium`. | `lobby.ts`, `ui/names.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because they refuse level 6 and 0 | `net/protocol.ts` |
+| Do replays still play? | Yes. They hold the CPUs' buttons. | |
+| Playtest targets for levels 3 to 5 | Now for 4 to 6, which are those levels. The step 8 trial knew nothing of the new steps 3 against 2 and 4 against 3, so they get the usual number of rounds. ADR 0002 wants targets only for the top level. That is left to issue 93. | `playtest/balance.ts`, `fusionUse.ts`, `step8.ts` |
+| Panel's opener swaps | **Still 23, but `pnpm opener-swaps` now says 17,** because the new middle level is slower. It is a rule and part of the balance, so it wasn't changed here. | `core/tuning.ts` |

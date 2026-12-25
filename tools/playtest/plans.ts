@@ -99,6 +99,7 @@ const CLOSE_FUSION_STEPS: { games: GameMode[]; higher: CpuLevel; rounds: number 
   { games: ["blob", "panel"], higher: 2, rounds: 200 },
   { games: ["blob", "capsule", "panel"], higher: 2, rounds: 200 },
   { games: ["tetra", "capsule"], higher: 3, rounds: 400 },
+  { games: ["tetra", "capsule"], higher: 4, rounds: 400 },
 ];
 
 function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
@@ -110,7 +111,7 @@ function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
 const BALANCE_SEED = 6_850_001;
 /** Modern Tetra has its own, because its CPU changed after the others had played. */
 const MODERN_TETRA_SEED = 6_860_001;
-/** Per matchup, preset and level. Levels 3 to 5 together make 600. */
+/** Per matchup, preset and level. Levels 4 to 6 together make 600. */
 const BALANCE_ROUNDS = 200;
 
 /** Two CPUs of the same level on the same preset. Different games play half of the rounds in each seat order. */

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { FusionBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
+import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode } from "../../src/core/gameModes";
 import { createMatch } from "../../src/core/match";
@@ -61,7 +62,7 @@ test("a clear made while a helper settles counts as that helper's", () => {
 });
 
 test("play adds up over both seats and levels, with every chain counted once by its longest link", () => {
-  const cases = [equal(["tetra", "blob"], 3), equal(["tetra", "blob"], 5), equal(["tetra", "blob"], 1)];
+  const cases = [equal(["tetra", "blob"], 4), equal(["tetra", "blob"], 6), equal(["tetra", "blob"], 1)];
   const seat = (counters: Counters) => ({ label: "", wins: 0, totals: counters });
   const totals = [
     // Of 10 chains 4 went on to a second link, and 1 of those to a third.
@@ -82,8 +83,8 @@ const setsOf = (cases: PlaytestCase[]) => new Set(cases.flatMap((c) => c.match.s
 test("the plan has every combination between equal CPUs, at every level step, with random buttons and online", () => {
   const cpus = plan.filter(({ players }) => players.every(({ kind }) => kind === "cpu"));
   const levelsOf = (c: PlaytestCase) => c.players.map((p) => (p.kind === "cpu" ? p.level : 0));
-  for (const level of [1, 2, 3, 4, 5]) expect(setsOf(cpus.filter((c) => c.players.length === 2 && levelsOf(c).every((own) => own === level))).size).toBe(11);
-  for (const higher of [2, 3, 4, 5]) {
+  for (const level of CPU_LEVELS) expect(setsOf(cpus.filter((c) => c.players.length === 2 && levelsOf(c).every((own) => own === level))).size).toBe(11);
+  for (const higher of CPU_LEVELS.slice(1)) {
     for (const order of [[higher, higher - 1], [higher - 1, higher]]) {
       expect(setsOf(cpus.filter((c) => levelsOf(c).join() === order.join())).size).toBe(11);
     }
@@ -101,24 +102,24 @@ test("the trial plays the same cases on seeds of its own", () => {
   expect(Math.max(...seeds(plan))).toBeLessThan(Math.min(...seeds(trial)));
 });
 
-const equal = (games: GameMode[], level: 1 | 3 | 4 | 5): PlaytestCase => {
+const equal = (games: GameMode[], level: CpuLevel): PlaytestCase => {
   const board: FusionBoardSetup = { gameMode: "fusion", games };
   return { name: `${games.join("+")} ${level}`, match: { matchType: "fusion", seats: [{ board }, { board }] }, players: [{ kind: "cpu", level }, { kind: "cpu", level }], rounds: 1, firstSeed: 1 };
 };
 const lasting = (...minutes: number[]): ReportedRound[] => minutes.map((m, i) => ({ seed: i + 1, outcome: "finished", frames: m * 3600, winners: [0], seats: [{}, {}], checksum: 0 }));
 
-test("lengths are judged over levels 3 to 5 together, for the same combination on both sides", () => {
-  const cases = [equal(["tetra", "blob"], 1), equal(["tetra", "blob"], 3), equal(["tetra", "blob"], 4), equal(["tetra", "blob"], 5), equal(["blob", "panel"], 3)];
+test("lengths are judged over levels 4 to 6 together, for the same combination on both sides", () => {
+  const cases = [equal(["tetra", "blob"], 1), equal(["tetra", "blob"], 4), equal(["tetra", "blob"], 5), equal(["tetra", "blob"], 6), equal(["blob", "panel"], 4)];
   const [first, second] = compareLengths(cases, [lasting(20, 20, 20), lasting(1, 2, 3), lasting(4, 4, 9), lasting(6, 6, 9), lasting(1, 6, 9)]);
   expect(first).toMatchObject({ board: "fusion tetra+blob", rounds: 9, seconds: 240, meetsLength: true });
-  expect(first!.levels.map(({ level, seconds }) => [level, seconds])).toEqual([[1, 1200], [3, 120], [4, 240], [5, 360]]);
+  expect(first!.levels.map(({ level, seconds }) => [level, seconds])).toEqual([[1, 1200], [4, 120], [5, 240], [6, 360]]);
   expect(second).toMatchObject({ rounds: 3, seconds: 360, meetsLength: false });
   expect(fusionMarkdown([first!, second!], []).join("\n")).toContain("**missed**");
 });
 
 test("a round over the limit counts with the time it had", () => {
   const over = lasting(1, 2, 30, 30, 30).map((round) => ({ ...round, outcome: round.frames > 100_000 ? "overLimit" as const : "finished" as const }));
-  expect(compareLengths([equal(["tetra", "blob"], 3)], [over])[0]).toMatchObject({ rounds: 5, seconds: 1800, meetsLength: false });
+  expect(compareLengths([equal(["tetra", "blob"], 4)], [over])[0]).toMatchObject({ rounds: 5, seconds: 1800, meetsLength: false });
 });
 
 test("a real round reports them", () => {

@@ -1,4 +1,5 @@
 import type { BoardView } from "../../core/boardView";
+import type { RoundOfMatch } from "../../core/cpu/cpuThreads";
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchEvent } from "../../core/events";
 import type { RoundStats } from "../../core/roundStats";
@@ -9,8 +10,8 @@ import type { MatchPhase, MatchSetup } from "../../core/match";
 export type SimCommand =
   /** There will be CPUs, so their threads can start. Sending it again does nothing. */
   | { type: "prepareCpus" }
-  /** `cpus` has one entry per seat: the level of the CPU that plays it, or null for a person. */
-  | { type: "start"; setup: MatchSetup; seed: number; cpus: readonly (CpuLevel | null)[] }
+  /** `seed` is the round's. `cpus` has one entry per seat: the level of the CPU that plays it, or null for a person. */
+  | { type: "start"; setup: MatchSetup; seed: number; match: RoundOfMatch; cpus: readonly (CpuLevel | null)[] }
   /** One mask for each of the seat's boards, by that game's bindings. */
   | { type: "buttons"; seat: number; held: readonly number[] }
   /** The seats whose other boards are on the screen in Swap. Views of all others leave them out. */

@@ -18,9 +18,9 @@ function rounds(boards: readonly FusionBoardSetup[], style: string, players: Pla
 
 /** Rounds of one level step, over both seat orders. */
 const STEP_ROUNDS = 100;
-/** Level 3 beats level 2 by the least in Tetra + Capsule, where both mostly lose to their own stack. 100 rounds could miss it. */
+/** Levels 2 to 4 are the closest in Tetra + Capsule, where they mostly lose to their own stack. 100 rounds could miss the difference. */
 const CLOSE_STEP_ROUNDS = 400;
-const isCloseStep = (board: FusionBoardSetup, higher: CpuLevel) => higher === 3 && board.games.join("+") === "tetra+capsule";
+const isCloseStep = (board: FusionBoardSetup, higher: CpuLevel) => (higher === 3 || higher === 4) && board.games.join("+") === "tetra+capsule";
 
 /**
  * Full Fusion: every combination of 2–4 games with fillers and shifters. Equal CPUs show how long rounds take, and each
@@ -43,7 +43,7 @@ export function fullFusion(firstSeed: number, link: LinkQuality): PlaytestCase[]
     ...all.map((board) => rounds(pair(board), "random buttons", pair<PlayerSpec>({ kind: "random" }), 30, firstSeed)),
     ...all.map((board, i) => rounds([board, next(i)], "poor link", pair(cpu(4)), 4, firstSeed, { link })),
     ...all.map((_, i) => rounds(crowd(4, i), "CPU level 4", crowd(4, i).map(() => cpu(4)), 2, firstSeed)),
-    rounds(crowd(12, 0), "CPU levels 1 to 5", crowd(12, 0).map((_, i) => cpu(CPU_LEVELS[i % CPU_LEVELS.length]!)), 3, firstSeed),
+    rounds(crowd(12, 0), "every CPU level", crowd(12, 0).map((_, i) => cpu(CPU_LEVELS[i % CPU_LEVELS.length]!)), 3, firstSeed),
     rounds(crowd(99, 0), "CPU level 3", crowd(99, 0).map(() => cpu(3)), 1, firstSeed),
   ];
 }

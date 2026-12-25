@@ -26,7 +26,7 @@ function threePlayers(): Replay {
     rounds.push(recorder.finish(match.roundFrame));
     series = recordRound(series, finishingGroups(match.winners, match.eliminations));
   }
-  const players = ["Player 1", "Player 2", "CPU 3 (level 2)"].map((name, seat) => ({ name, isOwn: seat === 1 }));
+  const players = ["Player 1", "Player 2", "CPU 3 (Easy)"].map((name, seat) => ({ name, isOwn: seat === 1 }));
   return createReplay({ playedAt: 1_766_620_800_000, players, series, rounds });
 }
 

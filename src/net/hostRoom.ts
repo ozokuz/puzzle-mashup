@@ -464,7 +464,7 @@ export class HostRoom implements OnlineRoom {
     const everyLevel = cpuLevels(lobby.setup);
     const levels = players.map((seat) => everyLevel[seat] ?? null);
     const threads = levels.some((level) => level !== null) ? this.options.cpuThreads?.() : undefined;
-    this.cpus = new Map(createCpus(setup, levels, seed, threads).flatMap((cpu, seat): [number, Cpu][] => (cpu ? [[seat, cpu]] : [])));
+    this.cpus = new Map(createCpus(setup, levels, seed, { match: { matchSeed: series.seed, players }, ...(threads && { threads }) }).flatMap((cpu, seat): [number, Cpu][] => (cpu ? [[seat, cpu]] : [])));
     this.play = new OnlineRound({
       setup, seed, round, owners: players.map((seat) => computerOf(lobby.setup.seats[seat]!.player)), computer: HOST_COMPUTER, guests: [...this.guests.keys()],
       send: (message, to) => this.guests.get(to)?.link?.send(writeMessage(message)),

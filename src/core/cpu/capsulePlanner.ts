@@ -8,6 +8,7 @@ import { canShiftUp, shiftUp } from "../capsule/viruses";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
 import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner } from "./planner";
+import { boldness, devotion, type CpuPersonality } from "./playstyles";
 
 type Colors = readonly [number, number];
 
@@ -31,6 +32,19 @@ interface Node {
   lost: boolean;
 }
 
+/** What a CPU's playstyle and personality make of the numbers here. */
+interface Taste {
+  highStack: number;
+  steepFrom: number;
+  /** Per garbage unit. */
+  units: number;
+  virus: number;
+  emptied: number;
+  runVirus: number;
+  longCombo: number;
+  shortCombo: number;
+}
+
 /** What lands after one capsule: a garbage row with these viruses, or null for pieces, whose columns nobody can know. */
 type Landing = readonly PlacedTile[] | null;
 
@@ -41,6 +55,13 @@ const COLOR_NAMES = ["red", "yellow", "blue"];
 const STUCK_PRESSES = 14;
 /** From this height on, or with garbage on top of it, clearing anything matters more than a strong attack. */
 const HIGH_STACK = 10;
+/** What a bold CPU adds to that height, to the one from which a stack is steep, and to the worth of an attack as a share. A careful one takes it away. */
+const BOLD = { highStack: 2, steepFrom: 1.5, units: 0.3 };
+/** Points that a virus clearer adds for each virus and for emptying the bottle, and times what a virus in a run counts for. */
+const VIRUS_STYLE = { virus: 80, emptied: 400, run: 2 };
+/** Points that a CPU for large combos, which here means many lines in one move, adds for a move of `LONG_COMBO` lines or more, and takes from one with fewer while the stack is low. */
+const LONG_COMBO = 3;
+const COMBO_STYLE = { long: 300, short: -150 };
 /** Points in a board's rating, found by playing against the CPU from before #62. See its report. */
 const WEIGHTS = {
   /** Per garbage unit that a clear sends or cancels, and per cleared tile. Tiles count more on a high stack. */
@@ -73,6 +94,23 @@ const WEIGHTS = {
   nearStuck: 22,
   stuck: 350,
 };
+
+function tasteOf(character: CpuPersonality): Taste {
+  const { playstyle } = character;
+  const bold = boldness(character);
+  const forViruses = playstyle === "virusClearer" ? devotion(character) : 0;
+  const forCombos = playstyle === "overThreeCombo" ? devotion(character) : 0;
+  return {
+    highStack: HIGH_STACK + Math.round(bold * BOLD.highStack),
+    steepFrom: WEIGHTS.steepFrom + bold * BOLD.steepFrom,
+    units: WEIGHTS.units * (1 + bold * BOLD.units),
+    virus: VIRUS_STYLE.virus * forViruses,
+    emptied: VIRUS_STYLE.emptied * forViruses,
+    runVirus: WEIGHTS.runVirus * (1 + (VIRUS_STYLE.run - 1) * forViruses),
+    longCombo: COMBO_STYLE.long * forCombos,
+    shortCombo: COMBO_STYLE.short * forCombos,
+  };
+}
 
 /** Raise when fewer viruses than this are left and the stack is at most this high, by pieces looked at. More viruses than that only cost room. */
 function raiseLimits({ lookAhead }: CpuSkill): { viruses: number; height: number } {
@@ -116,11 +154,11 @@ const spawnBlocked = (cells: Uint8Array): boolean => {
 };
 
 /** `landing` is what lands after this capsule, out of so much waiting garbage. */
-function expand(node: Node, colors: Colors | undefined, landing: Landing, waiting: number): Candidate<Placement, Node>[] {
+function expand(node: Node, colors: Colors | undefined, landing: Landing, waiting: number, taste: Taste): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
   if (!colors) return found;
   const tops = topsOf(node.cells);
-  const high = Math.max(...tops) >= HIGH_STACK;
+  const high = Math.max(...tops) >= taste.highStack;
   const orders: Colors[] = colors[0] === colors[1] ? [colors] : [colors, [colors[1], colors[0]]];
   for (const upright of [false, true]) {
     for (let x = 0; x < CAPSULE_WIDTH - (upright ? 0 : 1); x++) {
@@ -131,7 +169,7 @@ function expand(node: Node, colors: Colors | undefined, landing: Landing, waitin
         const at = y * CAPSULE_WIDTH + x;
         cells[at] = capsuleTile(order[0], upright ? Form.Bottom : Form.Left);
         cells[at + (upright ? CAPSULE_WIDTH : 1)] = capsuleTile(order[1], upright ? Form.Top : Form.Right);
-        const move = runMove(cells, high);
+        const move = runMove(cells, high, taste);
         const cancelled = node.cancelled + move.cancels;
         const overflowed = landing !== null && waiting - cancelled >= GARBAGE_ROW_UNITS && !landRow(cells, landing);
         const lost = node.lost || overflowed || spawnBlocked(cells);
@@ -139,7 +177,7 @@ function expand(node: Node, colors: Colors | undefined, landing: Landing, waitin
         const gained = node.gained + move.worth + (lost ? LOST : 0);
         found.push({
           plan: { x, upright, colors: order, raise: false },
-          score: gained + rate(cells),
+          score: gained + rate(cells, taste),
           open: () => ({ cells, gained, cancelled, lost }),
         });
       }
@@ -152,7 +190,7 @@ function expand(node: Node, colors: Colors | undefined, landing: Landing, waitin
  * Lets everything fall and clear. Returns what that is worth, for the attack and the room it makes, and how
  * much waiting garbage it cancels at 100% against another Capsule player.
  */
-function runMove(cells: Uint8Array, high: boolean): { worth: number; cancels: number } {
+function runMove(cells: Uint8Array, high: boolean, taste: Taste): { worth: number; cancels: number } {
   const move = { lines: 0, viruses: 0, emptied: false };
   let tiles = 0;
   settle(cells);
@@ -164,11 +202,13 @@ function runMove(cells: Uint8Array, high: boolean): { worth: number; cancels: nu
   if (tiles === 0) return { worth: 0, cancels: 0 };
   move.emptied = move.viruses > 0 && countViruses(cells) === 0;
   const { units, pieces } = capsuleAttack(move);
-  return { worth: units * WEIGHTS.units + tiles * WEIGHTS.tiles * (high ? WEIGHTS.highTiles : 1), cancels: pieces };
+  const combo = move.lines >= LONG_COMBO ? taste.longCombo : high ? 0 : taste.shortCombo;
+  const forStyle = move.viruses * taste.virus + (move.emptied ? taste.emptied : 0) + combo;
+  return { worth: units * taste.units + tiles * WEIGHTS.tiles * (high ? WEIGHTS.highTiles : 1) + forStyle, cancels: pieces };
 }
 
 /** Points for colors that are close to a line, against height, and colors buried under others. */
-function rate(cells: Uint8Array): number {
+function rate(cells: Uint8Array, taste: Taste): number {
   const tops = topsOf(cells);
   const sorted = [...tops].sort((a, b) => b - a);
   // What most of the board has reached.
@@ -181,13 +221,13 @@ function rate(cells: Uint8Array): number {
     const room = CAPSULE_VISIBLE_HEIGHT - (top - run) - 4;
     // The line that takes a column down makes it higher first, which mustn't count against it.
     const lasting = room < 0 ? top : top - run;
-    const beyond = Math.max(0, lasting - WEIGHTS.steepFrom);
+    const beyond = Math.max(0, lasting - taste.steepFrom);
     const alone = Math.max(0, lasting - usual - WEIGHTS.aloneFrom);
     score -= top * WEIGHTS.height + beyond * beyond * WEIGHTS.steep + alone * alone * WEIGHTS.alone;
     if (alone > 0 && room >= 0) score += run * run * WEIGHTS.aloneRun;
     score -= room < 0 ? WEIGHTS.stuck : Math.max(0, 4 - room) ** 2 * WEIGHTS.nearStuck;
     if (x === CAPSULE_SPAWN_X || x === CAPSULE_SPAWN_X + 1) score -= Math.max(0, top - 10) * WEIGHTS.middle;
-    score += rateColumn(cells, x, top);
+    score += rateColumn(cells, x, top, taste.runVirus);
   }
   for (let y = 0; y < CAPSULE_VISIBLE_HEIGHT; y++) {
     for (let x = 0; x + 4 <= CAPSULE_WIDTH; x++) score += rateWindow(cells, y * CAPSULE_WIDTH + x, y);
@@ -225,7 +265,7 @@ function rateWindow(cells: Uint8Array, at: number, y: number): number {
 }
 
 /** From the top down: a run of one color on top is good, and every change of color below it buries something. */
-function rateColumn(cells: Uint8Array, x: number, top: number): number {
+function rateColumn(cells: Uint8Array, x: number, top: number, runVirus: number): number {
   let score = 0;
   let color = -1;
   let run = 0;
@@ -234,7 +274,7 @@ function rateColumn(cells: Uint8Array, x: number, top: number): number {
   let covering = 0;
   const finish = () => {
     // Only the topmost run can still grow, if there is room above it.
-    if (runs === 1 && top + 4 - run <= CAPSULE_VISIBLE_HEIGHT) score += run * run * WEIGHTS.run + (hasVirus ? run * WEIGHTS.runVirus : 0);
+    if (runs === 1 && top + 4 - run <= CAPSULE_VISIBLE_HEIGHT) score += run * run * WEIGHTS.run + (hasVirus ? run * runVirus : 0);
     else if (runs > 1) score -= WEIGHTS.buried + (hasVirus ? WEIGHTS.buriedVirus : 0);
   };
   for (let y = top - 1; y >= 0; y--) {
@@ -273,11 +313,12 @@ export const capsulePlanner: CpuPlanner<Placement> = {
     settle(cells);
     const landings = landingsOf(view.incoming);
     const limits = raiseLimits(skill);
+    const taste = tasteOf(skill);
     const raise = view.waitingGarbage === 0 && countViruses(cells) < limits.viruses && Math.max(...topsOf(view.cells)) <= limits.height;
     const withRaise = (plan: Placement): Placement => ({ ...plan, raise });
     const plans = yield* beamSearch(
       { cells, gained: 0, cancelled: 0, lost: false }, skill,
-      (node: Node, depth) => expand(node, capsules[depth], landings[depth] ?? null, view.waitingGarbage),
+      (node: Node, depth) => expand(node, capsules[depth], landings[depth] ?? null, view.waitingGarbage, taste),
       report && ((options) => report(options.map((option) => ({ ...option, plan: withRaise(option.plan) })))),
     );
     return plans.map(withRaise);

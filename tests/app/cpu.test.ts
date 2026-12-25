@@ -41,7 +41,7 @@ test("a player beats nobody by waiting: a CPU opponent wins the round, and is re
   await app.choose("Host");
   await app.screen("lobby");
   await app.choose("Played by", GUEST);
-  expect(await detailOf("CPU level", GUEST)).toBe("3 of 5");
+  expect(await detailOf("CPU level", GUEST)).toBe("3 · Medium");
   await setGame("Blob Modern", GUEST);
   await setLevel(5, GUEST);
   await app.choose("Ready", HOST);
@@ -52,7 +52,7 @@ test("a player beats nobody by waiting: a CPU opponent wins the round, and is re
   await app.fixSeed(1);
   await app.choose("Start");
   await app.screen("play");
-  expect((await captions())[1]).toContain("CPU 2 (level 5)");
+  expect((await captions())[1]).toContain("CPU 2 (Very Hard)");
   await app.page.waitForTimeout(12_000);
   await app.screenshotSizes("cpu-opponent");
   // The person's own keys still pause.
@@ -60,14 +60,14 @@ test("a player beats nobody by waiting: a CPU opponent wins the round, and is re
   await app.screen("pause");
   await app.press("KeyP");
   await app.screen("round-result", 60_000);
-  expect(await app.page.locator(".screen:last-child h2").textContent()).toBe("CPU 2 (level 5) wins the round");
+  expect(await app.page.locator(".screen:last-child h2").textContent()).toBe("CPU 2 (Very Hard) wins the round");
   await app.close();
 
   app = await DesktopApp.launch(userData.folder);
   await app.choose("Host");
   await app.screen("lobby");
   expect(await detailOf("Played by", GUEST)).toBe("CPU");
-  expect(await detailOf("CPU level", GUEST)).toBe("5 of 5");
+  expect(await detailOf("CPU level", GUEST)).toBe("5 · Very Hard");
   expect(app.errors).toEqual([]);
 });
 
@@ -84,8 +84,8 @@ test("the host fills both seats with CPUs and watches a whole match", async () =
   await setGame("Blob Modern", GUEST);
   await setLevel(4, FIRST);
   await setLevel(4, GUEST);
-  // A fixed round of 52 seconds. With random seeds, half last longer than this test waits.
-  await app.fixSeed(23);
+  // A fixed round of 28 seconds. With random seeds, most last longer than this test waits.
+  await app.fixSeed(20);
   await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(9000);
@@ -95,7 +95,7 @@ test("the host fills both seats with CPUs and watches a whole match", async () =
   await app.screen("pause");
   await app.press("Escape");
   await app.screen("match-results", 80_000);
-  expect(await app.page.locator(".screen:last-child h2").textContent()).toMatch(/^CPU [12] \(level 4\) wins the match$/);
+  expect(await app.page.locator(".screen:last-child h2").textContent()).toMatch(/^CPU [12] \(Hard\) wins the match$/);
   await app.screenshotSizes("cpu-results");
   expect(app.errors).toEqual([]);
 });

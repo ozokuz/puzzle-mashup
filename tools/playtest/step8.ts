@@ -22,43 +22,44 @@ const TRIAL_STEP_ROUNDS = 40;
 /**
  * Steps nearer to 50%, where 100 rounds could miss a real lead: 400 for those under 75% in the trial, 200 for those under 85%.
  * Each is the set of games in the order of `gameSets`, the interval and the higher level.
+ * The trial was before #90, when levels 3 and 4 were one step. Neither has had its own trial.
  */
 export const CLOSE_STEPS: Record<number, string[]> = {
   400: [
     "blob+capsule 120 s, level 2",
     "tetra+blob 10 s, level 2",
     "tetra+blob+capsule 10 s, level 2",
-    "tetra+blob+capsule+panel 120 s, level 5",
+    "tetra+blob+capsule+panel 120 s, level 6",
   ],
   200: [
-    "blob+capsule 10 s, level 4",
     "blob+capsule 10 s, level 5",
-    "blob+capsule 30 s, level 4",
+    "blob+capsule 10 s, level 6",
+    "blob+capsule 30 s, level 5",
     "blob+panel 10 s, level 2",
-    "blob+panel 10 s, level 4",
     "blob+panel 10 s, level 5",
+    "blob+panel 10 s, level 6",
     "blob+panel 30 s, level 2",
-    "blob+panel 30 s, level 5",
+    "blob+panel 30 s, level 6",
     "blob+panel 120 s, level 2",
-    "capsule+panel 30 s, level 5",
-    "capsule+panel 120 s, level 4",
+    "capsule+panel 30 s, level 6",
     "capsule+panel 120 s, level 5",
-    "tetra+blob 10 s, level 4",
+    "capsule+panel 120 s, level 6",
+    "tetra+blob 10 s, level 5",
     "tetra+blob 30 s, level 2",
     "tetra+blob 120 s, level 2",
     "tetra+capsule 30 s, level 2",
     "tetra+capsule 120 s, level 2",
     "tetra+panel 10 s, level 2",
-    "tetra+panel 10 s, level 5",
+    "tetra+panel 10 s, level 6",
     "tetra+panel 120 s, level 2",
     "tetra+blob+capsule 30 s, level 2",
     "tetra+capsule+panel 10 s, level 2",
     "tetra+blob+capsule+panel 10 s, level 2",
-    "tetra+blob+capsule+panel 10 s, level 4",
     "tetra+blob+capsule+panel 10 s, level 5",
+    "tetra+blob+capsule+panel 10 s, level 6",
     "tetra+blob+capsule+panel 30 s, level 2",
     "tetra+blob+capsule+panel 120 s, level 2",
-    "tetra+blob+capsule+panel 120 s, level 4",
+    "tetra+blob+capsule+panel 120 s, level 5",
   ],
 };
 
@@ -96,7 +97,7 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
     ...everyInterval((seconds) => [one(swapCrowd(99), seconds, "CPU level 3", cpu(3), 1)]),
     ...everyInterval((seconds) => [3, 4, 8, 12].flatMap((count) => [
       one(swapCrowd(count), seconds, "CPU level 3", cpu(3), 10),
-      one(swapCrowd(count), seconds, "CPU levels 1 to 5", (seat) => cpu(CPU_LEVELS[seat % CPU_LEVELS.length]!), 10),
+      one(swapCrowd(count), seconds, "every CPU level", (seat) => cpu(CPU_LEVELS[seat % CPU_LEVELS.length]!), 10),
     ])),
 
     // Equal CPUs.
