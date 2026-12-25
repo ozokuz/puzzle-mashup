@@ -178,3 +178,6 @@ _Avoid_: playlist
 
 **Theme**: one of the ready-made sets of colors for everything around the boards. It never changes the pieces.
 _Avoid_: preset, which is a rule preset; look, which is how pieces are drawn, as in the color-blind look
+
+**Effects**: how much moves and flashes on the boards, Full or Reduced. Never changes a rule or its timing.
+_Avoid_: animations for the setting, which are what it makes fewer of; sound effects
