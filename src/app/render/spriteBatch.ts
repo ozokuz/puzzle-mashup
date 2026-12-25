@@ -59,6 +59,8 @@ export class SpriteBatch {
   private atlasChanged = true;
   private data = new Float32Array(4096 * FLOATS);
   private count = 0;
+  /** From what is asked for to the screen. */
+  private view = { x: 0, y: 0, scale: 1 };
   private screenUniform: WebGLUniformLocation | null = null;
   private white!: Sprite;
 
@@ -101,6 +103,13 @@ export class SpriteBatch {
     this.gl.uniform2f(this.screenUniform, width, height);
     this.count = 0;
     return { width, height };
+  }
+
+  /** Everything that `draw` draws is this much larger or smaller, with its origin at x, y. */
+  scaled(x: number, y: number, scale: number, draw: () => void): void {
+    this.view = { x, y, scale };
+    draw();
+    this.view = { x: 0, y: 0, scale: 1 };
   }
 
   rect(x: number, y: number, width: number, height: number, color: Color): void {
@@ -185,10 +194,11 @@ export class SpriteBatch {
     }
     const d = this.data;
     let i = this.count++ * FLOATS;
-    d[i++] = x;
-    d[i++] = y;
-    d[i++] = width;
-    d[i++] = height;
+    const { view } = this;
+    d[i++] = view.x + x * view.scale;
+    d[i++] = view.y + y * view.scale;
+    d[i++] = width * view.scale;
+    d[i++] = height * view.scale;
     d[i++] = s.u0;
     d[i++] = s.v0;
     d[i++] = s.u1;

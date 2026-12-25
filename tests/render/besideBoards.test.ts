@@ -69,3 +69,33 @@ test.each([[960, 600], [1280, 800], [1920, 1080]] as const)("in a window of %i Ã
     }
   }
 });
+
+test.each([[960, 600], [1280, 800], [1920, 1080]] as const)("in Swap at %i Ã— %i, the next pieces of every game end above the other boards, and the combo fits with everything else", (width, height) => {
+  const scale = Math.min(width / 1280, height / 800);
+  vi.stubGlobal("window", { devicePixelRatio: 1, innerWidth: width, innerHeight: height });
+  const boards = [GAMES.tetra, GAMES.blob, GAMES.capsule, GAMES.panel];
+  for (const count of [2, 3, 4]) {
+    for (let first = 0; first < 4; first++) {
+      const [board, ...otherBoards] = Array.from({ length: count }, (_, i) => boards[(first + i) % 4]!);
+      const start = createMatch({ matchType: "swap", swapFrames: 1200, seats: [1, 2].map(() => structuredClone({ board: board!, otherBoards })) }, 7).view(0);
+      const streaks = start.gameMode === "tetra" ? STREAKS : [{ kind: "chain" as const, length: 12 }];
+      const view: BoardView = { ...start, falling: [], ghost: [], streaks, hold: start.hold && { ...start.hold, piece: start.next[0]! }, swap: { ...start.swap!, combo: { bonusPercent: 100, framesLeft: 200 } } };
+      for (const [players, here] of [[2, 1], [2, 2], [4, 4], [8, 1], [8, 8]] as const) {
+        const seat = { width: view.width, height: view.height, visibleHeight: view.visibleHeight, others: view.swap!.others };
+        const [place] = placeBoards({ width, height, boards: Array(players).fill(seat), local: Array.from({ length: here }, (_, i) => i), captions: true, stats: true, scale });
+        drawn.rects.length = drawn.pictures.length = drawn.texts.length = 0;
+        new BoardRenderer({} as HTMLCanvasElement, drawnAssets).draw({ views: [{ ...view, swap: { ...view.swap!, others: [] } }], notices: [], places: [place!] });
+        const what = `${view.gameMode} first of ${count}, ${players} players, ${here} here, ${place!.cell} pixels per cell`;
+        const { left, right } = place!.sides!;
+        const end = place!.x + view.width * place!.cell;
+        for (const [x, y, w, h] of [...drawn.rects, ...drawn.pictures] as [number, number, number, number][]) {
+          if (x > end + 0.5 * place!.cell) expect([x + w <= right.x + right.width + 0.5, y >= right.y, y + h <= right.y + right.height + 0.5], `right, ${what}`).toEqual([true, true, true]);
+        }
+        const lowest = place!.stats!.isBeside ? place!.stats!.box.y : left.y + left.height;
+        const atLeft = drawn.texts.filter(([, x]) => x <= place!.x);
+        for (const [text, , y, size] of atLeft) expect(y + size, `${text}: ${what}`).toBeLessThanOrEqual(lowest + 1);
+        expect(drawn.texts.filter(([text]) => text === "+100%"), what).toHaveLength(1);
+      }
+    }
+  }
+});
