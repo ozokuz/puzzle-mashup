@@ -8,12 +8,12 @@ import { Tile } from "../tiles";
 import { DEFAULT_TUNING } from "../tuning";
 import { beamSearch, type Candidate, type Limits } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
-import { mixSeed } from "../random";
 import { hold, newPieceInPlay, tap, type CpuCharacter, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
 import { heights, landRows, measureHeights, place, scratch } from "./tetraBits";
 import {
-  LOST, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, TACTICS, WEIGHTS,
+  LOST, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, styleOf, TACTICS, WEIGHTS, type TetraStyle,
 } from "./tetraRating";
+import { boldness, type CpuPersonality } from "./playstyles";
 import { everyPlacement, straightDrops, type Hand, type Placement, type Stack } from "./tetraPlacements";
 import { nextPress, SHAPES, shapeText, T_PIECE } from "./tetraReach";
 import { findSequences, type Sequence, type Sequences } from "./tetraSequences";
@@ -28,6 +28,8 @@ interface Node extends Hand, Stack {
   attacked: boolean;
   /** Whether it is opening the round with a 4-wide. */
   opening: boolean;
+  /** Whether it uses up the 4-wide of its opening by clearing whatever it can. Only on Classic. */
+  cashesIn: boolean;
   /** Attack units that count towards cancelling the first of them. */
   cancelled: number;
   /** Earned by the clears so far. */
@@ -46,7 +48,7 @@ const STUCK_PRESSES = 14;
 /** The most rows that land at once (GDD 3.3). A host can change it, but nobody can see that on the board. */
 const LANDING_ROWS = DEFAULT_TUNING.landingLimits.tetra / UNITS_PER_ROW;
 
-/** Levels 4 and 5 look one piece further than in other games, along this many times as many boards. */
+/** CPUs with every playstyle look one piece further than in other games, along this many times as many boards. */
 const WIDER = 2;
 /** Rating a Tetra board is quick, so a frame has time for several. In Classic, one of them stands for all seven pieces. */
 const BOARDS_PER_FRAME: Record<RulePreset, number> = { classic: 3, modern: 4 };
@@ -54,25 +56,29 @@ const BOARDS_PER_FRAME: Record<RulePreset, number> = { classic: 3, modern: 4 };
 /** With this many rows ready, it is building a 4-wide. */
 const FOUR_WIDE_BEGUN = 4;
 
+/** How much more an attack is worth to a bold CPU that looks at one piece only, and how much less it minds a high stack. */
+const BOLD_SHARE = 0.25;
+
 const pieceOf = ([cell]: readonly PlacedTile[]) => TETRA_PIECES.findIndex(({ tile }) => tile === cell!.tile);
 
 /** How high the stack is once the waiting garbage has landed. */
 const stackOf = ({ heights: columns, waiting }: Node) => Math.max(...columns) + waiting.length;
 
-/** For levels 1 to 3: keeps the board tidy. */
-function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>[] {
+/** For a CPU that looks at one piece only: keeps the board tidy. A quad builder also keeps a well open and saves up for quads. */
+function expandTidily(node: Node, rules: TetraRules, character: CpuPersonality): Candidate<Placement, Node>[] {
   const found: Candidate<Placement, Node>[] = [];
+  const bold = 1 + boldness(character) * BOLD_SHARE;
   // Garbage has its holes elsewhere than in the well, so on Modern the CPU digs instead of saving up for a quad.
-  const saves = rules.bonuses === null || !node.attacked;
-  const safe = saves && stackOf(node) <= SAFE_HEIGHT;
+  const saves = character.playstyle !== null && (rules.bonuses === null || !node.attacked);
+  const safe = saves && stackOf(node) <= Math.round(SAFE_HEIGHT * bold);
   for (const { plan, after } of straightDrops(node)) {
     const { shape, column, row } = plan;
     const lines = place(node.rows, shape, column, row);
     const streaks = { combo: node.combo, backToBack: node.backToBack };
-    let gained = node.gained + WEIGHTS.landing * (2 * row + shape.height - 1);
+    let gained = node.gained + (WEIGHTS.landing / bold) * (2 * row + shape.height - 1);
     if (lines > 0) {
       const { units } = scoreClear(rules, streaks, lines, "none", false);
-      gained += WEIGHTS.line * lines + WEIGHTS.attackUnit * units;
+      gained += WEIGHTS.line * lines + WEIGHTS.attackUnit * bold * units;
       if (safe && units < UNITS_PER_ROW * 2) gained += WEIGHTS.wastedLine * lines;
     } else {
       streaks.combo = 0;
@@ -93,12 +99,12 @@ function expandTidily(node: Node, rules: TetraRules): Candidate<Placement, Node>
  * One candidate for a board after which no piece shows: how good it is on average, when every piece may come.
  * It keeps a CPU from relying on the piece it needs.
  */
-function expectAnyPiece(node: Node, rules: TetraRules): TacticalCandidate[] {
+function expectAnyPiece(node: Node, rules: TetraRules, style: TetraStyle): TacticalCandidate[] {
   let total = 0;
   let plan: Placement | undefined;
   for (let piece = 0; piece < SHAPES.length; piece++) {
     let best = node.gained + LOST;
-    for (const candidate of expandWithTactics({ ...node, queue: [piece] }, rules)) {
+    for (const candidate of expandWithTactics({ ...node, queue: [piece] }, rules, style)) {
       plan = candidate.plan;
       best = Math.max(best, candidate.score);
     }
@@ -113,17 +119,18 @@ interface TacticalCandidate extends Candidate<Placement, Node> {
   backToBack: number;
 }
 
-/** For levels 4 and 5: plays for quads and, where they count, spins. It expects waiting garbage to land. */
-function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
+/** For a CPU that looks ahead: plays for quads and whatever else its style has. It expects waiting garbage to land. */
+function expandWithTactics(node: Node, rules: TetraRules, style: TetraStyle): TacticalCandidate[] {
   const found: TacticalCandidate[] = [];
   const situation = node.attacked ? "attacked" : "calm";
-  const safe = stackOf(node) <= TACTICS.safeHeight[situation];
-  const clears = TACTICS.clear[safe ? situation : "danger"];
-  const spins = rules.bonuses !== null;
-  const mayBuild = node.attacked || node.opening;
-  const buildsFourWide = spins && mayBuild && node.backToBack <= TACTICS.fourWideStreak && stackOf(node) <= TACTICS.fourWideHeight;
+  const safe = stackOf(node) <= style.safeHeight[situation];
+  const clears = node.cashesIn ? TACTICS.cashIn : style.clear[safe ? situation : "danger"];
+  const isModern = rules.bonuses !== null;
+  const { spins } = style;
+  const mayBuild = style.fourWide && (node.opening || (isModern && node.attacked));
+  const buildsFourWide = mayBuild && node.backToBack <= TACTICS.fourWideStreak && stackOf(node) <= TACTICS.fourWideHeight;
   const comesT = node.later.includes(T_PIECE);
-  for (const { plan, after } of spins ? everyPlacement(node) : straightDrops(node)) {
+  for (const { plan, after } of isModern ? everyPlacement(node) : straightDrops(node)) {
     const { shape, column, row, spin, straight } = plan;
     const lines = place(node.rows, shape, column, row);
     const streaks = { combo: node.combo, backToBack: node.backToBack };
@@ -133,7 +140,7 @@ function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
       const isEmpty = scratch[0] === 0;
       const { units } = scoreClear(rules, streaks, lines, spin, isEmpty);
       sent += units;
-      gained += (spin === "tSpin" ? TACTICS.tSpin : clears)[lines]! + (TACTICS.attackUnit - TACTICS.laterUnit * node.placed) * units;
+      gained += (spins && spin === "tSpin" ? TACTICS.tSpin : clears)[lines]! + (style.attackUnit - TACTICS.laterUnit * node.placed) * units;
       cancelled += units;
       waiting = waiting.slice(Math.floor(cancelled / UNITS_PER_ROW));
       cancelled = waiting.length > 0 ? cancelled % UNITS_PER_ROW : 0;
@@ -149,12 +156,12 @@ function expandWithTactics(node: Node, rules: TetraRules): TacticalCandidate[] {
     if (survives) {
       measureHeights(scratch);
       if (buildsFourWide) rating = rateForFourWide(waiting.length);
-      rating = Math.max(rating, readyForT ? rateForSpins(waiting.length) : rateForQuads(waiting.length));
+      rating = Math.max(rating, readyForT ? rateForSpins(waiting.length, style) : rateForQuads(waiting.length, style.height));
     }
     // Counted again for every further piece, so a lost board stays lost and losing later is better.
     const isLost = rating <= LOST / 2;
     if (isLost) gained += LOST;
-    const score = gained + (streaks.backToBack > 0 ? TACTICS.streak : 0) + (isLost ? 0 : rating);
+    const score = gained + (streaks.backToBack > 0 ? style.streak : 0) + (isLost ? 0 : rating);
     found.push({
       plan,
       score,
@@ -205,6 +212,7 @@ function readBoard(view: BoardView, lookAhead: number): Node {
     waiting: view.incoming.flatMap(({ shape }) => rowsOf(shape)),
     attacked: view.waitingGarbage > 0 || view.cells.includes(Tile.TetraGarbage),
     opening: false,
+    cashesIn: false,
     cancelled: 0,
     gained: 0,
     sent: 0,
@@ -228,18 +236,18 @@ function worthOf(root: Node, { units, pieces, backToBack }: Pick<Sequence, "unit
 }
 
 /** What a combo has to be worth. A 4-wide is there to be used up, but while it can still grow, a longer combo is worth waiting for. */
-function leastForCombo(root: Node): number {
+function leastForCombo(root: Node, style: TetraStyle): number {
   if (root.combo >= TACTICS.goingCombo) return 0;
-  if (readyForCombo(root.rows) < FOUR_WIDE_BEGUN) return TACTICS.combo;
+  if (readyForCombo(root.rows) < FOUR_WIDE_BEGUN) return style.combo;
   const canGrow = root.combo === 0 && root.waiting.length === 0 && stackOf(root) < TACTICS.fourWideStart;
   return canGrow ? Infinity : 0;
 }
 
 /** The perfect clear or combo to go for, if one sends more than `otherwise`, the worth of the best plan without them. */
-function betterSequence(root: Node, { perfectClear, combo }: Sequences, otherwise: number): Sequence | null {
+function betterSequence(root: Node, { perfectClear, combo }: Sequences, otherwise: number, style: TetraStyle): Sequence | null {
   const worth = (sequence: Sequence | null, atLeast: number) => (sequence ? worthOf(root, sequence) - atLeast : -Infinity);
-  const ofPerfectClear = worth(perfectClear, TACTICS.perfectClear);
-  const ofCombo = worth(combo, leastForCombo(root));
+  const ofPerfectClear = worth(perfectClear, style.perfectClear);
+  const ofCombo = worth(combo, leastForCombo(root, style));
   if (Math.max(ofPerfectClear, ofCombo) < Math.max(0, otherwise)) return null;
   return ofPerfectClear > ofCombo ? perfectClear : combo;
 }
@@ -249,7 +257,7 @@ function betterSequence(root: Node, { perfectClear, combo }: Sequences, otherwis
  * while the beam search runs and only for as long, so they don't delay the first input.
  */
 function* searchWithSequences(
-  root: Node, limits: Limits, expand: Expand, report?: ReportOptions<Placement>,
+  root: Node, limits: Limits, style: TetraStyle, expand: Expand, report?: ReportOptions<Placement>,
 ): Generator<void, Placement[]> {
   /** The end that the beam search likes best, and what it sends on the way there. */
   let best = { score: -Infinity, worth: 0, depth: 0 };
@@ -275,7 +283,7 @@ function* searchWithSequences(
   }
   sequences?.next();
   const plans = step.value;
-  const better = betterSequence(root, found, best.worth);
+  const better = betterSequence(root, found, best.worth, style);
   if (better) {
     const at = plans.findIndex((plan) => isSamePlace(plan, better.first));
     plans.unshift(...plans.splice(at, 1));
@@ -289,32 +297,30 @@ function* searchWithSequences(
 const isSamePlace = (a: Placement, b: Placement) =>
   a.hold === b.hold && a.shape === b.shape && a.column === b.column && a.row === b.row && a.spin === b.spin && a.straight === b.straight;
 
-/** Keeps this choice apart from a CPU's other random ones. */
-const OPENER_STREAM = 0x4000;
-
-/** The 4-wide that a CPU opens some rounds with. */
+/** The 4-wide that a CPU with that playstyle opens its rounds with. */
 class Opener {
   private state: "undecided" | "building" | "combo" | "over" = "undecided";
 
   /**
-   * Whether the CPU still plays for it. Ask at every decision. The first one decides by the CPU's own preference, and
-   * once it is over, it stays over.
+   * Whether the CPU still plays for it. Ask at every decision. It begins only on an empty board, and once it is over, it
+   * stays over. `begunCombo` is the combo from which on it is being used up.
    */
-  goesOn(root: Node, preference: CpuCharacter["preference"]): boolean {
-    if (this.state === "undecided") {
-      const opens = preference !== null && mixSeed(preference, OPENER_STREAM) % 100 < TACTICS.openerPercent;
-      this.state = opens && Math.max(...root.heights) === 0 ? "building" : "over";
-    }
-    if (this.state === "building" && root.combo > 1) this.state = "combo";
+  goesOn(root: Node, isWanted: boolean, begunCombo: number): boolean {
+    if (this.state === "undecided") this.state = isWanted && Math.max(...root.heights) === 0 ? "building" : "over";
+    if (this.state === "building" && root.combo >= begunCombo) this.state = "combo";
     const isUsedUp = this.state === "combo" && root.combo === 0;
     if (isUsedUp || stackOf(root) > TACTICS.fourWideHeight) this.state = "over";
     return this.state !== "over";
   }
 }
 
+/** Whether a 4-wide is as good as it gets, for rules whose combos can't be planned ahead. */
+const isReadyToCash = (root: Node) =>
+  readyForCombo(root.rows) >= FOUR_WIDE_BEGUN && (root.combo > 0 || root.waiting.length > 0 || stackOf(root) >= TACTICS.fourWideStart);
+
 /**
- * For one CPU in one round, because it remembers the 4-wide that the round may open with. Levels 1 to 3, and Classic,
- * use straight drops only. Holding counts as looking ahead.
+ * For one CPU in one round, because it remembers the 4-wide that the round may open with. Classic, and levels
+ * that look at one piece only, use straight drops only. Holding counts as looking ahead.
  */
 export function newTetraPlanner(): CpuPlanner<Placement> {
   const opener = new Opener();
@@ -322,18 +328,21 @@ export function newTetraPlanner(): CpuPlanner<Placement> {
     decides: newPieceInPlay,
     search(view, skill, report, before) {
       const rules = TETRA_RULES[view.rulePreset!];
+      const isWide = skill.playstyles === "advanced";
       // Beyond the pieces that show, it can only expect any piece, and only once.
-      const lookAhead = skill.tactics ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
-      const breadth = skill.tactics ? skill.breadth * WIDER : skill.breadth;
-      const expand: Expand = (node) => (node.queue.length > 0 ? expandWithTactics(node, rules) : expectAnyPiece(node, rules));
+      const lookAhead = isWide ? Math.min(skill.lookAhead + 1, view.next.length + 2) : skill.lookAhead;
+      const breadth = isWide ? skill.breadth * WIDER : skill.breadth;
       const limits = { lookAhead, breadth, preference: skill.preference };
       const root = readBoard(view, lookAhead);
+      if (skill.lookAhead === 1) return beamSearch(root, limits, (node: Node) => expandTidily(node, rules, skill), report, BOARDS_PER_FRAME[view.rulePreset!]);
+      const style = styleOf(skill, rules.bonuses !== null);
+      const expand: Expand = (node) => (node.queue.length > 0 ? expandWithTactics(node, rules, style) : expectAnyPiece(node, rules, style));
       // The board shows a combo only from its second clear on, but a person knows of the first.
-      if (skill.tactics && root.combo === 0 && before && hasJustCleared(before, view)) root.combo = 1;
-      root.opening = opener.goesOn(root, skill.preference);
-      if (skill.tactics && rules.bonuses) return searchWithSequences(root, limits, expand, report);
-      const expandAny = skill.tactics ? expand : (node: Node) => expandTidily(node, rules);
-      return beamSearch<Placement, Node>(root, limits, expandAny, report, BOARDS_PER_FRAME[view.rulePreset!]);
+      if (root.combo === 0 && before && hasJustCleared(before, view)) root.combo = 1;
+      root.opening = opener.goesOn(root, style.fourWide, rules.bonuses ? 2 : 1);
+      if (rules.bonuses) return searchWithSequences(root, limits, style, expand, report);
+      root.cashesIn = root.opening && isReadyToCash(root);
+      return beamSearch<Placement, Node>(root, limits, expand, report, BOARDS_PER_FRAME[view.rulePreset!]);
     },
     steer(view, plan, presses) {
       const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);

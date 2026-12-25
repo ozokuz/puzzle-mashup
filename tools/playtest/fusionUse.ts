@@ -66,7 +66,7 @@ export class FusionUse {
 }
 
 /** What #46 aims at: a median within these minutes between equal CPUs of these levels, over all of them. */
-const TARGET = { levels: [3, 4, 5] as readonly CpuLevel[], minutes: [1, 5] } as const;
+const TARGET = { levels: [4, 5, 6] as readonly CpuLevel[], minutes: [1, 5] } as const;
 /** Chains this long and longer are counted together. */
 const LONGEST_COLUMN = 5;
 

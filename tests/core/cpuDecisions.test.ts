@@ -4,6 +4,7 @@ import { builtBoards, describeBoard, type BoardSetup } from "../../src/core/boar
 import { Button } from "../../src/core/buttons";
 import { createCpu, type CpuDecision } from "../../src/core/cpu/cpuPlayer";
 import type { CpuLevel } from "../../src/core/cpu/levels";
+import type { Playstyle } from "../../src/core/cpu/playstyles";
 import { createMatch } from "../../src/core/match";
 import { CpuAlone } from "../support/cpu";
 
@@ -15,9 +16,9 @@ interface Started {
 }
 
 /** One CPU alone. Every decision it starts, updated once it has chosen. */
-function watch(board: BoardSetup, level: CpuLevel, frames: number, seed = 1) {
+function watch(board: BoardSetup, level: CpuLevel, frames: number, playstyle?: Playstyle) {
   const decisions: Started[] = [];
-  const cpu: CpuAlone = new CpuAlone(board, level, { seed, observer: (decision) => decisions.push({ frame: cpu.match.roundFrame, decision }) });
+  const cpu: CpuAlone = new CpuAlone(board, level, { ...(playstyle && { personality: { playstyle } }), observer: (decision) => decisions.push({ frame: cpu.match.roundFrame, decision }) });
   cpu.playFrames(frames);
   return { cpu, decisions };
 }
@@ -63,15 +64,15 @@ describe.each([...builtBoards(), fusion()].map((board) => ({ board, name: descri
 
 describe("Tetra tells when it follows", () => {
   const rows = (count: number, row: string) => Array.from({ length: count }, () => row);
-  const first = (start: { rows: string[]; pieces: string }) => {
-    const { cpu, decisions } = watch({ gameMode: "tetra", rulePreset: "modern", start }, 5, 30);
+  const first = (start: { rows: string[]; pieces: string }, playstyle: Playstyle) => {
+    const { cpu, decisions } = watch({ gameMode: "tetra", rulePreset: "modern", start }, 6, 30, playstyle);
     const { options } = decisions[0]!.decision;
     expect(options.slice(1).every(({ sequence }) => sequence === undefined)).toBe(true);
     return { cpu, sequence: options[0]!.sequence! };
   };
 
   test("a perfect clear, and what that sends", () => {
-    const { cpu, sequence } = first({ rows: rows(4, "JJJJ......"), pieces: "OLJOLJT" });
+    const { cpu, sequence } = first({ rows: rows(4, "JJJJ......"), pieces: "OLJOLJT" }, "allClearer");
     // The gap has 24 cells.
     expect(sequence).toMatchObject({ kind: "perfectClear", pieces: 6 });
     cpu.playPieces(6);
@@ -82,7 +83,7 @@ describe("Tetra tells when it follows", () => {
   });
 
   test("a combo, and what that sends", () => {
-    const { cpu, sequence } = first({ rows: [...rows(11, "JJJJJJ...."), "JJJJJJJJJ."], pieces: "JTOIZSLSTJIOZL" });
+    const { cpu, sequence } = first({ rows: [...rows(11, "JJJJJJ...."), "JJJJJJJJJ."], pieces: "JTOIZSLSTJIOZL" }, "fourWide");
     // One for the falling piece and one for each that shows, except the one that stays held.
     expect(sequence).toMatchObject({ kind: "combo", pieces: 5 });
     cpu.playPieces(5);
@@ -125,7 +126,7 @@ describe("in Fusion", () => {
 
   test("a swap that was turned down comes after the placements", () => {
     // Placed between the 1s, the red blob clears one more than the swap.
-    const [{ decision }] = watch(fusion({ rows: ["11.1...."], pieces: "rg yb gb yg" }), 5, 30).decisions as [Started];
+    const [{ decision }] = watch(fusion({ rows: ["11.1...."], pieces: "rg yb gb yg" }), 6, 30).decisions as [Started];
     expect(chosenOf(decision)!.plan.kind).toBe("place");
     const kinds = decision.options.map(({ plan }) => plan.kind);
     expect(kinds.lastIndexOf("place")).toBeLessThan(kinds.indexOf("swap"));

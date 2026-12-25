@@ -20,7 +20,7 @@ function play(board: GameBoardSetup, level: CpuLevel, pairs: number, garbage = 0
   return { chains, blobs: pops.reduce((sum, { blobs }) => sum + blobs, 0), alive: cpu.view.alive };
 }
 
-const setups = RULE_PRESETS.flatMap((rulePreset) => ([4, 5] as const).map((level) => ({ rulePreset, level })));
+const setups = RULE_PRESETS.flatMap((rulePreset) => ([5, 6] as const).map((level) => ({ rulePreset, level })));
 
 /** A red one in the first column pops the reds, then the blues and then the greens, 12 blobs in all. */
 const THREE_CHAIN = [
@@ -71,11 +71,11 @@ describe.each(setups)("a level $level CPU at Blob $rulePreset", ({ rulePreset, l
   });
 });
 
-test("levels 3 to 5 don't lose to an opponent who never presses a button", () => {
-  // Lost by level 5 before #66, and listed in #54.
+test("levels from 3 up don't lose to an opponent who never presses a button", () => {
+  // Lost by the highest level before #66, and listed in #54.
   const opponent: GameBoardSetup = { gameMode: "tetra", rulePreset: "modern" };
   const blob: GameBoardSetup = { gameMode: "blob", rulePreset: "modern" };
-  const lost = ([3, 4, 5] as const).flatMap((level) => [420084, 420091, 420123, 420047, 420145].filter((seed) => {
+  const lost = ([3, 4, 5, 6] as const).flatMap((level) => [420084, 420091, 420123, 420047, 420145].filter((seed) => {
     const match = createMatch({ matchType: "versus", seats: [{ board: opponent }, { board: blob }] }, seed);
     const cpu = createCpu(blob, level, seed, 1);
     while (match.phase === "playing") match.step([0, cpu.buttons(match.view(1))]);

@@ -1,8 +1,11 @@
 import type { BoardView } from "../boardView";
 import type { CpuSkill } from "./levels";
+import type { CpuPersonality } from "./playstyles";
 
-/** How one CPU plays: its level, and what sets it apart from others of that level. */
-export interface CpuCharacter extends CpuSkill {
+/** How one CPU plays on one board for a whole match: its level, and what sets it apart from others of that level. */
+export interface PersonalSkill extends CpuSkill, CpuPersonality {}
+
+export interface CpuCharacter extends PersonalSkill {
   /**
    * Decides between options that are about equally good. Any whole number, the same for the whole round: another one
    * likes other options. Null once it has done its work, and then the best score always wins. Two equal CPUs are dealt the same pieces, so without it they would build the
@@ -106,7 +109,7 @@ export interface CpuPlanner<Plan> {
   /** For tools. */
   describe(plan: Plan): PlanInfo;
   /** Only for tools, and never asked during ordinary play: placements that the search may have left out. */
-  bestPlacements?(view: BoardView, skill: CpuSkill): BestPlacements<Plan>;
+  bestPlacements?(view: BoardView, skill: PersonalSkill): BestPlacements<Plan>;
 }
 
 export const tap = (buttons: number): CpuInput => ({ buttons, held: false });

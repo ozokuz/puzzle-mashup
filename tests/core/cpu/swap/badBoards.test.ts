@@ -21,7 +21,7 @@ const CLEARS = ["linesCleared", "blobsPopped", "capsulesCleared", "panelsCleared
 describe.each(GAME_MODES)("a bad board of %s", (gameMode: GameMode) => {
   const other = GAME_MODES[(GAME_MODES.indexOf(gameMode) + 1) % GAME_MODES.length]!;
 
-  test.each([3, 5] as const)("doesn't beat a CPU of level %i, which clears its way out", (level) => {
+  test.each([3, 6] as const)("doesn't beat a CPU of level %i, which clears its way out", (level) => {
     const outcomes = [1, 2, 3, 4].map((seed) => {
       const swap = new SwapDriver([[game(gameMode), game(other)]]);
       const cpu = createSeatCpu(swap.match.setup.seats[0]!, level, seed, 0);

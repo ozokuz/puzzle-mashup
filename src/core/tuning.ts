@@ -89,7 +89,7 @@ export function renewTuning(saved: MatchTuning): MatchTuning {
 
 /**
  * Opener protection for a Panel player, in swaps (GDD 3.3 and 11). Measured with `pnpm opener-swaps`: what
- * a level 3 CPU swaps in the median time that other games take for 14 placements, and at least 15.
+ * a level 4 CPU (level 3 before #90) swaps in the median time that other games take for 14 placements, and at least 15.
  */
 export const PANEL_OPENER_SWAPS = 23;
 

@@ -9,7 +9,7 @@ import { percentile, winRate, type WinRate } from "./stats";
  * The balance targets of #25, over these CPU levels together. Shares are in percent and lengths in minutes.
  * With fewer rounds than `rounds`, or only one seat order at a level, a matchup isn't judged.
  */
-const TARGETS = { levels: [3, 4, 5], share: [35, 65], levelShare: [20, 80], minutes: [1, 5], rounds: 200 } as const;
+const TARGETS = { levels: [4, 5, 6], share: [35, 65], levelShare: [20, 80], minutes: [1, 5], rounds: 200 } as const;
 
 /** Two games on the same preset between CPUs of equal level, over both seat orders. */
 export interface MatchupResult {

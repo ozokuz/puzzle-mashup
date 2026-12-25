@@ -12,6 +12,7 @@ import type { GameMode } from "../gameModes";
 import { beamSearch, type Candidate } from "./beamSearch";
 import type { CpuSkill } from "./levels";
 import { newPieceInPlay, tap, WAIT, type BestPlacement, type CpuInput, type CpuPlanner, type RatedPlan } from "./planner";
+import { boldness, devotion, type CpuPersonality } from "./playstyles";
 
 type Plan =
   | {
@@ -56,6 +57,12 @@ const STUCK_PRESSES = 14;
 const STUCK_CURSOR_PRESSES = FUSION_WIDTH + FUSION_VISIBLE_HEIGHT;
 /** From this height on, clearing anything matters more than a strong attack. */
 const HIGH_STACK = 9;
+/** What a bold CPU adds to that, and a careful one takes away. */
+const BOLD_ROWS = 2;
+/** Fast clearer: what each cleared tile adds. It never saves tiles for a chain. */
+const FAST_TILE_VALUE = 8;
+/** Shared chain builder: what each link after the first adds, more if it's another game's, and what a lone color match costs while it could wait. */
+const CHAIN_STYLE = { link: 90, otherGame: 60, lone: -60 };
 /** A new row of viruses is only worth having with none left, and with room for it. */
 const RAISE_HEIGHT = 5;
 const UNIT_VALUE = 16;
@@ -121,7 +128,31 @@ function topOf(cells: Uint8Array, x: number): number {
 }
 
 const topsOf = (cells: Uint8Array) => Array.from({ length: FUSION_WIDTH }, (_, x) => topOf(cells, x));
-const isHigh = (tops: readonly number[]) => Math.max(...tops) >= HIGH_STACK;
+const isHigh = (tops: readonly number[], { highStack }: Taste) => Math.max(...tops) >= highStack;
+
+/** What a CPU's playstyle and personality make of the numbers above. */
+interface Taste {
+  highStack: number;
+  savesTiles: boolean;
+  tileValue: number;
+  link: number;
+  otherGame: number;
+  lone: number;
+}
+
+function tasteOf(character: CpuPersonality): Taste {
+  const { playstyle } = character;
+  const forSpeed = playstyle === "fastClearer" ? devotion(character) : 0;
+  const forChains = playstyle === "sharedChainBuilder" ? devotion(character) : 0;
+  return {
+    highStack: HIGH_STACK + Math.round(boldness(character) * BOLD_ROWS),
+    savesTiles: playstyle !== "fastClearer",
+    tileValue: TILE_VALUE + FAST_TILE_VALUE * forSpeed,
+    link: CHAIN_STYLE.link * forChains,
+    otherGame: CHAIN_STYLE.otherGame * forChains,
+    lone: CHAIN_STYLE.lone * forChains,
+  };
+}
 
 /** Lands the piece as the board would after a hard drop. False means it has no room. */
 function drop(cells: Uint8Array, piece: FusionPiece, x: number, rotation: number, tops: readonly number[]): boolean {
@@ -178,24 +209,31 @@ function countLoose(cells: Uint8Array): number {
 }
 
 /** Clears everything that clears, after `earlierLinks` of a chain that is still running. Returns what that is worth: the attack, and the room it makes where that counts. */
-function runChain(cells: Uint8Array, games: readonly GameMode[], high: boolean, earlierLinks = 0): number {
+function runChain(cells: Uint8Array, games: readonly GameMode[], taste: Taste, high: boolean, earlierLinks = 0): number {
   const score = { sparePoints: 0 };
   let units = 0;
   let tiles = 0;
   let viruses = 0;
+  let forStyle = 0;
   let savesTiles: boolean | undefined;
+  const cleared = new Set<GameMode>();
   for (let chain = earlierLinks + 1; mayMatch(cells); chain++) {
     const matches = findMatches(cells, games);
     if (matches.length === 0) break;
     units += linkAttack(matches, chain, score, cells);
-    savesTiles ??= !high && countLoose(cells) >= CHAIN_TILES;
+    savesTiles ??= taste.savesTiles && !high && countLoose(cells) >= CHAIN_TILES;
     for (const match of matches) {
       if (match.color < 0 || !savesTiles) tiles += match.cells.length;
       for (const at of match.cells) if (isVirus(cells[at]!)) viruses++;
     }
+    if (chain > 1) forStyle += taste.link;
+    // Which games the links before a running chain's were from can't be seen.
+    if (cleared.size > 0 && matches.some(({ game }) => !cleared.has(game))) forStyle += taste.otherGame;
+    else if (chain === 1 && savesTiles && matches.every(({ color }) => color >= 0)) forStyle += taste.lone;
+    for (const { game } of matches) cleared.add(game);
     removeMatches(cells, matches);
   }
-  return units * UNIT_VALUE + viruses * VIRUS_VALUE + tiles * TILE_VALUE * (high ? 3 : 1);
+  return units * UNIT_VALUE + viruses * VIRUS_VALUE + tiles * taste.tileValue * (high ? 3 : 1) + forStyle;
 }
 
 /** Points for blocks without gaps and colors close together, against height and buried viruses. */
@@ -251,12 +289,12 @@ function pressesTo(piece: FusionPiece, x: number, rotation: number, before: numb
 }
 
 /** Only the first placement can go on with a running chain: how long later ones take can't be told yet. */
-function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hold | null = null, running: RunningChain | null = null): Candidate<Plan, Node>[] {
+function expand(games: readonly GameMode[], taste: Taste, node: Node, first: typeof Button.Hold | null = null, running: RunningChain | null = null): Candidate<Plan, Node>[] {
   const [shapes, ...queue] = node.queue;
   if (!shapes) return [];
   const found: Candidate<Plan, Node>[] = [];
   const tops = topsOf(node.cells);
-  const high = isHigh(tops);
+  const high = isHigh(tops, taste);
   for (const [changes, piece] of shapes.entries()) {
     const shape = shapes.length > 1 ? piece.game : null;
     for (const rotation of usefulTurns(piece)) {
@@ -266,7 +304,7 @@ function expand(games: readonly GameMode[], node: Node, first: typeof Button.Hol
         const cells = node.cells.slice();
         if (!drop(cells, piece, x, rotation, tops)) continue;
         const goesOn = running?.reaches(pressesTo(piece, x, rotation, changes + (first === null ? 0 : 1)));
-        const gained = node.gained + runChain(cells, games, high, goesOn ? running!.links : 0);
+        const gained = node.gained + runChain(cells, games, taste, high, goesOn ? running!.links : 0);
         found.push({
           plan: { kind: "place", first, shape, x, rotation },
           score: middleBlocked(cells) ? LOST : gained + rate(cells),
@@ -296,10 +334,10 @@ interface Swap {
 }
 
 /** Every swap that clears something right away, the one that clears the most first. */
-function clearingSwaps(view: BoardView, games: readonly GameMode[]): Swap[] {
+function clearingSwaps(view: BoardView, games: readonly GameMode[], taste: Taste): Swap[] {
   const { swapMeter } = view;
   if (!swapMeter || swapMeter.left * 100 < swapMeter.full * SWAP_METER_PERCENT || view.clearing.length > 0) return [];
-  const high = isHigh(topsOf(view.cells));
+  const high = isHigh(topsOf(view.cells), taste);
   const found: Swap[] = [];
   for (let y = 0; y < FUSION_VISIBLE_HEIGHT; y++) {
     for (let x = 0; x < FUSION_WIDTH - 1; x++) {
@@ -309,7 +347,7 @@ function clearingSwaps(view: BoardView, games: readonly GameMode[]): Swap[] {
       const cells = view.cells.slice();
       if (!swapCells(cells, { x, y })) continue;
       settle(cells);
-      const worth = runChain(cells, games, high);
+      const worth = runChain(cells, games, taste, high);
       if (worth > 0) found.push({ plan: { kind: "swap", x, y }, worth, cells });
     }
   }
@@ -364,12 +402,13 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     *search(view: BoardView, character, report) {
       const { root, afterHold } = searchRoots(view);
       const running = runningChain(view, character);
+      const taste = tasteOf(character);
       const mayHold = view.hold?.available && swapsAndHolds(character);
       const placements = (cells: Uint8Array, gained: number) => [
-        ...expand(games, { ...root, cells, gained }, null, running), ...(mayHold ? expand(games, { ...afterHold, cells, gained }, Button.Hold, running) : []),
+        ...expand(games, taste, { ...root, cells, gained }, null, running), ...(mayHold ? expand(games, taste, { ...afterHold, cells, gained }, Button.Hold, running) : []),
       ];
       const now = placements(root.cells, 0);
-      const swaps = swapsAndHolds(character) ? clearingSwaps(view, games) : [];
+      const swaps = swapsAndHolds(character) ? clearingSwaps(view, games, taste) : [];
       const [swap] = swaps;
       let swapOptions: RatedPlan<Plan>[] = [];
       if (swap) {
@@ -386,7 +425,7 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
       const raises = wantsRaise(view, character, games);
       const withRaise = (plan: Plan): Plan => (raises && plan.kind === "place" ? { ...plan, first: Button.Raise } : plan);
       const plans = yield* beamSearch(
-        root, character, (node: Node, depth) => (depth === 0 ? now : expand(games, node)),
+        root, character, (node: Node, depth) => (depth === 0 ? now : expand(games, taste, node)),
         report && ((options) => report([...options.map((option) => ({ ...option, plan: withRaise(option.plan) })), ...swapOptions])),
       );
       return plans.map(withRaise);
@@ -416,11 +455,12 @@ export function fusionPlanner(games: readonly GameMode[]): CpuPlanner<Plan> {
     bestPlacements(view, skill) {
       const { root, afterHold } = searchRoots(view);
       const running = runningChain(view, skill);
+      const taste = tasteOf(skill);
       /** What the same search would take if it had only these. */
       const best = (from: Node, first: typeof Button.Hold | null, considered: boolean): BestPlacement<Plan> | null => {
         let found: RatedPlan<Plan> | undefined;
         const search = beamSearch(
-          from, { ...skill, preference: null }, (node: Node, depth) => (depth === 0 ? expand(games, node, first, running) : expand(games, node)), (options) => ([found] = options),
+          from, { ...skill, preference: null }, (node: Node, depth) => (depth === 0 ? expand(games, taste, node, first, running) : expand(games, taste, node)), (options) => ([found] = options),
         );
         while (!search.next().done);
         return found ? { ...found, considered } : null;

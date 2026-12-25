@@ -1,3 +1,4 @@
+import type { RoundOfMatch } from "../../core/cpu/cpuThreads";
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchSetup } from "../../core/match";
 import type { RoundRecording } from "../../core/replay/recording";
@@ -25,17 +26,17 @@ export class SimClient {
   }
 
   /**
-   * A round with everyone at this computer. `cpus` has a CPU's level or null per seat. `onRecorded` is called as soon as the
+   * A round of `match` with everyone at this computer. `cpus` has a CPU's level or null per seat. `onRecorded` is called as soon as the
    * round is decided, even if its screen closes at that moment.
    */
-  round(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[], onRecorded: (recording: RoundRecording, finish: number[][]) => void): RoundPlay {
+  round(setup: MatchSetup, seed: number, match: RoundOfMatch, cpus: readonly (CpuLevel | null)[], onRecorded: (recording: RoundRecording, finish: number[][]) => void): RoundPlay {
     let onPaused = (_pause: RoundPause | null) => {};
     return {
       start: (onFrame, paused) => {
         this.listener = onFrame;
         onPaused = paused;
         this.onRecorded = onRecorded;
-        this.send({ type: "start", setup, seed, cpus });
+        this.send({ type: "start", setup, seed, match, cpus });
       },
       setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),
       showOthers: (seats) => this.send({ type: "showOthers", seats }),

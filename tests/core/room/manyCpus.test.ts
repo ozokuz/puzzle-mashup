@@ -14,7 +14,7 @@ test("fills a room with CPUs, up to 99 players", () => {
   expect(mostCpus(lobby)).toBe(97);
   expect(lobby.seats).toHaveLength(99);
   expect(levels(lobby)).toEqual([null, null, ...Array(97).fill(4)]);
-  expect(lobby.seats[98]!.player.name).toBe("CPU 99 (level 4)");
+  expect(lobby.seats[98]!.player.name).toBe("CPU 99 (Hard)");
   // The setup changed, so only the host stays ready (GDD 5.1).
   expect(lobby.seats.map((seat) => seat.ready)).toEqual([true, false, ...Array(97).fill(true)]);
   expect(canStart(setReady(lobby, 1, true))).toBe(true);
@@ -40,7 +40,7 @@ test("sets every CPU to a level at once, and people stay", () => {
   const lobby = setCpuCount(ready(), 3, { level: 2 });
   const changed = changeCpus(lobby, { level: 5 });
   expect(levels(changed)).toEqual([null, null, 5, 5, 5]);
-  expect(changed.seats[2]!.player.name).toBe("CPU 3 (level 5)");
+  expect(changed.seats[2]!.player.name).toBe("CPU 3 (Very Hard)");
   expect(changeCpus(changed, { level: 5 })).toBe(changed);
 });
 

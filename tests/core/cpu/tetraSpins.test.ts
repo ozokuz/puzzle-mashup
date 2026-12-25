@@ -1,11 +1,11 @@
-// #64: strong Tetra CPUs make T-spins on Modern, and reach places that a straight drop can't.
+// #64: strong Tetra CPUs with the playstyle for it make T-spins on Modern, and reach places that a straight drop can't.
 import { describe, expect, test } from "vitest";
 import type { CpuLevel } from "../../../src/core/cpu/levels";
 import type { CpuDecision } from "../../../src/core/cpu/cpuPlayer";
-import { CpuAlone, withoutOpening, type TetraClear } from "../../support/cpu";
+import { CpuAlone, type TetraClear } from "../../support/cpu";
 import { printStack } from "../../support/drive";
 
-const LEVELS: CpuLevel[] = [4, 5];
+const LEVELS: CpuLevel[] = [5, 6];
 
 interface Played {
   /** What each placement cleared. */
@@ -19,7 +19,7 @@ interface Played {
 function play(level: CpuLevel, rows: string[], pieces: string, placements: number, { seed = 1, garbageEvery = 0 } = {}): Played {
   let decision: CpuDecision | undefined;
   const board = { gameMode: "tetra" as const, rulePreset: "modern" as const, start: { rows, pieces } };
-  const cpu = new CpuAlone(board, level, { seed, garbageEvery, observer: (next) => (decision = next) });
+  const cpu = new CpuAlone(board, level, { seed, garbageEvery, personality: { playstyle: "backToBacker" }, observer: (next) => (decision = next) });
   const played: Played = { clears: [], stack: [], places: [] };
   while (played.clears.length < placements && cpu.match.phase === "playing") {
     const { ghost } = cpu.view;
@@ -82,15 +82,14 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
     expect(holesIn(play(level, rows, "IOTSZ", 2).stack)).toBe(0);
   });
 
-  // A round that opens with a 4-wide has fewer of both.
   test("builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak", () => {
-    const played = withoutOpening(() => Array.from({ length: ROUNDS }, (_, i) => i + 1).map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 })));
+    const played = Array.from({ length: ROUNDS }, (_, i) => i + 1).map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 }));
     const rounds = played.map(({ clears }) => clears.filter((clear) => clear !== null));
     const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
     expect(doubles.length / rounds.length).toBeGreaterThanOrEqual(3);
-    // 0 for a round without such a streak. The owner set level 4's number: it averages about 3 over many rounds.
+    // 0 for a round without such a streak. The owner set level 5's number: it averages about 3 over many rounds.
     const mixed = rounds.map((clears) => Math.max(0, ...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
-    expect(average(mixed)).toBeGreaterThanOrEqual(level === 4 ? 2.5 : 4);
+    expect(average(mixed)).toBeGreaterThanOrEqual(level === 5 ? 2.5 : 4);
   });
 
   test("brings every piece to the planned place, with the planned spin", () => {

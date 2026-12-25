@@ -84,7 +84,7 @@ test("a kicked guest who comes back watches the rest of the match, with a menu a
   const cable = await join(1);
   await host.focus("Add a CPU");
   await host.press("Enter");
-  await shows(host, "Add a CPU", undefined, "Level 3 · 3 of 99 players");
+  await shows(host, "Add a CPU", undefined, "3 · Medium · 3 of 99 players");
   await startMatch(1);
   cable.cut();
   await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);

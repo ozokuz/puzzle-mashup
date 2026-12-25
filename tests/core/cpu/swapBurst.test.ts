@@ -4,6 +4,7 @@ import { MOST_THREADS } from "../../../src/app/sim/cpuThreads";
 import { builtBoards } from "../../../src/core/board";
 import { createCpus, CpuThreads, ThinkingThread, type ThinkingMessage } from "../../../src/core/cpu/cpuThreads";
 import { CPU_SKILLS } from "../../../src/core/cpu/levels";
+import { EVEN_PERSONALITY } from "../../../src/core/cpu/playstyles";
 import { createMatch } from "../../../src/core/match";
 import { SWAP_SECONDS } from "../../../src/core/swap";
 import { swapCrowd, swapMatch } from "../../../tools/playtest/swapSets";
@@ -20,7 +21,7 @@ test("the threads answer 99 CPUs at the highest level in time, at the start and 
   const slow = Array.from({ length: MOST_THREADS }, () => new SteadyThread(STEPS_PER_FRAME));
   const threads = new CpuThreads(slow);
   const match = createMatch(setup, 1);
-  const cpus = createCpus(setup, setup.seats.map(() => 5 as const), 1, threads);
+  const cpus = createCpus(setup, setup.seats.map(() => 6 as const), 1, { threads });
   const swap = SWAP_SECONDS.least * 60;
   const late: number[] = [];
   let askedOnSwap = 0;
@@ -44,7 +45,7 @@ test("a thread does what is due first, and leaves out what nobody needs", () => 
   thread.receive({ type: "round", round: 1 });
   thread.receive({ type: "planner", planner: 0, board: board! });
   [30, 10, 20, 10, 40].forEach((due, search) =>
-    thread.receive({ type: "search", planner: 0, search, due, view, character: { ...CPU_SKILLS[1], preference: null }, before: null }));
+    thread.receive({ type: "search", planner: 0, search, due, view, character: { ...CPU_SKILLS[1], ...EVEN_PERSONALITY, preference: null }, before: null }));
   thread.receive({ type: "forget", search: 2 });
   for (const run of runs) run();
   expect(answered).toEqual([1, 3, 0, 4]);
