@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { musicMood } from "../../src/app/sound/musicMood";
+import { musicDanger } from "../../src/app/sound/musicDanger";
 import type { BoardSetup, GameBoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import { capsuleTile, Form } from "../../src/core/capsule/capsuleCells";
@@ -21,7 +21,7 @@ const blob = (rows: number): BoardSetup =>
   ({ gameMode: "blob", rulePreset: "modern", start: { rows: Array.from({ length: rows }, (_, i) => (i % 2 ? "RGBYPR" : "GBYPRG")), pieces: "RGBY" } });
 
 test("a low stack is calm, a stack near the top is all danger, and it grows in between", () => {
-  const danger = (rows: number) => musicMood([view(tetra(rows))], [0])!.danger;
+  const danger = (rows: number) => musicDanger([view(tetra(rows))], [0])!;
   expect(danger(0)).toBe(0);
   expect(danger(8)).toBe(0);
   expect(danger(13)).toBeGreaterThan(0);
@@ -33,23 +33,23 @@ test("a low stack is calm, a stack near the top is all danger, and it grows in b
 test("every game starts a round calmly", () => {
   for (const gameMode of ["tetra", "blob", "capsule", "panel"] as const) {
     for (const rulePreset of ["classic", "modern"] as const) {
-      expect(musicMood([view({ gameMode, rulePreset })], [0])).toEqual({ danger: 0 });
+      expect(musicDanger([view({ gameMode, rulePreset })], [0])).toBe(0);
     }
   }
-  expect(musicMood([view({ gameMode: "fusion", games: ["tetra", "blob", "capsule", "panel"] })], [0])!.danger).toBe(0);
+  expect(musicDanger([view({ gameMode: "fusion", games: ["tetra", "blob", "capsule", "panel"] })], [0])).toBe(0);
 });
 
 test("garbage about to land counts like the rows it will add, and garbage on the way doesn't yet", () => {
-  const danger = (units: number, onTheWay: boolean) => musicMood([view(tetra(10), { units, onTheWay })], [0])!.danger;
-  expect(danger(5 * 6, true)).toBe(musicMood([view(tetra(10))], [0])!.danger);
+  const danger = (units: number, onTheWay: boolean) => musicDanger([view(tetra(10), { units, onTheWay })], [0]);
+  expect(danger(5 * 6, true)).toBe(musicDanger([view(tetra(10))], [0]));
   // Six units are a Tetra row.
-  expect(danger(5 * 6, false)).toBeCloseTo(musicMood([view(tetra(15))], [0])!.danger);
+  expect(danger(5 * 6, false)).toBeCloseTo(musicDanger([view(tetra(15))], [0])!);
 });
 
 test("tiles still in the air above the stack are no danger", () => {
   const falling = view(tetra(3));
   falling.cells.fill(1, 18 * falling.width, 19 * falling.width);
-  expect(musicMood([falling], [0])!.danger).toBe(0);
+  expect(musicDanger([falling], [0])).toBe(0);
 });
 
 /** A board of either game that knows viruses. Rows are written top first; capital letters are viruses. */
@@ -59,7 +59,7 @@ const fusion = (rows: string[]): BoardSetup => ({ gameMode: "fusion", games: ["t
 test("a virus row that rises under a Capsule board counts as a whole row, however few viruses it has", () => {
   const viruses = (height: number) => capsule(Array.from({ length: height }, (_, i) => (i % 2 ? "R......." : "B.......")));
   const danger = (height: number, rows = 0) =>
-    musicMood([view(viruses(height), rows > 0 ? { units: rows * GARBAGE_ROW_UNITS, onTheWay: false } : null)], [0])!.danger;
+    musicDanger([view(viruses(height), rows > 0 ? { units: rows * GARBAGE_ROW_UNITS, onTheWay: false } : null)], [0])!;
   expect(danger(12)).toBeGreaterThan(danger(10));
   expect(danger(10, 2)).toBeCloseTo(danger(12));
 });
@@ -71,7 +71,7 @@ describe.each([
   /** Viruses in every row up to a height, except in one row. */
   const viruses = (height: number, emptyRow?: number) =>
     Array.from({ length: height }, (_, i) => (height - i === emptyRow ? "........" : i % 2 ? "R......." : "B......."));
-  const danger = (rows: string[]) => musicMood([view(board(rows))], [0])!.danger;
+  const danger = (rows: string[]) => musicDanger([view(board(rows))], [0]);
 
   test("viruses above an empty row are as dangerous as without it", () => {
     // 14 of the 16 rows.
@@ -86,37 +86,37 @@ describe.each([
 
   test("halves in the air above it don't", () => {
     const falling = view(board(viruses(10, 7)));
-    const calm = musicMood([falling], [0])!.danger;
+    const calm = musicDanger([falling], [0]);
     falling.cells[13 * falling.width] = capsuleTile(0, Form.Single);
-    expect(musicMood([falling], [0])!.danger).toBe(calm);
+    expect(musicDanger([falling], [0])).toBe(calm);
   });
 });
 
 test("Tetra blocks in Fusion stay where they are too when what held them up is gone", () => {
   const rows = Array.from({ length: 14 }, (_, i) => (i === 7 ? "........" : "OO......"));
-  expect(musicMood([view(fusion(rows))], [0])!.danger).toBeCloseTo(0.9375);
+  expect(musicDanger([view(fusion(rows))], [0])).toBeCloseTo(0.9375);
 });
 
 test("whoever is in most danger here sets the intensity", () => {
   const views = [view(blob(11)), view(tetra(2)), view(blob(9))];
-  const alone = musicMood([view(blob(9))], [0])!.danger;
+  const alone = musicDanger([view(blob(9))], [0]);
   expect(alone).toBeGreaterThan(0);
   // Seat 0 belongs to someone at another computer.
-  expect(musicMood(views, [1, 2])).toEqual({ danger: alone });
-  expect(musicMood(views, [2, 1])).toEqual({ danger: alone });
+  expect(musicDanger(views, [1, 2])).toBe(alone);
+  expect(musicDanger(views, [2, 1])).toBe(alone);
 });
 
 test("a player who has topped out is in no danger any more", () => {
   const views = [{ ...view(tetra(19)), alive: false }, view(blob(2))];
-  expect(musicMood(views, [0, 1])).toEqual({ danger: 0 });
+  expect(musicDanger(views, [0, 1])).toBe(0);
 });
 
 test("whoever only watches hears the danger of all", () => {
-  expect(musicMood([view(blob(2)), view(tetra(19))], [])).toEqual({ danger: 1 });
+  expect(musicDanger([view(blob(2)), view(tetra(19))], [])).toBe(1);
 });
 
 test("without a board there is nothing to follow", () => {
-  expect(musicMood([], [0])).toBeNull();
+  expect(musicDanger([], [0])).toBeNull();
 });
 
 /** A Swap round of one seat on a turn, from 0. */
@@ -124,6 +124,6 @@ const swapView = (boards: readonly GameBoardSetup[], turn = 0): BoardView => new
 
 test("in Swap only the active board counts for danger", () => {
   const boards = [game("tetra", Array<string>(19).fill("####.#####")), game("blob")];
-  expect(musicMood([swapView(boards, 0)], [0])!.danger).toBe(1);
-  expect(musicMood([swapView(boards, 1)], [0])).toEqual({ danger: 0 });
+  expect(musicDanger([swapView(boards, 0)], [0])).toBe(1);
+  expect(musicDanger([swapView(boards, 1)], [0])).toBe(0);
 });

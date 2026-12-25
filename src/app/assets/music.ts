@@ -17,7 +17,7 @@ function synthTrack(name: TrackName): MusicSource {
         made.copyToChannel(layer, 0);
         return made;
       };
-      return { calm: buffer(samples.calm), danger: buffer(samples.danger) };
+      return { base: buffer(samples.base), danger: buffer(samples.danger) };
     } finally {
       worker.terminate();
     }
@@ -31,15 +31,15 @@ export const SYNTH_MUSIC = Object.fromEntries(TRACKS.map((name) => [name, synthT
  * `import march from "./files/march.ogg"`. A second file of the same length may hold what is added
  * in danger. Without it, the one file gets louder.
  */
-export function fileTrack(calm: string, danger?: string): MusicSource {
+export function fileTrack(base: string, danger?: string): MusicSource {
   return async (context) => {
     const load = async (address: string) => {
       const response = await fetch(address);
       if (!response.ok) throw new Error(`No audio file at ${address}`);
       return context.decodeAudioData(await response.arrayBuffer());
     };
-    if (danger === undefined) return { calm: await load(calm) };
-    const [calmBuffer, dangerBuffer] = await Promise.all([load(calm), load(danger)]);
-    return { calm: calmBuffer, danger: dangerBuffer };
+    if (danger === undefined) return { base: await load(base) };
+    const [baseBuffer, dangerBuffer] = await Promise.all([load(base), load(danger)]);
+    return { base: baseBuffer, danger: dangerBuffer };
   };
 }

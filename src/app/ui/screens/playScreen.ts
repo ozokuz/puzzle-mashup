@@ -14,7 +14,7 @@ import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import { pickTrack } from "../../shared/songLists";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds, playSwapSounds } from "../../sound/matchSounds";
-import { musicMood } from "../../sound/musicMood";
+import { musicDanger } from "../../sound/musicDanger";
 import { el } from "../dom";
 import { RoundNumbers } from "../roundNumbers";
 import { Notices } from "../notices";
@@ -197,9 +197,9 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
   /** One for the whole round, whatever is played and whatever Options says meanwhile. */
   const track = pickTrack(app.settings.songList);
   const playMusic = ({ views, waiting }: SimFrame) => {
-    const mood = over ? null : musicMood(views, people);
-    if (!mood) return app.music.stop();
-    app.music.play(track, mood);
+    const danger = over ? null : musicDanger(views, people);
+    if (danger === null) return app.music.stop();
+    app.music.play(track, danger);
     app.music.setPaused(paused || waiting === true);
   };
 

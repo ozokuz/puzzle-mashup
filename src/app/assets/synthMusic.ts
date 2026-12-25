@@ -6,8 +6,8 @@ import type { TrackName } from "../shared/songLists";
  * the loop seamless.
  */
 export interface TrackSamples {
-  calm: Float32Array<ArrayBuffer>;
-  /** Plays on top in danger. As long as `calm`. */
+  base: Float32Array<ArrayBuffer>;
+  /** Plays on top in danger. As long as `base`. */
   danger: Float32Array<ArrayBuffer>;
 }
 
@@ -210,7 +210,7 @@ const EIGHTHS = 8;
 const ATTACK = 0.006;
 const RELEASE = 0.05;
 /** How loud each layer is on average. The bounds add up to less than 1, so both together never distort. */
-const CALM = { rms: 0.14, bound: 0.52 };
+const BASE = { rms: 0.14, bound: 0.52 };
 const DANGER = { rms: 0.13, bound: 0.45 };
 
 const TABLE = 2048;
@@ -325,7 +325,7 @@ export function renderTrack(name: TrackName, rate: number): TrackSamples {
   const chords = score.chords.split(" ");
   const eighth = 30 / score.beatsPerMinute;
   const length = Math.round(chords.length * EIGHTHS * eighth * rate);
-  const calm = new Layer(length, rate);
+  const base = new Layer(length, rate);
   const danger = new Layer(length, rate);
   /** Seconds at which a sixteenth starts, with every second eighth late. */
   const time = (sixteenth: number) => {
@@ -338,7 +338,7 @@ export function renderTrack(name: TrackName, rate: number): TrackSamples {
     const start = bar * EIGHTHS * 2;
     const root = pitchClass(chordName);
     const chord = [0, chordName.endsWith("m") ? 3 : 4, 7];
-    for (const step of chord) calm.note(PAD, 48 + ((root + step) % 12), time(start), EIGHTHS * eighth);
+    for (const step of chord) base.note(PAD, 48 + ((root + step) % 12), time(start), EIGHTHS * eighth);
 
     const bass = (layer: Layer, pattern: string) => {
       [...pattern].forEach((sign, i) => {
@@ -346,7 +346,7 @@ export function renderTrack(name: TrackName, rate: number): TrackSamples {
         if (step !== undefined) layer.note(BASS, 24 + root + step, time(start + i * 2), eighth * 0.9);
       });
     };
-    bass(calm, score.bass);
+    bass(base, score.bass);
     bass(danger, score.dangerBass);
 
     const drums = (layer: Layer, pattern: string) => {
@@ -356,7 +356,7 @@ export function renderTrack(name: TrackName, rate: number): TrackSamples {
         if (sign === "h") layer.hat(time(start + i));
       });
     };
-    drums(calm, score.drums);
+    drums(base, score.drums);
     drums(danger, score.dangerDrums);
 
     [...score.run].forEach((sign, i) => {
@@ -374,9 +374,9 @@ export function renderTrack(name: TrackName, rate: number): TrackSamples {
     while (melody[end] === "-") end++;
     const halfSteps = pitchClass(sign) + 12 * Number(sign.at(-1));
     const seconds = time(end * 2) - time(i * 2);
-    calm.note(score.lead, halfSteps, time(i * 2), seconds * 0.95);
+    base.note(score.lead, halfSteps, time(i * 2), seconds * 0.95);
     // An echo, a beat and a half later.
-    calm.note({ ...score.lead, volume: score.lead.volume * 0.25 }, halfSteps, time(i * 2 + 6), seconds * 0.95);
+    base.note({ ...score.lead, volume: score.lead.volume * 0.25 }, halfSteps, time(i * 2 + 6), seconds * 0.95);
   });
-  return { calm: calm.finish(CALM), danger: danger.finish(DANGER) };
+  return { base: base.finish(BASE), danger: danger.finish(DANGER) };
 }

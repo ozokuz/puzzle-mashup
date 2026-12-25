@@ -685,18 +685,18 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | --- | --- | --- |
 | The tracks | D minor, 132 beats per minute (now `march`). F major, swung, 112 (`bounce`). C minor with half steps, 120 (`sneak`). A major, 144 (`sprint`). Each has 16 bars, 27–34 seconds. Until [issue 87](#issue-87-song-lists) each belonged to a game. | `assets/synthMusic.ts` |
 | How music intensifies | A second layer fades in over the first: drums, a faster bass and a fast run of notes. Speed and pitch stay. | `synthMusic.ts` |
-| Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicMood.ts` |
-| Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicMood.ts` |
-| When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicMood.ts` |
+| Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicDanger.ts` |
+| Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicDanger.ts` |
+| When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicDanger.ts` |
 | How fast it changes | Two thirds of the way in 0.6 seconds | `sound/musicPlayer.ts` |
-| A local player who has topped out | No longer in danger | `musicMood.ts` |
-| Nobody at this computer plays | Every board counts for danger | `musicMood.ts` |
+| A local player who has topped out | No longer in danger | `musicDanger.ts` |
+| Nobody at this computer plays | Every board counts for danger | `musicDanger.ts` |
 | Waiting for the other computer | Pauses the music too, because play stands still | `ui/screens/playScreen.ts` |
 | Between rounds and in menus | No music. Each round starts its track from the beginning. | `playScreen.ts` |
 | Volume | 0 (off) to 10, at first 6. While it is off, no track is made. | `shared/settings.ts` |
 | A file without a danger layer | Plays at 60% while calm and gets louder | `musicPlayer.ts` |
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
-| **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicMood.ts` |
+| **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicDanger.ts` |
 | Sound of a swap (**provisional**) | A quick rise, once per computer, however many people play there. Opponents' swaps are silent, also for people who only watch. | `sound/matchSounds.ts`, `playSwapSounds` |
 | Sound of the warning (**provisional**) | One tick at 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. The alternative is a single tone at 3 seconds. | `playSwapSounds` |
 | Volume of these sounds | Like all sounds. Options has a volume for music only. | `synthSounds.ts` |

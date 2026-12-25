@@ -4,24 +4,18 @@ import { isLoose } from "../../core/fusion/fusionCells";
 import type { BoardGame } from "../../core/gameModes";
 import { Tile } from "../../core/tiles";
 
-/** What the music should be like now. */
-export interface MusicMood {
-  /** From 0, calm, to 1. */
-  danger: number;
-}
-
 /** How much of the visible board is full when danger begins, and when it can't get worse. */
 const CALM_UP_TO = 0.5;
 const WORST_FROM = 0.9;
 
 /**
- * Follows the boards that the players at this computer see: `people` are their seats. Whoever is in most
- * danger counts. Without anyone, someone watches, and every board counts. Null without a board.
+ * How strongly the music shows danger, from 0 to 1. It follows the boards that the players at this computer see: `people`
+ * are their seats. Whoever is in most danger counts. Without anyone, someone watches, and every board counts. Null without a board.
  */
-export function musicMood(views: readonly BoardView[], people: readonly number[]): MusicMood | null {
+export function musicDanger(views: readonly BoardView[], people: readonly number[]): number | null {
   const own = people.length > 0 ? people.flatMap((seat) => views[seat] ?? []) : views;
   if (own.length === 0) return null;
-  return { danger: Math.max(...own.map(dangerOf)) };
+  return Math.max(...own.map(dangerOf));
 }
 
 /** In Swap only the active board counts, because nothing can end the round on the others until they are back. */

@@ -200,9 +200,9 @@ test("an audio file can replace a track", async () => {
     });
     await app.page.evaluate(outputFiles[0]!.text);
     const play = (danger: number) =>
-      app.page.evaluate((mood) => {
-        (window as unknown as { replaced: { play(track: string, mood: object): void } }).replaced.play("march", mood);
-      }, { danger });
+      app.page.evaluate((level) => {
+        (window as unknown as { replaced: { play(track: string, danger: number): void } }).replaced.play("march", level);
+      }, danger);
     await play(0);
     await expect.poll(() => loudness()).toBeGreaterThan(SILENCE * 10);
     const calm = await app.music();

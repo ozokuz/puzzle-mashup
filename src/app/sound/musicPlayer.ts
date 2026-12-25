@@ -1,7 +1,6 @@
 import type { AssetSet, MusicTrack } from "../assets/assets";
 import { MAX_MUSIC_VOLUME } from "../shared/settings";
 import type { TrackName } from "../shared/songLists";
-import type { MusicMood } from "./musicMood";
 
 /** At full volume. Leaves room for the sounds. */
 const LOUDEST = 0.7;
@@ -10,8 +9,8 @@ const DANGER_CHANGE = 0.6;
 const SILENCE_CHANGE = 0.03;
 /** By then nothing is heard any more, and the context can rest. */
 const SILENT_AFTER_MS = 200;
-/** How loud a track without a danger layer is while calm. */
-const CALM_FILE = 0.6;
+/** How loud a track without a danger layer is without danger. */
+const SAFE_FILE = 0.6;
 
 /** The track that is heard. */
 interface Channel {
@@ -19,7 +18,7 @@ interface Channel {
   output: GainNode;
   /** Follows the danger. */
   intensity: AudioParam;
-  calmLevel: number;
+  leastIntensity: number;
 }
 
 /**
@@ -46,10 +45,10 @@ export class MusicPlayer {
   }
 
   /**
-   * What to play from now on. Call it as often as you like: nothing starts over. The first track after
-   * `stop` goes on until the next one, so another track counts only then.
+   * What to play from now on, with this much danger from 0 to 1. Call it as often as you like: nothing starts over.
+   * The first track after `stop` goes on until the next one, so another track counts only then.
    */
-  play(track: TrackName, { danger }: MusicMood): void {
+  play(track: TrackName, danger: number): void {
     if (!this.round) {
       this.round = { track, danger };
       this.startTrack();
@@ -132,7 +131,7 @@ export class MusicPlayer {
     output.connect(this.output);
     const intensity = context.createGain();
     intensity.connect(output);
-    const sources = [track.calm, ...(track.danger ? [track.danger] : [])].map((buffer, i) => {
+    const sources = [track.base, ...(track.danger ? [track.danger] : [])].map((buffer, i) => {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
@@ -140,7 +139,7 @@ export class MusicPlayer {
       source.connect(i === 0 && track.danger ? output : intensity);
       return source;
     });
-    const channel: Channel = { sources, output, intensity: intensity.gain, calmLevel: track.danger ? 0 : CALM_FILE };
+    const channel: Channel = { sources, output, intensity: intensity.gain, leastIntensity: track.danger ? 0 : SAFE_FILE };
     channel.intensity.value = this.intensityOf(channel);
     // Both layers start at the same moment, so that they stay together.
     const start = context.currentTime + 0.05;
@@ -149,8 +148,8 @@ export class MusicPlayer {
     this.current = channel;
   }
 
-  private intensityOf({ calmLevel }: Channel): number {
-    return calmLevel + (1 - calmLevel) * (this.round?.danger ?? 0);
+  private intensityOf({ leastIntensity }: Channel): number {
+    return leastIntensity + (1 - leastIntensity) * (this.round?.danger ?? 0);
   }
 
   private setIntensity(channel: Channel): void {

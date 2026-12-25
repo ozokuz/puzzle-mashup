@@ -37,8 +37,8 @@ export type SoundSource = (context: BaseAudioContext, output: AudioNode, level: 
 
 /** One track, played over and over. */
 export interface MusicTrack {
-  calm: AudioBuffer;
-  /** Fades in over `calm` in danger, so it must be as long. Without it, `calm` gets louder instead. */
+  base: AudioBuffer;
+  /** Fades in over `base` in danger, so it must be as long. Without it, `base` gets louder instead. */
   danger?: AudioBuffer;
 }
 
