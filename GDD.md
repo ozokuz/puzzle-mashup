@@ -71,6 +71,8 @@ Each game has two built-in presets, **Classic** (close to the original) and **Mo
 | Hold, ghost, hard drop | No | Yes |
 | Combo, back-to-back, spins | No | Yes |
 
+**Clear delay:** full rows stay for 20 frames, on both presets, and only then does the next piece appear. **[Start]** The attack is sent at once. Without a clear, the next piece appears right after the lock.
+
 **Attack, in garbage rows:**
 
 | Clear | 1 line | 2 lines | 3 lines | 4 lines |
@@ -105,7 +107,7 @@ A spin that clears no lines sends nothing.
 
 - Four or more connected blobs of one color pop. Garbage beside a pop also disappears.
 - **Quick turn:** pressing rotate twice flips a pair stuck in a one-wide gap.
-- Board settling takes 18 frames before the first pop and 24 frames between links.
+- **Clear delay:** 42 frames before every pop, the first and each later link. **[Start]** Without a pop, the board settles for 18 frames, and for 24 after the last pop.
 - **Score:** `10 × blobs × (chain power + color bonus + group bonus)`, with the bracket limited to 1–999.
   - Chain power: 0, 8, 16, 32, 64, 96, then +32 per link, up to 512.
   - Color bonus for 1/2/3/4/5 colors: 0/3/6/12/24.
@@ -127,7 +129,7 @@ A spin that clears no lines sends nothing.
 | Ghost, hard drop | No | Yes |
 
 - Four or more of one color in a straight line clear. Capsule halves fall together until one is cleared. Viruses don't fall.
-- Cascades wait 18 frames before the first clear and 24 between clears.
+- **Clear delay:** 18 frames before the first clear after a lock, and 36 before each later link and before a clear made by garbage that landed. **[Start]** Without a clear, the board settles for 18 frames, and for 24 after the last clear.
 
 **Viruses are ammunition.** Clearing a virus sends extra garbage, and raising the board brings in more viruses.
 

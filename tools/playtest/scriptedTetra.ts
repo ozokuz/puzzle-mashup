@@ -32,7 +32,10 @@ export function scriptedTetra(spec: { mistakes: number; thinkFrames: number }, s
   return {
     buttons(view, events) {
       if (!view.alive) return 0;
-      if (!target || events.some((e) => e.type === "pieceLocked" || e.type === "pieceHeld")) {
+      if (events.some((e) => e.type === "pieceLocked" || e.type === "pieceHeld")) target = null;
+      // While rows clear.
+      if (view.falling.length === 0) return 0;
+      if (!target) {
         const options = placements(view);
         target =
           nextInt(random, 100) < spec.mistakes

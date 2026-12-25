@@ -8,10 +8,10 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Delay between a lock, a line clear and the next piece | None. The next piece appears on the frame the last one locks. GDD 2.1 lists no delay, though it gives settling times for other games. | `tetra/tetraBoard.ts`, `lock` |
+| Delay between a lock, a line clear and the next piece | None without a clear: the next piece appears on the frame the last one locks. Since #105 full rows stay for 20 frames first, see [below](#issue-105-clears-take-time). | `tetra/tetraBoard.ts`, `lock` |
 | Where pieces appear | In the two hidden rows, centered, rounding left | `tetraBoard.ts`, `spawn` |
 | Showing the hidden rows | Drawn as a dim area above the board, so a new piece and any blocks there are visible | `render/boardRenderer.ts` |
-| Full lines in the hidden rows | They clear like any other | `tetraBoard.ts`, `clearLines` |
+| Full lines in the hidden rows | They clear like any other | `tetraBoard.ts`, `fullRows` |
 | Soft drop on a grounded Classic piece | Its next step fails and locks the piece, because soft drop is faster gravity | `tetraBoard.ts`, `step` |
 | Left and right held together | The one pressed last wins. Releasing it hands over to the other. | `core/repeat.ts` |
 | Sideways repeat when a new piece appears | A held direction keeps its repeat | `core/repeat.ts` |
@@ -91,13 +91,13 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Kicks | A blocked turn moves the pair one cell away from what blocks it: a wall, a blob, the floor or the top of the hidden row | `turnTo` |
 | How long a quick turn waits for its second press | Until the pair turns or locks. The second press may be either direction. | `tryTurn` |
 | Lock delay | Counted as in Tetra. The pair is on the ground when either half is. | `core/falling.ts` |
-| Halves that fall after the lock | They land at once. The 18 settling frames follow. | `lock` |
+| Halves that fall after the lock | They land at once. The 18 settling frames follow, or the clear delay of 42 if something pops (#105). | `lock` |
 | Settling when nothing pops | Also 18 frames before the next pair. After the last pop, the next pair comes 24 frames later. | `settleStep` |
 | Holding a direction while the board settles | Keeps its repeat going, so the next pair moves at once. Other buttons do nothing. | `step` |
 | Hidden row and garbage | Garbage there isn't beside a pop either | `blobCells.ts` |
 | All clear | The hidden row and garbage must be gone too. A second all clear before the bonus is used doesn't add to it. The bonus is 30 units at full strength, sent with the first pop even if its points are worth none. | `popLink` |
 | Garbage columns | Everything landing together fills whole rows first. What's left goes to different random columns. | `landGarbage` |
-| After garbage lands | 18 settling frames, then the top-out check and the next pair | `settleStep` |
+| After garbage lands | 18 settling frames, then the top-out check and the next pair. Garbage has no color, so it makes no pop. | `settleStep` |
 | Points for soft or hard drops | None. GDD 2.2 lists none. | `blobScore.ts` |
 | Showing chains | Blobs about to pop are ringed. Each link gets a notice, and the chain counts beside the board from 2. | `ui/notices.ts`, `render/boardRenderer.ts` |
 | Results after playing Blob alone | Time, score, longest chain and pairs | `ui/screens/soloResultsScreen.ts` |
@@ -1314,11 +1314,11 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | What does changing direction do while "Cancel DAS" is off? | The new direction takes over the DAS as far as it had come. If it was over, the piece goes on at the ARR after its first move. Letting go of both directions always ends it. | `FrameHandling` |
 | Fractions of a frame | A move counts on the first frame at which it is due, and what is left over carries on. With an ARR below 1.0 there are several on one frame. | `FrameHandling` |
 | What does DCD pause? | Automatic moves only, after a turn, and after a lock however it came about, because that is what lets the next piece slide off. A DAS that isn't over goes on. A new press moves at once. | `FrameHandling.notice` |
-| **From when does DCD count after a lock?** | From the first frame on which the next piece can be played, and that frame is part of it. Blob, Capsule and Fusion settle for at least 18 frames in between, so counted from the lock a DCD of up to 18.0 did nothing there, nor one of up to 1.0 in Tetra. A DAS that ends in the meantime is paused too. In Swap the next piece may be on another board. | `FrameHandling.takeMoves` |
+| **From when does DCD count after a lock?** | From the first frame on which the next piece can be played, and that frame is part of it. Blob, Capsule and Fusion settle for at least 18 frames in between, so counted from the lock a DCD of up to 18.0 did nothing there, nor one of up to 1.0 in Tetra. Tetra's clear delay of 20 frames (#105) counts the same way. A DAS that ends in the meantime is paused too. In Swap the next piece may be on another board. | `FrameHandling.takeMoves` |
 | Soft drop above a row per frame | Falls several rows, also when speed has grown in long rounds. CPUs keep one row per frame. | `core/falling.ts`, `fall` |
 | Fast soft drop on Classic, where a failed step locks | The piece never locks on the frame it lands on. With infinity it locks on the next one if soft drop is still held. | `fall` |
 | When is speed "very high" for "Prefer soft drop"? | When soft drop is faster than a row per frame. Below that, a piece moves before it falls, as always. A piece on the ground moves first in any case, so it can go off a ledge. | `fallsFirst` |
-| Which 6 frames block hard drops? | Those after the one with the lock, also on the next board in Swap. In Blob, Capsule and Fusion the board still settles then, so it changes nothing there. A press in that time is lost. | `GUARD_FRAMES` |
+| Which 6 frames block hard drops? | Those after the one with the lock, also on the next board in Swap. In Blob, Capsule and Fusion the board still settles then, and after a clear Tetra waits for longer too (#105), so it changes nothing there. A press in that time is lost. | `GUARD_FRAMES` |
 | **When does a change count?** | From the next match on. A match keeps what its players had at its start, through all rounds, so one setup describes it, also for a replay. Playing alone, every round is a match. | `LocalRoom`, `HostRoom` |
 | Does a change in the lobby take readiness away? | No. It is the player's own and changes nothing for the others. | `RoomState.handling` |
 | A player whose computer sent nothing yet | Has the defaults | `HostRoom.startMatch` |
@@ -1394,3 +1394,23 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Whose boards are large? | Those of the players who were at this computer. Whoever only watched has everyone alike. | `ReplayPlayer.isOwn` |
 | Music and sounds | As in play and at normal pitch, whatever the speed. Music waits while the replay does. | `replayScreen.ts` |
 | Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 105: Clears take time
+
+Why they do is in [ADR 1](adr/0001-clears-take-time-in-the-rules.md). The numbers are **[Start]**, and the comparison before and after is in the [report](reports/clear-delays/README.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How long?** | Tetra 20 frames for every clear. Blob 42 before every pop. Capsule 36 before a later link and before a clear made by landed garbage. The 18 before Capsule's first clear stays, and so does every wait in which nothing clears. | `CLEAR_FRAMES` in each game's rules |
+| When are Tetra's 20 frames over? | On the 20th frame after the one with the lock, the rows go and the next piece appears together | `tetraBoard.ts`, `step` |
+| When does the clear count? | On the lock frame, as before: lines, score, streaks and attack. Only the rows and the next piece wait. | `tetraBoard.ts`, `lock` |
+| What do buttons do meanwhile in Tetra? | A held direction keeps its repeat. Everything else is lost, as while Blob settles. A button still held when the piece appears doesn't count as pressed anew. | `step` |
+| Can the player hold a piece during it? | No, but the board already shows that hold is available for the next piece | `lock` |
+| Do full rows count towards the stack's height meanwhile? | Yes, they are still there. Only targeting by height sees it, for a third of a second. | `stackHeight` |
+| Garbage during Tetra's delay | Waits, as after any clear, and lands after the next placement that clears nothing | `lock` |
+| **A board left mid-clear in Swap** | Finishes the clear. Its next piece comes on the first frame of its next turn, or after the delay if the player is back sooner. | `nextPiece` |
+| Capsule: landed halves or a landed row of viruses | Both have 36 frames if they made a line | `capsuleBoard.ts`, `clearDelayOr` |
+| CPUs in Tetra | Wait until the next piece is there. Without that, their first presses were lost. | `tetraPlanner.ts`, `steer` |
+| Fusion | Keeps Blob's 18 and 24 frames for every link | `SETTLE_FRAMES`, `LINK_FRAMES` |
+| Can older replays be watched, and older versions play along? | No, `RULES_VERSION` and `PROTOCOL_VERSION` were raised | `replay.ts`, `net/protocol.ts` |
+| Golden two-player rounds | CPUs of levels 4 and 5 played the ones that changed anew, because with the old buttons most of a round would be random moves. Fusion's and those of Panel alone are untouched. | `tests/core/twoPlayers.test.ts` |

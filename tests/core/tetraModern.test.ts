@@ -167,6 +167,8 @@ const wells = (count: number) => Array.from({ length: count }, () => WELL);
 /** Keeps a clear from being a perfect clear. */
 const STRAY = "Z.........";
 const quad = (d: SoloDriver) => d.tap(Button.RotateCw).tap(Button.Right, 6).tap(Button.HardDrop);
+/** Full rows stay for 20 frames before the next piece comes. */
+const CLEAR = 20;
 const lastClear = (d: SoloDriver) => d.of("linesCleared").at(-1)!;
 
 describe("attack", () => {
@@ -273,7 +275,7 @@ describe("attack", () => {
     const sent: number[] = [];
     for (let i = 0; i < 11; i++) {
       const before = combo.sent;
-      combo.tap(Button.Right, 3).tap(Button.HardDrop);
+      combo.tap(Button.Right, 3).tap(Button.HardDrop).frames(CLEAR);
       sent.push((combo.sent - before) / ROW);
     }
     expect(sent).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]);
@@ -282,7 +284,7 @@ describe("attack", () => {
   test("a placement without a clear ends the combo", () => {
     const rows = Array.from({ length: 4 }, () => "######....");
     const d = modern([STRAY, ...rows], "IIOII");
-    const clear = () => d.tap(Button.Right, 3).tap(Button.HardDrop);
+    const clear = () => d.tap(Button.Right, 3).tap(Button.HardDrop).frames(CLEAR);
     clear();
     clear();
     expect(d.view.streaks).toContainEqual({ kind: "combo", length: 2 });
@@ -299,7 +301,7 @@ describe("attack", () => {
       const sent: number[] = [];
       for (let i = 0; i < 4; i++) {
         const before = d.sent;
-        quad(d);
+        quad(d).frames(CLEAR);
         sent.push(d.sent - before);
         // A placement without a clear keeps the streak and ends the combo.
         if (i < 3) d.tap(Button.Left, 3).tap(Button.HardDrop);
@@ -310,7 +312,7 @@ describe("attack", () => {
 
     test("a normal clear breaks it", () => {
       const broken = modern([STRAY, ...wells(9)], "IOL");
-      quad(broken);
+      quad(broken).frames(CLEAR);
       broken.tap(Button.HardDrop);
       expect(broken.view.streaks).toContainEqual({ kind: "backToBack", length: 1 });
       // An upright L clears the top of the well.
@@ -322,7 +324,7 @@ describe("attack", () => {
     test("a T-spin continues a quad's streak", () => {
       // The quad comes down on the right; the slot below it waits for the T.
       const d = modern([...Array.from({ length: 4 }, () => "#########."), "...#.....#", "###...####", "####.#####"], "IT");
-      quad(d);
+      quad(d).frames(CLEAR);
       expect(d.sent).toBe(24);
       d.tap(Button.RotateCw).lowerTo(0).tap(Button.RotateCw).tap(Button.HardDrop);
       // Double 4 rows, back-to-back 1 row, combo index 1 adds none.
@@ -332,12 +334,12 @@ describe("attack", () => {
 
     test("minis and other spins keep it going", () => {
       const mini = modern([...wells(4), "...#.....#", "###...####", "####.####."], "IT");
-      quad(mini);
+      quad(mini).frames(CLEAR);
       mini.tap(Button.RotateCw).lowerTo(0).tap(Button.RotateCcw).tap(Button.HardDrop);
       expect(lastClear(mini)).toMatchObject({ spin: "mini", backToBack: 2 });
 
       const other = modern([...wells(4), "Z........Z", "####..####", "###..#####"], "IS");
-      quad(other);
+      quad(other).frames(CLEAR);
       other.tap(Button.RotateCw).tap(Button.Left).lowerTo(1).tap(Button.RotateCw).tap(Button.HardDrop);
       expect(lastClear(other)).toMatchObject({ spin: "other", backToBack: 2 });
       expect(other.sent - 24).toBe(2 * ROW);
@@ -345,14 +347,14 @@ describe("attack", () => {
 
     test("a spin without a clear neither breaks nor extends it", () => {
       const d = modern([...wells(4), "...#.....#", "###...###.", "####.####."], "IT");
-      quad(d);
+      quad(d).frames(CLEAR);
       d.tap(Button.RotateCw).lowerTo(0).tap(Button.RotateCw).tap(Button.HardDrop);
       expect(d.view.streaks).toEqual([{ kind: "backToBack", length: 1 }]);
     });
   });
 
   test("a perfect clear adds 6 rows", () => {
-    const d = quad(modern(wells(4), "I"));
+    const d = quad(modern(wells(4), "I")).frames(CLEAR);
     expect(d.stack).toEqual([]);
     expect(lastClear(d).perfectClear).toBe(true);
     expect(d.sent).toBe((4 + 6) * ROW);

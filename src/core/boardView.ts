@@ -47,7 +47,7 @@ export interface BoardView {
   visibleHeight: number;
   /** Locked tiles, bottom row first. */
   cells: Uint8Array;
-  /** The piece in play. Empty while the board settles. Blob lists the pivot first. */
+  /** The piece in play. Empty while the board settles or clears. Blob lists the pivot first. */
   falling: PlacedTile[];
   /** What `helper` is for the next pieces, for the piece in play. */
   fallingHelper?: HelperKind;

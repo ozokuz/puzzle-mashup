@@ -84,8 +84,8 @@ test("the host fills both seats with CPUs and watches a whole match", async () =
   await setGame("Blob Modern", GUEST);
   await setLevel(4, FIRST);
   await setLevel(4, GUEST);
-  // A fixed round of 52 seconds. With random seeds, half last longer than this test waits.
-  await app.fixSeed(23);
+  // A fixed round of 37 seconds. With random seeds, most last longer than this test waits.
+  await app.fixSeed(3);
   await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(9000);

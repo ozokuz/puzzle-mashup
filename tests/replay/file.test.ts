@@ -60,6 +60,7 @@ describe("files that can't be played say why", () => {
     ["a newer layout", { version: REPLAY_VERSION + 1, rules: RULES_VERSION }, "newer"],
     ["newer rules", { version: REPLAY_VERSION, rules: RULES_VERSION + 1 }, "newer"],
     ["older rules", { version: REPLAY_VERSION, rules: RULES_VERSION - 1 }, "older"],
+    ["the rules before clears took time", { version: REPLAY_VERSION, rules: 2 }, "older"],
     ["an older layout", { version: REPLAY_VERSION - 1, rules: RULES_VERSION }, "older"],
   ])("%s", (_, versions, problem) => {
     expect(readReplay(changed(versions))).toEqual({ problem });

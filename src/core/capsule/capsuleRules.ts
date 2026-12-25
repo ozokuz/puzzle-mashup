@@ -35,8 +35,12 @@ export const STALL_FRAMES = 600;
 /** It doesn't while the stack is higher than this. */
 export const STALL_HEIGHT = CAPSULE_VISIBLE_HEIGHT / 2;
 
+/** After a lock, whether or not something clears, and after landed garbage that clears nothing. */
 export const SETTLE_FRAMES = 18;
+/** After a clear, if it was the last. */
 export const LINK_FRAMES = 24;
+/** The clear delay of a later link, and of a clear made by the garbage that landed. The first one after a lock has only SETTLE_FRAMES. */
+export const CLEAR_FRAMES = 36;
 
 export const CAPSULE_RULES: Record<RulePreset, CapsuleRules> = {
   classic: {
