@@ -35,10 +35,10 @@ test("a guest picks their own games, sees the host's interval, and is sent back 
   await guest.screenshotSizes("swap-guest-games");
   // They can't be changed from the other computer.
   await host.press("Enter");
-  expect(await host.topScreen()).toBe("lobby");
+  expect(await host.topScreen(), "the list of games doesn't open").toBe("seat");
 
   await host.choose("Game choice");
-  await top(guest, "lobby");
+  await top(guest, "seat");
   await shows(guest, "Games", "Match setup", "Tetra Modern → Blob Modern");
   await guest.press("Enter");
   expect(await guest.topScreen()).toBe("lobby");

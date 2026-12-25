@@ -31,6 +31,8 @@ export interface MenuItem {
   key?: string;
   /** Left and right change a value. */
   adjust?(direction: -1 | 1): void;
+  /** It has a value that others can change, so left and right do nothing instead of going across. */
+  locked?: boolean;
 }
 
 /** The value after or before this one, going around. */
@@ -44,8 +46,8 @@ export function choice(label: string, detail: () => string, adjust: (direction: 
 }
 
 /** The same item as something to look at, for people who may not change it. */
-export function readOnly({ adjust: _adjust, run: _run, ...item }: MenuItem): MenuItem {
-  return { ...item, dimmed: () => true };
+export function readOnly({ adjust, run: _run, ...item }: MenuItem): MenuItem {
+  return { ...item, dimmed: () => true, locked: adjust !== undefined };
 }
 
 /** A vertical list with exactly one focused item. Focus is ours, not the browser's, so any device can move it. */
@@ -170,7 +172,7 @@ export class Menu {
     } else if (row.length === 1 && item.adjust) {
       item.adjust(direction);
       this.changed();
-    } else this.onAcross?.(direction);
+    } else if (!item.locked) this.onAcross?.(direction);
   }
 
   /** Reads every detail again, and which items are shown. */

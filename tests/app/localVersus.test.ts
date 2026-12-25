@@ -96,7 +96,7 @@ test("two players set up a match, play it at one keyboard, and choose a rematch"
   await app.page.waitForTimeout(500);
   await app.choose("Match setup");
   await app.screen("lobby");
-  expect(await detailOf("Start")).toBe("Waiting for Player 1 and Player 2");
+  expect(await detailOf("Start")).toBe("0 of 2 ready · Waiting for Player 1 and Player 2");
   expect(app.errors).toEqual([]);
 });
 

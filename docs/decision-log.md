@@ -1400,7 +1400,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Question | Choice | Where |
 | --- | --- | --- |
 | **How do up and down move with two halves? (provisional)** | Through everything, as one ring: setup, the buttons that add players, the players, then "Start". So every device reaches every item without knowing about halves. | `lobbyScreen.ts`, `PARTS` |
-| **How does one get across? (provisional)** | Tab and Shift+Tab, or LB and RB, go from part to part. Left and right also cross, on items that have no value to change. | `Menu.nextPart`, `onAcross` |
+| **How does one get across? (provisional)** | Tab and Shift+Tab, or LB and RB, go from part to part. Left and right also cross, on items that have no value. A guest at a setting that only the host changes stays there, or a second press would change their readiness. | `Menu.nextPart`, `onAcross` |
 | Where does focus land in another part? | On the item that was focused there last. The buttons are the exception: always "Add a player" above the list and "Start" below it. | `MenuItem.landing` |
 | Whom does focus follow when seats move up? | The player. People are known by their computer. CPUs are all alike, so the third CPU stays the third. | `ui/seatIds.ts` |
 | What happens to a player's open panel? | It moves with them, takes their new name, and closes once they are gone | `seatScreen` |
