@@ -160,6 +160,8 @@ test("the lobby warns about overlapping bindings without blocking, and a rebound
   expect(await warning()).toMatch(/^⚠ Player 1 and Player 2 share A {2}← {2}D/);
   await app.screenshotSizes("lobby-overlap");
   await app.page.setViewportSize({ width: 960, height: 600 });
+  // The list scrolls to the focused item once the window's new size is laid out.
+  await app.page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
   await app.focus("Profile", GUEST);
   for (let i = 0; i < 2; i++) {
     await app.press("ArrowRight");
