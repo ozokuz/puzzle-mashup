@@ -482,6 +482,24 @@ describe("turning by 180° (GDD 4.3)", () => {
     expect(turned("+1")).toEqual(["...1...."]);
   });
 
+  test("turns on one frame that add up to a full circle are no turn, and win no time on the ground", () => {
+    const { RotateCw, RotateCcw } = Button;
+    const FULL: [string, number][] = [["123", RotateCw | HALF], ["+12", RotateCw | HALF], ["+12", RotateCcw | HALF], ["+1", RotateCw], ["+T", HALF]];
+    for (const [piece, buttons] of FULL) {
+      const lockedAfter = (pressed: number) => {
+        const d = all([], `${piece} O O`).frames(33, Button.SoftDrop);
+        for (let i = 0; i < 40 && d.of("pieceLocked", 0).length === 0; i++) d.frames(1, i % 10 === 5 ? pressed : 0);
+        expect(d.of("pieceRotated", 0), piece).toEqual([]);
+        expect(d.of("pieceLocked", 0), piece).toHaveLength(1);
+        return d.match.roundFrame;
+      };
+      expect(lockedAfter(buttons), piece).toBe(lockedAfter(0));
+    }
+    // Less than a circle still counts: one step back for the row of three.
+    expect(at(all([], "123 O O").tap(RotateCcw | HALF))).toEqual(at(all([], "123 O O").tap(RotateCw)));
+    for (const piece of ["T", "rg", "uv"]) expect(at(all([], `${piece} O O`).tap(RotateCw | HALF)), piece).toEqual(at(all([], `${piece} O O`).tap(RotateCcw)));
+  });
+
   test("the button does nothing while it is meant for the Panel cursor, also with an empty meter", () => {
     const FREEZE = Button.FreezePiece;
     const d = all([], "T O O").frames(1, FREEZE).frames(1, FREEZE | HALF);

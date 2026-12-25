@@ -326,10 +326,12 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   }
   // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
   const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
+  const { turns } = kindOf(state.falling.piece);
   // Half of a full circle, rounded up for the three places of a row of panels.
-  const half = pressed & Button.Rotate180 ? Math.ceil(kindOf(state.falling.piece).turns / 2) : 0;
+  const half = pressed & Button.Rotate180 ? Math.ceil(turns / 2) : 0;
   const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0) + half;
-  if (turn !== 0 && tryTurn(state, turn)) {
+  // Together they can make a full circle, which leaves the piece as it is.
+  if (turn % turns !== 0 && tryTurn(state, turn)) {
     acted = true;
     context.emit({ type: "pieceRotated" });
   }
