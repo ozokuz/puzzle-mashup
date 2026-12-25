@@ -5,6 +5,7 @@ import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
 import { RAISE_WAIT } from "../capsule/capsuleRules";
 import { fallOrLock, moveInPlay, newLockDelay, type LockDelay } from "../falling";
+import { fallsBetween, joinFalls, without, type FallenTile } from "../falls";
 import type { GameMode } from "../gameModes";
 import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -335,7 +336,9 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   if (pressed & Button.HardDrop && !aimsAtCursor && !context.handling?.blocksHardDrop) {
     let rows = 0;
     while (tryMove(state, 0, -1)) rows++;
-    context.emit({ type: "hardDropped", rows });
+    const { falling } = state;
+    const cells = pieceCells(falling.piece.game === "tetra" ? { ...falling, y: falling.y - sinkDepth(state) } : falling);
+    context.emit({ type: "hardDropped", rows, cells });
     lock(state, context, true);
     return;
   }
@@ -355,19 +358,32 @@ function swapStep(state: FusionState, swap: PanelSwapState, buttons: number, pre
   const at = swap.y * FUSION_WIDTH + swap.x;
   // What is about to clear can't be pulled apart.
   if (clearing(state).some(({ x, y }) => [at, at + 1].includes(y * FUSION_WIDTH + x))) return;
+  const { x, y } = swap;
   const swapped = aroundPiece(state, (cells) => {
-    if (!swapCells(cells, swap)) return false;
+    if (!swapCells(cells, swap)) return null;
+    const before = [...cells];
     settle(cells);
-    return true;
+    return { tiles: [before[at]!, before[at + 1]!] as [number, number], fell: fallsBetween(before, cells, FUSION_WIDTH) };
   });
   if (!swapped) return;
-  context.emit({ type: "panelsSwapped" });
-  if (findMatches(state.cells, state.games).length === 0) return;
+  const { tiles, fell } = swapped;
+  context.emit({ type: "panelsSwapped", x, y, tiles });
+  if (findMatches(state.cells, state.games).length === 0) {
+    if (fell.length > 0) tellSettled(state, 0, context, fell);
+    return;
+  }
   // Everyone gets to see what clears before it does.
   if (state.settling) state.settling.frames = Math.max(state.settling.frames, SETTLE_FRAMES);
   else {
     state.settling = { frames: SETTLE_FRAMES, sinker: null, cleared: false, garbageLanded: false, afterSwap: true };
   }
+  // This frame counts already.
+  tellSettled(state, state.settling.frames - 1, context, fell);
+}
+
+/** `frames` is 0 if the board doesn't wait. */
+function tellSettled(state: FusionState, frames: number, { emit }: BoardContext, fell: FallenTile[], gone: PlacedTile[] = []): void {
+  emit({ type: "tilesSettled", frames, clears: clearing(state).length > 0, fell, gone });
 }
 
 /** Changes the cells while the frozen piece keeps its place. Loose pieces that land on it stay there until the next lock. */
@@ -393,6 +409,7 @@ function raise(state: FusionState, context: BoardContext): boolean {
   state.raiseWait = RAISE_WAIT;
   state.raiseAsked = false;
   context.emit({ type: "virusesRaised", viruses: placeRaisedViruses(state.cells, state.games, state.virusStream) });
+  context.emit({ type: "stackMovedUp", rows: 1 });
   return fits(state, 0, 0);
 }
 
@@ -402,22 +419,36 @@ function write(state: FusionState, cells: readonly PlacedTile[]): void {
 
 function lock(state: FusionState, context: BoardContext, hardDropped: boolean): void {
   const { falling } = state;
+  const isTetra = falling.piece.game === "tetra";
   write(state, pieceCells(falling));
+  const before = [...state.cells];
   context.emit({ type: "pieceLocked" });
   state.holdUsed = false;
   const settling: Settling = { frames: SETTLE_FRAMES, sinker: null, cleared: false, garbageLanded: false, afterSwap: false };
   state.settling = settling;
   settle(state.cells);
-  if (falling.piece.game !== "tetra") return;
+  let fell = fallsBetween(before, state.cells, FUSION_WIDTH, isTetra ? [] : pieceCells(falling));
+  if (!isTetra) return tellSettled(state, settling.frames, context, fell);
 
   const sinker: Sinker = { ...falling, crushed: [] };
   if (hardDropped) {
-    while (sinkRow(state, sinker, context));
+    for (let moved = sinkRow(state, sinker, context); moved; moved = sinkRow(state, sinker, context)) fell = joinFalls(fell, moved);
     rain(state, sinker, context);
   } else if (canSink(state, sinker)) {
     settling.sinker = sinker;
     settling.frames = FUSION_RULES.sinkFrames;
+    return tellSettled(state, 0, context, fell);
   }
+  tellSettled(state, settling.frames, context, fell);
+}
+
+/** How many rows below the piece in play a Tetra piece would sink to a stop: only what never falls holds it up. */
+function sinkDepth({ falling, cells }: FusionState): number {
+  const own = pieceCells(falling);
+  const isOpen = (at: number) => at >= 0 && (cells[at] === Tile.Empty || isLoose(cells[at]!));
+  let rows = 0;
+  while (own.every(({ x, y }) => isOpen((y - rows - 1) * FUSION_WIDTH + x))) rows++;
+  return rows;
 }
 
 /** The floor, Tetra blocks and other solid tiles stop it. Its own blocks don't. */
@@ -430,9 +461,9 @@ function canSink(state: FusionState, sinker: Sinker): boolean {
   });
 }
 
-/** Moves it down one row, crushing what is there. What lies on it comes along. */
-function sinkRow(state: FusionState, sinker: Sinker, context: BoardContext): boolean {
-  if (!canSink(state, sinker)) return false;
+/** Moves it down one row, crushing what is there. What lies on it comes along. Returns what fell, or null if it can't sink. */
+function sinkRow(state: FusionState, sinker: Sinker, context: BoardContext): FallenTile[] | null {
+  if (!canSink(state, sinker)) return null;
   write(state, pieceCells(sinker).map((cell) => ({ ...cell, tile: Tile.Empty })));
   sinker.y--;
   const hit: PlacedTile[] = [];
@@ -444,9 +475,10 @@ function sinkRow(state: FusionState, sinker: Sinker, context: BoardContext): boo
     removeCell(state.cells, at);
   }
   write(state, pieceCells(sinker));
+  const before = [...state.cells];
   settle(state.cells);
   if (hit.length > 0) context.emit({ type: "piecesCrushed", cells: hit });
-  return true;
+  return fallsBetween(before, state.cells, FUSION_WIDTH);
 }
 
 /** Crushed pieces come back in from the top, each in its own column. What has no room is lost. */
@@ -462,19 +494,28 @@ function rain(state: FusionState, { crushed }: Sinker, context: BoardContext): v
 function settleStep(state: FusionState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
   if (settling.sinker) {
-    if (sinkRow(state, settling.sinker, context) && canSink(state, settling.sinker)) {
+    const { sinker } = settling;
+    const moved = sinkRow(state, sinker, context);
+    // What lies on the piece only comes along with it.
+    const fell = moved?.filter(({ x }) => !pieceCells(sinker).some((cell) => cell.x === x)) ?? [];
+    if (moved && canSink(state, sinker)) {
       settling.frames = FUSION_RULES.sinkFrames;
+      if (fell.length > 0) tellSettled(state, 0, context, fell);
       return;
     }
-    rain(state, settling.sinker, context);
+    rain(state, sinker, context);
     settling.sinker = null;
     settling.frames = SETTLE_FRAMES;
+    tellSettled(state, settling.frames, context, fell);
     return;
   }
   if (!settling.garbageLanded) {
+    const gone = clearing(state);
+    const cleared = without(state.cells, gone, FUSION_WIDTH);
     if (clearLink(state, context)) {
       settling.cleared = true;
       settling.frames = LINK_FRAMES;
+      tellSettled(state, settling.frames, context, fallsBetween(cleared, state.cells, FUSION_WIDTH), gone);
       return;
     }
     endChainIfOver(state);
@@ -482,9 +523,11 @@ function settleStep(state: FusionState, settling: Settling, context: BoardContex
       state.settling = null;
       return;
     }
+    const before = [...state.cells];
     if (!settling.cleared && state.chain === 0 && landGarbage(state, context)) {
       settling.garbageLanded = true;
       settling.frames = SETTLE_FRAMES;
+      tellSettled(state, settling.frames, context, fallsBetween(before, state.cells, FUSION_WIDTH));
       return;
     }
   }

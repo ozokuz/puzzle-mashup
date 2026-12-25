@@ -1,4 +1,5 @@
 import type { PlacedTile } from "./boardView";
+import type { FallenTile } from "./falls";
 import type { GameMode } from "./gameModes";
 
 /** What made a line clear special. Classic rules only ever fill in `lines`. */
@@ -73,8 +74,11 @@ export type BoardEvent =
   /** A shifter shows its next shape. */
   | { type: "pieceShifted" }
   | { type: "pieceHeld" }
-  /** `rows` is how far the piece fell. The same for a soft drop, which comes once for each frame on which it fell. */
-  | { type: "hardDropped"; rows: number }
+  /**
+   * `rows` is how far the piece fell. The same for a soft drop, which comes once for each frame on which it fell. `cells`
+   * is where a hard drop ends, in Fusion after sinking. Halves that go on falling by themselves do so from there.
+   */
+  | { type: "hardDropped"; rows: number; cells: PlacedTile[] }
   | { type: "softDropped"; rows: number }
   | { type: "pieceLocked" }
   /** `garbageLines` says how many of the lines were garbage rows. */
@@ -83,14 +87,27 @@ export type BoardEvent =
   | ({ type: "capsulesCleared" } & CapsuleClearDetails)
   /** A row with this many viruses came in at the bottom of a Capsule or Fusion board. `garbage` marks a garbage row, not a raise. */
   | { type: "virusesRaised"; viruses: number; garbage?: true }
-  /** Two cells traded places. Counts as Panel's placement for opener protection. */
-  | { type: "panelsSwapped" }
+  /**
+   * Two cells traded places. Counts as Panel's placement for opener protection. x and y are the left one's, and `tiles`
+   * what is in both now, before anything falls.
+   */
+  | { type: "panelsSwapped"; x: number; y: number; tiles: [left: number, right: number] }
+  /** These have fallen and lie still now. Only in Panel. */
+  | { type: "panelsLanded"; cells: PlacedTile[] }
+  /**
+   * What is loose has come to rest, which the rules do at once. Only in Blob, Capsule and Fusion. `frames` is how long the board
+   * now waits before it does anything else, or 0 if it doesn't or if a Tetra piece
+   * sinks on first. `clears` says whether something clears then. `gone` has just cleared.
+   */
+  | { type: "tilesSettled"; frames: number; clears: boolean; fell: FallenTile[]; gone: PlacedTile[] }
+  /** Rows came in at the bottom, and everything on the board moved up. */
+  | { type: "stackMovedUp"; rows: number }
   /** A sinking Tetra piece in Fusion moved into these cells, garbage among them. */
   | { type: "piecesCrushed"; cells: PlacedTile[] }
   /** What it crushed came back in from the top and lies here now. */
   | { type: "piecesReturned"; cells: PlacedTile[] }
   | ({ type: "fusionCleared" } & FusionClearDetails)
-  | ({ type: "panelsCleared" } & PanelClearDetails)
+  | ({ type: "panelsCleared"; cells: PlacedTile[] } & PanelClearDetails)
   /**
    * `sameGame` is what an opponent playing the same game gets instead, where that differs. Its parts
    * arrive as separate pieces of garbage.

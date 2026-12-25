@@ -1473,3 +1473,23 @@ Why is in [ADR 2](adr/0002-same-game-baseline-and-top-cpu-balance.md), and the r
 | Which saved tuning moves to the new defaults? | Any that equals an earlier set of defaults in every value, now also those of #68. `DEFAULTS_VERSION` is 5. **A host who changed any value keeps all of them,** also 240% or 200% for Capsule vs Capsule, which is much stronger with the new attack. | `renewTuning` |
 | Older versions and replays | Don't fit: `PROTOCOL_VERSION` is 43 and `RULES_VERSION` 4 | `net/protocol.ts`, `replay.ts` |
 | **The weakest Blob CPU against random buttons** | At 100%, level 0 loses 7 of 60 rounds in Classic Blob, and lost 4 of 60 before. Left as it is, because the issue changes no CPU for that. The test asks for 3 wins of 5 now instead of 2 of 3, which goes less by luck. | `tests/support/cpu.ts` |
+
+## Issue 106: Animations
+
+The looks come from the prototype on `prototype/issue-86-animations`. The owner was asleep, so the choices in bold are open for a second look.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What does Reduced do with the line where a hard drop lands?** | It goes with the trail | `boardEffects.ts`, `at` |
+| **What happens to an animation when a player tops out or the round ends?** | It ends at once, because no more frames come to count it on | `EffectTimeline.add` |
+| **Do Swap's waiting boards animate?** | Yes, if their cells have 10 pixels. Clears go on there. They never shake. | `boardRenderer.ts`, `drawSwap` |
+| **Whose board shakes in a replay?** | The boards of those who played at this computer | `playScreen.ts`, `effectsAt` |
+| How fast is a long fall in Fusion? | One row per frame, or as fast as it takes to leave 8 frames for the flashes | `haste` |
+| Crushed tiles that rain back and then clear | Fall in 10 frames instead of 14, for the same reason | `returnFrames` |
+| **Another swap in Fusion while something is about to clear** | The rules begin the wait anew. The flashes go on from where they were, so there are never more than two and Reduced never gets darker. | `clearProgress` |
+| What falls beside a sinking Tetra piece | Falls too. What lies on the piece only comes along with it. | `fusionBoard.ts`, `settleStep` |
+| Something falls after a swap in Fusion | It slides for the 4 frames first | `wait` |
+| **Tiles above a clear in Blob and Fusion** | Fall while the cleared ones still shrink, as in the prototype | `BoardTimeline.at` |
+| A clear that wasn't seen from its start, after a jump or a repair | Has the plain marks from before | `clearingLooks` |
+| **An opponent's board online is late with a clear** | It keeps its last look for up to 15 frames. The plain marks would blink otherwise. | `LATE_FRAMES` |
+| Can older replays be watched, and older versions play along? | Yes. No rule changed, and the new events never leave the computer. | |

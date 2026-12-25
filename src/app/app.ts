@@ -89,7 +89,7 @@ export class App {
     this.updateLook();
     const draw = () => {
       controllers.poll(performance.now());
-      this.renderer.draw(this.boards);
+      this.renderer.draw(this.boards, this.settings.effects === "reduced");
       requestAnimationFrame(draw);
     };
     window.addEventListener("pointermove", ({ clientX: x, clientY: y }) => (this.pointer = { x, y }));

@@ -541,7 +541,19 @@ A round played alone has a score. It decides nothing.
 - **Motion in menus:** panels slide in within 150 ms, focus moves at once, and match results appear within a second. Input always works meanwhile. The system's setting for reduced motion turns all of it off and stops the falling pieces.
 - Bright, flat shapes with a distinct style for each game, drawn in code at first.
 - Viruses are original creatures. Linked capsule halves are visibly joined.
-- Clear notices are outlined text on the board, without a background box.
+- Clear notices are outlined text on the board, without a background box. They pop in with a quick scale.
+- **Animations** show what the rules have done. They change no rule and no timing, so a round is the same with and without them. Only boards with cells of 10 pixels or more have them, opponents and replays included.
+
+  | Where | Animation |
+  | --- | --- |
+  | **Tetra** | Full rows flash white, then the stack above drops, all within the clear delay |
+  | **Blob** | Loose blobs and garbage fall one row per frame. Blobs spring without leaving their cell, then grow together with their neighbors. Popping blobs flash 5 times and shrink away. |
+  | **Capsule** | After a clear, loose halves hover for 9 frames, then fall one row per frame. Garbage falls in at once. Clears flash twice and shrink away. |
+  | **Fusion** | Each tile lands as in its own game, but everything falls at once, without hovering. Clears flash twice. A long fall is faster, so that at least 8 frames are left for the flashes **[Start]**. |
+  | **Panel** | Swapped panels slide for 4 frames, also in Fusion. A clear flashes once, then its panels pop one by one. Panels are squashed for a moment when they land. |
+  | **Hard drop** | A fading trail and a short line where the piece lands. The board shakes, only for players at this computer. What is beside it stands still. |
+
+- **Effects** in Options is Full (the default) or Reduced, and belongs to the computer. Reduced has one brightening instead of flashes, and no shake, trail, springs or scaling notices. Falling, connecting, sliding swaps and shrinking stay.
 - Synthesized sound effects at first.
 - Original music tracks that intensify when the player is in danger, added after the gameplay works. Options has three song lists: Calm and Battle with four tracks each, and Random with all of them, which is the default. Each round plays one random track of the chosen list from start to end, through Swap's changes of board too.
 

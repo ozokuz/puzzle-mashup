@@ -1,6 +1,7 @@
 import type { Cpu } from "../../src/core/cpu/cpuPlayer";
 import { createCpus, type CpuThreads } from "../../src/core/cpu/cpuThreads";
 import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
+import type { MatchEvent } from "../../src/core/events";
 import { createMatch, type Match } from "../../src/core/match";
 import { LINEUPS, type LineupName } from "./lineups";
 import { timing, type SimulationResult } from "./results";
@@ -19,7 +20,9 @@ export interface LiveRound {
 
 /** Plays rounds of CPUs that send each other garbage, frame by frame, as `simWorker.ts` does, and times each part. */
 export class TimedLive {
-  private match!: Match;
+  match!: Match;
+  /** Those of the latest frame. */
+  events: readonly MatchEvent[] = [];
   private cpus: (Cpu | null)[] = [];
   /** The boards as they are now. The CPUs see what the screen shows. */
   private views: ReturnType<Match["views"]> = [];
@@ -65,7 +68,7 @@ export class TimedLive {
     const start = performance.now();
     const buttons = this.cpus.map((cpu, seat) => cpu!.buttons(this.views[seat]!));
     const thought = performance.now();
-    const events = match.step(buttons);
+    this.events = match.step(buttons);
     const stepped = performance.now();
     this.views = this.look();
     const end = performance.now();
@@ -76,7 +79,7 @@ export class TimedLive {
     const second = Math.floor((this.whole.length - 1) / 60);
     this.latePerSecond[second] = (this.threads?.counts.late ?? 0) - this.lateBefore;
     if (this.whole.length % 60 === 0) this.lateBefore = this.threads?.counts.late ?? 0;
-    for (const { type } of events) if (type === "garbageSent") this.attacks++;
+    for (const { type } of this.events) if (type === "garbageSent") this.attacks++;
     return this.views;
   }
 
