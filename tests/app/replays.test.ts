@@ -131,6 +131,27 @@ test("a match between two players is saved, listed and played again, with every 
   await top(app, "replay");
   await expect.poll(async () => (await bar()).status).toBe("Round 1 of 3");
   expect(await captions()).toEqual([0, 0]);
+
+  // Going to the end by hand stays there while paused or while the mouse holds the timeline, and otherwise goes on like play does.
+  const now = (await app.page.locator(".replay-bar .track").boundingBox())!;
+  const end = [now.x + now.width - 1, now.y + now.height / 2] as const;
+  const staysAtTheEnd = async (state: string) => {
+    await expect.poll(async () => (await bar()).status).toBe("Player 2 wins the round");
+    await app.page.waitForTimeout(2500);
+    expect(await bar()).toMatchObject({ status: "Player 2 wins the round", state });
+    expect(await captions()).toEqual([0, 0]);
+  };
+  await app.press("Space");
+  await app.page.mouse.click(...end);
+  await staysAtTheEnd("paused");
+  await app.press("Space");
+  await expect.poll(async () => (await bar()).state).toBe("playing");
+  await app.page.mouse.move(...end);
+  await app.page.mouse.down();
+  await staysAtTheEnd("paused");
+  await app.page.mouse.up();
+  await expect.poll(captions).toEqual([0, 1]);
+  await expect.poll(async () => (await bar()).state).toBe("playing");
   await app.press("Escape");
   await app.choose("Back to the replays");
   await top(app, "replay-file");

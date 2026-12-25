@@ -24,7 +24,7 @@ import { pauseScreen, type PauseScreen } from "./pauseScreen";
 import { watchScreen, type WatchText } from "./watchScreen";
 
 /** How long the finished board stays in view before anything covers it. */
-const RESULTS_DELAY_MS = 900;
+export const RESULTS_DELAY_MS = 900;
 /** Boards change size at most this often, unless a player here chooses. Even can change its target many times a second. */
 const RESIZE_FRAMES = 30;
 

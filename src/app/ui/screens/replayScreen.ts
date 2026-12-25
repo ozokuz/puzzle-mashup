@@ -11,7 +11,7 @@ import { clock } from "../roundNumbers";
 import { ALONE_RESULT, scoreCaptions, winnersText } from "../score";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
-import { playScreen } from "./playScreen";
+import { playScreen, RESULTS_DELAY_MS } from "./playScreen";
 
 /** What left and right skip. */
 const SKIP_FRAMES = 5 * FRAMES_PER_SECOND;
@@ -77,6 +77,19 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
   /** Instead of the state of play. Empty if there is nothing to say. */
   let message = "";
   let isBroken = false;
+  /** The mouse holds the timeline. */
+  let isDragging = false;
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Goes on a moment after the end, whether play or a jump got there. */
+  const goOnAfterEnd = () => {
+    clearTimeout(endTimer);
+    endTimer = setTimeout(() => {
+      if (!isPlaying || !isOver || isSeeking || isDragging) return;
+      if (round + 1 < rounds.length) open(round + 1, true, speed);
+      else setPlaying(false);
+    }, RESULTS_DELAY_MS);
+  };
 
   const client = new ReplayClient(recording, people, {
     onFrame: (now) => {
@@ -100,6 +113,7 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
       message = isSame ? roundText(info, round) : "This isn't how the round went when it was played, because the game has changed since";
       if (!isSame) stop();
       update();
+      goOnAfterEnd();
     },
     onCrash: () => {
       isBroken = true;
@@ -165,7 +179,12 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
   track.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || isBroken) return;
     track.setPointerCapture(event.pointerId);
+    isDragging = true;
     seekTo(event);
+  });
+  track.addEventListener("lostpointercapture", () => {
+    isDragging = false;
+    goOnAfterEnd();
   });
   track.addEventListener("pointermove", (event) => {
     if (track.hasPointerCapture(event.pointerId)) seekTo(event);
@@ -233,11 +252,8 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
     ...(players.length > 2 && { targeting: { controls: () => app.localTargeting(0), mouseSeat: () => people[0] ?? 0, names: names.map(shortName) } }),
     ...(series && { captions: scoreCaptions(seatsOf(info), seriesBefore(series, round), own.length === 1 ? own : [], players) }),
     footer: BAR_HEIGHT,
-    onOver: () => {
-      if (!isPlaying || isSeeking) return;
-      if (round + 1 < rounds.length) open(round + 1, true, speed);
-      else setPlaying(false);
-    },
+    // A jump to the end brings no events, so `goOnAfterEnd` does it.
+    onOver: () => {},
   });
   element.dataset.screen = "replay";
   element.append(bar);
@@ -260,6 +276,9 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
       update();
     },
     onClose: () => {
+      // Closing also takes the timeline from the mouse, which must not go on to another round.
+      isPlaying = false;
+      clearTimeout(endTimer);
       onClose?.();
       app.music.setPaused(false);
     },
