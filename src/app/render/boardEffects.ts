@@ -1,5 +1,9 @@
-import type { PlacedTile } from "../../core/boardView";
+import type { BoardView, PlacedTile } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
+import { clearFrames, SWAP_FRAMES } from "../../core/panel/panelRules";
+import { isPanel } from "../../core/panel/panelCells";
+import { CLEAR_FRAMES as TETRA_CLEAR_FRAMES } from "../../core/tetra/tetraRules";
+import { isColoredBlob } from "../../core/blob/blobCells";
 
 /** A tile that was crushed, still shown where that happened. */
 export interface CrushedTile extends PlacedTile {
@@ -17,46 +21,432 @@ export interface ReturnedTile extends PlacedTile {
   mark: number;
 }
 
+/** How a tile of the view differs from standing still in its cell. Lengths are in cells. */
+export interface TileLook {
+  across: number;
+  up: number;
+  width: number;
+  height: number;
+  /** 0 as usual, 1 all white. */
+  white: number;
+  alpha: number;
+  /** How far the bridges to its equal neighbors have grown, up to 1. */
+  joined: number;
+  /** It is about to clear, and shows that itself when the time comes. */
+  clears: boolean;
+}
+
+/** A tile that has cleared already and shrinks away. */
+export interface GoneTile extends PlacedTile {
+  /** Its size and strength, from 1 to 0. */
+  size: number;
+  white: number;
+}
+
+/** What a hard drop leaves behind for a moment. */
+export interface DropTrail {
+  /** Per column of the piece, the row above it. */
+  columns: readonly { x: number; top: number }[];
+  /** How many rows up the trail reaches. */
+  rows: number;
+  /** The piece's lowest row. */
+  bottom: number;
+  /** From 1 to 0. */
+  trail: number;
+  line: number;
+}
+
 /** What one board shows for a moment besides its view. */
 export interface BoardEffects {
   crushed: readonly CrushedTile[];
   returned: readonly ReturnedTile[];
+  /** By index into the view's cells. All others stand still. */
+  looks: ReadonlyMap<number, TileLook>;
+  gone: readonly GoneTile[];
+  drop: DropTrail | null;
+  /** How far the board is from its place, in cells, to the right and down. */
+  shake: { x: number; y: number };
 }
+
+/** How a board is shown. */
+export interface EffectOptions {
+  /** Options → Effects: Reduced. */
+  isReduced: boolean;
+  /** Too small to animate. Only what Fusion crushes and brings back shows. */
+  isSmall: boolean;
+  /** Somebody at this computer plays it. */
+  isHere: boolean;
+}
+
+export const NO_EFFECTS: BoardEffects = { crushed: [], returned: [], looks: new Map(), gone: [], drop: null, shake: { x: 0, y: 0 } };
 
 const CRUSH_FRAMES = 20;
 /** Shorter than the board's pause before it clears anything, so that everything has arrived by then. */
-const FALL_FRAMES = 14;
+const RETURN_FRAMES = 14;
 const MARK_FRAMES = 30;
-const NONE: BoardEffects = { crushed: [], returned: [] };
 
-/** Turns events into short animations. They only follow what the rules have already done. Ages in match frames, so pausing holds them. */
-export class EffectTimeline {
-  private crushed: { seat: number; frame: number; cells: PlacedTile[] }[] = [];
-  private returned: { seat: number; frame: number; cells: PlacedTile[] }[] = [];
+/** Before anything falls after a clear in Capsule, as in Panel. */
+const HOVER_FRAMES = 9;
+/** What is about to clear flashes for at least this long. Whatever falls first is faster if it has to be. */
+const LEAST_FLASH_FRAMES = 8;
+/** Between the last landing and the flashes, where blobs spring. */
+const SPRING_LEAD = 4;
+const SPRING_FRAMES = 13;
+/** How much flatter a tile gets at most when it lands. */
+const BLOB_SPRING = 0.26;
+const PANEL_SPRING = 0.17;
+/** Bridges between blobs begin this long after the landing, and grow for so long. */
+const JOIN_LEAD = 2;
+const JOIN_FRAMES = 7;
+/** On the first frame after a swap both panels have moved already, and on the last of its frames they are in place. */
+const SLIDE_FRAMES = SWAP_FRAMES - 1;
 
-  add(events: readonly MatchEvent[], frame: number): void {
-    this.crushed = this.crushed.filter((own) => frame - own.frame < CRUSH_FRAMES);
-    this.returned = this.returned.filter((own) => frame - own.frame < FALL_FRAMES + MARK_FRAMES);
-    for (const event of events) {
-      if (event.type === "piecesCrushed") this.crushed.push({ seat: event.seat, frame, cells: event.cells });
-      if (event.type === "piecesReturned") this.returned.push({ seat: event.seat, frame, cells: event.cells });
+const BLOB_FLASHES = 5;
+const FLASHES = 2;
+const FLASH_WHITE = 0.8;
+const FLASH_DIM = 0.12;
+/** How white a clear gets in Reduced. */
+const REDUCED_WHITE = 0.75;
+const SHRINK_FRAMES = 7;
+
+/** In Tetra's clear delay, what is above the rows drops at the end. */
+const ROWS_DROP_FRAMES = 4;
+const ROWS_WHITE_FRAMES = 6;
+
+const PANEL_FLASH_FRAMES = 10;
+/** The first panel of a clear pops now, and each next one so much later, or sooner if there are many. */
+const PANEL_POP_START = 20;
+const PANEL_POP_GAP = 8;
+const PANEL_POP_FRAMES = 6;
+
+const TRAIL_FRAMES = 10;
+const TRAIL_ROWS = 4;
+const LINE_FRAMES = 8;
+const SHAKE_FRAMES = 12;
+const SHAKE_DOWN = 1 / 6;
+const SHAKE_ACROSS = 1 / 9;
+
+/** Nothing takes longer. A clear of a whole Panel board would take the most. */
+const LONGEST = 320;
+/** The same for falling, springing and joining. */
+const LONGEST_MOTION = 64;
+
+const part = (value: number) => Math.max(0, Math.min(1, value));
+const keyOf = (x: number, y: number) => y * 256 + x;
+
+/** What fell at one moment, and the wait of the board that began then. */
+interface Fall {
+  frame: number;
+  /** 0 if the board doesn't wait. */
+  frames: number;
+  clears: boolean;
+  afterClear: boolean;
+  afterSwap: boolean;
+  /** In rows. */
+  longest: number;
+}
+
+/** A tile on its way to its cell, or springing there. */
+interface Motion extends PlacedTile {
+  frame: number;
+  /** How many rows it falls. */
+  rows: number;
+  /** Null for one that hasn't fallen. */
+  fall: Fall | null;
+  /** How many columns to the right it came from, in a swap. */
+  across: number;
+  landed: boolean;
+}
+
+interface PanelClear {
+  frame: number;
+  /** In the order in which they pop. */
+  cells: PlacedTile[];
+}
+
+interface Drop {
+  frame: number;
+  columns: { x: number; top: number }[];
+  rows: number;
+  bottom: number;
+}
+
+/** Everything that goes on on one board. */
+class BoardTimeline {
+  private crushed: { frame: number; cells: PlacedTile[] }[] = [];
+  private returned: { frame: number; cells: PlacedTile[]; clears: boolean }[] = [];
+  private motions = new Map<number, Motion>();
+  /** The latest wait of a board that settles. */
+  private fall: Fall | null = null;
+  private rowsFull: number | null = null;
+  private panelClears: PanelClear[] = [];
+  private gone: { frame: number; cells: PlacedTile[] }[] = [];
+  private drop: Drop | null = null;
+
+  forget(frame: number): void {
+    const isRecent = (own: { frame: number }) => frame - own.frame < LONGEST;
+    this.crushed = this.crushed.filter(isRecent);
+    this.returned = this.returned.filter(isRecent);
+    this.panelClears = this.panelClears.filter(isRecent);
+    this.gone = this.gone.filter(isRecent);
+    for (const [key, motion] of this.motions) if (frame - motion.frame >= LONGEST_MOTION) this.motions.delete(key);
+    if (this.fall && !isRecent(this.fall)) this.fall = null;
+    if (this.drop && !isRecent(this.drop)) this.drop = null;
+    if (this.rowsFull !== null && frame - this.rowsFull >= LONGEST) this.rowsFull = null;
+  }
+
+  add(event: MatchEvent, frame: number): void {
+    switch (event.type) {
+      case "piecesCrushed":
+        this.crushed.push({ frame, cells: event.cells });
+        break;
+      case "piecesReturned":
+        this.returned.push({ frame, cells: event.cells, clears: false });
+        break;
+      case "tilesSettled":
+        this.settle(event, frame);
+        break;
+      case "linesCleared":
+        this.rowsFull = frame;
+        break;
+      case "panelsLanded":
+        for (const cell of event.cells) this.move({ ...cell, frame, rows: 0, fall: null, across: 0, landed: true });
+        break;
+      case "panelsSwapped":
+        event.tiles.forEach((tile, i) => {
+          const x = event.x + i;
+          this.motions.delete(keyOf(x, event.y));
+          if (tile !== 0) this.move({ x, y: event.y, tile, frame, rows: 0, fall: null, across: i === 0 ? 1 : -1, landed: false });
+        });
+        break;
+      case "panelsCleared":
+        this.panelClears.push({ frame, cells: [...event.cells].sort((a, b) => b.y - a.y || a.x - b.x) });
+        break;
+      case "hardDropped": {
+        const columns = [...Map.groupBy(event.cells, ({ x }) => x)].map(([x, cells]) => ({ x, top: Math.max(...cells.map(({ y }) => y)) + 1 }));
+        this.drop = { frame, columns, rows: event.rows, bottom: Math.min(...event.cells.map(({ y }) => y)) };
+        break;
+      }
+      case "stackMovedUp":
+        this.moveUp(event.rows);
+        break;
     }
   }
 
-  at(frame: number, seats: number): BoardEffects[] {
-    return Array.from({ length: seats }, (_, seat) => {
-      const own = <T extends { seat: number }>(all: T[]) => all.filter((one) => one.seat === seat);
-      const crushed = own(this.crushed).flatMap(({ cells, frame: from }) => cells.map((cell) => ({ ...cell, progress: Math.min(1, (frame - from) / CRUSH_FRAMES) })));
-      const returned = own(this.returned).flatMap(({ cells, frame: from }) => {
-        const age = frame - from;
-        return cells.map((cell) => ({
-          ...cell,
-          order: cells.filter(({ x, y }) => x === cell.x && y < cell.y).length,
-          fallen: Math.min(1, age / FALL_FRAMES),
-          mark: Math.min(1, Math.max(0, 1 - (age - FALL_FRAMES) / MARK_FRAMES)),
-        }));
-      });
-      return crushed.length + returned.length > 0 ? { crushed, returned } : NONE;
+  private move(motion: Motion): void {
+    this.motions.set(keyOf(motion.x, motion.y), motion);
+  }
+
+  private settle({ frames, clears, fell, gone }: Extract<MatchEvent, { type: "tilesSettled" }>, frame: number): void {
+    const before = fell.map(({ x, from }) => this.motions.get(keyOf(x, from)));
+    const across = before.map((motion) => (motion?.frame === frame ? motion.across : 0));
+    const longest = Math.max(0, ...fell.map(({ y, from }) => from - y));
+    const fall: Fall = { frame, frames, clears, afterClear: gone.length > 0, afterSwap: across.some((columns) => columns !== 0), longest };
+    for (const { x, from } of fell) this.motions.delete(keyOf(x, from));
+    fell.forEach(({ x, y, tile, from }, i) => this.move({ x, y, tile, frame, rows: from - y, fall, across: across[i]!, landed: true }));
+    this.fall = fall;
+    if (gone.length > 0) this.gone.push({ frame, cells: gone });
+    for (const own of this.returned) if (own.frame === frame) own.clears = clears;
+  }
+
+  private moveUp(rows: number): void {
+    const up = <T extends PlacedTile>(cell: T): T => ({ ...cell, y: cell.y + rows });
+    const upAll = <T extends { cells: PlacedTile[] }>(own: T): T => ({ ...own, cells: own.cells.map(up) });
+    this.crushed = this.crushed.map(upAll);
+    this.returned = this.returned.map(upAll);
+    this.panelClears = this.panelClears.map(upAll);
+    this.gone = this.gone.map(upAll);
+    const motions = [...this.motions.values()];
+    this.motions.clear();
+    for (const motion of motions) this.move(up(motion));
+    if (this.drop) this.drop = { ...this.drop, bottom: this.drop.bottom + rows, columns: this.drop.columns.map(({ x, top }) => ({ x, top: top + rows })) };
+  }
+
+  at(frame: number, view: BoardView, options: EffectOptions): BoardEffects {
+    const crushed = this.crushed.flatMap(({ cells, frame: from }) =>
+      frame - from < CRUSH_FRAMES ? cells.map((cell) => ({ ...cell, progress: part((frame - from) / CRUSH_FRAMES) })) : []);
+    const returned = this.returned.flatMap(({ cells, frame: from, clears }) => {
+      const age = frame - from;
+      const fallFrames = this.returnFrames(clears && !options.isSmall);
+      if (age >= fallFrames + MARK_FRAMES) return [];
+      return cells.map((cell) => ({
+        ...cell,
+        order: cells.filter(({ x, y }) => x === cell.x && y < cell.y).length,
+        fallen: part(age / fallFrames),
+        mark: part(1 - (age - fallFrames) / MARK_FRAMES),
+      }));
     });
+    if (options.isSmall) return crushed.length + returned.length > 0 ? { ...NO_EFFECTS, crushed, returned } : NO_EFFECTS;
+    const { isReduced } = options;
+    const looks = new Map<number, TileLook>();
+    // A tile that has changed since is drawn as it is now.
+    const change = ({ x, y, tile }: PlacedTile, changes: Partial<TileLook>) => {
+      const at = y * view.width + x;
+      if (view.cells[at] !== tile) return;
+      looks.set(at, { across: 0, up: 0, width: 1, height: 1, white: 0, alpha: 1, joined: 1, clears: false, ...looks.get(at), ...changes });
+    };
+    for (const motion of this.motions.values()) {
+      const look = motionLook(motion, frame, view, isReduced);
+      if (look) change(motion, look);
+    }
+    this.clearingLooks(frame, view, isReduced, (cell, changes) => change(cell, { ...changes, clears: true }));
+    return {
+      crushed,
+      returned,
+      looks,
+      gone: this.gone.flatMap(({ cells, frame: from }) => {
+        const size = 1 - (frame - from) / SHRINK_FRAMES;
+        return size > 0 ? cells.map((cell) => ({ ...cell, size, white: isReduced ? REDUCED_WHITE : 1 })) : [];
+      }),
+      drop: this.drop && !isReduced && frame - this.drop.frame < TRAIL_FRAMES ? dropTrail(this.drop, frame) : null,
+      shake: options.isHere && !isReduced ? shake(this.drop, frame) : NO_EFFECTS.shake,
+    };
+  }
+
+  private returnFrames(clears: boolean): number {
+    return clears && this.fall ? Math.min(RETURN_FRAMES, this.fall.frames - LEAST_FLASH_FRAMES) : RETURN_FRAMES;
+  }
+
+  /** The view says what clears. This says since when, and so how it looks now. */
+  private clearingLooks(frame: number, view: BoardView, isReduced: boolean, change: (cell: PlacedTile, changes: Partial<TileLook>) => void): void {
+    if (view.clearing.length === 0) return;
+    const { gameMode } = view;
+    if (gameMode === "tetra") {
+      const age = this.rowsFull === null ? Infinity : frame - this.rowsFull;
+      if (age < TETRA_CLEAR_FRAMES) rowLooks(age, view, isReduced, change);
+      return;
+    }
+    if (gameMode === "panel") {
+      const clearing = new Set(view.clearing.map(({ x, y }) => keyOf(x, y)));
+      for (const { frame: from, cells } of this.panelClears) {
+        const frames = clearFrames(cells.length);
+        if (frame - from >= frames) continue;
+        cells.forEach((cell, i) => {
+          if (clearing.has(keyOf(cell.x, cell.y))) change(cell, panelClearLook(frame - from, popStart(i, cells.length, frames), isReduced));
+        });
+      }
+      return;
+    }
+    const { fall } = this;
+    if (!fall?.clears || frame - fall.frame >= fall.frames) return;
+    const returns = this.returned.some((own) => own.frame === fall.frame) ? this.returnFrames(true) : 0;
+    const from = Math.min(Math.max(returns, lastLanding(fall, view)) + (gameMode === "capsule" ? 0 : SPRING_LEAD), fall.frames - LEAST_FLASH_FRAMES);
+    const progress = (frame - fall.frame - from) / (fall.frames - from);
+    const look = progress < 0 ? {} : isReduced ? { white: REDUCED_WHITE * progress } : flash(progress, gameMode === "blob" ? BLOB_FLASHES : FLASHES);
+    for (const cell of view.clearing) change(cell, look);
+  }
+}
+
+/** Half of each flash is bright, and in the other half the tile is nearly gone. */
+function flash(progress: number, times: number): Partial<TileLook> {
+  return (progress * times) % 1 < 0.5 ? { white: FLASH_WHITE } : { alpha: FLASH_DIM };
+}
+
+/** Frames before anything starts to fall. */
+function wait({ afterClear, afterSwap }: Fall, { gameMode }: BoardView): number {
+  return (afterClear && gameMode === "capsule" ? HOVER_FRAMES : 0) + (afterSwap ? SLIDE_FRAMES : 0);
+}
+
+/** One row per frame, or as much faster as it takes to be there in time. Returns how much shorter everything takes. */
+function haste(fall: Fall, view: BoardView): number {
+  if (fall.frames === 0 || fall.longest === 0) return 1;
+  return Math.min(1, (fall.frames - (fall.clears ? LEAST_FLASH_FRAMES : 0)) / (wait(fall, view) + fall.longest));
+}
+
+const lastLanding = (fall: Fall, view: BoardView) => (fall.longest === 0 ? 0 : (wait(fall, view) + fall.longest) * haste(fall, view));
+
+/** Null once it lies still. */
+function motionLook({ tile, frame: from, rows, fall, across, landed }: Motion, frame: number, view: BoardView, isReduced: boolean): Partial<TileLook> | null {
+  const age = frame - from;
+  const slide = across === 0 ? 0 : across * (1 - part((age + 1) / SWAP_FRAMES));
+  const short = fall ? haste(fall, view) : 1;
+  const lands = rows === 0 || !fall ? 0 : wait(fall, view) + rows;
+  const up = Math.max(0, Math.min(rows, lands - age / short));
+  const joinsFrom = (across === 0 ? lands * short : Math.max(lands * short, SLIDE_FRAMES)) + JOIN_LEAD;
+  if (up > 0 || slide !== 0) return { across: slide, up, joined: 0 };
+  const since = age - lands * short;
+  if (since > SPRING_FRAMES && age > joinsFrom + JOIN_FRAMES) return null;
+  return { joined: part((age - joinsFrom) / JOIN_FRAMES), ...(landed && !isReduced ? spring(tile, since) : {}) };
+}
+
+/** Flatter and narrower by turns, and never larger than its cell. */
+function spring(tile: number, since: number): Partial<TileLook> {
+  const most = isColoredBlob(tile) ? BLOB_SPRING : isPanel(tile) ? PANEL_SPRING : 0;
+  if (most === 0 || since > SPRING_FRAMES) return {};
+  const wave = Math.cos((since / SPRING_FRAMES) * Math.PI * 3) * Math.exp(-since / 5);
+  return wave > 0 ? { height: 1 - most * wave } : { width: 1 + most * 0.8 * wave };
+}
+
+/** Full rows turn white and are gone when the rest drops. */
+function rowLooks(age: number, view: BoardView, isReduced: boolean, change: (cell: PlacedTile, changes: Partial<TileLook>) => void): void {
+  const whiteFrames = TETRA_CLEAR_FRAMES - ROWS_DROP_FRAMES;
+  const rows = [...new Set(view.clearing.map(({ y }) => y))];
+  if (age < whiteFrames) {
+    const white = isReduced ? (REDUCED_WHITE * age) / whiteFrames : 0.35 + 0.6 * part(age / ROWS_WHITE_FRAMES);
+    for (const cell of view.clearing) change(cell, { white });
+    return;
+  }
+  const dropped = (age - whiteFrames) / ROWS_DROP_FRAMES;
+  for (const cell of view.clearing) change(cell, { alpha: 0 });
+  view.cells.forEach((tile, at) => {
+    const y = Math.floor(at / view.width);
+    const below = rows.filter((row) => row < y).length;
+    if (tile !== 0 && below > 0 && !rows.includes(y)) change({ x: at % view.width, y, tile }, { up: -below * dropped });
+  });
+}
+
+/** When the panel with this place in the order pops. The last one is gone when the clear is over. */
+function popStart(place: number, count: number, frames: number): number {
+  return PANEL_POP_START + place * Math.min(PANEL_POP_GAP, (frames - PANEL_POP_FRAMES - PANEL_POP_START) / Math.max(1, count - 1));
+}
+
+function panelClearLook(age: number, popsAt: number, isReduced: boolean): Partial<TileLook> {
+  const size = part(1 - (age - popsAt) / PANEL_POP_FRAMES);
+  const full = age < PANEL_FLASH_FRAMES ? Math.max(0.2, 0.9 * (1 - age / PANEL_FLASH_FRAMES)) : age > popsAt ? FLASH_WHITE : 0.2;
+  const white = isReduced ? REDUCED_WHITE * part(age / PANEL_POP_START) : full;
+  return size === 1 ? { white } : { white, width: size, height: size, up: (1 - size) / 2, alpha: size };
+}
+
+function dropTrail({ frame: from, columns, rows, bottom }: Drop, frame: number): DropTrail {
+  const age = frame - from;
+  return { columns, bottom, rows: Math.min(TRAIL_ROWS, rows), trail: 1 - age / TRAIL_FRAMES, line: part(1 - age / LINE_FRAMES) };
+}
+
+function shake(drop: Drop | null, frame: number): { x: number; y: number } {
+  const age = drop ? frame - drop.frame : Infinity;
+  if (age >= SHAKE_FRAMES) return NO_EFFECTS.shake;
+  const strength = 1 - age / SHAKE_FRAMES;
+  return { x: Math.sin(age * 2.4) * SHAKE_ACROSS * strength, y: Math.cos(age * 2) * SHAKE_DOWN * strength };
+}
+
+/**
+ * Turns events into short animations. They only follow what the rules have already done, and end with the board as its
+ * view has it. Ages in match frames, so pausing holds them.
+ */
+export class EffectTimeline {
+  /** Per seat, by board. Only Swap has more than one. */
+  private readonly seats = new Map<number, Map<number, BoardTimeline>>();
+
+  add(events: readonly MatchEvent[], frame: number): void {
+    for (const boards of this.seats.values()) for (const board of boards.values()) board.forget(frame);
+    for (const event of events) {
+      if (event.type === "roundOver" || !("seat" in event)) continue;
+      const boards = this.seats.get(event.seat) ?? new Map<number, BoardTimeline>();
+      this.seats.set(event.seat, boards);
+      const index = ("board" in event ? event.board : undefined) ?? 0;
+      const board = boards.get(index) ?? new BoardTimeline();
+      boards.set(index, board);
+      board.add(event, frame);
+    }
+    // No more frames come for these, so they show at once how it ended.
+    for (const event of events) {
+      if (event.type === "toppedOut") this.seats.delete(event.seat);
+      if (event.type === "roundOver") this.seats.clear();
+    }
+  }
+
+  /** `board` is its place in the player's order in Swap, and 0 without. `view` is the board as it is on `frame`. */
+  at(frame: number, seat: number, board: number, view: BoardView, options: EffectOptions): BoardEffects {
+    return this.seats.get(seat)?.get(board)?.at(frame, view, options) ?? NO_EFFECTS;
   }
 }

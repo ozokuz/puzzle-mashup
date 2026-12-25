@@ -1,8 +1,8 @@
 // Runs inside the app's window: draws prepared boards with the game's own renderer.
 import { colorBlindAssets, drawnAssets } from "../../src/app/assets/drawnAssets";
-import type { BoardEffects } from "../../src/app/render/boardEffects";
+import { NO_EFFECTS } from "../../src/app/render/boardEffects";
 import { placeBoards } from "../../src/app/render/boardLayout";
-import { BoardRenderer, type BoardMark } from "../../src/app/render/boardRenderer";
+import { BoardRenderer, type BoardMark, type BoardScene } from "../../src/app/render/boardRenderer";
 import { interfaceScale } from "../../src/app/ui/scale";
 import type { Notice } from "../../src/app/ui/notices";
 import type { BoardSetup } from "../../src/core/board";
@@ -13,7 +13,8 @@ import { createMatch } from "../../src/core/match";
 
 export interface Drawn {
   view: BoardView;
-  effects: BoardEffects;
+  /** Left out for a board that shows no effects. */
+  effects?: NonNullable<BoardScene["effects"]>;
   notice?: Notice;
   mark?: BoardMark;
   checksum(): number;
@@ -28,7 +29,7 @@ export function cpuRound(boards: readonly BoardSetup[], from: number, isMoment: 
   while (match.phase === "playing" && (match.roundFrame < from || !isMoment(match.views(), events)) && match.roundFrame < from + 6000) {
     events = match.step(cpus.map((cpu, seat) => cpu.buttons(match.view(seat))));
   }
-  return match.views().map((view) => ({ view, effects: { crushed: [], returned: [] }, checksum: () => match.checksum() }));
+  return match.views().map((view) => ({ view, checksum: () => match.checksum() }));
 }
 
 /** What everything here is drawn with now. */
@@ -50,7 +51,7 @@ function draw(drawn: readonly Drawn[], players: number, captions: boolean): bool
   const views = boards.map(({ view }) => view);
   const enlarged = new Set(boards.flatMap(({ mark }, i) => (mark && (mark.isAttacker || mark.aimedAtBy.length > 0) ? [i] : [])));
   const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions, scale: interfaceScale(), enlarged });
-  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: boards.map(({ effects }) => effects), places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) });
+  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: (seat, ...rest) => boards[seat]!.effects?.(seat, ...rest) ?? NO_EFFECTS, places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) });
   return drawn.some(({ checksum }, i) => checksum() !== before[i]);
 }
 

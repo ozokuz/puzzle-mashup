@@ -10,7 +10,7 @@ import { asksForMenu, heldOn, isPlayPress, pauserOf, type Pauser, type SeatContr
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
 import { EffectTimeline } from "../../render/boardEffects";
 import { LARGE_CAPTION, placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
-import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
+import { EMPTY_SCENE, type BoardMark, type BoardScene } from "../../render/boardRenderer";
 import { pickTrack } from "../../shared/songLists";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds, playSwapSounds } from "../../sound/matchSounds";
@@ -212,6 +212,9 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
   const isHeard = (event: MatchEvent) =>
     people.length === 0 || app.boards.views.length <= 2 || event.type === "toppedOut" || ("seat" in event && people.includes(event.seat));
 
+  /** Drawn anew from the same frame while play is paused, so a change in Options shows at once. */
+  const effectsAt = (frame: number): NonNullable<BoardScene["effects"]> => (seat, board, view, options) => effects.at(frame, seat, board, view, { ...options, isHere: people.includes(seat) });
+
   const onFrame = (frame: SimFrame) => {
     const isFirst = app.boards.views.length !== frame.views.length;
     const hasSwapped = !isFirst && frame.views.some((view, seat) => view.swap?.active !== app.boards.views[seat]!.swap?.active);
@@ -226,7 +229,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     effects.add(frame.events, frame.frame);
     if (!frame.jumped) playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
     const seats = frame.views.length;
-    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effects.at(frame.frame, seats) };
+    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effectsAt(frame.frame) };
     if (isFirst) sizes = turnSizes(frame.views);
     people.forEach((seat, i) => {
       const stats = frame.stats[seat];
