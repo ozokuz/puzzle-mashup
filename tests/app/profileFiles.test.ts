@@ -141,13 +141,18 @@ test("with the keyboard alone, a profile goes from one computer to another, and 
 test("with a controller, a profile is exported and imported, and nothing reacts while the file dialog is open", async () => {
   await launchFresh();
   await app.connectController();
-  const pick = async (label: string) => {
+  const go = async (label: string) => {
     for (let i = 0; i < 40 && (await app.focusedItem()) !== label; i++) await app.pressPad("DpadDown");
     expect(await app.focusedItem()).toBe(label);
+  };
+  const pick = async (label: string) => {
+    await go(label);
     await app.pressPad("A");
   };
   await app.answerFileDialogs(join(folders[0]!.folder, "standard.json"));
-  await pick("Options");
+  // Options stands beside Replays.
+  await go("Replays");
+  await app.pressPad("DpadRight", "A");
   await pick("Player profiles");
   await pick("Standard");
   await pick("Export");

@@ -1,5 +1,6 @@
-import type { BoardGame, GameMode } from "../../core/gameModes";
+import type { BoardGame } from "../../core/gameModes";
 import type { HelperKind } from "../../core/boardView";
+import type { TrackName } from "../shared/songLists";
 
 /**
  * The replaceable asset layer. Everything else asks for looks by tile id or role and never draws
@@ -36,8 +37,8 @@ export type SoundSource = (context: BaseAudioContext, output: AudioNode, level: 
 
 /** One track, played over and over. */
 export interface MusicTrack {
-  calm: AudioBuffer;
-  /** Fades in over `calm` in danger, so it must be as long. Without it, `calm` gets louder instead. */
+  base: AudioBuffer;
+  /** Fades in over `base` in danger, so it must be as long. Without it, `base` gets louder instead. */
   danger?: AudioBuffer;
 }
 
@@ -115,5 +116,5 @@ export interface AssetSet {
   };
   font: string;
   sounds: Record<SoundName, SoundSource>;
-  music: Record<GameMode, MusicSource>;
+  music: Record<TrackName, MusicSource>;
 }

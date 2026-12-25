@@ -59,3 +59,33 @@ test("two players' boards are the same size, wherever they are, and stand in the
     expect(left!.hasSides && right!.hasSides).toBe(true);
   }
 });
+
+describe("stats under the boards of the players here (#89)", () => {
+  const OTHERS = { others: [BLOB, PANEL] };
+  test.each(WINDOWS)("in a window of %i × %i they are under the board, in its slot, and can be read", (width, height) => {
+    for (const [players, here] of [[1, 1], [2, 1], [2, 2], [2, 0], [3, 3], [4, 4], [8, 1], [8, 8], [16, 8], [99, 1], [99, 8]] as const) {
+      for (const boards of [sizes(players), sizes(players).map((board) => ({ ...board, ...OTHERS }))]) {
+        const what = `${players} players, ${here} here${"others" in boards[0]! ? ", Swap" : ""}`;
+        const places = placeBoards({ width, height, boards, local: first(here), captions: true, stats: true });
+        places.forEach((place, seat) => {
+          const { stats, slot } = place;
+          if (seat >= here) return expect(stats, `${what}, seat ${seat}`).toBeNull();
+          const board = boxOf(place, boards[seat]!);
+          expect(stats!.y, what).toBeGreaterThanOrEqual(board.y + board.height + 3);
+          // Close to its own board, not to the name in the row below.
+          expect(stats!.y, what).toBeLessThanOrEqual(board.y + board.height + Math.max(10, place.cell));
+          expect(stats!.y + stats!.height, what).toBeLessThanOrEqual(slot.y + slot.height);
+          expect(stats!.x, what).toBeGreaterThanOrEqual(slot.x);
+          expect(stats!.x + stats!.width, what).toBeLessThanOrEqual(slot.x + slot.width);
+          expect(stats!.height, what).toBeGreaterThanOrEqual(13);
+          expect(stats!.width, what).toBeGreaterThanOrEqual(120);
+        });
+      }
+    }
+  });
+
+  test("two players' boards stay the same size, though only one has them", () => {
+    const [own, other] = placeBoards({ width: 1280, height: 800, boards: [TETRA, TETRA], local: [0], captions: true, stats: true });
+    expect([own!.cell, own!.y]).toEqual([other!.cell, other!.y]);
+  });
+});

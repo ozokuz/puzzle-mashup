@@ -95,7 +95,8 @@ export interface RoomServer {
   port: number;
   /** Where a guest can reach it: every IPv4 address of this computer, a VPN's included. */
   addresses: string[];
-  close(): Promise<void>;
+  /** Takes nobody in any more. Guests have `patienceMs` to hang up by themselves. */
+  close(patienceMs?: number): Promise<void>;
 }
 
 /** Listens for guests. Takes any free port if the usual one is in use. */
@@ -137,15 +138,20 @@ export async function openRoomServer(onLink: (link: Link) => void, preferredPort
   return {
     port,
     addresses: localAddresses().map((host) => formatAddress({ host, port })),
-    close: () =>
+    close: (patienceMs = 0) =>
       new Promise((done) => {
-        // Guests have been told already. This is for those who don't answer.
-        const timer = setTimeout(() => server.clients.forEach((client) => client.terminate()), 500);
+        let timer: NodeJS.Timeout;
+        const hangUp = () => {
+          // Guests have been told already. This is for those who don't answer.
+          timer = setTimeout(() => server.clients.forEach((client) => client.terminate()), 500);
+          for (const client of server.clients) client.close();
+        };
         server.close(() => {
           clearTimeout(timer);
           done();
         });
-        for (const client of server.clients) client.close();
+        if (patienceMs > 0) timer = setTimeout(hangUp, patienceMs);
+        else hangUp();
       }),
   };
 }

@@ -1,5 +1,6 @@
 import { fusionBoards, type FusionBoardSetup } from "../board";
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../cpu/levels";
+import type { Handling } from "../handling";
 import { FRAMES_PER_SECOND } from "../longRounds";
 import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type MatchType, type SeatSetup } from "../match";
 import { checksumPlain, fields } from "../plainData";
@@ -60,6 +61,9 @@ export interface LobbySetup {
   eliminateAbsent: boolean;
   tuning: MatchTuning;
 }
+
+/** By seat of the lobby. Null for a CPU. */
+export type SeatHandling = readonly (Handling | null)[];
 
 /** What `changeSetup` can change. Seats have functions of their own. */
 export type SetupChanges = Partial<Omit<LobbySetup, "seats" | "shared">>;
@@ -299,15 +303,28 @@ export function swapFramesOf({ matchType, swapSeconds }: LobbySetup): number | u
   return matchType === "swap" ? swapSeconds * FRAMES_PER_SECOND : undefined;
 }
 
-/** `players` are the seats that play, from `currentRound`. The round's own seats count within them. Left out, everyone plays. */
-export function matchSetupOf(lobby: Lobby, players: readonly number[] = lobby.seats.map((_, seat) => seat)): MatchSetup {
+/**
+ * The handling of every seat, for a match that starts now. `of` gives a person's, from their own profile. A CPU has none,
+ * so that it plays the same against anyone.
+ */
+export function matchHandling({ setup }: Lobby, of: (computer: number, localPlayer: number) => Handling): SeatHandling {
+  return setup.seats.map(({ player }) => (player.kind === "person" ? of(player.computer, player.localPlayer) : null));
+}
+
+/**
+ * `players` are the seats that play, from `currentRound`. The round's own seats count within them. Left out, everyone plays.
+ * `handling` is by the lobby's seats, and stays the same for the whole match.
+ */
+export function matchSetupOf(lobby: Lobby, players: readonly number[] = lobby.seats.map((_, seat) => seat), handling: SeatHandling = []): MatchSetup {
   const { matchType, tuning } = lobby.setup;
   const swapFrames = swapFramesOf(lobby.setup);
   const seats = players.map((seat): SeatSetup => {
     const choice = choiceOf(lobby, seat);
-    if (!("boards" in choice)) return { board: { ...choice } };
+    const own = lobby.setup.seats[seat]!.player.kind === "person" && handling[seat];
+    const withOwn = own ? { handling: own } : {};
+    if (!("boards" in choice)) return { board: { ...choice }, ...withOwn };
     const [board, ...otherBoards] = choice.boards.map((own) => ({ ...own }));
-    return { board: board!, otherBoards };
+    return { board: board!, otherBoards, ...withOwn };
   });
   return { matchType, seats, tuning, ...(swapFrames !== undefined && { swapFrames }) };
 }
@@ -393,7 +410,8 @@ function readChoices(raw: unknown): BoardChoices {
   };
 }
 
-function readFusionBoard(raw: unknown): FusionChoice | undefined {
+/** Undefined for anything that can't be played, from untrusted JSON. */
+export function readFusionBoard(raw: unknown): FusionChoice | undefined {
   const { games } = fields(raw);
   return fusionBoards().find((built) => Array.isArray(games) && built.games.length === games.length && built.games.every((game, i) => game === games[i]));
 }

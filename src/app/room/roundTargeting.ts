@@ -1,4 +1,5 @@
 import type { App } from "../app";
+import { shortName } from "../ui/names";
 import type { TargetingControls } from "../ui/screens/playScreen";
 import type { Room } from "./room";
 
@@ -8,6 +9,6 @@ export function roundTargeting(app: App, room: Room, players: readonly number[])
   return {
     controls: (i) => app.localTargeting(here[i]!),
     mouseSeat: () => here.indexOf(app.mouseOwner(here.filter((player) => player !== null))),
-    names: players.map((seat) => room.lobby.seats[seat]!.player.name.split(" (")[0]!),
+    names: players.map((seat) => shortName(room.lobby.seats[seat]!.player.name)),
   };
 }

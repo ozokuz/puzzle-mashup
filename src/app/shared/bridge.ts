@@ -7,8 +7,18 @@ export type JoinResult = "connected" | "badAddress" | "unreachable" | "cancelled
 export type ExportResult = "saved" | "cancelled" | "failed";
 export type ImportResult = { ok: true; profile: ProfileContent } | { ok: false; problem: ProfileFileProblem | "cancelled" | "unreadable" };
 
+/** A replay file as a list needs it. */
+export interface SavedReplay {
+  id: string;
+  /** Its first line, for `readReplayHeader`. Empty if the file can't be read. */
+  start: string;
+}
+
 /** The window message that brings the port of a new connection. */
 export const ROOM_LINK = "puzzle-mashup:room-link";
+
+/** GDD 7, "Replays". A new one takes the place of the oldest. */
+export const MOST_REPLAYS = 50;
 
 /** What the UI may ask of the main process. The preload script exposes it as `window.desktop`. */
 export interface DesktopBridge {
@@ -21,6 +31,13 @@ export interface DesktopBridge {
   exportProfile(id: string): Promise<ExportResult>;
   /** Asks the player for a file and reads the profile in it. Adding it is up to the page. */
   importProfile(): Promise<ImportResult>;
+  /** Writes a match to its own file. Beyond 50 of them the oldest goes. */
+  saveReplay(text: string): Promise<void>;
+  /** Newest first. */
+  listReplays(): Promise<SavedReplay[]>;
+  /** The whole file, or null if there is none. */
+  loadReplay(id: string): Promise<string | null>;
+  deleteReplay(id: string): Promise<void>;
   /** Listens for guests. Each one arrives as a ROOM_LINK message. */
   hostRoom(): Promise<HostResult>;
   /** Connects to a host. The connection arrives as a ROOM_LINK message. A computer that returns gives up sooner, to try again. */

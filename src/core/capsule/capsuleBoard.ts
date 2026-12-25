@@ -1,7 +1,7 @@
 import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fallOrLock, isAtRest, moveInPlay, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
@@ -231,35 +231,28 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     falling.colors.reverse();
     context.emit({ type: "pieceRotated" });
   }
-  if (dx !== 0 && fits(state, falling.x + dx, falling.y, falling.upright)) {
-    falling.x += dx;
-    context.emit({ type: "pieceMoved" });
-  }
+  const piece = {
+    tryMove(columns: number, rows: number) {
+      if (!fits(state, falling.x + columns, falling.y + rows, falling.upright)) return false;
+      falling.x += columns;
+      falling.y += rows;
+      return true;
+    },
+    canFall: () => canFall(state),
+    lowestRow: () => falling.y,
+  };
+  const { fellFirst } = moveInPlay(state, buttons, dx, rules, context, piece);
 
-  if (rules.ghostHardDrop && pressed & Button.HardDrop) {
-    context.emit({ type: "hardDropped" });
-    falling.y = landing(state).y;
+  if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
+    const { y } = landing(state);
+    context.emit({ type: "hardDropped", rows: falling.y - y });
+    falling.y = y;
     lock(state, context);
     return;
   }
 
-  const grounded = !canFall(state);
-  const framesPerRow = buttons & Button.SoftDrop ? rules.softDrop : rules.gravity;
-  if (!rules.lock) {
-    if (!fallDue(state, framesPerRow, context.speed)) return;
-    if (grounded) lock(state, context);
-    else falling.y--;
-    return;
-  }
-  if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, framesPerRow, context.speed)) falling.y--;
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: falling.y,
-    wasGrounded: startedGrounded || grounded,
-    acted: false, // moving and turning buy no time
-    grounded: !canFall(state),
-  });
-  if (over) lock(state, context);
+  // Moving and turning buy no time.
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: false })) lock(state, context);
 }
 
 /** GDD 2.3, "Stall protection". */

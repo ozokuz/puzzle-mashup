@@ -140,6 +140,6 @@ test("clear notices, hold and streaks are drawn, and quick taps all count", asyn
   expect(await app.canvasColors()).toBeGreaterThan(5);
   // Both quads need every tap, so 8 lines means none was lost.
   await topOut(() => app.press("Space"));
-  expect(await app.page.locator(".stats dd").nth(1).textContent()).toBe("8");
+  expect(await app.page.locator(".stats dt", { hasText: "Lines" }).locator("+ dd").textContent()).toBe("8");
   expect(app.errors).toEqual([]);
 });

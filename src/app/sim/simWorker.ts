@@ -4,12 +4,15 @@ import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
 import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
+import { finishingGroups } from "../../core/referee";
+import { RoundRecorder } from "../../core/replay/recording";
 import { activeBoard, boardsOf } from "../../core/swap";
 import { startCpuThreads, warmedUp } from "./cpuThreads";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
 import { SeatButtons } from "./heldButtons";
-import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
+import { frameOf, viewsOf } from "./matchFrame";
+import type { SimCommand, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
 /** The boards after the last frame, which is what the CPUs see too. */
@@ -22,29 +25,16 @@ let othersShown: ReadonlySet<number> | null = null;
 /** Started once there are CPUs, and kept. */
 let threads: CpuThreads | undefined;
 let held: SeatButtons[] = [];
-let recorded: number[][] = [];
+let recorder: RoundRecorder;
 /** What people chose since the last frame, by seat. The newest counts. */
 let chosen = new Map<number, TargetingChoice>();
-let recordedChoices: TargetingInput[] = [];
 
 function send(message: SimMessage): void {
   postMessage(message);
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views, events, ...targetingOf(current) });
-}
-
-/** Alone and between two players there is nothing to choose. */
-function targetingOf(current: Match): Pick<SimFrame, "targeting"> {
-  if (current.setup.seats.length <= 2) return {};
-  const { targets, choices } = current;
-  return { targeting: { targets, choices, attackers: cpus.map((cpu, seat) => (cpu ? [] : current.attackers(seat))) } };
-}
-
-/** In Swap, other boards take time to view, so only seats that show them have them. CPUs play without. */
-function viewsOf(current: Match): BoardView[] {
-  return current.views((seat) => othersShown?.has(seat) ?? true);
+  send(frameOf(current, views, events, (seat) => !cpus[seat]));
 }
 
 /** The board that a seat plays on the coming frame. */
@@ -61,17 +51,17 @@ const clock = new FrameClock((due) => {
       const buttons = held.map((own, seat) => cpus[seat]?.buttons(views[seat]!) ?? own.next(activeOf(current, seat)));
       const targeting = [...chosen].map(([seat, choice]): TargetingInput => ({ seat, frame: current.roundFrame, choice }));
       chosen.clear();
-      recorded.push(buttons);
-      recordedChoices.push(...targeting);
+      buttons.forEach((mask, seat) => recorder.play(seat, mask));
+      targeting.forEach((input) => recorder.target(input));
       events.push(...current.step(buttons, [], targeting));
-      views = viewsOf(current);
+      views = viewsOf(current, othersShown);
     }
+    if (current.phase !== "playing") send({ type: "recorded", recording: recorder.finish(current.roundFrame), finish: finishingGroups(current.winners, current.eliminations) });
     sendFrame(current, events);
   } catch (error) {
-    const recording: SimCrash["recording"] = { setup: current.setup, seed: current.seed, buttons: recorded, garbage: [], targeting: recordedChoices };
     match = null;
     clock.stop();
-    send({ type: "crash", message: String(error), recording });
+    send({ type: "crash", message: String(error), recording: recorder.finish(current.roundFrame + 1) });
     return;
   }
   if (current.phase !== "playing") clock.stop();
@@ -98,12 +88,11 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       const hasCpus = data.cpus.some((level) => level !== null);
       cpus = createCpus(data.setup, data.cpus, data.seed, hasCpus ? cpuThreads() : undefined);
       othersShown = null;
-      views = viewsOf(match);
+      views = viewsOf(match, othersShown);
       paused = false;
       held = data.setup.seats.map((seat) => new SeatButtons(boardsOf(seat).length));
-      recorded = [];
+      recorder = new RoundRecorder(data.setup, data.seed);
       chosen = new Map();
-      recordedChoices = [];
       sendFrame(match, []);
       if (!hasCpus) clock.start();
       else void warmedUp(cpuThreads()).then(() => begin(started));

@@ -18,6 +18,23 @@ describe.each(["classic", "modern"] as const)("under garbage in %s", (preset) =>
     expect(presses.some(({ buttons }) => buttons & Button.Raise)).toBe(true);
   });
 
+  test.each(CPU_LEVELS)("level %i holds the button until the row is in, and no longer", (level) => {
+    const alone = cpuAt(level, preset, ["######", "######", "######", "######", "RGBYRG"]);
+    const risen = () => printPanels(alone.view).length * 16 + alone.view.rising!.sixteenths;
+    alone.playUntil(() => alone.presses.some(({ buttons }) => buttons & Button.Raise));
+    const missing = 6 * 16 - risen();
+    alone.playFrames(missing);
+    expect(risen()).toBe(6 * 16);
+    alone.playFrames(1);
+    expect(alone.presses.filter(({ buttons }) => buttons & Button.Raise)).toHaveLength(missing + 1);
+  });
+
+  // The others think until the row is in.
+  test("level 5 plays on while it holds the button", () => {
+    const { presses } = cpuAt(5, preset, ["R.....", "RGBYRG"]).playFrames(300);
+    expect(presses.some(({ buttons }) => buttons & Button.Raise && buttons !== Button.Raise)).toBe(true);
+  });
+
   // A board of seed 6100010, on which the CPU waited for over 10 seconds.
   test.each([3, 4, 5] as const)("level %i works its way to a clear when no single plan makes one", (level) => {
     const played = cpuAt(level, preset, ["######", "######", "######", "######", "Y.....", "R....B", "R..R.G", "G..R.Y"], "RGBYRGBYRGBYGBYRGB").playFrames(400);

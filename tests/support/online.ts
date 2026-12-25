@@ -10,7 +10,7 @@ import { HostRoom } from "../../src/net/hostRoom";
 import type { Link } from "../../src/net/link";
 import { OnlineRound } from "../../src/net/onlineRound";
 import { readGuestMessage, readHostMessage, writeMessage, type GuestRoundMessage, type HostRoundMessage } from "../../src/net/protocol";
-import type { LeaveReason, RoomState } from "../../src/net/room";
+import type { LeaveReason, PlayedMatch, RoomState } from "../../src/net/room";
 import { createSimulatedLink, type LinkQuality, type SimulatedLink } from "../../src/net/simulatedLink";
 
 export type Buttons = (frame: number) => number;
@@ -168,6 +168,8 @@ export class RoomTable {
   readonly host: HostRoom;
   readonly guests: GuestRoom[] = [];
   readonly hostStates: RoomState[] = [];
+  /** The finished matches that each computer got a replay of. */
+  readonly replays: PlayedMatch[][] = [[]];
   private readonly links: SimulatedLink[] = [];
   private seeds = 100;
   private tokens = 0;
@@ -175,6 +177,7 @@ export class RoomTable {
   constructor(setup: Partial<LobbySetup> = {}, readonly quality: LinkQuality | readonly LinkQuality[] = { delay: 0, jitter: 0 }, cpuThreads?: CpuThreads) {
     this.host = new HostRoom({
       setup: { ...hostAlone(), ...setup }, code: "ABCD", randomSeed: () => this.seeds++, newToken: () => `secret ${this.tokens++}`, onState: (state) => this.hostStates.push(state),
+      onReplay: (match) => this.replays[0]!.push(match),
       ...(cpuThreads ? { cpuThreads: () => cpuThreads } : {}),
     });
   }
@@ -192,7 +195,9 @@ export class RoomTable {
     let link = connect();
     let cutOffs = 0;
     const ended: LeaveReason[] = [];
-    const guest = new GuestRoom({ link: link.ends[1], code, watches, onState: () => {}, onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++, ...(version === undefined ? {} : { version }) });
+    const replays: PlayedMatch[] = [];
+    this.replays.push(replays);
+    const guest = new GuestRoom({ link: link.ends[1], code, watches, onState: () => {}, onReplay: (match) => replays.push(match), onEnd: (reason) => ended.push(reason), onCutOff: () => cutOffs++, ...(version === undefined ? {} : { version }) });
     this.guests.push(guest);
     const back = () => {
       link = connect();

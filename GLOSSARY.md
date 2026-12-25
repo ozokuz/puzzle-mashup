@@ -28,7 +28,7 @@ _Avoid_: rule preset
 
 **Top-out**: losing because a board overflows or a new piece can't spawn.
 
-**Raise**: an upward shift that adds a row at the bottom, in Capsule, Panel and Fusion. The player asks for it. Only Capsule's stall protection makes one by itself.
+**Raise**: an upward shift that adds a row at the bottom, in Capsule, Panel and Fusion. The player asks for it: in Panel for as long as the button is held, otherwise a row at a time. Only Capsule's stall protection makes one by itself.
 _Avoid_: rise, which is Panel's stack moving up by itself; garbage row
 
 **Virus**: a fixed colored cell in Capsule and Fusion. Clearing one strengthens the attack.
@@ -103,6 +103,22 @@ _Avoid_: rank
 
 **Shared victory**: the alternative to tiebreak rounds, in which all tied leaders win.
 
+**PPS**: pieces per second, the pace in every game but Panel.
+
+**SPS**: swaps per second, the pace in Panel.
+
+**Score**: a player's points in a round played alone. They decide nothing.
+_Avoid_: for Blob's attack points or match points
+
+**APM**: attack per minute, the garbage sent to others, in Tetra rows.
+
+**VS Score**: the garbage sent and removed per 100 pieces, in Tetra rows. Panel counts swaps for pieces.
+
+**Recording**: everything that made a round go as it did: its setup, its seed, and what every seat pressed.
+
+**Replay**: a finished match that can be watched again. It holds the recording of each of its rounds.
+_Avoid_: video; "replay" for playing a match anew, which is a rematch
+
 ## Targeting
 
 **Targeting strategy**: an automatic way to choose who receives attacks: Even, Eliminations, Random or Payback.
@@ -135,4 +151,16 @@ _Avoid_: player, spectator
 
 **Kick**: the host's removal of a player from the match roster.
 
-**Player profile**: a named, locally stored set of bindings.
+**Player profile**: a named, locally stored set of bindings and handling.
+
+**Handling**: how a player's falling pieces answer the buttons: ARR, DAS, DCD, SDF and three choices. It belongs to the player, not to the match.
+_Avoid_: rule preset; controls, which are the bindings
+
+**ARR**, **DAS**, **DCD** and **SDF**: auto repeat rate, delayed auto shift, DAS cut delay and soft drop factor.
+
+## Music
+
+**Track**: one piece of music, which plays for a whole round. It has a base layer, and a danger layer that fades in when a player is in danger.
+
+**Song list**: the tracks that a round's music is picked from: Calm, Battle or Random, which has all of them.
+_Avoid_: playlist

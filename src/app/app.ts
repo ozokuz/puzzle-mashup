@@ -1,5 +1,7 @@
 import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
+import type { Handling } from "../core/handling";
+import { createReplay, writeReplay, type FinishedMatch } from "../core/replay/replay";
 import { colorBlindAssets, drawnAssets } from "./assets/drawnAssets";
 import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
@@ -8,12 +10,12 @@ import { Keyboard } from "./input/keyboard";
 import { controlsFor, isConnected, type SeatControls } from "./input/seatControls";
 import type { Point } from "./input/targetPicker";
 import { BoardRenderer, EMPTY_SCENE, type BoardScene } from "./render/boardRenderer";
-import type { LeaveReason } from "../net/room";
+import type { LeaveReason, PlayedMatch } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
 import { OnlineRoom } from "./room/onlineRoom";
 import { ROOM_LINK } from "./shared/bridge";
 import { readLocalPlayers, withLocalPlayer, type LocalPlayer } from "./shared/localPlayers";
-import { bindingsOf, usesColorBlindLook, withColorBlindLook, type Profile } from "./shared/profiles";
+import { bindingsOf, handlingOf, usesColorBlindLook, withColorBlindLook, type Profile } from "./shared/profiles";
 import type { Settings } from "./shared/settings";
 import { SimClient } from "./sim/simClient";
 import { MusicPlayer } from "./sound/musicPlayer";
@@ -146,6 +148,11 @@ export class App {
     return controlsFor(device, bindingsOf(this.profile(profileId), gameMode), this.devices);
   }
 
+  /** How a local player's profile handles falling pieces now. A match keeps what it started with. */
+  localHandling(index: number): Handling {
+    return handlingOf(this.profile(this.localPlayer(index).profileId));
+  }
+
   /** The same for choosing targets, which is bound alike in every game. */
   localTargeting(index: number): SeatControls {
     const { device, profileId } = this.localPlayer(index);
@@ -225,6 +232,17 @@ export class App {
     if (result === "unreachable") fail("Nobody answers at that address. Check it, and that the host's room is open.");
   }
 
+  /** Saves every match that ends here or in a room that this computer is in. */
+  saveMatch({ lobby, series, rounds }: PlayedMatch): void {
+    this.saveReplay({ players: lobby.seats.map(({ player }) => ({ name: player.name, isOwn: player.kind === "local" })), series, rounds });
+  }
+
+  /** Play goes on if it can't be saved. */
+  saveReplay(match: Omit<FinishedMatch, "playedAt">): void {
+    const text = writeReplay(createReplay({ ...match, playedAt: Date.now() }));
+    window.desktop.saveReplay(text).catch((error: unknown) => console.error(`Couldn't save a replay: ${error}`));
+  }
+
   async toggleFullscreen(): Promise<void> {
     this.settings.fullscreen = await window.desktop.toggleFullscreen();
     this.screens.top?.onSettingsChanged?.();
@@ -254,6 +272,7 @@ export class App {
 
   saveSettings(changes: Partial<Settings>): void {
     Object.assign(this.settings, changes);
+    if (changes.profiles || changes.localPlayers) this.onlineRoom?.sendHandling();
     this.updateLook();
     void window.desktop.saveSettings(changes);
   }

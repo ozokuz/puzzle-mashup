@@ -193,6 +193,7 @@ describe("bad data during a match", () => {
         play, { ...play, targeting: [[1, NEXT, "even"]], checks: [[1, 5]] }, { type: "outOfStep", round: 1, seat: 0, frame: 60 }, { type: "addPlayer" },
         { type: "removePlayer", player: 0 }, { type: "pause", player: 0, paused: true }, { type: "ready", player: 0, ready: true, setup: 1 },
         { type: "choose", player: 0, gameMode: "tetra", rulePreset: "modern" }, { type: "hello", version: 2, code: "ABCD" },
+        { type: "handling", handling: [] },
       ];
       for (let i = 0; i < 10; i++) {
         const message: Record<string, unknown> = { ...kinds[nextInt(random, kinds.length)]! };

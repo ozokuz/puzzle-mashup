@@ -3,6 +3,7 @@ import { createProfile, deleteProfile, freeName, MAX_NAME_LENGTH, renameProfile 
 import { choice, cycle, Menu, type MenuItem } from "../menu";
 import type { Screen } from "../screen";
 import { bindingsScreen } from "./bindingsScreen";
+import { handlingScreen } from "./handlingScreen";
 import { menuCard } from "./menuCard";
 import { exportProfile, importProfile } from "./profileFileScreens";
 import { textEntryScreen } from "./textEntryScreen";
@@ -60,6 +61,7 @@ function profileScreen(app: App, id: string): Screen {
     app.sounds,
     [
       { label: "Controls", run: () => app.screens.push(bindingsScreen(app, id)) },
+      { label: "Handling", detail: "ARR, DAS, soft drop", run: () => app.screens.push(handlingScreen(app, id)) },
       {
         label: "Rename",
         run: () => {
@@ -105,5 +107,5 @@ function deleteScreen(app: App, id: string): Screen {
     ],
     close,
   );
-  return menuCard("delete-profile", `Delete ${app.profile(id).name}?`, menu, "Its controls can't be brought back");
+  return menuCard("delete-profile", `Delete ${app.profile(id).name}?`, menu, "Its controls and handling can't be brought back");
 }

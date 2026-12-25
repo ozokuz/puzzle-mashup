@@ -66,7 +66,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | --- | --- | --- |
 | "Up" for hard drop in GDD 6.2 | D-pad up and stick up, since both move. Only the stick's stronger axis counts, so steering sideways doesn't drop the piece. | `input/bindings.ts`, `input/controllers.ts` |
 | Controller in menus | A selects and B goes back. The pause button also resumes. | `controllers.ts` |
-| What Options holds | Fullscreen, player profiles since ticket 9, and a music volume since #49. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
+| What Options holds | Fullscreen, player profiles since ticket 9, a music volume since #49, and a song list since #87. A sound volume was removed again, because the GDD has none. Sounds play at what was its default, and older settings files still load. | `ui/screens/optionsScreen.ts` |
 | Streak numbers | Clears in a row, this one included. Combo shows from 2, back-to-back from 1, because the first quad already strengthens the next. | `tetraBoard.ts`, `view` |
 | Clear notices | Every clear, for 80 frames. Four lines are a "Quad". | `ui/notices.ts` |
 | A button let go and pressed again within one frame | The board sees it up for one frame and then down, so no tap is lost | `sim/simWorker.ts` |
@@ -282,7 +282,7 @@ The timings come from an open-source clone of the original that was tuned agains
 | What counts as touching the top | A panel or landed garbage in the top visible row or above it. The rise stops then. | `panelBoard.ts`, `reachesTop` |
 | **What counts as an idle frame there** | One in which nothing clears, hovers or falls and no pause is left. A clear holds the count, and an empty top row resets it. | `watchTop` |
 | **Garbage reaching past the top** | Counts as touching the top. It doesn't lose at once, though the glossary calls overflowing garbage a top-out, because GDD 2.4 gives Panel its own rule. | `watchTop` |
-| Raising by hand | One whole row in 16 frames per press, and more while held. It ends the pause and never pushes anything past the top. For a press during a clear or chain, see issue 60. | `rise` |
+| Raising by hand | One row in 16 frames, only while held since issue 85. It ends the pause and never pushes anything past the top. | `rise` |
 | Swaps that aren't possible | With garbage, clearing or hovering panels, under a hovering panel, and between two empty cells. The last don't count for opener protection. | `canSwap`, `swap` |
 | What continues a chain | Panels that fall because of a clear, and panels made from garbage, until they have landed without clearing | `finishClears`, `clearMatches` |
 | When attacks are sent | A combo's at once, a chain's when the chain is over. A clear can count for both. | `clearMatches`, `endChain` |
@@ -372,7 +372,7 @@ GDD 11 leaves these three open until all games are built. The values below come 
 | --- | --- | --- |
 | Does a virus count as Capsule's piece? | Yes. Three pieces of any game and a virus in a line clear by Capsule's rule. | `CLEAR_RULES` |
 | Panel's piece | It always stays a row. Turning clockwise moves the right end to the left. The panels fall apart when they land. | `fusionPieces.ts` |
-| Turning a capsule | As in Modern Capsule, without a half turn | `fusionPieces.ts` |
+| Turning a capsule | As in Modern Capsule. The half turn came with #83. | `fusionPieces.ts` |
 | A crushed capsule | Its halves come back as single ones, and a half that wasn't crushed is single too | `sinkRow` |
 | A virus above a line that clears | It stays, since viruses never fall, and holds up what is on it | `removeMatches` |
 | Raising | As in Capsule: 3–4 viruses, no ready-made match, 1 second between raises, and pushing the stack past the top loses. A press during the wait or while the piece is frozen is remembered. | `raise` |
@@ -481,7 +481,7 @@ The rule and its reasons are in #58, and GDD 3.3 has it now. Before and after ar
 
 ## Issue 60: Panel's waits
 
-The numbers before and after are in the [report](reports/spec-58/issue-60.md).
+The numbers before and after are in the [report](reports/spec-58/issue-60.md). Issue 85 replaced everything here about raises: no press is remembered anymore.
 
 | Question | Choice | Where |
 | --- | --- | --- |
@@ -517,7 +517,7 @@ The cause and the numbers are in the [report](reports/spec-58/issue-61.md). All 
 | **What a CPU does when no plan clears anything** | From level 3 on, it drops a panel so that the next plan clears. If that isn't possible either, any level evens out its columns, and then raises. **If it can't raise either,** from level 3 on it looks through orders of a few swaps for a clear, as many as the time for a decision allows (`slide`). Without one, any level brings panels of a color closer together (`gather`). With nothing useful left at all, it trades the nearest two panels, or moves one if no two can trade, which doesn't help and only keeps it moving (`pastime`). The owner may prefer that it waits then: see the issue's report. | `search` |
 | How high it raises | To 11 rows at most, one below the top row, as if all waiting garbage had landed. It checks again when it presses, because the stack may have risen since. | `RAISE_LIMIT` |
 | Raising although something could clear | As before, only from level 3 on, with few panels and no waiting garbage. New: garbage on the stack doesn't prevent it up to 9 rows. | `EAGER_RAISE_LIMIT` |
-| Raising during a clear | It doesn't. The rules would remember the press, but it brings the row no earlier than pressing right afterwards. | `isBusy` |
+| Raising during a clear | It doesn't, because the stack holds still then | `isBusy` |
 | Panels carried over gaps | They may slide over a gap with something right below it, such as along the floor | `carries` |
 | When it still waits | While something clears and no swap helps, and when garbage locks in every panel. High garbage that forbids a raise no longer makes it wait: it uses `gather` or `pastime`. | `search` |
 | Do higher levels do more? | Only levels 3 to 5 drop panels to prepare a clear and use `slide`. Every level evens out, raises, and uses `gather` and `pastime`. Speed, mistakes and the swaps planned at once are unchanged. | `cpu/levels.ts` |
@@ -683,26 +683,37 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| The tracks | Tetra: D minor, 132 beats per minute. Blob: F major, swung, 112. Capsule: C minor with half steps, 120. Panel: A major, 144. Each has 16 bars, 27–34 seconds. | `assets/synthMusic.ts` |
+| The tracks | D minor, 132 beats per minute (now `march`). F major, swung, 112 (`bounce`). C minor with half steps, 120 (`sneak`). A major, 144 (`sprint`). Each has 16 bars, 27–34 seconds. Until [issue 87](#issue-87-song-lists) each belonged to a game. | `assets/synthMusic.ts` |
 | How music intensifies | A second layer fades in over the first: drums, a faster bass and a fast run of notes. Speed and pitch stay. | `synthMusic.ts` |
-| Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicMood.ts` |
-| Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicMood.ts` |
-| When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicMood.ts` |
+| Stack height | Rows up to the first empty one above everything that never falls: viruses, and in Fusion Tetra blocks too. So viruses above an empty row count, with whatever rests on them, and pieces still in the air don't. | `sound/musicDanger.ts` |
+| Garbage about to land | Only what the board shows as landing at the next chance, not what is still on the way. It counts as the rows it will fill. | `musicDanger.ts` |
+| When danger begins and is greatest | When stack and garbage together fill half of the visible rows, and 90% of them. Every game starts a round below half. | `musicDanger.ts` |
 | How fast it changes | Two thirds of the way in 0.6 seconds | `sound/musicPlayer.ts` |
-| A local player who has topped out | No longer in danger. If it was the first one, their track goes on. | `musicMood.ts` |
-| Nobody at this computer plays | The first board picks the track, and every board counts for danger | `musicMood.ts` |
-| Fusion's first chosen game | The first in the setup's list, which always has the order Tetra, Blob, Capsule, Panel. `BoardView.fusionGames` shows the list. | `musicMood.ts` |
+| A local player who has topped out | No longer in danger | `musicDanger.ts` |
+| Nobody at this computer plays | Every board counts for danger | `musicDanger.ts` |
 | Waiting for the other computer | Pauses the music too, because play stands still | `ui/screens/playScreen.ts` |
 | Between rounds and in menus | No music. Each round starts its track from the beginning. | `playScreen.ts` |
 | Volume | 0 (off) to 10, at first 6. While it is off, no track is made. | `shared/settings.ts` |
 | A file without a danger layer | Plays at 60% while calm and gets louder | `musicPlayer.ts` |
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
-| Swap's track | The active game of this computer's local player 1. At a swap the tracks cross over in about half a second. One that comes back goes on where it was left, not from its beginning. | `musicPlayer.ts` |
-| When Swap's tracks are made | From the start of the round, one after another, for every game that people here play | `musicMood.ts`, `tracksOf` |
-| **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicMood.ts` |
+| **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicDanger.ts` |
 | Sound of a swap (**provisional**) | A quick rise, once per computer, however many people play there. Opponents' swaps are silent, also for people who only watch. | `sound/matchSounds.ts`, `playSwapSounds` |
 | Sound of the warning (**provisional**) | One tick at 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. The alternative is a single tone at 3 seconds. | `playSwapSounds` |
 | Volume of these sounds | Like all sounds. Options has a volume for music only. | `synthSounds.ts` |
+
+## Issue 87: Song lists
+
+This replaces one track per game (#49). Nobody has judged how the new tracks sound either.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| The four battle tracks | E minor, 152 beats per minute (`clash`). G minor, 160 (`surge`). F sharp minor with half steps, 168 (`chase`). A minor, 176 (`storm`). Each has 16 bars, 22–25 seconds. | `assets/synthMusic.ts` |
+| What makes them more energetic | Speed, a bass on every eighth, and kicks and snares in the base layer already. A test measures that even without danger much more is struck per second than in any calm track. All tracks are equally loud. | `tests/sound/synthMusic.test.ts` |
+| Names of the tracks | Names of their own instead of the games', because any track can play in any game. Players don't see them. | `shared/songLists.ts` |
+| May two rounds in a row have the same track? | Yes. Every track of the list is equally likely each round. | `pickTrack` |
+| Online | Each computer picks from its own song list, so players may hear different tracks. Nothing is sent. | `ui/screens/playScreen.ts` |
+| Another song list chosen during a round | Counts from the next round on | `playScreen.ts` |
+| When a track is made | When a round first plays it, which takes a second or two at that round's start. It is kept until the game closes. | `sound/musicPlayer.ts` |
 
 ## Issue 28: Rounds with any number of seats
 
@@ -1292,3 +1303,94 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Can 12% and 240% be picked? | Yes. Each preset offers its own defaults and all old ones besides the usual steps of 5% up to 200%. | `TUNING_CHOICES` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
 | How do tests of garbage rules stay valid when defaults change? | They set their own percentages. Only tests of the defaults name them. | `tests/support/percentages.ts` |
+
+## Issue 88: Piece handling
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **Default ARR, DAS, DCD and SDF** | 2.0, 10.0, 0.0 and 20×. The first three are Modern's own times in every game. Soft drop was 2 frames per row everywhere, which no single factor gives: 20× makes 2.1 in Modern Tetra and 1.5 in Modern Blob, Capsule and Fusion. | `DEFAULT_HANDLING` |
+| **Do Classic's slower times stay?** | Not for people. Handling belongs to the player and is the same in every game, and Classic Tetra's interval of 6 frames is outside the ARR's range. A held piece now repeats faster in Classic (10 / 2 instead of 16 / 6 or 12 / 4). | `core/handling.ts` |
+| CPUs | Have no handling. They play by the times of section 2, as before, so their strength and all balance results stay. | `matchHandling` |
+| What does changing direction do while "Cancel DAS" is off? | The new direction takes over the DAS as far as it had come. If it was over, the piece goes on at the ARR after its first move. Letting go of both directions always ends it. | `FrameHandling` |
+| Fractions of a frame | A move counts on the first frame at which it is due, and what is left over carries on. With an ARR below 1.0 there are several on one frame. | `FrameHandling` |
+| What does DCD pause? | Automatic moves only, after a turn, and after a lock however it came about, because that is what lets the next piece slide off. A DAS that isn't over goes on. A new press moves at once. | `FrameHandling.notice` |
+| **From when does DCD count after a lock?** | From the first frame on which the next piece can be played, and that frame is part of it. Blob, Capsule and Fusion settle for at least 18 frames in between, so counted from the lock a DCD of up to 18.0 did nothing there, nor one of up to 1.0 in Tetra. A DAS that ends in the meantime is paused too. In Swap the next piece may be on another board. | `FrameHandling.takeMoves` |
+| Soft drop above a row per frame | Falls several rows, also when speed has grown in long rounds. CPUs keep one row per frame. | `core/falling.ts`, `fall` |
+| Fast soft drop on Classic, where a failed step locks | The piece never locks on the frame it lands on. With infinity it locks on the next one if soft drop is still held. | `fall` |
+| When is speed "very high" for "Prefer soft drop"? | When soft drop is faster than a row per frame. Below that, a piece moves before it falls, as always. A piece on the ground moves first in any case, so it can go off a ledge. | `fallsFirst` |
+| Which 6 frames block hard drops? | Those after the one with the lock, also on the next board in Swap. In Blob, Capsule and Fusion the board still settles then, so it changes nothing there. A press in that time is lost. | `GUARD_FRAMES` |
+| **When does a change count?** | From the next match on. A match keeps what its players had at its start, through all rounds, so one setup describes it, also for a replay. Playing alone, every round is a match. | `LocalRoom`, `HostRoom` |
+| Does a change in the lobby take readiness away? | No. It is the player's own and changes nothing for the others. | `RoomState.handling` |
+| A player whose computer sent nothing yet | Has the defaults | `HostRoom.startMatch` |
+| Steps in the menu | Left and right change 0.1 frames or 1×, and selecting adds 1.0 frame or 5× and goes around, so that a mouse can reach the whole range | `handlingScreen.ts` |
+| Profile files | Carry the handling, still as version 1, because older versions just leave it out. A wrong value becomes its default. A wrong shape refuses the file. | `shared/profileFile.ts` |
+| Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 83: 180° turns in Fusion
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What is a half turn of Panel's row of three? | The same as two turns in one direction, so 1 2 3 becomes 2 3 1. A row has only three places to turn to, and reversing it would add orders that turning can't reach. | `step` in `fusionBoard.ts` |
+| And of a filler of two panels? | They trade places, as with any turn. Two turns would change nothing. | `step` in `fusionBoard.ts` |
+| Rotate 180° together with another turn on the same frame | They add up, as in Modern Tetra and Blob. A full circle is no turn: clockwise and 180° for a row of three panels, either way and 180° for two of them. It makes no sound and wins no time on the ground. For a filler of one block every turn is a full circle. | `step` in `fusionBoard.ts` |
+| Rotate 180° while Swap is held with an empty meter | Does nothing, like the other turns | `step` in `fusionBoard.ts` |
+| Rotate 180° on the ready-made "Shared keyboard" | O, which also swaps panels, just as U turns and swaps | `shared/profiles.ts` |
+| A saved profile that already uses Q or LT for something else in Fusion | It gets the default anyway, so one press does both. The bindings screen shows this, and either can be removed. | `shared/profiles.ts` |
+| Do CPUs use it? | Not yet. They still tap twice, so their strength stays as measured. | `fusionPlanner.ts` |
+
+## Issue 85: Raising in Panel while the button is held
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How fast? | As before, 16 frames for a row, but only on frames with the button held. What rises beyond a whole row is kept, so holding on never jumps. | `panelBoard.ts`, `rise` |
+| **A press during a clear or chain** | Does nothing by itself. Only a button that is still held afterwards raises then, and ends the pause. This replaces the remembered press of issue 60. | `rise` |
+| **A button still held after its own row has cleared** | Goes on raising after the clear. Issue 60 wanted a new press, because a row came in whole. Now the player just lets go. | `rise` |
+| A tap | Ends the pause and brings the stack up by a sixteenth of a row | `rise` |
+| **How does the CPU raise?** | It keeps Raise down until the row is in, and thinks and swaps on meanwhile, as a person can. A first version waited for the row before it decided again: the others' share of the wins at levels 3 to 5 went from 51% to 60%. | `panelPlanner.ts`, `keepsHolding`; `cpuPlayer.ts`, `kept` |
+| When does the CPU let go early? | When a clear begins, when the stack is held up, or when waiting garbage would bring it above `RAISE_LIMIT`. Before, a raise under way couldn't be stopped. | `keepsHolding` |
+| Did the CPU get weaker? | No. `pnpm playtest balance --case panel --rounds 40`, the others' share of the wins at levels 3 to 5, before → after: Classic Tetra 49 → 43%, Blob 53 → 59%, Capsule 50 → 49%; Modern Tetra 59 → 62%, Blob 46 → 50%, Capsule 51 → 48%. Each has 240 rounds and is uncertain by about 6 points. | – |
+| Other games | Capsule and Fusion still raise a whole row per press, and so do their CPUs | – |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 89: Numbers under the boards
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Where are they counted? | In the seat's state. Events on the screen would count twice after an online repair, and be lost on reconnecting. | `SeatState.tally` |
+| Are they in the checksum? | No. Nothing depends on them, and the recorded two-player rounds keep their checksums. | `comparableSeat` |
+| What is an attack sent, for APM? | What goes out to others: after cancelling one's own waiting garbage and after the matchup percentage | `tally.sent` |
+| What is garbage cleared, for VS Score? | What was cancelled while waiting and what was cleared off the board. A garbage row in Tetra is 6 units, a gray piece in Blob or Fusion 1, and Panel's block counts as it turns into panels. Capsule's landed garbage is ordinary halves and viruses, so only its cancelled garbage counts. | `countEvent` |
+| What stands for pieces in Panel's VS Score? | Swaps. With no pieces it would always be 0.0. In Swap, pieces and swaps of all boards count together. | `statsOf` |
+| Which pace has Swap? | That of the active board's kind, over the time spent on such boards. Otherwise time on Panel would lower PPS. | `countFrame` |
+| Do panel swaps in Fusion count? | No, only pieces | `countEvent` |
+| When do the numbers stop? | When the player is out. Each round starts at 0. | `stepSeat` |
+| How are points given? | By the table in GDD 7. Tetra's are the usual ones without levels, Blob's its own from GDD 2.2, and the others are built alike. | `pointsFor` |
+| Who sees them? | Only players at this computer, under their own boards. The strip needs a readable height, so boards can be slightly smaller. Between two players, both boards keep room for it and stay equal. | `placeBoards` |
+| What do the results after playing alone show? | The same score, for every game. Before, only Blob had one. | `soloResultsScreen.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because repaired boards carry the tally | `net/protocol.ts` |
+
+## Issue 91: Replays
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What marks a replay as outdated?** | `RULES_VERSION`, a number of its own that is raised when a round with the same inputs would go differently. `PROTOCOL_VERSION` also changes with messages and percentages, which would throw replays away for nothing. A test plays random rounds of every game and fails when the rules have changed without it. | `core/replay/replay.ts`, `tests/replay/rules.test.ts` |
+| What if a change slips through? | The replay plays, and says at the end of a round that it went differently. The list always shows the result as it was. | `replayScreen.ts` |
+| Can an outdated replay be played with the old rules? | No. It stays in the list with the reason until it is deleted or pruned. | `replaysScreen.ts` |
+| **What does a recording hold?** | Setup, seed, everyone's buttons, targeting choices, and online also who fell by order and which garbage came late. CPUs' buttons are recorded, so changes to CPUs don't matter. | `RoundRecording` |
+| **Who records online?** | The host, when it judges each frame. A guest sees others late and can't know when garbage counted. | `OnlineRound.recording` |
+| **What do guests and spectators save?** | The host's recording, once the match is over. They ask for it in parts of 32 KB, and hold the next question until a part is there. So the match is the same everywhere, only whose boards are large differs. | `net/recordings.ts` |
+| Somebody who joined late | Gets every round from the first on | `HostRoom` |
+| When does a guest get no replay? | If the game is quit before it has arrived, usually within a second of the end, if the connection breaks for good, or if they were away from the end of the match until after a rematch began | `GuestRoom.takeRecording` |
+| **Somebody leaves right after the match, or the host closes the room** | The others see it at once, but the connection stays open until the guest has the replay and hangs up. That may take 3 seconds after leaving, and 2 after closing the room, which a new room of the same host waits for. | `HostRoom.leavers`, `GuestRoom.finishUp`, `RoomServer.close` |
+| Matches that are broken off | Aren't saved, whoever left. A match that goes on without somebody and ends is. | `HostRoom`, `LocalRoom` |
+| Is a replay right after a repaired board? | Yes, as long as the guest's copy was the damaged one. If a fault of the host's own copy was repaired, the replay shows the round without that fault. | `OnlineRound` |
+| When is it saved? | With the last frame, not with the results a moment later. The main process writes it beside, flushes and renames it before anything else, so closing the game right then loses nothing. | `SimRecorded`, `replayStore.ts` |
+| Which one goes at the 51st? | The one saved first. The new match is written before the oldest goes, and always counts as the newest, even if the clock was put back. Damaged files count too. | `ReplayStore.save` |
+| Compressed files? | No. Two players take about 6 KB for a minute, eight about 10 KB and 99 at most 110 KB, so 50 long matches stay in the megabytes. Plain JSON can be read and mended. | `writeReplay` |
+| How fast is going to another place? | States are kept every 5 seconds, and at most 60 of them: beyond that the gaps double. With 99 players a jump then takes under a fifth of a second. A thread makes them ahead of play, in about 3 seconds for 2 minutes of 99 players. | `ReplayRound` |
+| How large may a file be? | 64 MB. Anything larger counts as damaged. | `replayStore.ts` |
+| Keys | Menu keys: Enter or Space plays and pauses, ← → go 5 seconds, ↑ ↓ change the speed, Page Up and Down the round, Home starts it anew, Escape opens the menu. On a controller Ⓐ, D-pad, LB and RB, Ⓧ and Ⓑ. No profile's bindings count. | `replayScreen.ts` |
+| What comes after a round? | The next one, at the same speed, without the score in between. After the last one it stops. | `replayScreen.ts` |
+| Whose boards are large? | Those of the players who were at this computer. Whoever only watched has everyone alike. | `ReplayPlayer.isOwn` |
+| Music and sounds | As in play and at normal pitch, whatever the speed. Music waits while the replay does. | `replayScreen.ts` |
+| Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |

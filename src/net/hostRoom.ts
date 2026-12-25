@@ -3,19 +3,22 @@ import { boardModule } from "../core/board";
 import type { Cpu } from "../core/cpu/cpuPlayer";
 import { createCpus, type CpuThreads } from "../core/cpu/cpuThreads";
 import type { MatchEvent } from "../core/events";
+import { DEFAULT_HANDLING, type Handling } from "../core/handling";
 import {
-  addSeat, canAddSeat, canStart, computerOf, cpuLevels, createLobby, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, seatOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
+  addSeat, canAddSeat, canStart, computerOf, cpuLevels, createLobby, matchHandling, HOST_COMPUTER, matchSetupOf, MIN_SEATS, removeSeat, scoringOf, seatOf, setReady, type BoardChoice, type Lobby, type LobbySetup,
   type PlayerChoice,
 } from "../core/room/lobby";
 import { createSeries, currentRound, dropPlayers, recordRound, together, type MatchSeries } from "../core/room/series";
 import { readSwapChoice } from "../core/room/swapChoice";
 import { FRAMES_PER_SECOND } from "../core/match";
+import type { RoundStats } from "../core/roundStats";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { applyLobbyAction, isLobbyAction, type LobbyAction } from "./lobbyActions";
 import { OnlineRound } from "./onlineRound";
+import { RecordingShelf } from "./recordings";
 import { MAX_GUESTS, PROTOCOL_VERSION, readGuestMessage, writeMessage, type GuestMessage, type HostMessage, type RefusalReason } from "./protocol";
-import { absentSeats, isPaused, mayPauseOnline, resultOf, type Interruption, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
+import { absentSeats, isPaused, mayPauseOnline, resultOf, type Interruption, type OnlineRoom, type PlayedMatch, type RoomAction, type RoomNotice, type RoomState } from "./room";
 
 export interface HostRoomOptions {
   setup: LobbySetup;
@@ -25,6 +28,8 @@ export interface HostRoomOptions {
   /** A new secret that nobody can guess, up to 64 characters long. */
   newToken(): string;
   onState(state: RoomState): void;
+  /** A match is over. */
+  onReplay?(match: PlayedMatch): void;
   /** Asked at the start of every round with CPUs. Without it they think in the simulation. Play is the same either way. */
   cpuThreads?(): CpuThreads;
 }
@@ -52,13 +57,19 @@ export class HostRoom implements OnlineRoom {
   private readonly guests = new Map<number, Member>();
   /** Connected, but not in the room yet. */
   private readonly callers = new Set<Link>();
+  /** Computers that are no longer in the room, but may still fetch the recordings of a finished match. */
+  private readonly leavers = new Set<Link>();
+  private closed = false;
   /** The guest whose request is being handled and not answered yet. */
   private asking: number | null = null;
   private play: OnlineRound | null = null;
   /** How the match stood when that round began. Whoever comes in later starts from it. */
   private playedSeries: MatchSeries | null = null;
+  private readonly recordings = new RecordingShelf();
   /** By seat of the round. */
   private cpus = new Map<number, Cpu>();
+  /** What each computer said of its people, by their number there. */
+  private readonly handling = new Map<number, readonly Handling[]>();
   /** Counts on through pauses. */
   private ticks = 0;
   /** What `state.interruption` is made from. `left` are the ticks of its countdown. */
@@ -69,17 +80,19 @@ export class HostRoom implements OnlineRoom {
     // Nobody else is here yet.
     const seats = setup.seats.filter(({ player }) => computerOf(player) === HOST_COMPUTER);
     this.state = {
-      computer: HOST_COMPUTER, phase: "lobby", lobby: createLobby({ ...setup, seats }), series: null, round: 0, pausedBy: null,
+      computer: HOST_COMPUTER, phase: "lobby", lobby: createLobby({ ...setup, seats }), series: null, handling: [], round: 0, pausedBy: null,
       interruption: null, absent: [], outOfMatch: [], cutOff: false, watching: 0, waitingForSeat: 0, notice: null, answered: 0,
     };
   }
 
   /** Somebody connected. They are in once their first message has the right version and code. */
   accept(link: Link): void {
+    if (this.closed) return link.close();
     this.callers.add(link);
     link.onMessage = (text) => this.receive(link, readGuestMessage(text));
     link.onClose = (lost) => {
       this.callers.delete(link);
+      this.leavers.delete(link);
       const computer = this.computerAt(link);
       if (computer === null) return;
       if (lost) this.loseContact(computer);
@@ -95,13 +108,25 @@ export class HostRoom implements OnlineRoom {
   private receive(link: Link, message: GuestMessage | null): void {
     const computer = this.computerAt(link);
     if (computer !== null) {
+      if (message?.type === "leaving") {
+        this.leavers.add(link);
+        return this.loseGuest(computer, "left");
+      }
       if (message && this.receiveFromGuest(computer, message)) return;
       link.close();
       this.loseGuest(computer, "broke");
     } else if (this.callers.has(link)) {
       if (message?.type === "hello") this.greet(link, message);
       else this.hangUp(link);
+    } else if (this.leavers.has(link)) {
+      // Anything else was on its way before the guest heard that the room is closed.
+      if (message?.type === "wantRecording") this.sendRecording(link, message);
+      else if (!message) link.close();
     }
+  }
+
+  private sendRecording(link: Link, { round, part }: Extract<GuestMessage, { type: "wantRecording" }>): void {
+    link.send(writeMessage(this.recordings.part(round, part)));
   }
 
   private hangUp(caller: Link): void {
@@ -127,6 +152,7 @@ export class HostRoom implements OnlineRoom {
     this.callers.delete(link);
     const member = { link, token: this.options.newToken(), wantsSeat: !watches };
     this.guests.set(computer, member);
+    this.handling.delete(computer);
     this.change({ notice: null });
     this.bringIn(computer, member, link);
   }
@@ -218,7 +244,7 @@ export class HostRoom implements OnlineRoom {
       send({ type: "lobby", setup, ready, answered: false });
       send({ type: "absent", computers: [...absent] });
     } else {
-      send({ type: "match", setup, ready, round, series: this.playedSeries!, absent: [...absent], outOfMatch: [...outOfMatch], ...pauseFields(pausedBy, interruption) });
+      send({ type: "match", setup, ready, round, series: this.playedSeries!, handling: [...this.state.handling], absent: [...absent], outOfMatch: [...outOfMatch], ...pauseFields(pausedBy, interruption) });
       this.play.bringIn(computer);
     }
     if (phase === "lobby") this.setLobby(this.seatWaiting(this.state.lobby));
@@ -298,8 +324,11 @@ export class HostRoom implements OnlineRoom {
   }
 
   private change(changes: Partial<RoomState>): void {
+    const isOver = this.state.phase === "matchOver";
     this.state = { ...this.state, ...changes };
     this.options.onState(this.state);
+    const { phase, lobby, series } = this.state;
+    if (phase === "matchOver" && !isOver) this.options.onReplay?.({ lobby, series: series!, rounds: this.recordings.latestMatch });
   }
 
   /** Tells the guests, too. A full lobby's setup is long, so it is sent only when it has changed. */
@@ -338,6 +367,14 @@ export class HostRoom implements OnlineRoom {
   private receiveFromGuest(computer: number, message: GuestMessage): boolean {
     const { phase, lobby, round } = this.state;
     if (message.type === "hello") return false;
+    if (message.type === "handling") {
+      this.handling.set(computer, message.handling);
+      return true;
+    }
+    if (message.type === "wantRecording") {
+      this.sendRecording(this.guests.get(computer)!.link!, message);
+      return true;
+    }
     if (message.type === "play" || message.type === "outOfStep") {
       if (message.round !== round) return message.round < round;
       if (!this.play) return true;
@@ -414,14 +451,16 @@ export class HostRoom implements OnlineRoom {
 
   private startMatch(): void {
     const { lobby } = this.state;
+    this.recordings.startMatch();
+    this.state = { ...this.state, handling: matchHandling(lobby, (computer, localPlayer) => this.handling.get(computer)?.[localPlayer] ?? DEFAULT_HANDLING) };
     this.startRound(createSeries(lobby.seats.length, scoringOf(lobby.setup), this.options.randomSeed()));
   }
 
   private startRound(series: MatchSeries): void {
-    const { lobby } = this.state;
+    const { lobby, handling } = this.state;
     const { number, seed, players } = currentRound(series);
     const round = this.state.round + 1;
-    const setup = matchSetupOf(lobby, players);
+    const setup = matchSetupOf(lobby, players, handling);
     const everyLevel = cpuLevels(lobby.setup);
     const levels = players.map((seat) => everyLevel[seat] ?? null);
     const threads = levels.some((level) => level !== null) ? this.options.cpuThreads?.() : undefined;
@@ -433,7 +472,7 @@ export class HostRoom implements OnlineRoom {
     this.playedSeries = series;
     this.broken = null;
     for (const [computer, { link }] of this.guests) if (!link) this.play.setAway(computer);
-    this.send({ type: "round", round, matchSeed: series.seed, number });
+    this.send({ type: "round", round, matchSeed: series.seed, number, handling: [...handling] });
     this.change({ phase: "playing", series, round, outOfMatch: series.outOfMatch, pausedBy: null, interruption: null, notice: null });
     if (lobby.setup.eliminateAbsent) return this.eliminate(absentSeats(this.state));
     // It waits for those who were lost between the rounds.
@@ -447,7 +486,12 @@ export class HostRoom implements OnlineRoom {
   private checkOver(): void {
     if (this.state.phase !== "playing" || !this.play?.winners) return;
     this.broken = null;
+    this.recordings.add(this.state.round, this.play.recording!);
     this.change({ ...resultOf(recordRound(this.state.series!, this.play.result, this.state.outOfMatch)), pausedBy: null, interruption: null });
+  }
+
+  setHandling(handling: readonly Handling[]): void {
+    this.handling.set(HOST_COMPUTER, handling);
   }
 
   tick(buttons: (seat: number) => number): boolean {
@@ -476,6 +520,10 @@ export class HostRoom implements OnlineRoom {
     return this.play?.targetingFor((seat) => !this.cpus.has(seat)) ?? null;
   }
 
+  stats(): (RoundStats | null)[] {
+    return this.play?.statsFor((seat) => !this.cpus.has(seat)) ?? [];
+  }
+
   views(withOthers?: (seat: number) => boolean): BoardView[] {
     return this.play?.views(withOthers) ?? [];
   }
@@ -484,10 +532,16 @@ export class HostRoom implements OnlineRoom {
     return this.play?.takeEvents() ?? [];
   }
 
-  /** Closes the room for everyone. */
+  /** Closes the room for everyone. Guests hang up themselves, once they have the recordings that they still want. */
   leave(): void {
-    for (const link of [...this.callers, ...[...this.guests.values()].map((guest) => guest.link)]) link?.close();
+    this.closed = true;
+    for (const caller of this.callers) caller.close();
     this.callers.clear();
+    for (const { link } of this.guests.values()) {
+      if (!link) continue;
+      this.leavers.add(link);
+      link.send(writeMessage({ type: "closing" }));
+    }
     this.guests.clear();
     this.play = null;
   }

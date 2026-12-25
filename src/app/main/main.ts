@@ -2,6 +2,7 @@ import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, net, protocol } from "electron";
 import { serveProfileFiles } from "./profileFiles";
+import { ReplayStore } from "./replayStore";
 import { serveRooms } from "./roomBridge";
 import { SettingsStore } from "./settingsStore";
 
@@ -58,6 +59,11 @@ function openWindow(settings: SettingsStore): void {
     return fullscreen;
   });
   ipcMain.handle("app:quit", () => app.quit());
+  const replays = new ReplayStore(join(app.getPath("userData"), "replays"));
+  ipcMain.handle("replay:save", (_event, text: unknown) => replays.save(String(text)));
+  ipcMain.handle("replay:list", () => replays.list());
+  ipcMain.handle("replay:load", (_event, id: unknown) => replays.load(id));
+  ipcMain.handle("replay:delete", (_event, id: unknown) => replays.delete(id));
   serveProfileFiles(ipcMain, window, settings);
   window.on("close", rooms.leave);
   app.on("before-quit", rooms.leave);

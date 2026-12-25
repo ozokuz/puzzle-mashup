@@ -1,3 +1,4 @@
+import type { LockLimits } from "../falling";
 import type { RulePreset } from "../gameModes";
 
 /** GDD 2.1. All times are frames. */
@@ -8,7 +9,8 @@ export interface TetraRules {
   fullRotation: boolean;
   gravity: number;
   softDrop: number;
-  lock: "failedGravityStep" | { groundedFrames: number; maxResets: number };
+  /** Null locks on a failed gravity step. */
+  lock: LockLimits | null;
   repeatDelay: number;
   repeatInterval: number;
   holdGhostHardDrop: boolean;
@@ -38,7 +40,7 @@ export const TETRA_RULES: Record<RulePreset, TetraRules> = {
     fullRotation: false,
     gravity: 48,
     softDrop: 2,
-    lock: "failedGravityStep",
+    lock: null,
     repeatDelay: 16,
     repeatInterval: 6,
     holdGhostHardDrop: false,

@@ -157,7 +157,7 @@ A spin that clears no lines sends nothing.
 - **The player can keep swapping while panels clear**, which makes it possible to build chains by hand. This is the heart of the game's skill.
 - **A clear takes 30 frames plus 4 per panel** and 4 per garbage cell that turns with it. **[Start]** The stack stands still while anything clears.
 - Combos (4 or more panels) and chain links from ×2 on also pause the rise for 60 frames, up to 180. A plain clear of three adds no pause.
-- The player can also raise the stack manually. A raise pressed during a clear or chain happens once, right after it, unless the stack is at the top by then.
+- The player can also raise the stack manually, at one row in 16 frames **[Start]**. It moves only while the button is held and stops where it is let go, also between two rows. This ends a pause. During a clear or chain and at the top it does nothing, and a button still held after the clear raises then.
 
 **Attack:** solid garbage blocks. One cell is one unit.
 
@@ -290,6 +290,7 @@ Each player combines 2–4 games on one shared board. The base is the Fusion mod
 - The board is **8 × 16** for every combination.
 - Pieces come from a shuffled bag with equal shares of each chosen game. Panel's piece is a row of three panels.
 - Every kind of piece can be held.
+- Pieces turn in both directions and by 180°, each kind as in its own game's Modern rules.
 - Blobs, capsules and panels share four colors.
 - A player loses when the middle of the top row is blocked.
 - Fusion has one ruleset of its own, with no Classic or Modern.
@@ -392,7 +393,7 @@ Eliminated players keep watching. Others can join a room as spectators without t
 
 ## 6. Controls
 
-Players have named local profiles with separate keyboard and controller bindings for each game and for Fusion. Each action can have up to 8 inputs. Profiles can be imported and exported. Swap uses the active game's bindings.
+Players have named local profiles with separate keyboard and controller bindings for each game and for Fusion, and with their own [handling](#65-handling). Each action can have up to 8 inputs. Profiles can be imported and exported. Swap uses the active game's bindings.
 
 ### 6.1 Keyboard defaults
 
@@ -402,7 +403,7 @@ Players have named local profiles with separate keyboard and controller bindings
 | Soft drop | S or ↓ | ↓ | ↓ | n/a | ↓ |
 | Rotate clockwise | W, E or ↑ | X | X | n/a | X |
 | Rotate counterclockwise | Q or comma | Z | Z | n/a | Z |
-| Rotate 180° | X | A | A | n/a | n/a |
+| Rotate 180° | X | A | A | n/a | Q |
 | Hard drop | Space or Enter | Space | Space | n/a | Space |
 | Hold | C or Right Shift | n/a | n/a | n/a | C |
 | Swap panels | n/a | n/a | n/a | Z or X | Hold A, then Z or X |
@@ -418,7 +419,7 @@ The D-pad and left stick move, and Start pauses.
 | --- | --- | --- | --- | --- | --- |
 | Rotate clockwise | A | B | A | n/a | A |
 | Rotate counterclockwise | B | A | B | n/a | B |
-| Rotate 180° | Y | Y | X | n/a | n/a |
+| Rotate 180° | Y | Y | X | n/a | LT |
 | Hard drop | Up or RB | RB | RB | n/a | D-pad up |
 | Hold | X or LB | n/a | n/a | n/a | X |
 | Swap panels | n/a | n/a | n/a | A or B | Hold LB, then A or B |
@@ -439,6 +440,22 @@ All of these can be rebound. When people share a computer, the mouse belongs to 
 
 Every menu works with keyboard and controller, and the focused item is always visible. Address and room-code entry has an on-screen keyboard for controllers.
 
+### 6.5 Handling
+
+Each profile says how falling pieces answer its player, alike in Tetra, Blob, Capsule and Fusion and on both rule presets. These settings take the place of the soft drop and sideways repeat in section 2, which still hold for CPUs. Panel's and Fusion's cursors keep their own repeat.
+
+| Setting | Range | Default |
+| --- | --- | --- |
+| Auto repeat rate (ARR): frames per automatic move | 0.0 to 5.0, where 0 goes to the wall at once | 2.0 |
+| Delayed auto shift (DAS): frames from the press to the first automatic move | 1.0 to 20.0 | 10.0 |
+| DAS cut delay (DCD): frames that automatic moves pause after a piece turns or locks | 0.0 to 20.0 | 0.0 |
+| Soft drop factor (SDF): times gravity | 5 to 40, or infinity, which goes to the floor at once | 20 |
+| Prevent accidental hard drops: none for 6 frames after a piece has locked by itself | On or off | On |
+| Cancel DAS when changing directions | On or off | Off |
+| Prefer soft drop over movement: where soft drop is faster than a row per frame, the piece falls before it moves | On or off | On |
+
+A match keeps the handling it started with. What a rule preset leaves out, such as hard drop in Classic, stays out.
+
 ---
 
 ## 7. Screens
@@ -447,6 +464,7 @@ Every menu works with keyboard and controller, and the focused item is always vi
 Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─ Rematch
        ├─ Join ──► address + room code,         └─ Match setup
        │           or LAN search ──► Lobby
+       ├─ Replays ──► Replay
        ├─ Options
        └─ Quit
 ```
@@ -454,8 +472,40 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
 - **Lobby:** match type at the top, then players, game and preset choices, match tuning, and ready/start. At large sizes, the player list scrolls, readiness is summarized and CPUs can be added in bulk.
 - **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
 - **Beside each local board:** next pieces, hold and active streaks. Waiting garbage appears in the shape it will arrive in and in landing order, with different colors for "on the way" and "about to land". This display will be judged once it can be seen in play.
+- **Under each local board:** the round's numbers so far. Opponents have none.
+
+  | Number | Shown | Meaning |
+  | --- | --- | --- |
+  | PPS | Always | Pieces placed per second. Panel has SPS, swaps per second. In Swap, it is that of the active board's kind. |
+  | Score | Alone | See below |
+  | APM | Against others | Tetra rows of garbage sent per minute, after cancelling and the matchup percentage |
+  | VS Score | Against others | Rows of garbage sent and removed per 100 pieces, or per 100 swaps in Panel. Cancelled garbage counts as removed. |
 - **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
 - F11 toggles fullscreen, and the choice is remembered.
+
+### Score
+
+A round played alone has a score. It decides nothing.
+
+| Game | Points |
+| --- | --- |
+| Tetra | 100, 300, 500 and 800 for 1–4 lines; 800, 1200 and 1600 for T-spins with 1–3 lines. Other spins and minis double the lines' points. Back-to-back is worth half as much again. Each further clear of a combo adds 50. |
+| Blob | The points of section 2.2 |
+| Capsule | The lines' points as in Tetra, plus 100 per virus, times the chain link |
+| Panel | 10 per panel, plus 20 for each after the third, times the chain link |
+| Fusion | 10 per tile, plus the lines' points and 100 per virus, times the chain link |
+
+- An empty Tetra or Blob board and an emptied bottle add 2000.
+- Soft drop gives 1 point per row and hard drop 2.
+- In Swap, all boards count together.
+
+### Replays
+
+- Every match that is played to its end is saved by itself: alone, at one computer, with CPUs and online. Online, every computer that is in the room at the end saves it, spectators too.
+- The 50 newest are kept. A new one takes the place of the oldest, and any can be deleted.
+- **Replays** in the title menu lists them with date and time, match type, players, result and length.
+- A replay plays the match again with the real rules, seen as its players here saw it. It has play and pause, speeds of 0.5×, 1×, 2× and 4×, steps of 5 seconds, a timeline to go anywhere in the round, and a choice of round.
+- A replay from before a change of the rules can't be played any more, and says so. So does a damaged one, or one from a newer version.
 
 ---
 
@@ -465,7 +515,7 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
 - Viruses are original creatures. Linked capsule halves are visibly joined.
 - Clear notices are outlined text on the board, without a background box.
 - Synthesized sound effects at first.
-- One original music track per game that intensifies when the player is in danger, added after the gameplay works.
+- Original music tracks that intensify when the player is in danger, added after the gameplay works. Options has three song lists: Calm and Battle with four tracks each, and Random with all of them, which is the default. Each round plays one random track of the chosen list from start to end, through Swap's changes of board too.
 
 The owner may later replace shapes and sounds with externally generated assets, so both must be easy to swap out.
 

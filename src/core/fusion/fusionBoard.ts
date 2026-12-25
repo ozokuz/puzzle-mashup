@@ -4,7 +4,7 @@ import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
 import { RAISE_WAIT } from "../capsule/capsuleRules";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallOrLock, moveInPlay, newLockDelay, type LockDelay } from "../falling";
 import type { GameMode } from "../gameModes";
 import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -292,6 +292,7 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   const dx = stepSideways(state.sideways, frozen ? 0 : buttons, frozen ? 0 : pressed, rules.repeatDelay, rules.repeatInterval);
   if (state.raiseWait > 0) state.raiseWait--;
   if (pressed & Button.Raise && state.games.includes("capsule")) state.raiseAsked = true;
+  if (frozen) context.handling?.release();
   state.swapping = frozen;
   if (frozen) swapStep(state, state.swap!, buttons, pressed, context);
   // The time starts once what the last clear set in motion is over.
@@ -317,40 +318,29 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   }
 
   const startedGrounded = !fits(state, 0, -1);
-  let acted = false;
-  if (pressed & Button.ChangeShifter && tryShift(state)) {
-    acted = true;
-    context.emit({ type: "pieceShifted" });
-  }
+  const shiftedShape = (pressed & Button.ChangeShifter) !== 0 && tryShift(state);
+  if (shiftedShape) context.emit({ type: "pieceShifted" });
   // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
   const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
-  const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
-  if (turn !== 0 && tryTurn(state, turn)) {
-    acted = true;
-    context.emit({ type: "pieceRotated" });
-  }
-  if (dx !== 0 && tryMove(state, dx, 0)) {
-    acted = true;
-    context.emit({ type: "pieceMoved" });
-  }
+  const { turns } = kindOf(state.falling.piece);
+  // Half of a full circle, rounded up for the three places of a row of panels.
+  const half = pressed & Button.Rotate180 ? Math.ceil(turns / 2) : 0;
+  const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0) + half;
+  // Together they can make a full circle, which leaves the piece as it is.
+  const turned = turn % turns !== 0 && tryTurn(state, turn);
+  if (turned) context.emit({ type: "pieceRotated" });
+  const piece = { tryMove: (columns: number, rows: number) => tryMove(state, columns, rows), canFall: () => fits(state, 0, -1), lowestRow: () => lowestRow(state) };
+  const { fellFirst, moved } = moveInPlay(state, buttons, dx, rules, context, piece);
 
-  if (pressed & Button.HardDrop && !aimsAtCursor) {
-    context.emit({ type: "hardDropped" });
-    while (tryMove(state, 0, -1));
+  if (pressed & Button.HardDrop && !aimsAtCursor && !context.handling?.blocksHardDrop) {
+    let rows = 0;
+    while (tryMove(state, 0, -1)) rows++;
+    context.emit({ type: "hardDropped", rows });
     lock(state, context, true);
     return;
   }
 
-  const grounded = !fits(state, 0, -1);
-  if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, buttons & Button.SoftDrop ? rules.softDrop : rules.gravity, context.speed)) tryMove(state, 0, -1);
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: lowestRow(state),
-    wasGrounded: startedGrounded || grounded,
-    acted,
-    grounded: !fits(state, 0, -1),
-  });
-  if (over) lock(state, context, false);
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: shiftedShape || turned || moved })) lock(state, context, false);
 }
 
 function endChainIfOver(state: FusionState): void {
@@ -567,7 +557,6 @@ export const fusionBoard: BoardModule<FusionState, FusionBoardSetup> = {
   }),
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, FUSION_WIDTH), of: FUSION_VISIBLE_HEIGHT }),
   view: (state) => ({
-    fusionGames: state.games,
     width: FUSION_WIDTH,
     height: FUSION_HEIGHT,
     visibleHeight: FUSION_VISIBLE_HEIGHT,

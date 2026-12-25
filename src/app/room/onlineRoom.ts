@@ -24,6 +24,9 @@ import { roundSeats } from "./roundSeats";
 /** How many names of a guest's players a notice has room for. */
 const NOTICE_NAMES = 3;
 
+/** Longer than the main process leaves a closed room's connections open. */
+const FAREWELL_MS = 3000;
+
 /** Without letters that look like each other or like a digit. */
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const CODE_LENGTH = 4;
@@ -56,6 +59,7 @@ export class OnlineRoom implements Room {
     private readonly onEnd: (reason: LeaveReason, wasIn: boolean) => void,
   ) {
     this.worker.onmessage = ({ data }: MessageEvent<RoomMessage>) => {
+      if (data.type === "replay") return app.saveMatch(data.match);
       if (this.closed) return;
       if (data.type === "state") this.show(data.state);
       else if (data.type === "frame") this.onFrame?.(data);
@@ -63,6 +67,7 @@ export class OnlineRoom implements Room {
       else if (data.type === "ended") this.onEnd(data.reason, this.state !== null);
       else console.error(`Room crashed: ${data.message}`);
     };
+    this.sendHandling();
     this.worker.onerror = (event) => console.error(`Room worker failed: ${event.message}`);
   }
 
@@ -98,8 +103,13 @@ export class OnlineRoom implements Room {
     this.closed = true;
     this.send({ type: "leave" });
     void window.desktop.closeRoom();
-    // The worker still has to tell the others.
-    setTimeout(() => this.worker.terminate(), 1000);
+    // The worker still has to tell the others, and to get or hand out the replay of a match that has just ended.
+    setTimeout(() => this.worker.terminate(), FAREWELL_MS);
+  }
+
+  /** Tells the room how the people here play, by their number on this computer. It counts from the next match on. */
+  sendHandling(): void {
+    this.send({ type: "handling", handling: this.app.settings.localPlayers.map((_, index) => this.app.localHandling(index)) });
   }
 
   private send(command: RoomCommand): void {

@@ -41,6 +41,7 @@ await Promise.all([
     ...shared,
     entryPoints: {
       app: `${app}/app.ts`, simWorker: `${app}/sim/simWorker.ts`, roomWorker: `${app}/sim/roomWorker.ts`,
+      replayWorker: `${app}/sim/replayWorker.ts`,
       cpuWorker: `${app}/sim/cpuWorker.ts`, musicWorker: `${app}/assets/musicWorker.ts`, styles: `${app}/ui/styles.css`,
     },
     outdir: `${dist}/renderer`,

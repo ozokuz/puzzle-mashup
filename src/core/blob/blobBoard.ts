@@ -1,7 +1,7 @@
 import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fallDue, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fallOrLock, isAtRest, moveInPlay, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -189,36 +189,28 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
   if (isAtRest(state, context, PAIR)) return;
 
   const startedGrounded = !canFall(state);
-  let acted = false;
   let turn = (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
   if (rules.halfTurn && pressed & Button.Rotate180) turn += 2;
-  if ((turn & 3) !== 0 && tryTurn(state, turn & 3)) {
-    acted = true;
-    context.emit({ type: "pieceRotated" });
-  }
+  const turned = (turn & 3) !== 0 && tryTurn(state, turn & 3);
+  if (turned) context.emit({ type: "pieceRotated" });
   const { falling } = state;
-  if (dx !== 0 && tryPlace(state, falling.x + dx, falling.y, falling.rotation)) {
-    acted = true;
-    context.emit({ type: "pieceMoved" });
-  }
+  const piece = {
+    tryMove: (columns: number, rows: number) => tryPlace(state, falling.x + columns, falling.y + rows, falling.rotation),
+    canFall: () => canFall(state),
+    lowestRow: () => lowestRow(state),
+  };
+  const { fellFirst, moved } = moveInPlay(state, buttons, dx, rules, context, piece);
 
-  if (rules.ghostHardDrop && pressed & Button.HardDrop) {
-    context.emit({ type: "hardDropped" });
+  if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
+    // The halves can land at different heights. The one that falls less far counts.
+    const [pivot, satellite] = landing(state) as [PlacedTile, PlacedTile];
+    const rows = Math.min(falling.y - pivot.y, falling.y + SATELLITE[falling.rotation]![1] - satellite.y);
+    context.emit({ type: "hardDropped", rows });
     lock(state, context);
     return;
   }
 
-  const grounded = !canFall(state);
-  const softDropping = (buttons & Button.SoftDrop) !== 0;
-  if (grounded) state.fallProgress = 0;
-  else if (fallDue(state, softDropping ? rules.softDrop : rules.gravity, context.speed)) falling.y--;
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: lowestRow(state),
-    wasGrounded: startedGrounded || grounded,
-    acted,
-    grounded: !canFall(state),
-  });
-  if (over) lock(state, context);
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: turned || moved })) lock(state, context);
 }
 
 function lock(state: BlobState, context: BoardContext): void {

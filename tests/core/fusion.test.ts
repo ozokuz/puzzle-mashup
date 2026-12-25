@@ -426,7 +426,7 @@ function dealt(setup: FusionBoardSetup, seed: number, count: number): Dealt[] {
   const state = module.create({ ...setup, start: { rows: [] } }, { pieces: seed, garbage: 0, other: 0 }) as unknown as {
     cells: number[]; falling: { piece: Dealt }; next: Dealt[];
   };
-  const context = { left: null, speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
+  const context = { left: null, handling: null, speed: 10, emit() {}, takeGarbage: () => [], garbageWaiting: () => false };
   const pieces: Dealt[] = [];
   let last: Dealt | null = null;
   for (let frame = 0; pieces.length < count; frame++) {
@@ -436,6 +436,98 @@ function dealt(setup: FusionBoardSetup, seed: number, count: number): Dealt[] {
   }
   return pieces;
 }
+
+describe("turning by 180° (GDD 4.3)", () => {
+  const HALF = Button.Rotate180;
+  const at = (d: FusionDriver) => d.view(0).falling.map(({ x, y, tile }) => `${x},${y} ${LETTERS[tile]}`).sort();
+
+  test("a Tetra piece turns over with one press, and kicks as in Modern Tetra", () => {
+    const d = all([], "T O O").tap(HALF);
+    expect(d.of("pieceRotated", 0)).toHaveLength(1);
+    expect(d.drop().rows).toEqual(["..TTT...", "...T...."]);
+    // Lying on the floor, the T has no room below its middle, so it kicks one row up.
+    const low = all([], "T O O").frames(33, Button.SoftDrop);
+    expect(at(low)).toEqual(["2,0 T", "3,0 T", "3,1 T", "4,0 T"]);
+    expect(at(low.tap(HALF))).toEqual(["2,1 T", "3,0 T", "3,1 T", "4,1 T"]);
+  });
+
+  test("a blob pair stuck in a gap flips with one press, as in Modern Blob", () => {
+    const d = all(Array.from({ length: 12 }, () => "TTT.TTTT"), "rg O O").frames(24, Button.SoftDrop);
+    const [pivot, satellite] = d.view(0).falling;
+    expect([pivot!.x, satellite!.x, satellite!.y - pivot!.y], "upright in the gap").toEqual([3, 3, 1]);
+    expect(pivot!.y).toBeLessThan(12);
+    expect(d.tap(HALF).of("pieceRotated", 0)).toHaveLength(1);
+    expect(d.drop().rows.at(-1)).toBe("TTTgTTTT");
+  });
+
+  test("a capsule's halves trade places where it is, as in Modern Capsule", () => {
+    const lying = all([], "uv O O");
+    const before = at(lying);
+    expect(before).toEqual(["3,16 u", "4,16 v"]);
+    expect(at(lying.tap(HALF))).toEqual(["3,16 v", "4,16 u"]);
+    expect(lying.drop().rows).toEqual(["...vu..."]);
+    expect([3, 4].map((x) => formOf(lying.view(0).cells[x]!))).toEqual([Form.Left, Form.Right]);
+    // Upright in a gap too, where a quarter turn has no room.
+    const upright = all(Array.from({ length: 12 }, () => "TTT.TTTT"), "uv O O").tap(Button.RotateCw).frames(24, Button.SoftDrop);
+    expect(upright.view(0).falling.every(({ x, y }) => x === 3 && y < 12)).toBe(true);
+    expect(upright.tap(HALF).drop().rows.slice(-2)).toEqual(["TTTvTTTT", "TTTuTTTT"]);
+  });
+
+  test("a row of panels moves along by two turns, and a filler of two trades places", () => {
+    const turned = (piece: string) => all([], `${piece} O O`).tap(HALF).drop().rows;
+    expect(turned("123")).toEqual(["..231..."]);
+    expect(turned("+12")).toEqual(["...21..."]);
+    expect(turned("+uv")).toEqual(["...vu..."]);
+    expect(turned("+rg")).toEqual(["...r....", "...g...."]);
+    expect(turned("+1")).toEqual(["...1...."]);
+  });
+
+  test("turns on one frame that add up to a full circle are no turn, and win no time on the ground", () => {
+    const { RotateCw, RotateCcw } = Button;
+    const FULL: [string, number][] = [["123", RotateCw | HALF], ["+12", RotateCw | HALF], ["+12", RotateCcw | HALF], ["+1", RotateCw], ["+T", HALF]];
+    for (const [piece, buttons] of FULL) {
+      const lockedAfter = (pressed: number) => {
+        const d = all([], `${piece} O O`).frames(33, Button.SoftDrop);
+        for (let i = 0; i < 40 && d.of("pieceLocked", 0).length === 0; i++) d.frames(1, i % 10 === 5 ? pressed : 0);
+        expect(d.of("pieceRotated", 0), piece).toEqual([]);
+        expect(d.of("pieceLocked", 0), piece).toHaveLength(1);
+        return d.match.roundFrame;
+      };
+      expect(lockedAfter(buttons), piece).toBe(lockedAfter(0));
+    }
+    // Less than a circle still counts: one step back for the row of three.
+    expect(at(all([], "123 O O").tap(RotateCcw | HALF))).toEqual(at(all([], "123 O O").tap(RotateCw)));
+    for (const piece of ["T", "rg", "uv"]) expect(at(all([], `${piece} O O`).tap(RotateCw | HALF)), piece).toEqual(at(all([], `${piece} O O`).tap(RotateCcw)));
+  });
+
+  test("the button does nothing while it is meant for the Panel cursor, also with an empty meter", () => {
+    const FREEZE = Button.FreezePiece;
+    const d = all([], "T O O").frames(1, FREEZE).frames(1, FREEZE | HALF);
+    expect(at(d)).toEqual(["2,16 T", "3,16 T", "3,17 T", "4,16 T"]);
+    // Still held when the piece comes back: that is no new press.
+    d.frames(1, HALF);
+    expect(d.of("pieceRotated", 0)).toEqual([]);
+    d.frames(180, FREEZE);
+    expect(d.view(0).swapMeter!.left).toBe(0);
+    d.frames(1, FREEZE | HALF).frames(1);
+    expect(d.of("pieceRotated", 0)).toEqual([]);
+    expect(d.tap(HALF).of("pieceRotated", 0)).toHaveLength(1);
+  });
+
+  test("without Panel, the freeze button doesn't hold it back", () => {
+    const d = games(["tetra", "blob"], [], "T O O").frames(1, Button.FreezePiece).frames(1, Button.FreezePiece | HALF);
+    expect(d.of("pieceRotated", 0)).toHaveLength(1);
+  });
+
+  test("an I upright in a one-wide gap turns over by kicking back into it", () => {
+    const d = all(Array.from({ length: 12 }, () => "TTT.TTTT"), "I O O").tap(Button.RotateCw).tap(Button.Left).frames(30, Button.SoftDrop);
+    const before = at(d);
+    expect(before.every((cell) => cell.startsWith("3,")), "in the gap").toBe(true);
+    d.tap(HALF);
+    expect(d.of("pieceRotated", 0)).toHaveLength(2);
+    expect(at(d).every((cell) => cell.startsWith("3,"))).toBe(true);
+  });
+});
 
 describe("fillers (GDD 4.3)", () => {
   test.each(fusionBoards())("1 in 10 pieces over a long run, evenly from the chosen games and in both sizes: $games", (setup) => {

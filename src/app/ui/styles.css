@@ -418,6 +418,38 @@ dd {
   content: attr(data-wins);
 }
 
+/* A player's round in numbers, under their board. The layout sets the place and the size of the text. */
+.round-numbers {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.round-numbers[hidden] {
+  display: none;
+}
+
+.round-numbers div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+}
+
+/* Digits of one width, so that nothing shakes while they change. */
+.round-numbers dd {
+  font-size: 1em;
+  font-variant-numeric: tabular-nums;
+}
+
+.round-numbers dt {
+  font-size: 0.75em;
+  font-weight: 700;
+}
+
 .waiting {
   position: absolute;
   top: 45%;
@@ -644,4 +676,144 @@ dd {
   justify-content: center;
   padding: 0.35rem 1rem;
   font-size: 1.15rem;
+}
+
+/* Two lines beside the date: who played what, and how it went. */
+.replays .menu {
+  width: min(56rem, 88vw);
+}
+
+.replays .menu-item {
+  align-items: center;
+}
+
+.replays .menu-item small {
+  flex: 1;
+  white-space: pre-line;
+}
+
+.replays .game-icons {
+  order: -1;
+  width: 6.5rem;
+  margin-left: 0;
+}
+
+/* The icons have a column of their own, which is wider than most rows need. */
+.replays .menu-item.focused .game-icons {
+  background: none;
+  box-shadow: none;
+}
+
+.replays .menu-item.focused .game-icon {
+  background: var(--card);
+  border-radius: 0.3rem;
+  box-shadow: 0 0 0 0.1rem var(--card);
+}
+
+.replays .game-icons + small {
+  margin-left: 0;
+}
+
+.message {
+  white-space: pre-line;
+}
+
+.message:empty {
+  display: none;
+}
+
+/* Under the boards of a replay. BAR_HEIGHT in replayScreen.ts is its height. */
+.replay-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  height: 84px;
+  padding: 0 1.25rem;
+  font-weight: 800;
+  pointer-events: auto;
+  background: var(--card);
+}
+
+.replay-bar .row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  white-space: nowrap;
+}
+
+.replay-bar .buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.replay-bar button {
+  min-width: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  color: inherit;
+  background: var(--item);
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+/* The same for both words, so that nothing beside it moves. */
+.replay-bar button.wide {
+  min-width: 6.25rem;
+}
+
+.replay-bar button:hover:enabled {
+  color: var(--on-focus);
+  background: var(--focus);
+}
+
+.replay-bar button:disabled {
+  opacity: 0.4;
+}
+
+.replay-bar .time {
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-bar .status {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  color: var(--focus);
+  text-overflow: ellipsis;
+}
+
+.replay-bar .keys-hint {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+/* The menu has it too. */
+@media (max-width: 1150px) {
+  .replay-bar .keys-hint {
+    display: none;
+  }
+}
+
+/* Easier to hit than it looks. */
+.replay-bar .track {
+  padding: 0.4rem 0;
+  cursor: pointer;
+}
+
+.replay-bar .track div {
+  height: 0.5rem;
+  background: var(--well);
+  border-radius: 0.25rem;
+}
+
+.replay-bar .track i {
+  display: block;
+  height: 100%;
+  background: var(--focus);
+  border-radius: 0.25rem;
 }

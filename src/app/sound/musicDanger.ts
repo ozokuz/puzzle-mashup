@@ -1,41 +1,21 @@
 import type { BoardView } from "../../core/boardView";
 import { isVirus } from "../../core/capsule/capsuleCells";
 import { isLoose } from "../../core/fusion/fusionCells";
-import type { BoardGame, GameMode } from "../../core/gameModes";
+import type { BoardGame } from "../../core/gameModes";
 import { Tile } from "../../core/tiles";
-
-/** What the music should be like now. */
-export interface MusicMood {
-  track: GameMode;
-  /** From 0, calm, to 1. */
-  danger: number;
-}
 
 /** How much of the visible board is full when danger begins, and when it can't get worse. */
 const CALM_UP_TO = 0.5;
 const WORST_FROM = 0.9;
 
 /**
- * Picks the music from what the players at this computer see: `people` are their seats, the first
- * player first. Without any, someone watches, and every board counts. Null without a board.
+ * How strongly the music shows danger, from 0 to 1. It follows the boards that the players at this computer see: `people`
+ * are their seats. Whoever is in most danger counts. Without anyone, someone watches, and every board counts. Null without a board.
  */
-export function musicMood(views: readonly BoardView[], people: readonly number[]): MusicMood | null {
+export function musicDanger(views: readonly BoardView[], people: readonly number[]): number | null {
   const own = people.length > 0 ? people.flatMap((seat) => views[seat] ?? []) : views;
-  if (!own[0]) return null;
-  return { track: trackOf(own[0]), danger: Math.max(...own.map(dangerOf)) };
-}
-
-/**
- * Every track that the round may need, the one that plays first in front. In Swap that takes views with
- * everyone's other boards, as the first ones of a round are.
- */
-export function tracksOf(views: readonly BoardView[], people: readonly number[]): GameMode[] {
-  const own = people.length > 0 ? people.flatMap((seat) => views[seat] ?? []) : views.slice(0, 1);
-  return [...new Set(own.flatMap((view) => [view, ...(view.swap?.others ?? [])]).map(trackOf))];
-}
-
-function trackOf(view: BoardView): GameMode {
-  return view.gameMode === "fusion" ? view.fusionGames![0]! : view.gameMode;
+  if (own.length === 0) return null;
+  return Math.max(...own.map(dangerOf));
 }
 
 /** In Swap only the active board counts, because nothing can end the round on the others until they are back. */

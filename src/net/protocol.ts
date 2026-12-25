@@ -1,4 +1,5 @@
 import { ALL_BUTTONS } from "../core/buttons";
+import { isHandling, type Handling } from "../core/handling";
 import { MAX_SEATS } from "../core/match";
 import { MAX_LOCAL_PLAYERS } from "../core/room/lobby";
 import type { TargetingChoice } from "../core/targeting";
@@ -9,13 +10,18 @@ import { SWAP_BOARDS } from "../core/swap";
  * Both computers must have the same one. Raise it when a message changes, and also when the rules of any
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
+ * When it is the rules, raise `RULES_VERSION` in core/replay/replay.ts too.
  */
-export const PROTOCOL_VERSION = 35;
+export const PROTOCOL_VERSION = 40;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
 /** The same for a guest, who never has much to say. */
 export const MAX_GUEST_MESSAGE_LENGTH = 8 * 1024;
+/** A recording is sent in parts of at most this many characters. Nearly all rounds of a few players fit in one. */
+export const RECORDING_PART_LENGTH = 32 * 1024;
+/** More than any round takes. */
+export const MAX_RECORDING_PARTS = 1000;
 /** Frames in one `play` message from a guest. */
 export const MAX_INPUT_FRAMES = 60;
 export const MAX_CODE_LENGTH = 12;
@@ -86,6 +92,9 @@ const checks = sparse(row<[seat: number, value: number]>(seat, checksum), MAX_SE
 /** What only the host and one guest's computer know. It is never shown, logged or sent to anyone else. */
 const token = text(64);
 
+/** Of everyone in the match, by seat of the lobby. Null for a CPU. The same in every round of it. */
+const seatHandling = list<Handling | null>((v): v is Handling | null => v === null || isHandling(v), 1, MAX_SEATS);
+
 /** Seats of the lobby whose players are out of the match for good. */
 const outOfMatch = list(seat, 0, MAX_SEATS);
 const absent = list(integer(1, MAX_GUESTS), 0, MAX_GUESTS);
@@ -120,6 +129,8 @@ const FROM_GUEST = {
   },
   /** `setup` is the checksum of the setup the guest saw. Agreeing to an older one doesn't count. */
   ready: { player, ready: flag, setup: checksum },
+  /** How the people at the guest's computer want to play, by their number there. Sent on entering and whenever it changes. Counts from the next match on. */
+  handling: { handling: list(isHandling, 0, MAX_LOCAL_PLAYERS) },
   /** Asks the host, who answers everyone with `paused`. */
   pause: { player, paused: flag },
   /**
@@ -132,6 +143,10 @@ const FROM_GUEST = {
     targeting: sparse(row<[seat: number, frame: number, choice: TargetingChoice]>(seat, frame, choice), MAX_LOCAL_PLAYERS * MAX_INPUT_FRAMES),
     checks,
   },
+  /** Asks for one part of a finished round's recording. It asks for the next one when this has arrived, so nothing piles up. */
+  wantRecording: { round, part: integer(0, MAX_RECORDING_PARTS - 1) },
+  /** The people here have left the room. All that still follows is `wantRecording`, and then the guest closes the connection. */
+  leaving: {},
   /** The guest's copy of a board differed from the host's checksum at `frame`. Asks for `state`. */
   outOfStep: { round, seat, frame },
 };
@@ -148,7 +163,7 @@ const FROM_HOST = {
    * For a computer that enters during a match: the room as it was when this round began, and how it stands now. One
    * `state` for each seat follows, then a first `play`, and `roundOver` if the round has ended.
    */
-  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, absent, outOfMatch, ...PAUSE },
+  match: { setup: object, ready: list(flag, 0, MAX_SEATS), round, series: object, handling: seatHandling, absent, outOfMatch, ...PAUSE },
   /** The room is in the lobby, and this is how it looks. */
   lobby: { setup: object, ready: list(flag, 0, MAX_SEATS), answered },
   /** Only readiness has changed. */
@@ -158,7 +173,7 @@ const FROM_HOST = {
   /** The host has removed the last player of this guest. */
   removed: {},
   /** Play this round of the match with this seed. Number 1 begins a match. */
-  round: { round, matchSeed: checksum, number: integer(1, 1000) },
+  round: { round, matchSeed: checksum, number: integer(1, 1000), handling: seatHandling },
   /**
    * Everything that has happened since the last one, in one message for each guest. It counts in this order:
    * garbage as the host decided it, which takes effect at `frame` or at once if that has been played; what every
@@ -183,6 +198,10 @@ const FROM_HOST = {
   state: { round, seat, frame, state: object, pending: garbage },
   /** Whenever any of it changes. */
   paused: { round, ...PAUSE },
+  /** The answer to `wantRecording`: a piece of a `RoundRecording` as JSON. No `parts` means that the host doesn't have it any more. */
+  recording: { round, part: integer(0, MAX_RECORDING_PARTS - 1), parts: integer(0, MAX_RECORDING_PARTS), text: text(RECORDING_PART_LENGTH) },
+  /** The host has closed the room. It still answers `wantRecording`, until the guest closes the connection. */
+  closing: {},
   /** Everyone who played, best first and in groups that share a position. */
   roundOver: { round, finish: list(list(seat, 1, MAX_SEATS), 1, MAX_SEATS) },
 };

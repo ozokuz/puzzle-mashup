@@ -1,9 +1,12 @@
 import type { App } from "../../app";
 import { el } from "../dom";
 import { MAX_MUSIC_VOLUME } from "../../shared/settings";
-import { Menu } from "../menu";
+import { SONG_LISTS, type SongList } from "../../shared/songLists";
+import { choice, cycle, Menu } from "../menu";
 import type { Screen } from "../screen";
 import { profilesScreen } from "./profilesScreen";
+
+const SONG_LIST_NAMES: Record<SongList, string> = { calm: "Calm", battle: "Battle", random: "Random" };
 
 /** Opens over any screen and returns to it. */
 export function optionsScreen(app: App): Screen {
@@ -26,13 +29,19 @@ export function optionsScreen(app: App): Screen {
         run: () => app.setMusicVolume((app.settings.musicVolume + 1) % (MAX_MUSIC_VOLUME + 1)),
         adjust: (direction) => app.setMusicVolume(Math.min(MAX_MUSIC_VOLUME, Math.max(0, app.settings.musicVolume + direction))),
       },
+      choice(
+        "Song list",
+        () => SONG_LIST_NAMES[app.settings.songList],
+        // Counts from the next round on.
+        (direction) => app.saveSettings({ songList: cycle(SONG_LISTS, SONG_LISTS.indexOf(app.settings.songList), direction) }),
+      ),
       {
         label: "Color-blind look",
         detail: () => (app.colorBlindLook ? "On" : "Off"),
         run: toggleLook,
         adjust: toggleLook,
       },
-      { label: "Player profiles", detail: "Controls", run: () => app.screens.push(profilesScreen(app)) },
+      { label: "Player profiles", detail: "Controls and handling", run: () => app.screens.push(profilesScreen(app)) },
       { label: "Back", run: close },
     ],
     close,

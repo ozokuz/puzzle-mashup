@@ -46,6 +46,8 @@ export interface PanelClearDetails {
   chain: number;
   /** Garbage blocks that turn a row into panels. */
   blocks: number;
+  /** Units of garbage in those rows. */
+  garbage: number;
 }
 
 /** One link of a Fusion chain: everything that clears together, whichever games' rules it follows. */
@@ -71,9 +73,12 @@ export type BoardEvent =
   /** A shifter shows its next shape. */
   | { type: "pieceShifted" }
   | { type: "pieceHeld" }
-  | { type: "hardDropped" }
+  /** `rows` is how far the piece fell. The same for a soft drop, which comes once for each frame on which it fell. */
+  | { type: "hardDropped"; rows: number }
+  | { type: "softDropped"; rows: number }
   | { type: "pieceLocked" }
-  | ({ type: "linesCleared" } & ClearDetails)
+  /** `garbageLines` says how many of the lines were garbage rows. */
+  | ({ type: "linesCleared"; garbageLines: number } & ClearDetails)
   | ({ type: "blobsPopped" } & PopDetails)
   | ({ type: "capsulesCleared" } & CapsuleClearDetails)
   /** A row with this many viruses came in at the bottom of a Capsule or Fusion board. `garbage` marks a garbage row, not a raise. */

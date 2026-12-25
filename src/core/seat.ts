@@ -7,12 +7,14 @@ import {
   acceptGarbage, dropSpent, GARBAGE_SHAPES, inLandingOrder, originOf, piecesWaiting, takeGarbage, totalUnits, type GarbageDelivery,
   type GarbageOrigin, type SentAttack, type WaitingGarbage,
 } from "./garbage";
+import { FrameHandling, newHandlingState, type Handling, type HandlingState } from "./handling";
 import { speedAt, strengthAt } from "./longRounds";
 import type { MatchSetup, SeatSetup } from "./match";
 import { checksumPlain } from "./plainData";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
 import { activeBoard, boardsOf, comboFramesLeft, countClear, noCombo, swapTo, type SwapCombo, type SwapState } from "./swap";
 import { measureGarbage, piecesInSwap, takeInSwap } from "./swapGarbage";
+import { countEvent, countFrame, newTally, statsOf, type RoundStats, type RoundTally } from "./roundStats";
 import type { StackHeight } from "./targeting";
 import { DEFAULT_TUNING, openerActions } from "./tuning";
 
@@ -25,6 +27,8 @@ export interface SeatState {
   board: unknown;
   /** Only in Swap. */
   swap?: SwapState;
+  /** Only for a player with their own handling. */
+  handling?: HandlingState;
   /** Delivered, but stamped for a frame that hasn't come yet. */
   scheduled: (Omit<GarbageDelivery, "seat"> & { readyFrame: number })[];
   waiting: WaitingGarbage[];
@@ -41,6 +45,8 @@ export interface SeatState {
   placements: number;
   /** Round frame of the top-out, or -1. */
   toppedOutFrame: number;
+  /** For the HUD. Not in the checksum. */
+  tally: RoundTally;
 }
 
 /** What a seat needs to know about the match. Fixed for a round. */
@@ -51,6 +57,8 @@ export interface SeatRules {
   swapFrames: number | undefined;
   /** The only opponent. Null with more of them, or alone. */
   soleOpponent: number | null;
+  /** The player's own. Null goes by the times of each game's rules. */
+  handling: Handling | null;
 }
 
 /** The same for one of the seat's boards. */
@@ -127,6 +135,7 @@ export function seatRules(setup: MatchSetup, seat: number): SeatRules {
     boards: boardsOf(setup.seats[seat]!).map(boardRules),
     swapFrames: setup.swapFrames,
     soleOpponent: opponents.length === 1 ? opponents[0]! : null,
+    handling: setup.seats[seat]!.handling ?? null,
   };
 }
 
@@ -135,12 +144,14 @@ export function createSeat(setup: SeatSetup, seeds: BoardSeeds): SeatState {
   return {
     board,
     ...(setup.otherBoards && { swap: { active: 0, left: [null, ...others.map((state) => ({ state, touched: false, busy: false }))], touched: false, ignored: 0, combo: noCombo(others.length + 1) } }),
+    ...(setup.handling && { handling: newHandlingState() }),
     scheduled: [],
     waiting: [],
     garbageStream: createStream(seeds.garbage),
     fraction: 0,
     placements: 0,
     toppedOutFrame: -1,
+    tally: newTally(),
   };
 }
 
@@ -179,25 +190,28 @@ export function stepSeat(
     seat.scheduled = seat.scheduled.filter((later) => later.frame > frame);
   }
   const { swap } = seat;
+  const handling = rules.handling && seat.handling ? new FrameHandling(rules.handling, seat.handling, buttons) : null;
   if (!swap) {
-    stepBoard(seat, seat.board, rules.boards, 0, frame, buttons, null, emit, report);
+    countFrame(seat.tally, rules.boards[0]!.board.gameMode);
+    stepBoard(seat, seat.board, rules.boards, 0, frame, buttons, null, handling, emit, report);
     report.stack = boardModule(rules.boards[0]!.board).stackHeight(seat.board);
     return report;
   }
 
   const next = activeBoard(rules.swapFrames, rules.boards.length, frame);
   const isNew = next !== swap.active || seat.waiting.some(({ left }) => left === undefined);
+  countFrame(seat.tally, rules.boards[next]!.board.gameMode);
   if (next !== swap.active) {
     seat.board = swapTo(swap, next, seat.board);
     emit({ type: "swapped", board: next });
   }
   if (isNew) measureGarbage(seat.waiting, rules.boards, next);
   swap.ignored &= buttons;
-  swap.touched = stepBoard(seat, seat.board, rules.boards, next, frame, buttons & ~swap.ignored, null, emit, report, swap.touched);
+  swap.touched = stepBoard(seat, seat.board, rules.boards, next, frame, buttons & ~swap.ignored, null, handling, emit, report, swap.touched);
   for (const [i, left] of swap.left.entries()) {
     if (!left?.busy) continue;
     const { board } = rules.boards[i]!;
-    left.touched = stepBoard(seat, left.state, rules.boards, i, frame, 0, left, emit, report);
+    left.touched = stepBoard(seat, left.state, rules.boards, i, frame, 0, left, null, emit, report);
     left.busy = boardModule(board).activity!(left.state) !== "rest";
   }
   // Only the active board says how close a player is to the end.
@@ -220,6 +234,7 @@ function stepBoard(
   frame: number,
   buttons: number,
   left: BoardContext["left"],
+  handling: FrameHandling | null,
   emitSeat: (event: SeatEvent) => void,
   report: SeatReport,
   touched = left?.touched ?? false,
@@ -227,15 +242,20 @@ function stepBoard(
   const rules = seatBoards[index]!;
   const { board, landingLimit } = rules;
   const module = boardModule(board);
-  const emit = seat.swap ? (event: SeatEvent) => emitSeat({ ...event, board: index }) : emitSeat;
+  const emit = (event: SeatEvent) => {
+    countEvent(seat.tally, board.gameMode, event);
+    emitSeat(seat.swap ? { ...event, board: index } : event);
+  };
   // Holding soft drop counts for the piece it pushes, not for one that appears at the end of the frame.
   const drops = (buttons & Button.SoftDrop) !== 0 && module.activity?.(state) !== "settling";
   let locked = false;
   module.step(state, buttons, {
     speed: speedAt(frame),
     left,
+    handling,
     emit(event) {
       emit(event);
+      handling?.notice(event.type);
       if (event.type === (board.gameMode === "panel" ? "panelsSwapped" : "pieceLocked")) seat.placements += rules.openerShare;
       if (seat.swap && CLEARS.has(event.type)) countClear(seat.swap.combo, index, frame);
       if (event.type === "pieceMoved" || event.type === "pieceRotated" || event.type === "hardDropped") touched = true;
@@ -319,15 +339,21 @@ export function attackersOf({ waiting, scheduled }: SeatState): number[] {
 
 /**
  * For comparing a board between computers. Garbage stamped for a later frame is left out, because computers may hear
- * of it at different times. So is the sender between two players, since there is only one it can be.
+ * of it at different times. So is the sender between two players, since there is only one it can be, and the tally, which
+ * changes nothing on the board.
  */
 export function seatChecksum(seat: SeatState, rules: SeatRules): number {
   return checksumPlain(comparableSeat(seat, rules));
 }
 
-export function comparableSeat(seat: SeatState, { soleOpponent }: SeatRules): SeatState {
+export function comparableSeat({ tally: _, ...seat }: SeatState, { soleOpponent }: SeatRules): Omit<SeatState, "tally"> {
   const waiting = soleOpponent === null ? seat.waiting : seat.waiting.map(({ from: _, ...garbage }) => garbage);
   return { ...seat, waiting, scheduled: [] };
+}
+
+/** What the HUD shows of this player's round. */
+export function seatStats({ swap, tally }: SeatState, { boards }: SeatRules): RoundStats {
+  return statsOf(tally, boards[swap?.active ?? 0]!.board.gameMode);
 }
 
 /** `frame` is the next one to be played. `withOthers` false leaves out Swap's other boards, for those who don't look at them. */

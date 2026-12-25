@@ -3,7 +3,7 @@ import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { UNITS_PER_ROW } from "../garbage";
-import { fallDue, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallOrLock, moveInPlay, newLockDelay, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
@@ -212,49 +212,24 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   }
 
   const startedGrounded = !canMove(state, 0, -1);
-  let acted = false;
   let turn = (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
   if (rules.fullRotation && pressed & Button.Rotate180) turn += 2;
-  if ((turn & 3) !== 0 && tryTurn(state, turn & 3)) {
-    acted = true;
-    context.emit({ type: "pieceRotated" });
-  }
+  const turned = (turn & 3) !== 0 && tryTurn(state, turn & 3);
+  if (turned) context.emit({ type: "pieceRotated" });
 
   const dx = stepSideways(state.sideways, buttons, pressed, rules.repeatDelay, rules.repeatInterval);
-  if (dx !== 0 && tryMove(state, dx, 0)) {
-    acted = true;
-    context.emit({ type: "pieceMoved" });
-  }
+  const piece = { tryMove: (columns: number, rows: number) => tryMove(state, columns, rows), canFall: () => canMove(state, 0, -1), lowestRow: () => lowestRow(state) };
+  const { fellFirst, moved } = moveInPlay(state, buttons, dx, rules, context, piece);
 
-  if (rules.holdGhostHardDrop && pressed & Button.HardDrop) {
+  if (rules.holdGhostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const rows = dropDistance(state);
     if (rows > 0) tryMove(state, 0, -rows);
-    context.emit({ type: "hardDropped" });
+    context.emit({ type: "hardDropped", rows });
     lock(state, context);
     return;
   }
 
-  if (rules.lock === "failedGravityStep") {
-    if (gravityStep(state, buttons, context.speed) && !tryMove(state, 0, -1)) lock(state, context);
-    return;
-  }
-  const grounded = !canMove(state, 0, -1);
-  if (grounded) state.fallProgress = 0;
-  else if (gravityStep(state, buttons, context.speed)) tryMove(state, 0, -1);
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: lowestRow(state),
-    wasGrounded: startedGrounded || grounded,
-    acted,
-    grounded: !canMove(state, 0, -1),
-  });
-  if (over) lock(state, context);
-}
-
-function gravityStep(state: TetraState, buttons: number, speed: number): boolean {
-  const rules = rulesOf(state);
-  const softDropping = (buttons & Button.SoftDrop) !== 0;
-  const framesPerRow = softDropping ? Math.min(rules.softDrop, rules.gravity) : rules.gravity;
-  return fallDue(state, framesPerRow, speed);
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: turned || moved })) lock(state, context);
 }
 
 /** Judges the piece where it is about to lock, before any line disappears. */
@@ -279,11 +254,11 @@ function lock(state: TetraState, context: BoardContext): void {
   for (const [cx, cy] of rotations[f.rotation]!) state.cells[(f.y + cy) * TETRA_WIDTH + f.x + cx] = tile;
   context.emit({ type: "pieceLocked" });
 
-  const lines = clearLines(state);
+  const { lines, garbageLines } = clearLines(state);
   if (lines > 0) {
     const boardEmpty = state.cells.every((cell) => cell === Tile.Empty);
     const { details, units } = scoreClear(rulesOf(state), state.streaks, lines, spin, boardEmpty);
-    context.emit({ type: "linesCleared", ...details });
+    context.emit({ type: "linesCleared", ...details, garbageLines });
     if (units > 0) context.emit({ type: "attack", units });
   } else {
     state.streaks.combo = 0;
@@ -297,18 +272,22 @@ function lock(state: TetraState, context: BoardContext): void {
   else if (!spawn(state)) context.emit({ type: "toppedOut" });
 }
 
-function clearLines(state: TetraState): number {
+function clearLines(state: TetraState): { lines: number; garbageLines: number } {
   const kept: number[] = [];
   let lines = 0;
+  let garbageLines = 0;
   for (let y = 0; y < TETRA_HEIGHT; y++) {
     const row = state.cells.slice(y * TETRA_WIDTH, (y + 1) * TETRA_WIDTH);
     if (row.includes(Tile.Empty)) kept.push(...row);
-    else lines++;
+    else {
+      lines++;
+      if (row.includes(Tile.TetraGarbage)) garbageLines++;
+    }
   }
-  if (lines === 0) return 0;
+  if (lines === 0) return { lines, garbageLines };
   while (kept.length < state.cells.length) kept.push(Tile.Empty);
   state.cells = kept;
-  return lines;
+  return { lines, garbageLines };
 }
 
 /** Rows with one shared hole. */
