@@ -33,7 +33,7 @@ const modern = (gameMode: "tetra" | "blob" | "panel") => ({ gameMode, rulePreset
 function drawMatch(views: readonly BoardView[], assets: AssetSet, [width, height]: readonly [number, number], here = 1) {
   drawn.rects.length = drawn.texts.length = drawn.ground.length = 0;
   vi.stubGlobal("window", { devicePixelRatio: 1, innerWidth: width, innerHeight: height });
-  const boards = views.map(({ width, height, swap }) => ({ width, height, ...(swap && { others: swap.others }) }));
+  const boards = views.map(({ width, height, visibleHeight, swap }) => ({ width, height, visibleHeight, ...(swap && { others: swap.others }) }));
   const places = placeBoards({ width, height, boards, local: Array.from({ length: here }, (_, i) => i), captions: true, scale: interfaceScale(width, height) });
   new BoardRenderer({} as HTMLCanvasElement, assets).draw({ views, notices: views.map(() => ({ lines: ["TRIPLE"], strength: 1 })), places });
   return places;

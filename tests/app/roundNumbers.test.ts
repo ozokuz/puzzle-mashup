@@ -1,4 +1,4 @@
-// #89: the numbers under the boards of the players at this computer.
+// #89: the numbers beside the boards of the players at this computer.
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { PreparedBoard } from "../../src/core/board";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
@@ -82,13 +82,13 @@ test("against others, everyone here has pace, APM and VS Score, and CPUs have no
   for (const player of ["Player 1 (host)", "Player 2"]) await app.choose("Ready", player);
   await app.choose("Start");
   await app.screen("play");
-  const nothing = { PPS: "0.00", APM: "0.0", VS: "0.0" };
+  const nothing = { PPS: "0.00", APM: "0.0", "VS Score": "0.0" };
   await expect.poll(numbers).toEqual([nothing, nothing]);
   await app.press("Space");
   await expect.poll(async () => Number((await numbers())[0]!.APM)).toBeGreaterThan(0);
   const [first, second] = await numbers();
   // One row sent and two garbage rows cleared, with one piece.
-  expect(first!.VS).toBe("300.0");
+  expect(first!["VS Score"]).toBe("300.0");
   expect(first!.APM).toMatch(/^\d+\.\d$/);
   expect(second).toEqual(nothing);
   await app.screenshotSizes("numbers-two-and-cpu");
