@@ -265,7 +265,8 @@ test("in a tiebreak round, someone who only watches it and then one who plays it
   table.host.act({ type: "nextRound" });
   run(table, 20);
   endRound(table, [2, 1, 0]);
-  expect(table.host.state).toMatchObject({ phase: "roundOver", series: { points: [6, 2, 0, 6], tied: [0, 3] } });
+  // Panel starts to fill first, but takes longer than Blob, so seat 1 is out before seat 2 in both rounds.
+  expect(table.host.state).toMatchObject({ phase: "roundOver", series: { points: [6, 0, 2, 6], tied: [0, 3] } });
   table.host.act({ type: "nextRound" });
   run(table, 60);
   first.cut();
@@ -279,7 +280,7 @@ test("in a tiebreak round, someone who only watches it and then one who plays it
   run(table, 10);
   kick(table, 3);
   run(table, 10);
-  expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [0], points: [6, 2, 0, 6] } });
+  expect(table.host.state).toMatchObject({ phase: "matchOver", series: { winners: [0], points: [6, 0, 2, 6] } });
   first.back();
   second.back();
   run(table, 60);

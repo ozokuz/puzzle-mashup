@@ -43,7 +43,7 @@ export function run(table: RoomTable, ticks: number): void {
 }
 
 /** A CPU for every seat of the round, on its owner's computer. Their boards are filled one after another in this order. Whoever isn't named plays on. */
-export function roundCpus(table: RoomTable, order: readonly number[], level: CpuLevel = 3): (() => number)[] {
+export function roundCpus(table: RoomTable, order: readonly number[], level: CpuLevel = 4): (() => number)[] {
   const { lobby, series } = table.host.state;
   const { players, seed } = currentRound(series!);
   const setup = matchSetupOf(lobby, players);
