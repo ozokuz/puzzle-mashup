@@ -150,8 +150,12 @@ export class BoardRenderer {
     const middle = x + width / 2;
     const options = { font, align: "center", maxWidth: width * 0.8 } as const;
     this.plate(x + width * 0.03, y, width * 0.94, height * 0.96, height / 3, colors.panel);
-    this.batch.text(label, middle, y + height * 0.08, readable(Math.min(16 * interfaceScale(), height * 0.22)), colors.label, options);
-    this.batch.text(value, middle, y + height * 0.29, readable(height * 0.46), colors.notice, options);
+    const small = readable(Math.min(16 * interfaceScale(), height * 0.22));
+    // Where the label can't shrink any further, the value makes room for it.
+    const isTight = small > height * 0.22;
+    const large = readable(isTight ? height * 0.8 - small - 5 : height * 0.46);
+    this.batch.text(label, middle, y + (isTight ? -1 : height * 0.08), small, colors.label, options);
+    this.batch.text(value, middle, y + (isTight ? height * 0.8 - 3 - large : height * 0.29), large, colors.notice, options);
     this.drawBar({ x: x + width * 0.12, y: y + height * 0.8, width: width * 0.76, height: Math.max(3, height * 0.08) }, part, color, colors.background);
   }
 

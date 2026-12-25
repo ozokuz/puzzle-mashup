@@ -72,3 +72,17 @@ test.each([[1920, 1080], [1280, 800], [960, 600]] as const)("at %i × %i, no tex
     for (const [text, , , pixels] of drawn.texts as [string, number, number, number][]) expect(pixels, `${text}, ${views.length} players`).toBeGreaterThanOrEqual(13);
   }
 });
+
+test("the smallest Swap clock keeps its label, its number and its bar apart", () => {
+  const seat = () => ({ board: modern("tetra"), otherBoards: [modern("blob"), modern("panel")] });
+  const views = createMatch({ matchType: "swap", swapFrames: 1200, seats: Array.from({ length: 4 }, seat) }, 7).views();
+  const [place] = drawMatch(views, drawnAssets, [960, 600], 4);
+  const clock = place!.swap!.clock;
+  const texts = drawn.texts as [string, number, number, number][];
+  const at = texts.findIndex(([text]) => text === "SWAP IN");
+  const [, , labelTop, labelSize] = texts[at]!;
+  const [, , valueTop, valueSize] = texts[at + 1]!;
+  // A line stands on its top plus its size, and capitals and digits are 0.7 of the size high.
+  expect(valueTop + valueSize * 0.3).toBeGreaterThanOrEqual(labelTop + labelSize + 2);
+  expect(valueTop + valueSize).toBeLessThanOrEqual(clock.y + clock.height * 0.8 - 2);
+});
