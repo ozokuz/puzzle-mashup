@@ -11,7 +11,8 @@ import { startCpuThreads, warmedUp } from "./cpuThreads";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
 import { SeatButtons } from "./heldButtons";
-import type { SimCommand, SimFrame, SimMessage } from "./simProtocol";
+import { frameOf, viewsOf } from "./matchFrame";
+import type { SimCommand, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
 /** The boards after the last frame, which is what the CPUs see too. */
@@ -33,19 +34,7 @@ function send(message: SimMessage): void {
 }
 
 function sendFrame(current: Match, events: MatchEvent[]): void {
-  send({ type: "frame", frame: current.roundFrame, phase: current.phase, views, stats: cpus.map((cpu, seat) => (cpu ? null : current.stats(seat))), events, ...targetingOf(current) });
-}
-
-/** Alone and between two players there is nothing to choose. */
-function targetingOf(current: Match): Pick<SimFrame, "targeting"> {
-  if (current.setup.seats.length <= 2) return {};
-  const { targets, choices } = current;
-  return { targeting: { targets, choices, attackers: cpus.map((cpu, seat) => (cpu ? [] : current.attackers(seat))) } };
-}
-
-/** In Swap, other boards take time to view, so only seats that show them have them. CPUs play without. */
-function viewsOf(current: Match): BoardView[] {
-  return current.views((seat) => othersShown?.has(seat) ?? true);
+  send(frameOf(current, views, events, (seat) => !cpus[seat]));
 }
 
 /** The board that a seat plays on the coming frame. */
@@ -65,7 +54,7 @@ const clock = new FrameClock((due) => {
       buttons.forEach((mask, seat) => recorder.play(seat, mask));
       targeting.forEach((input) => recorder.target(input));
       events.push(...current.step(buttons, [], targeting));
-      views = viewsOf(current);
+      views = viewsOf(current, othersShown);
     }
     if (current.phase !== "playing") send({ type: "recorded", recording: recorder.finish(current.roundFrame), finish: finishingGroups(current.winners, current.eliminations) });
     sendFrame(current, events);
@@ -99,7 +88,7 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       const hasCpus = data.cpus.some((level) => level !== null);
       cpus = createCpus(data.setup, data.cpus, data.seed, hasCpus ? cpuThreads() : undefined);
       othersShown = null;
-      views = viewsOf(match);
+      views = viewsOf(match, othersShown);
       paused = false;
       held = data.setup.seats.map((seat) => new SeatButtons(boardsOf(seat).length));
       recorder = new RoundRecorder(data.setup, data.seed);

@@ -3,6 +3,7 @@ import type { MatchEvent } from "../../core/events";
 import { finishingGroups } from "../../core/referee";
 import { ReplayRound } from "../../core/replay/replayRound";
 import { FrameClock } from "./frameClock";
+import { frameOf, viewsOf } from "./matchFrame";
 import type { ReplayCommand, ReplayMessage } from "./replayProtocol";
 
 /** A long way to another frame is made in parts, so that a newer wish or a pause is heard in between. */
@@ -35,14 +36,7 @@ function guarded(run: () => void): void {
 
 function sendFrame(events: MatchEvent[], jumped: boolean): void {
   const { match } = round;
-  const { targets, choices } = match;
-  const seats = match.setup.seats.map((_, seat) => seat);
-  send({
-    type: "frame", frame: round.frame, phase: match.phase, events, jumped,
-    views: match.views((seat) => othersShown?.has(seat) ?? true),
-    stats: seats.map((seat) => (people.includes(seat) ? match.stats(seat) : null)),
-    ...(seats.length > 2 && { targeting: { targets, choices, attackers: seats.map((seat) => (people.includes(seat) ? match.attackers(seat) : [])) } }),
-  });
+  send({ ...frameOf(match, viewsOf(match, othersShown), events, (seat) => people.includes(seat)), jumped });
   if (round.isOver) send({ type: "ended", finish: round.isComplete ? finishingGroups(match.winners, match.eliminations) : null });
 }
 
