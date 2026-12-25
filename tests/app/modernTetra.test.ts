@@ -29,11 +29,6 @@ async function topOut(press: () => Promise<void>): Promise<void> {
 test("Modern Tetra and every menu work with a controller alone", async () => {
   await app.connectController();
   await app.countTones();
-  // Classic and Modern stand side by side, so Down alone stays with Classic.
-  while ((await app.focusedItem()) !== "Tetra Classic") await app.pressPad("DpadDown");
-  await app.pressPad("DpadRight");
-  expect(await app.focusedItem()).toBe("Tetra Modern");
-
   // Options from the title, using the stick.
   while ((await app.focusedItem()) !== "Options") {
     await app.setStick(0, 1);
@@ -49,8 +44,8 @@ test("Modern Tetra and every menu work with a controller alone", async () => {
   while ((await app.focusedItem()) !== "Back") await app.pressPad("DpadDown");
   await app.pressPad("A");
   await gone("options");
-  while ((await app.focusedItem()) !== "Tetra Modern") await app.pressPad("DpadUp");
-  await app.pressPad("A");
+  expect(await app.focusedItem()).toBe("Options");
+  await app.playAloneByPad("Tetra", "Modern");
 
   // B turns the piece here. It must not go back or pause.
   await app.screen("play");
@@ -134,6 +129,9 @@ test("clear notices, hold and streaks are drawn, and quick taps all count", asyn
   const quad = ["KeyW", ...Array.from({ length: 5 }, () => "KeyD"), "Space"];
   await app.press(...quad);
   await app.screenshot("modern-tetra-quad");
+  // The next piece comes once the rows are gone. A tap before that is lost.
+  await expect.poll(async () => (await app.matchEvents()).filter(({ type }) => type === "linesCleared").length).toBe(1);
+  await expect.poll(async () => (await app.views())[0]!.falling.length).toBe(4);
   await app.press(...quad);
   await app.page.waitForTimeout(50);
   await app.screenshot("modern-tetra-notices");

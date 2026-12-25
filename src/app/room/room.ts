@@ -4,6 +4,12 @@ import type { CpuChanges, Lobby, PlayerChoice, SetupChanges } from "../../core/r
 /** Who plays in one of the host's seats: someone at their computer or a CPU. */
 export type SeatChoice = "person" | "cpu";
 
+export interface Invitation {
+  /** Or how opening the room is going, while there is no code yet. */
+  address: string;
+  code: string;
+}
+
 /** What the lobby and results screens need, whether everyone is here or not. */
 export interface Room {
   readonly lobby: Lobby;
@@ -44,7 +50,7 @@ export interface Room {
   /** Only for a room that others can join or have joined. */
   readonly online?: {
     /** How to join, for the host to pass on. */
-    invitation: string | null;
+    invitation: Invitation | null;
     /** What a search on the local network calls the room, for the host. Empty until it is open. */
     name: string;
     /** Something went wrong. Empty if nothing did. */

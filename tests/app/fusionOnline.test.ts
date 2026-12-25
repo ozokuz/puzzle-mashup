@@ -55,7 +55,7 @@ test("two people play Fusion over the network with different games, and both com
   await Promise.all([host.screenshotSizes("fusion-online-lobby-host"), guest.screenshotSizes("fusion-online-lobby-guest")]);
   await guest.choose("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await fixMatchSeed(host);
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);

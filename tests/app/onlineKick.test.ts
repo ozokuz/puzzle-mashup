@@ -29,7 +29,7 @@ async function join(players: 1 | 2): Promise<Cable> {
   line = await layCable(Number(address.split(":")[1] ?? 47600));
   await joinRoom(guest, { address: `127.0.0.1:${line.port}`, code });
   if (players === 2) {
-    await guest.choose("Add a player here");
+    await guest.choose("Add a player");
     await shows(host, "Played by", "Player 3", "On another computer");
   }
   return line;
@@ -39,7 +39,7 @@ async function startMatch(players: 1 | 2): Promise<void> {
   await guest.choose("Ready", FIRST);
   if (players === 2) await guest.choose("Ready", SECOND);
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
 }
@@ -82,9 +82,8 @@ test("the host kicks both players of a lost computer, wins the match, and they c
 
 test("a kicked guest who comes back watches the rest of the match, with a menu and a way out", async () => {
   const cable = await join(1);
-  await host.focus("Add a CPU");
-  await host.press("Enter");
-  await shows(host, "Add a CPU", undefined, "Level 3 · 3 of 99 players");
+  await host.addCpus(1);
+  expect(await host.playerCount()).toBe("3 of 99 · 1 of 8 here");
   await startMatch(1);
   cable.cut();
   await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);
@@ -134,10 +133,30 @@ test("with the option on, nothing pauses, and whoever comes back plays the next 
   cable.cut();
   await Promise.all([top(host, "round-result", 5000), top(guest, "reconnect", 2000)]);
   expect(await heading(host)).toBe("Player 1 wins the round");
+  expect(await warning(host)).toBe("Player 2 lost the connection");
+  await host.screenshot("eliminate-round-result");
   cable.mend();
   await Promise.all([top(host, "play", 8000), top(guest, "play", 8000)]);
   await guest.page.waitForTimeout(500);
   expect([await host.topScreen(), await guest.topScreen()]).toEqual(["play", "play"]);
+  expect([...host.errors, ...guest.errors]).toEqual([]);
+});
+
+test("after a match the guest sees who decides, and the host sees who lost the connection", async () => {
+  const cable = await join(1);
+  await host.focus("First to");
+  await host.press("ArrowLeft", "ArrowLeft");
+  await startMatch(1);
+  for (let i = 0; i < 80 && (await host.topScreen()) === "play"; i++) await host.press("Space");
+  await Promise.all([top(host, "match-results", 10_000), top(guest, "match-results", 10_000)]);
+  expect(await guest.page.locator(".screen:last-child .hint").textContent()).toBe("Waiting for the host to choose a rematch or a new setup");
+  expect(await items(guest)).toEqual(["Options", "Leave the room"]);
+  expect(await warning(host)).toBe("");
+  cable.cut();
+  await expect.poll(() => warning(host), { timeout: 10_000 }).toBe("Player 2 lost the connection");
+  await host.screenshotSizes("results-lost-connection");
+  cable.mend();
+  await expect.poll(() => warning(host), { timeout: 10_000 }).toBe("");
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 

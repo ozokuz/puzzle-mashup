@@ -38,7 +38,7 @@ export async function openRoom(host: DesktopApp): Promise<Invitation> {
   await host.choose("Host");
   await host.screen("lobby");
   // The setup is remembered, so a second room starts without them.
-  if ((await host.page.locator('.screen:last-child .menu-item[data-group="Player 2"]').count()) > 0) await host.choose("Remove", "Player 2");
+  if ((await host.playerCount()).startsWith("2 ")) await host.choose("Remove", "Player 2");
   await host.choose("Guests");
   const invitation = host.page.locator(".screen:last-child .invitation");
   await expect.poll(() => invitation.textContent(), { timeout: 5000 }).toMatch(/Room code {2}[A-Z]{4}$/);

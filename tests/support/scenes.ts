@@ -1,8 +1,9 @@
 // Runs inside the app's window: draws prepared boards with the game's own renderer.
 import { colorBlindAssets, drawnAssets } from "../../src/app/assets/drawnAssets";
-import type { BoardEffects } from "../../src/app/render/boardEffects";
-import { placeBoards } from "../../src/app/render/boardLayout";
-import { BoardRenderer, type BoardMark } from "../../src/app/render/boardRenderer";
+import { NO_EFFECTS } from "../../src/app/render/boardEffects";
+import { placeBoards, swapClock } from "../../src/app/render/boardLayout";
+import { BoardRenderer, type BoardMark, type BoardScene } from "../../src/app/render/boardRenderer";
+import { interfaceScale } from "../../src/app/ui/scale";
 import type { Notice } from "../../src/app/ui/notices";
 import type { BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
@@ -12,7 +13,10 @@ import { createMatch } from "../../src/core/match";
 
 export interface Drawn {
   view: BoardView;
-  effects: BoardEffects;
+  /** Left out for a board that shows no effects. */
+  effects?: NonNullable<BoardScene["effects"]>;
+  /** How far its boards are with changing places in Swap. */
+  swapProgress?: number;
   notice?: Notice;
   mark?: BoardMark;
   checksum(): number;
@@ -27,17 +31,19 @@ export function cpuRound(boards: readonly BoardSetup[], from: number, isMoment: 
   while (match.phase === "playing" && (match.roundFrame < from || !isMoment(match.views(), events)) && match.roundFrame < from + 6000) {
     events = match.step(cpus.map((cpu, seat) => cpu.buttons(match.view(seat))));
   }
-  return match.views().map((view) => ({ view, effects: { crushed: [], returned: [] }, checksum: () => match.checksum() }));
+  return match.views().map((view) => ({ view, checksum: () => match.checksum() }));
 }
 
 /** What everything here is drawn with now. */
 export let assets = drawnAssets;
 
+let isReduced = false;
+
 let canvas: HTMLCanvasElement | undefined;
 let renderer: BoardRenderer | undefined;
 
 /** Draws a scene as the match screen would: its boards side by side, or as a match of this many players, the first of them here. Says whether drawing changed a round. */
-function draw(drawn: readonly Drawn[], players: number, captions: boolean): boolean {
+function draw(drawn: readonly Drawn[], players: number, captions: boolean, here: readonly number[] = [0]): boolean {
   if (!renderer) {
     canvas = document.createElement("canvas");
     Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", zIndex: "1000" });
@@ -48,8 +54,11 @@ function draw(drawn: readonly Drawn[], players: number, captions: boolean): bool
   const before = drawn.map(({ checksum }) => checksum());
   const views = boards.map(({ view }) => view);
   const enlarged = new Set(boards.flatMap(({ mark }, i) => (mark && (mark.isAttacker || mark.aimedAtBy.length > 0) ? [i] : [])));
-  const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions, enlarged });
-  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: boards.map(({ effects }) => effects), places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) });
+  const seats = views.map((view) => (view.swap ? { ...view, others: view.swap.others } : view));
+  const request = { width: innerWidth, height: innerHeight, boards: seats, local: here, captions, scale: interfaceScale(), enlarged };
+  const places = placeBoards(request);
+  const box = swapClock(request);
+  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: (seat, ...rest) => boards[seat]!.effects?.(seat, ...rest) ?? NO_EFFECTS, places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }), swapProgress: (seat) => boards[seat]!.swapProgress ?? 1, clock: box && { box, ...views[0]!.swap! } }, isReduced);
   return drawn.some(({ checksum }, i) => checksum() !== before[i]);
 }
 
@@ -64,10 +73,14 @@ export function offerScenes(name: string, scenes: Record<string, () => Drawn[]>,
         assets = isOn ? colorBlindAssets : drawnAssets;
         renderer?.use(assets);
       },
-      draw: (scene: string, players?: number) => {
+      /** Draws with Options → Effects at Reduced from now on, or at Full. */
+      useReducedEffects: (isOn: boolean) => {
+        isReduced = isOn;
+      },
+      draw: (scene: string, players?: number, here?: number) => {
         if (!played.has(scene)) played.set(scene, scenes[scene]!());
         const drawn = played.get(scene)!;
-        return draw(drawn, players ?? drawn.length, captions);
+        return draw(drawn, players ?? drawn.length, captions, here === undefined ? undefined : Array.from({ length: here }, (_, i) => i));
       },
       /** The middle of many draws of a scene that is on show already, in milliseconds. Without the GPU's part. */
       cost: (scene: string, players: number) => {

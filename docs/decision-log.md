@@ -8,10 +8,10 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Delay between a lock, a line clear and the next piece | None. The next piece appears on the frame the last one locks. GDD 2.1 lists no delay, though it gives settling times for other games. | `tetra/tetraBoard.ts`, `lock` |
+| Delay between a lock, a line clear and the next piece | None without a clear: the next piece appears on the frame the last one locks. Since #105 full rows stay for 20 frames first, see [below](#issue-105-clears-take-time). | `tetra/tetraBoard.ts`, `lock` |
 | Where pieces appear | In the two hidden rows, centered, rounding left | `tetraBoard.ts`, `spawn` |
 | Showing the hidden rows | Drawn as a dim area above the board, so a new piece and any blocks there are visible | `render/boardRenderer.ts` |
-| Full lines in the hidden rows | They clear like any other | `tetraBoard.ts`, `clearLines` |
+| Full lines in the hidden rows | They clear like any other | `tetraBoard.ts`, `fullRows` |
 | Soft drop on a grounded Classic piece | Its next step fails and locks the piece, because soft drop is faster gravity | `tetraBoard.ts`, `step` |
 | Left and right held together | The one pressed last wins. Releasing it hands over to the other. | `core/repeat.ts` |
 | Sideways repeat when a new piece appears | A held direction keeps its repeat | `core/repeat.ts` |
@@ -25,7 +25,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen, beside the rooms that came later | `ui/screens/titleScreen.ts` |
+| Playing alone, which GDD 7's screen map doesn't show | "Play alone" in the title's menu, with a card per game and an item for each of its presets. Until issue 98, each was an item of the title itself. | `ui/screens/playAloneScreen.ts` |
 | Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
 | Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
 | Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
@@ -91,13 +91,13 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 | Kicks | A blocked turn moves the pair one cell away from what blocks it: a wall, a blob, the floor or the top of the hidden row | `turnTo` |
 | How long a quick turn waits for its second press | Until the pair turns or locks. The second press may be either direction. | `tryTurn` |
 | Lock delay | Counted as in Tetra. The pair is on the ground when either half is. | `core/falling.ts` |
-| Halves that fall after the lock | They land at once. The 18 settling frames follow. | `lock` |
+| Halves that fall after the lock | They land at once. The 18 settling frames follow, or the clear delay of 42 if something pops (#105). | `lock` |
 | Settling when nothing pops | Also 18 frames before the next pair. After the last pop, the next pair comes 24 frames later. | `settleStep` |
 | Holding a direction while the board settles | Keeps its repeat going, so the next pair moves at once. Other buttons do nothing. | `step` |
 | Hidden row and garbage | Garbage there isn't beside a pop either | `blobCells.ts` |
 | All clear | The hidden row and garbage must be gone too. A second all clear before the bonus is used doesn't add to it. The bonus is 30 units at full strength, sent with the first pop even if its points are worth none. | `popLink` |
 | Garbage columns | Everything landing together fills whole rows first. What's left goes to different random columns. | `landGarbage` |
-| After garbage lands | 18 settling frames, then the top-out check and the next pair | `settleStep` |
+| After garbage lands | 18 settling frames, then the top-out check and the next pair. Garbage has no color, so it makes no pop. | `settleStep` |
 | Points for soft or hard drops | None. GDD 2.2 lists none. | `blobScore.ts` |
 | Showing chains | Blobs about to pop are ringed. Each link gets a notice, and the chain counts beside the board from 2. | `ui/notices.ts`, `render/boardRenderer.ts` |
 | Results after playing Blob alone | Time, score, longest chain and pairs | `ui/screens/soloResultsScreen.ts` |
@@ -182,6 +182,8 @@ These replace ticket 8's temporary input choices.
 | Garbage that lands while the attacker's chain is still going | Allowed, because GDD 3.3 lets it land 20 frames after each clear. The original game holds it until the chain ends. | `core/referee.ts` |
 
 ## Ticket 12: CPU players
+
+Levels are numbered 1 to 5 here and in every section before [issue 90](#issue-90-cpu-levels-0-to-6-and-playstyles). Since then, 1 and 2 are the same numbers, and 3, 4 and 5 are 4, 5 and 6.
 
 | Question | Choice | Where |
 | --- | --- | --- |
@@ -698,7 +700,7 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
 | **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicDanger.ts` |
 | Sound of a swap (**provisional**) | A quick rise, once per computer, however many people play there. Opponents' swaps are silent, also for people who only watch. | `sound/matchSounds.ts`, `playSwapSounds` |
-| Sound of the warning (**provisional**) | One tick at 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. The alternative is a single tone at 3 seconds. | `playSwapSounds` |
+| Sound of the warning (**provisional**) | One tick at 5, 4, 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. It began at 3 seconds until the owner asked for 5 (see [Swap's display](#swaps-display)). | `playSwapSounds` |
 | Volume of these sounds | Like all sounds. Options has a volume for music only. | `synthSounds.ts` |
 
 ## Issue 87: Song lists
@@ -760,11 +762,11 @@ A player rotates through 2–4 boards. What happens to garbage and clears across
 | How are the games chosen? (**provisional**) | One row, "Games", shows them in order and opens a card with a place for each. Left and right change a place, and offer only games that no other place has. Selecting a game moves it one turn later. | `ui/screens/swapBoardsScreen.ts`, `core/room/swapChoice.ts` |
 | What does a new seat play? (**provisional**) | Tetra Modern, then Blob Modern | `DEFAULT_CHOICES` |
 | Which intervals can the host pick? (**provisional**) | 10 to 120 seconds in steps of 5 | `SWAP_INTERVALS` |
-| Where do the clock, combo and other boards go? (**provisional**) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
-| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.swap` |
+| Where do the clock, combo and other boards go? (**replaced**, see [Swap's display](#swaps-display)) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
+| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.others` |
 | And the other opponents? | Their active board, with the combo along its top edge. Their other boards aren't even worked out. | `boardRenderer.ts`, `drawSmallCombo`, `RoundPlay.showOthers` |
 | Who only watches many small boards? | One clock at the top of the window | `placeBoards` |
-| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. Its sound is under [issue 49](#issue-49-music). | `drawWarning` |
+| The warning (**replaced**, see [Swap's display](#swaps-display)) | For 3 seconds a red frame around the board, a number over its top, and a red clock. Its sound is under [issue 49](#issue-49-music). | `drawWarning` |
 | Clear notices | They go with their board. What a board that was left still clears isn't announced over the active one. | `ui/notices.ts` |
 | Shared inputs in the lobby | Any two games of two players are compared, though some never meet, because their turns can differ in number | `sharedAmong` |
 
@@ -807,7 +809,7 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Names (**provisional**) | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
 | What is shared when "Same for everyone" is turned on? | The last shared choice. In a setup saved before this, it is the first seat's. | `LobbySetup.shared` |
 | Device of a third or later local player | The first connected controller that nobody holds, or else the keyboard, with the first profile. Remembered from then on. | `shared/localPlayers.ts`, `withLocalPlayer` |
-| How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
+| How does the list stay readable? | One row per player at every count, since [Issue 99](#issue-99-the-lobby-in-two-halves-and-side-panels). Selecting it opens a side panel. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts` |
 | Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
 | Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
 | When can a friend join online? | Whenever the room is open to guests, since [Issue 33](#issue-33-online-with-several-guests) | `lobbyScreen.ts`, `GUESTS_ITEM` |
@@ -1014,7 +1016,7 @@ Choices marked **(provisional)** wait for the owner.
 | Question | Choice | Where |
 | --- | --- | --- |
 | How does somebody join as a spectator? | "Join as: Player / Spectator" on the join screen. Player is the default. | `joinScreen.ts` |
-| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again. Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
+| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again (called "Add a player" since [Issue 99](#issue-99-the-lobby-in-two-halves-and-side-panels)). Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
 | **Do spectators who joined during a match get a seat by themselves? (provisional)** | Yes, when the lobby opens after the match, if there is one and they joined as a player. Whoever joined as a spectator goes on watching. | `net/hostRoom.ts`, `seatWaiting` |
 | **A rematch while somebody waits for a seat (provisional)** | Opens the match setup instead, and both sides are told so beforehand. GDD 5.1 lets newcomers watch only "until the next one starts", and nobody may start without having been ready. | `hostRoom.ts`, `handle` |
 | **Joining a lobby with 99 players (provisional)** | Refused as before for a player, with the hint that a spectator may still get in. Nobody is made a spectator without asking for it. | `greet` |
@@ -1052,11 +1054,11 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Which search does a thread do first? | The one whose CPU acts first. On a swap 99 CPUs ask at once, and in the order of their seats the most urgent ones came too late. | `core/cpu/cpuThreads.ts` |
 | How many threads think? | Up to 8, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
 | When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
-| Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
+| Adding CPUs in bulk (**provisional**) | A side panel "CPU players", from "All CPUs" in the lobby: how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
 | Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
 | "A mix of all" games | CPUs take turns over every game and preset, or in Fusion over every combination | `cpusScreen.ts` |
-| Order of a long lobby (**provisional**) | With more than 4 seats, "Match" with readiness and start comes before the players, so that nobody scrolls past 99 rows to start | `ui/screens/lobbyScreen.ts` |
-| How does the host find who isn't ready? | "Readiness" counts them, and selecting it goes to the next one who isn't. "Start" names three. | `lobbyScreen.ts` |
+| How does nobody scroll past 99 rows to start? | "Start" is always in view under the list, and one press of Tab or RB away from it, since [Issue 99](#issue-99-the-lobby-in-two-halves-and-side-panels) | `ui/screens/lobbyScreen.ts` |
+| How does the host find who isn't ready? | The text beside "Start" counts who is and names up to three who aren't. Selecting it goes to the next one who isn't. | `lobbyScreen.ts` |
 | When does a board become an outline? | Below 4 pixels per cell. The falling piece stays visible. | `render/boardRenderer.ts`, `OUTLINE_CELL` |
 | Who may change CPUs in bulk online? | Only the host. Guests' readiness is taken back, as after any change of the setup. | `net/lobbyActions.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
@@ -1210,10 +1212,10 @@ The rows on pieces, their colors and signs, and small boards describe what is no
 | Viruses | Four creatures grown from the signs: a jagged one with bolts for horns, a ball of rays with three eyes, a one-eyed drifter with waving arms, and a sleepy bulb with leaves | `drawn/capsuleTiles.ts` |
 | Linked halves | Rim and shine run through both, and a white clasp holds the middle. On small boards one rim runs around both. | `drawHalf`, `drawSmallTile` |
 | Small boards of a single game | They now have the small signs of their game that Fusion's had, instead of flat colors | `tile` in `render/boardRenderer.ts` |
-| Garbage about to land | Has an arrow beside it, besides its color. The inside is dark, so that holes show. | `drawLanding` |
+| Garbage about to land | Orange, at the bottom of the garbage bar. Until issue 100 its shape stood on the board, with an arrow beside it. | `drawGarbageBar` in `render/boardRenderer.ts` |
 | The ghost | A little brighter, because dark colors were hard to see on the tinted boards | `GHOST` |
-| Menus | The title is written on the games' own tiles, every card has a band of the four games' colors, and items about games show their icons | `drawn/logo.ts`, `ui/gameArt.ts` |
-| Swap's clock and combo | On round plates like the other things beside a board. The icons on a Games row are in the order of play. | `drawSwapMeter` in `render/boardRenderer.ts` |
+| Menus | Items about games show their icons. The title written on the games' tiles and the band of colors on every card went with issue 97. | `ui/gameArt.ts` |
+| Swap's clock and combo | On round plates like the other things beside a board, until the owner had them moved (see [Swap's display](#swaps-display)). The icons on a Games row are in the order of play. | `drawClock` in `render/boardRenderer.ts` |
 | Outlined stacks under 4 pixels | In the color of the game's frame with a lighter edge, instead of the same gray in every game | `drawOutline`, `OUTLINE_LIGHT` |
 | Tiles of 4 to 9 pixels | Panel's mark is a shade of the panel's color, and Capsule's rim takes on some of the color under 8 pixels. The eye mixes all pixels of such a tile, and white and dark marks made two panels as close as 3.3. Now no two mixed colors of a game are closer than 8. | `drawn/smallTiles.ts`, `tests/app/artLook.test.ts` |
 
@@ -1224,7 +1226,7 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 | Question | Choice | Decided by |
 | --- | --- | --- |
 | What does everyone see at first? | The pieces from before this ticket: colors, eyes, signs, viruses and garbage | Owner |
-| What does the option change? | "Color-blind look" in Options switches all pieces to the drawings of this ticket. Frames, board tints and the logo stay in both. | Owner |
+| What does the option change? | "Color-blind look" in Options switches all pieces to the drawings of this ticket. Frames and board tints stay in both. | Owner |
 | **The familiar look is close to the original games.** | This ticket had replaced Blob's eyes, Panel's signs and Tetra's colors for that reason too. They are the default again. **To weigh before a public release.** | Open |
 | Where is it saved? | In the player profile, so that export and import carry it. The screen follows the profile of "Player 1 and playing alone". | Provisional |
 | What about two players at one computer? | They share the screen and so the look | Provisional |
@@ -1245,7 +1247,7 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 
 ## Issue 68: Versus balance per rule preset
 
-Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results belong in the [balance report](reports/versus-balance/README.md). Every value here comes from CPUs, so all are **[Start]**. They are in the game now, and four stay [provisional](#issue-51-the-final-pass) until the owner has played. Only matchup percentages changed.
+Classic and Modern are tuned separately, with the rules and CPUs of #58. The targets are those of #24. Results are in the [report of that time](reports/versus-balance/per-preset/README.md). **#93 replaced the targets, set every same-game percentage to 100% and changed most of the others,** see [below](#issue-93-100-in-same-game-matches-and-balance-at-the-top-level). Every value here comes from CPUs, so all are **[Start]**. They were in the game until #93, and four stayed [provisional](#issue-51-the-final-pass) until the owner has played. Only matchup percentages changed.
 
 **The receiver's preset alone picks the table** (#67), so the tables below are for a Classic and for a Modern receiver, whatever the sender plays. They were tuned with both players on the same preset. Mixed presets are neither tuned nor judged.
 
@@ -1314,11 +1316,11 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | What does changing direction do while "Cancel DAS" is off? | The new direction takes over the DAS as far as it had come. If it was over, the piece goes on at the ARR after its first move. Letting go of both directions always ends it. | `FrameHandling` |
 | Fractions of a frame | A move counts on the first frame at which it is due, and what is left over carries on. With an ARR below 1.0 there are several on one frame. | `FrameHandling` |
 | What does DCD pause? | Automatic moves only, after a turn, and after a lock however it came about, because that is what lets the next piece slide off. A DAS that isn't over goes on. A new press moves at once. | `FrameHandling.notice` |
-| **From when does DCD count after a lock?** | From the first frame on which the next piece can be played, and that frame is part of it. Blob, Capsule and Fusion settle for at least 18 frames in between, so counted from the lock a DCD of up to 18.0 did nothing there, nor one of up to 1.0 in Tetra. A DAS that ends in the meantime is paused too. In Swap the next piece may be on another board. | `FrameHandling.takeMoves` |
+| **From when does DCD count after a lock?** | From the first frame on which the next piece can be played, and that frame is part of it. Blob, Capsule and Fusion settle for at least 18 frames in between, so counted from the lock a DCD of up to 18.0 did nothing there, nor one of up to 1.0 in Tetra. Tetra's clear delay of 20 frames (#105) counts the same way. A DAS that ends in the meantime is paused too. In Swap the next piece may be on another board. | `FrameHandling.takeMoves` |
 | Soft drop above a row per frame | Falls several rows, also when speed has grown in long rounds. CPUs keep one row per frame. | `core/falling.ts`, `fall` |
 | Fast soft drop on Classic, where a failed step locks | The piece never locks on the frame it lands on. With infinity it locks on the next one if soft drop is still held. | `fall` |
 | When is speed "very high" for "Prefer soft drop"? | When soft drop is faster than a row per frame. Below that, a piece moves before it falls, as always. A piece on the ground moves first in any case, so it can go off a ledge. | `fallsFirst` |
-| Which 6 frames block hard drops? | Those after the one with the lock, also on the next board in Swap. In Blob, Capsule and Fusion the board still settles then, so it changes nothing there. A press in that time is lost. | `GUARD_FRAMES` |
+| Which 6 frames block hard drops? | Those after the one with the lock, also on the next board in Swap. In Blob, Capsule and Fusion the board still settles then, and after a clear Tetra waits for longer too (#105), so it changes nothing there. A press in that time is lost. | `GUARD_FRAMES` |
 | **When does a change count?** | From the next match on. A match keeps what its players had at its start, through all rounds, so one setup describes it, also for a replay. Playing alone, every round is a match. | `LocalRoom`, `HostRoom` |
 | Does a change in the lobby take readiness away? | No. It is the player's own and changes nothing for the others. | `RoomState.handling` |
 | A player whose computer sent nothing yet | Has the defaults | `HostRoom.startMatch` |
@@ -1365,7 +1367,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Do panel swaps in Fusion count? | No, only pieces | `countEvent` |
 | When do the numbers stop? | When the player is out. Each round starts at 0. | `stepSeat` |
 | How are points given? | By the table in GDD 7. Tetra's are the usual ones without levels, Blob's its own from GDD 2.2, and the others are built alike. | `pointsFor` |
-| Who sees them? | Only players at this computer, under their own boards. The strip needs a readable height, so boards can be slightly smaller. Between two players, both boards keep room for it and stay equal. | `placeBoards` |
+| Who sees them? | Only players at this computer. Since issue 100 they stand at the lower left of the board, beside the garbage bar, or in a line under it where that is too narrow to read. | `placeBoards` |
 | What do the results after playing alone show? | The same score, for every game. Before, only Blob had one. | `soloResultsScreen.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because repaired boards carry the tally | `net/protocol.ts` |
 
@@ -1394,3 +1396,129 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Whose boards are large? | Those of the players who were at this computer. Whoever only watched has everyone alike. | `ReplayPlayer.isOwn` |
 | Music and sounds | As in play and at normal pitch, whatever the speed. Music waits while the replay does. | `replayScreen.ts` |
 | Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 99: The lobby in two halves, and side panels
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How do up and down move with two halves? (provisional)** | Through everything, as one ring: setup, the buttons that add players, the players, then "Start". So every device reaches every item without knowing about halves. | `lobbyScreen.ts`, `PARTS` |
+| **How does one get across? (provisional)** | Tab and Shift+Tab, or LB and RB, go from part to part. Left and right also cross, on items that have no value. A guest at a setting that only the host changes stays there, or a second press would change their readiness. | `Menu.nextPart`, `onAcross` |
+| Where does focus land in another part? | On the item that was focused there last. The buttons are the exception: always "Add a player" above the list and "Start" below it. | `MenuItem.landing` |
+| Whom does focus follow when seats move up? | The player. People are known by their computer. CPUs are all alike, so the third CPU stays the third. | `ui/seatIds.ts` |
+| What happens to a player's open panel? | It moves with them, takes their new name, and closes once they are gone | `seatScreen` |
+| **Which level does a new CPU get? (provisional)** | The last CPU's in the list, or Medium for the first. "Add a CPU" is a button now, where left and right go to the buttons beside it, so it can't have a level of its own. | `newLevel` |
+| Where is the room code? | At the bottom of the match setup, for the host only, as before | `invitationText` |
+| What does a guest see beside "Start"? | The same count, and "The host starts the match" once everyone is ready | `readinessText` |
+| Which screens are side panels? | Everything that opens over the lobby, a match, a replay or the results of a match. The results of a match, and of a round played alone, take the whole window. | `ScreenStack.push` |
+| How does a replay's bar stay usable under its menu? | The panel ends above it, so the round can still be paused, moved and sped up by mouse. If play then reaches the end of the round, the next one waits until the menu is closed. | `styles.css`, `replayScreen.ts` |
+| What does a row show when everyone plays the same? | The same icons and game in every row | `lobbyScreen.ts` |
+| What is somebody on another computer called? | "player". A guest is a computer, and the row already says "Another computer". | `lobbyScreen.ts` |
+| **How does garbage show that comes to less than a unit after a swap? (provisional)** | As the smallest part of the garbage bar, in the color of what can't land yet, and only if nothing else waits. It still counts for nothing in the rules, and CPUs don't go by it. | `BoardView.waitingFraction` |
+| Is the list of players shown behind a panel? | Yes, dimmed and up to date, so a change in the panel can be seen in the row | `ScreenStack.changedOnTop` |
+
+## Issue 90: CPU levels 0 to 6 and playstyles
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| What does each level do? | As the issue says. Levels 1, 2, 4, 5 and 6 have the speed, look-ahead and mistakes of the old 1 to 5. Levels 0 and 3 are new. A saved lobby keeps its number, so an old level 3 to 5 is now one step weaker. | `cpu/levels.ts` |
+| **How are the traits rolled?** | Speed evenly between 85 and 115%. Aggression and variation more often near the middle than at the ends, so that extreme CPUs are rare. **[Start]** | `rollPersonality` |
+| What does aggression change? | How high a stack may get before the CPU gives up on attacks, and what an attack is worth to it | `boldness` in each planner |
+| What does variation change? | The more, the less its playstyle's own aims count, and the sooner it takes something else that the board offers | `devotion` in each planner |
+| Who is a CPU in a tiebreak round? | The same as before. It goes by the lobby seat, because the round numbers its seats anew. | `RoundOfMatch` |
+| **When does a CPU for 4-wides open with one?** | In every round. This replaces the 25% of rounds from issue 65, because the playstyle now makes the variety. | `cpu/tetraPlanner.ts`, `Opener` |
+| A 4-wide on Classic | Only as an opening. Classic pays nothing for combos and shows one piece, so it clears a few lines in a row from a high stack and then plays for quads. | `TACTICS.cashIn` |
+| **What is a DT cannon?** | A CPU that values slots for T-spin doubles and triples most, and quads least. It has no fixed order of pieces for an opening, so it makes far fewer triples than a person who knows one. | `CANNON` |
+| Which levels take perfect clears and combos on Modern? | All that look ahead, if these send enough more. For the matching playstyle, much less is enough. | `styleOf` |
+| Tetra at level 2 | It still looks at one piece. Its playstyle keeps the right column open, as levels 1 to 3 did before. Quads stay rare. Playing it like the higher levels made it weaker than level 1 on Classic. | `expandTidily` |
+| Names | `CPU 2 (Medium)`. Where a level is chosen, `3 · Medium`. | `lobby.ts`, `ui/names.ts` |
+| Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because they refuse level 6 and 0 | `net/protocol.ts` |
+| Do replays still play? | Yes. They hold the CPUs' buttons. | |
+| Playtest targets for levels 3 to 5 | Now for 4 to 6, which are those levels. The step 8 trial knew nothing of the new steps 3 against 2 and 4 against 3, so they get the usual number of rounds. ADR 0002 wants targets only for the top level. That is left to issue 93. | `playtest/balance.ts`, `fusionUse.ts`, `step8.ts` |
+| Panel's opener swaps | **Still 23, but `pnpm opener-swaps` now says 17,** because the new middle level is slower. It is a rule and part of the balance, so it wasn't changed here. | `core/tuning.ts` |
+
+## Issue 105: Clears take time
+
+Why they do is in [ADR 1](adr/0001-clears-take-time-in-the-rules.md). The numbers are **[Start]**, and the comparison before and after is in the [report](reports/clear-delays/README.md).
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How long?** | Tetra 20 frames for every clear. Blob 42 before every pop. Capsule 36 before a later link and before a clear made by landed garbage. The 18 before Capsule's first clear stays, and so does every wait in which nothing clears. | `CLEAR_FRAMES` in each game's rules |
+| When are Tetra's 20 frames over? | On the 20th frame after the one with the lock, the rows go and the next piece appears together | `tetraBoard.ts`, `step` |
+| When does the clear count? | On the lock frame, as before: lines, score, streaks and attack. Only the rows and the next piece wait. | `tetraBoard.ts`, `lock` |
+| What do buttons do meanwhile in Tetra? | A held direction keeps its repeat. Everything else is lost, as while Blob settles. A button still held when the piece appears doesn't count as pressed anew. | `step` |
+| Can the player hold a piece during it? | No, but the board already shows that hold is available for the next piece | `lock` |
+| Do full rows count towards the stack's height meanwhile? | Yes, they are still there. Only targeting by height sees it, for a third of a second. | `stackHeight` |
+| Garbage during Tetra's delay | Waits, as after any clear, and lands after the next placement that clears nothing | `lock` |
+| **A board left mid-clear in Swap** | Finishes the clear. Its next piece comes on the first frame of its next turn, or after the delay if the player is back sooner. | `nextPiece` |
+| Capsule: landed halves or a landed row of viruses | Both have 36 frames if they made a line | `capsuleBoard.ts`, `clearDelayOr` |
+| CPUs in Tetra | Wait until the next piece is there. Without that, their first presses were lost. | `tetraPlanner.ts`, `steer` |
+| Fusion | Keeps Blob's 18 and 24 frames for every link | `SETTLE_FRAMES`, `LINK_FRAMES` |
+| Can older replays be watched, and older versions play along? | No, `RULES_VERSION` and `PROTOCOL_VERSION` were raised | `replay.ts`, `net/protocol.ts` |
+| Golden two-player rounds | CPUs of levels 4 and 5 played the ones that changed anew, because with the old buttons most of a round would be random moves. Fusion's and those of Panel alone are untouched. | `tests/core/twoPlayers.test.ts` |
+
+## Issue 93: 100% in same-game matches and balance at the top level
+
+Why is in [ADR 2](adr/0002-same-game-baseline-and-top-cpu-balance.md), and the results are in the [balance report](reports/versus-balance/README.md). All numbers are **[Start]**.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How does Capsule vs Capsule stay under 5 minutes at 100%?** | By a stronger attack. Its lines and the emptied bottle now send as much as against other games: 4 / 8 / 12 and 12. A virus sends 3 pieces instead of 1. That is about what 240% did, and more than 200%. | `capsuleAttack` |
+| Why not by better CPUs? | Tried first. CPUs that raise more often or value attacks more still took about 7 to 9 minutes with the old attack, because a CPU that attacks better also defends better. | [Report](reports/versus-balance/README.md#capsule-against-itself) |
+| Did any CPU change? | Not its code. A CPU that values attacks more won somewhat more often, 55–68% of 60 rounds, but that isn't a clear weakness. **Capsule CPUs still play a little differently:** they guess what a clear cancels as if against another Capsule player, and that is more now. The guess is right there, and too high against most other games. All percentages were measured with it. | `capsulePlanner.ts`, `runMove` |
+| Why does a virus count 3 there and 2 elsewhere? | With 2, Classic rounds took 5:19 (50 rounds). Viruses are the ammunition, so they got the extra. | `capsuleAttack` |
+| `GARBAGE_ROW_UNITS` | Still 8. At 6, rounds against every other game would have changed too, and it wasn't needed. | `capsuleRules.ts` |
+| **Capsule sends 415% to Modern Tetra** | Up to 200%, even rounds took over 6 minutes. Only when both send much do they end in time: with Tetra at 25%, 400–415% did. | `DEFAULT_TUNING` |
+| Percentages like 14% or 34% | Where 5% more or less moved the wins by 10 points or more. The host can pick them, as every default. | `TUNING_CHOICES` |
+| Blob vs Blob and Panel vs Panel | At 100% they last 0:16 to 0:52. ADR 2 accepts that. | – |
+| Panel's opener swaps | Still 23. Opener protection was to stay. | `PANEL_OPENER_SWAPS` |
+| The provisional percentages of [issue 51](#issue-51-the-final-pass) | Two of them are same-game matchups, which are 100% now. `OPEN_PERCENTAGES` still lists all four, because it only splits plans for a repeat. | `step8.ts` |
+| Fusion and Swap | Not balanced. Fusion's attack from Capsule clears is the one for other games, so it is the same. Swap uses the new percentages. | – |
+| Golden two-player rounds | Only the two of Modern Capsule against itself changed. CPUs of levels 4 and 5 played them anew. | `tests/core/twoPlayers.test.ts` |
+| Which saved tuning moves to the new defaults? | Any that equals an earlier set of defaults in every value, now also those of #68. `DEFAULTS_VERSION` is 5. **A host who changed any value keeps all of them,** also 240% or 200% for Capsule vs Capsule, which is much stronger with the new attack. | `renewTuning` |
+| Older versions and replays | Don't fit: `PROTOCOL_VERSION` is 43 and `RULES_VERSION` 4 | `net/protocol.ts`, `replay.ts` |
+| **The weakest Blob CPU against random buttons** | At 100%, level 0 loses 7 of 60 rounds in Classic Blob, and lost 4 of 60 before. Left as it is, because the issue changes no CPU for that. The test asks for 3 wins of 5 now instead of 2 of 3, which goes less by luck. | `tests/support/cpu.ts` |
+
+## Issue 106: Animations
+
+The looks come from the prototype on `prototype/issue-86-animations`. The owner was asleep, so the choices in bold are open for a second look.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What does Reduced do with the line where a hard drop lands?** | It goes with the trail | `boardEffects.ts`, `at` |
+| **What happens to an animation when a player tops out or the round ends?** | It ends at once, because no more frames come to count it on | `EffectTimeline.add` |
+| **Do Swap's waiting boards animate?** | Yes, if their cells have 10 pixels. Clears go on there. They never shake. | `boardRenderer.ts`, `drawOthers` |
+| **Whose board shakes in a replay?** | The boards of those who played at this computer | `playScreen.ts`, `effectsAt` |
+| How fast is a long fall in Fusion? | One row per frame, or as fast as it takes to leave 8 frames for the flashes | `haste` |
+| Crushed tiles that rain back and then clear | Fall in 10 frames instead of 14, for the same reason | `returnFrames` |
+| **Another swap in Fusion while something is about to clear** | The rules begin the wait anew. The flashes go on from where they were, so there are never more than two and Reduced never gets darker. | `clearProgress` |
+| What falls beside a sinking Tetra piece | Falls too. What lies on the piece only comes along with it. | `fusionBoard.ts`, `settleStep` |
+| Something falls after a swap in Fusion | It slides into place first | `wait` |
+| **Tiles above a clear in Blob and Fusion** | Fall while the cleared ones still shrink, as in the prototype | `BoardTimeline.at` |
+| A clear that wasn't seen from its start, after a jump or a repair | Has the plain marks from before | `clearingLooks` |
+| **An opponent's board online is late with a clear** | It keeps its last look for up to 15 frames. The plain marks would blink otherwise. | `LATE_FRAMES` |
+| Can older replays be watched, and older versions play along? | Yes. No rule changed, and the new events never leave the computer. | |
+
+The owner then tried them and asked for less shake, the other hard drop effects only in Tetra, Capsule clears in their own color, and faster swaps and clears in Panel. The choices in bold are ours.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How much does a hard drop shake? | A nudge down by 1/20 of a cell for 6 frames, instead of 1/6 down and 1/9 across for 12 | `SHAKE_DOWN` |
+| **Which hard drops nudge?** | Those of every game, because only the other effects were said to be Tetra's | `shake` |
+| **What about Fusion's pieces?** | Its Tetra pieces keep the trail and the line. The others have none. | `Drop.isTetra` |
+| **In which color do Capsule tiles flash in Fusion?** | In their own, as in Capsule. All others flash white. Reduced and shrinking tiles do the same. | `boardRenderer.ts`, `detailTile` |
+| **How much faster is Panel?** | A swap is in place on the third frame instead of the fourth, and starts faster. The first panel of a clear pops after 16 frames instead of 20, and the next ones 4 apart instead of up to 8. | `SLIDE_FRAMES`, `PANEL_POP_START` |
+| **Do the rules wait for less time in Panel?** | No, that would change the balance. All panels of a clear are gone 13 frames before the rules go on. | `panelRules.ts` |
+
+## Swap's display
+
+The owner asked for four things after trying Swap: "Move the other boards to be below the next piece list", "Have one timer at the top center of the screen", a countdown in the middle of the board for the last 5 seconds because "the swap is way too sudden", and "an animation where the boards actually swap". The choices in bold are ours.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Can one clock be right for everyone? | Yes. The swap follows from the round frame alone, and nothing holds it up but a pause, which stops the clock too. Whoever is out no longer swaps, so the clock is that of somebody who still plays, those here first. | `playScreen.ts`, `clockNow` |
+| **How much room do the other boards get?** | The column of the next pieces for one of them. Two and three stand side by side and reach further right, for which the active board is a little smaller where the window is narrow. They stay below the longest list, Modern Tetra's, whatever is active, so that a swap doesn't move them. | `OTHERS_UNITS`, `NEXT_UNITS` in `boardLayout.ts` |
+| **Where does the swap combo go?** | Under hold with the streaks. Its old plate stood beside the clock. | `drawHoldAndStreaks` |
+| **Which boards count down?** | All that are large enough for clear notices, opponents' too. A long notice pushes the number down. The red frame lasts as long, and still stands only around boards with their next pieces beside them. | `drawCountdown` |
+| **Does play wait for the boards to trade places?** | No, that would be a rule. The new board takes input at once, and is at 70% of its way after 6 of the 18 frames. | `swapMotion.ts` |
+| **What about boards whose others don't show, or under 10 pixels per cell?** | They change at once, as before | `drawPlayer` |
+| **What if a player goes out or the round ends on the way?** | The boards are in their places at once, like all other animations. The same after a jump in a replay. | `EffectTimeline` |

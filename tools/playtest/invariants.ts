@@ -31,7 +31,7 @@ function checkTetra(view: BoardView): void {
   for (const { x, y } of view.alive ? view.ghost : []) {
     if (y < 0 || view.cells[y * view.width + x] !== 0) throw new Error(`Ghost cell inside a block at ${x},${y}`);
   }
-  // On a board that was left there may be none.
+  // There is none while rows clear, and there may be none on a board that was left.
   if (view.falling.length !== 4 && view.falling.length !== 0) throw new Error("The falling piece lost a cell");
   for (let y = 0; y < view.height; y++) {
     let blocks = 0;
@@ -40,8 +40,10 @@ function checkTetra(view: BoardView): void {
       if (tile > 8) throw new Error(`Unknown tile in row ${y}`);
       if (tile !== 0) blocks++;
     }
-    if (blocks === view.width) throw new Error(`Full row ${y} was not cleared`);
+    const marked = view.clearing.filter((cell) => cell.y === y).length;
+    if (marked !== (blocks === view.width ? blocks : 0)) throw new Error(`Row ${y} has ${blocks} blocks, and ${marked} are shown as clearing`);
   }
+  if (view.falling.length > 0 && view.clearing.length > 0) throw new Error("A piece appeared while rows were clearing");
 }
 
 function filled({ cells }: BoardView): number {
@@ -50,16 +52,17 @@ function filled({ cells }: BoardView): number {
   return count;
 }
 
-/** Tiles come only from locked pieces and garbage, and go only by clearing lines. */
+/** Tiles come only from locked pieces and garbage, and go only by clearing lines, once those have been shown. */
 function checkTetraFrame(before: BoardView, after: BoardView, events: readonly MatchEvent[]): void {
   checkTetra(after);
   if (!after.alive) return; // tiles pushed past the top are gone
   const landed = events.reduce((sum, event) => sum + (event.type === "garbageLanded" ? event.units : 0), 0);
   if (landed > 48) throw new Error(`${landed} garbage landed at once`);
   let expected = filled(before);
+  if (after.clearing.length === 0) expected -= before.clearing.length;
   for (const event of events) {
     if (event.type === "pieceLocked") expected += 4;
-    if (event.type === "linesCleared") expected -= event.lines * after.width;
+    if (event.type === "linesCleared" && after.clearing.length !== event.lines * after.width) throw new Error(`${event.lines} lines cleared, but ${after.clearing.length} blocks are shown`);
     if (event.type === "garbageLanded") expected += (event.units / UNITS_PER_ROW) * (after.width - 1);
   }
   if (filled(after) !== expected) throw new Error(`The board holds ${filled(after)} tiles, not ${expected}`);
@@ -264,7 +267,7 @@ export const checkFrame: FrameCheck = (before, after, events) => {
     if (view !== after && own.some((event) => event.type === "garbageLanded") && view.gameMode !== "panel") throw new Error("Garbage landed on a board that was left");
   });
   const { active, others, framesLeft, interval } = after.swap;
-  if (after.alive && now[active]!.gameMode === "tetra" && now[active]!.falling.length !== 4) throw new Error("The active board has no piece");
+  if (after.alive && now[active]!.gameMode === "tetra" && now[active]!.falling.length !== 4 && now[active]!.clearing.length === 0) throw new Error("The active board has no piece");
   if (framesLeft < 0 || framesLeft > interval) throw new Error(`${framesLeft} frames are left of ${interval}`);
   checkSwap(before.swap!, after.swap, before.alive && after.alive);
   now.forEach((view, i) => {

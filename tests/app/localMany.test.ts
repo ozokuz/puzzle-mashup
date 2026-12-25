@@ -4,7 +4,6 @@ import type { PreparedBoard } from "../../src/core/board";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
 const HOST = "Player 1 (host)";
-const PLAYERS = "Players";
 /** Tops out within seconds, whoever plays it. */
 const DOOMED: PreparedBoard = { rows: Array.from({ length: 20 }, () => "ZZZZZZZZZ."), pieces: "OO" };
 const EMPTY: PreparedBoard = { rows: [] };
@@ -45,17 +44,16 @@ async function detailOf(label: string, group?: string): Promise<string> {
 test("two players and two CPUs set up a match with the keyboard, play it to its results, and find the setup again", async () => {
   await app.choose("Host");
   await app.screen("lobby");
-  await app.choose("Add a player here");
-  expect(await app.focusedDetail()).toBe("3 of 8 at this computer");
+  await app.choose("Add a player");
+  expect(await app.playerCount()).toBe("3 of 99 · 3 of 8 here");
   // The third person has only the keyboard left, like the first.
   expect(await warning()).toMatch(/^⚠ Player 1 and Player 3 share A/);
-  await app.focus("Add a CPU");
-  await app.press("ArrowLeft", "ArrowLeft", "Enter");
-  expect(await app.focusedDetail()).toBe("Level 1 · 4 of 99 players");
+  await app.addCpus(1, 1);
+  expect(await app.playerCount()).toBe("4 of 99 · 3 of 8 here");
   await app.screenshotSizes("many-lobby");
   await app.choose("Remove", "Player 3");
   expect(await warning()).toBe("");
-  expect(await detailOf("CPU level", "Player 3")).toBe("1 of 5");
+  expect(await detailOf("CPU level", "Player 3")).toBe("1 · Very Easy");
   await app.choose("Add a CPU");
 
   // Three or more play for points unless the host wants round wins.
@@ -67,11 +65,11 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   expect(await app.focusedDetail()).toBe("2 wins");
   await app.choose("Ready", "Player 2");
   await app.focus("Start");
-  expect(await app.focusedDetail()).toBe("Waiting for Player 1");
+  expect(await app.focusedDetail()).toBe("3 of 4 ready · Waiting for Player 1");
   await app.choose("Ready", HOST);
   // A new setup clears the friend's readiness, not the host's.
   await app.choose("Pausing");
-  expect(await detailOf("Start")).toBe("Waiting for Player 2");
+  expect(await detailOf("Start")).toBe("3 of 4 ready · Waiting for Player 2");
   await app.choose("Ready", "Player 2");
 
   await app.prepare(EMPTY, EMPTY, DOOMED, EMPTY);
@@ -81,7 +79,7 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   await app.press("KeyA", "KeyJ", "Space", "Semicolon", "KeyD", "KeyL", "Space", "Semicolon");
   for (const [width, height] of [[960, 600], [1280, 800]] as const) {
     await app.page.setViewportSize({ width, height });
-    await expect.poll(visibleNames).toEqual(["Player 1", "Player 2", "CPU 3 (level 1)", "CPU 4 (level 1)"]);
+    await expect.poll(visibleNames).toEqual(["Player 1", "Player 2", "CPU 3 (Very Easy)", "CPU 4 (Very Easy)"]);
   }
   await app.screenshotSizes("many-play");
   // The host is out first, and watches the others play on.
@@ -93,40 +91,30 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
     for (let i = 0; i < 80 && (await app.topScreen()) === "play"; i++) await app.press("Semicolon", "Space");
     if (round === 1) {
       await onTop("round-result");
-      expect(await heading()).toBe("CPU 4 (level 1) wins the round");
+      expect(await heading()).toBe("CPU 4 (Very Easy) wins the round");
       await app.screenshotSizes("many-round-result");
       await onTop("play");
       expect(await wins()).toEqual([0, 0, 0, 1]);
     }
   }
   await onTop("match-results");
-  expect(await heading()).toBe("CPU 4 (level 1) wins the match");
+  expect(await heading()).toBe("CPU 4 (Very Easy) wins the match");
   await app.screenshotSizes("many-results");
   await app.close();
 
   app = await DesktopApp.launch(userData.folder);
   await app.choose("Host");
   await app.screen("lobby");
-  expect(await detailOf("Add a CPU")).toBe("Level 3 · 4 of 99 players");
-  expect(await detailOf("CPU level", "Player 4")).toBe("1 of 5");
+  expect(await app.playerCount()).toBe("4 of 99 · 2 of 8 here");
+  expect(await detailOf("CPU level", "Player 4")).toBe("1 · Very Easy");
   expect(await detailOf("Ready", HOST)).toBe("Not ready");
   expect(app.errors).toEqual([]);
 });
 
 test("with a controller alone, a host without a seat chooses for eight CPUs and watches their match", async () => {
   await app.connectController();
-  const go = async (label: string, group?: string) => {
-    for (let i = 0; i < 50; i++) {
-      const at = await app.page.locator(".screen:last-child .focused").getAttribute("data-group");
-      if ((await app.focusedItem()) === label && (!group || at === group)) return;
-      await app.pressPad("DpadDown");
-    }
-    throw new Error(`Never reached ${label}`);
-  };
-  const pick = async (label: string, group?: string) => {
-    await go(label, group);
-    await app.pressPad("A");
-  };
+  const go = (label: string) => app.focusWithPad(label);
+  const pick = (label: string) => app.chooseWithPad(label);
   await pick("Host");
   await app.screen("lobby");
   await pick("Game choice");
@@ -138,24 +126,24 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   await app.pressPad("DpadLeft", "DpadLeft");
   await go("Add a CPU");
   for (let i = 0; i < 7; i++) await app.pressPad("A");
-  expect(await app.focusedDetail()).toBe("Level 3 · 9 of 99 players");
+  expect(await app.playerCount()).toBe("9 of 99 · 2 of 8 here");
   await app.screenshotSizes("many-lobby-long");
-  // A long list has one row for each player, with the rest on a card.
-  await go(HOST, PLAYERS);
-  expect(await app.focusedDetail()).toBe("Keyboard · Standard · Not ready");
+  // Each player has one row, with the rest in a side panel.
+  await go(HOST);
+  expect(await app.playerRow(1)).toMatchObject({ controls: "Keyboard · Standard", state: "Not ready" });
   await app.pressPad("DpadRight");
-  expect(await app.focusedDetail()).toBe("Keyboard · Standard · ✔ Ready");
-  await go("Player 3", PLAYERS);
+  expect(await app.playerRow(1)).toMatchObject({ controls: "Keyboard · Standard", state: "Ready" });
+  await go("Player 3");
   await app.pressPad("DpadRight");
-  expect(await app.focusedDetail()).toBe("CPU level 4");
-  await pick("Player 2", PLAYERS);
+  expect((await app.playerRow(3)).controls).toBe("CPU · Hard");
+  await pick("Player 2");
   await app.screen("seat");
   await app.screenshotSizes("many-seat");
   await pick("Played by");
   expect(await app.focusedDetail()).toBe("CPU");
   await app.pressPad("B");
   await onTop("lobby");
-  await pick(HOST, PLAYERS);
+  await pick(HOST);
   await app.screen("seat");
   await pick("Remove");
   await onTop("lobby");
@@ -163,7 +151,7 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   await go("Game");
   expect(await app.focusedDetail()).toBe("Tetra Classic");
   await go("Start");
-  expect(await app.focusedDetail()).toBe("");
+  expect(await app.focusedDetail()).toBe("Everyone is ready");
   await app.prepare(...Array.from({ length: 8 }, (_, i) => (i === 5 ? EMPTY : DOOMED)));
   await app.pressPad("A");
   await app.screen("play");
@@ -178,7 +166,7 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   }
   await app.screenshotSizes("many-watching");
   await onTop("match-results", 60_000);
-  expect(await heading()).toMatch(/^CPU 6 \(level 3\) wins the match$/);
+  expect(await heading()).toMatch(/^CPU 6 \(Medium\) wins the match$/);
   await app.screenshotSizes("many-watching-results");
   expect(app.errors).toEqual([]);
 });
@@ -189,13 +177,10 @@ test("one player against seven sees everyone, large and small windows alike", as
   await app.choose("Remove", "Player 2");
   for (const game of ["Tetra", "Blob", "Panel", "Capsule", "Tetra", "Blob", "Panel"]) {
     await app.choose("Add a CPU");
-    const added = Number((await app.focusedDetail()).split(" ")[3]);
-    if (added > 4) await app.choose(`Player ${added}`, PLAYERS);
-    await app.focus("Game", added > 4 ? undefined : `Player ${added}`);
+    await app.focus("Game", `Player ${parseInt(await app.playerCount())}`);
     while (!(await app.focusedDetail()).startsWith(game)) await app.press("ArrowRight");
-    if (added > 4) await app.press("Escape");
   }
-  await app.focus(HOST, PLAYERS);
+  await app.focus(HOST);
   await app.press("ArrowRight");
   await app.fixSeed(3);
   await app.choose("Start");

@@ -39,7 +39,8 @@ class Scene {
   }
 
   get board(): Drawn {
-    return { view: this.match.view(0), effects: this.timeline.at(this.match.roundFrame, 1)[0]!, checksum: () => this.match.checksum() };
+    const { roundFrame } = this.match;
+    return { view: this.match.view(0), effects: (_, board, view, options) => this.timeline.at(roundFrame, 0, board, view, { ...options, isHere: true }), checksum: () => this.match.checksum() };
   }
 
   private step(buttons: number): void {

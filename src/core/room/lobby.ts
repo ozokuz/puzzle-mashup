@@ -1,5 +1,5 @@
 import { fusionBoards, type FusionBoardSetup } from "../board";
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../cpu/levels";
+import { CPU_LEVEL_NAMES, CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../cpu/levels";
 import type { Handling } from "../handling";
 import { FRAMES_PER_SECOND } from "../longRounds";
 import { MATCH_TYPES, MAX_SEATS, type MatchSetup, type MatchType, type SeatSetup } from "../match";
@@ -117,7 +117,7 @@ function newSeat(player: SeatPlayer, seat: number, ownComputer = HOST_COMPUTER):
 
 /** Players are named after their place in the list. */
 function named({ player, ready }: LobbySeat, seat: number): LobbySeat {
-  const name = player.kind === "cpu" ? `CPU ${seat + 1} (level ${player.level})` : `Player ${seat + 1}`;
+  const name = player.kind === "cpu" ? `CPU ${seat + 1} (${CPU_LEVEL_NAMES[player.level]})` : `Player ${seat + 1}`;
   return { player: { ...player, name }, ready };
 }
 
@@ -398,7 +398,7 @@ function readPlayer(raw: unknown): SeatPlayer | null {
     return { kind, computer: Number(computer), localPlayer: Number(localPlayer) };
   }
   const known = CPU_LEVELS.find((own) => own === level);
-  return kind === "cpu" && known ? { kind, level: known } : null;
+  return kind === "cpu" && known !== undefined ? { kind, level: known } : null;
 }
 
 function readChoices(raw: unknown): BoardChoices {

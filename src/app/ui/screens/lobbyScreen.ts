@@ -1,32 +1,31 @@
 import { builtBoards, fusionBoards } from "../../../core/board";
 import { MATCH_TYPES, MAX_SEATS } from "../../../core/match";
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
+import { CPU_LEVEL_NAMES, CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
-  boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, HOST_COMPUTER, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
+  boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
 } from "../../../core/room/lobby";
 import { checksumPlain } from "../../../core/plainData";
 import { DEFAULT_TUNING, type MatchTuning } from "../../../core/tuning";
 import type { App } from "../../app";
 import { isConnected, sharedAmong, type LocalInputs } from "../../input/seatControls";
-import type { Room, SeatChoice } from "../../room/room";
+import type { Invitation, Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, levelText, MATCH_TYPE_NAMES, shortChoiceName, shortName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
+import { SeatIds } from "../seatIds";
 import { tuningSummary } from "../tuning";
 import { bindingsScreen } from "./bindingsScreen";
-import { cpusScreen, cpusText } from "./cpusScreen";
-import { swapBoardsItem, swapIntervalItem } from "./swapBoardsScreen";
+import { cpusScreen } from "./cpusScreen";
 import { menuCard } from "./menuCard";
+import { swapBoardsItem, swapIntervalItem } from "./swapBoardsScreen";
 import { tuningScreen } from "./tuningScreen";
 
-/** With more seats than this, each gets a single row that opens a card with the rest. */
-const OPEN_SEATS = 4;
-/** The heading of the list. */
-const PLAYERS = "Players";
+/** The parts of the screen, in the order in which up and down go through them. */
+const PARTS = { setup: "Match setup", add: "Add players", players: "Players", start: "Start" } as const;
 /** How many names stand beside "Start". */
 const WAITING_SHOWN = 3;
 
@@ -40,39 +39,48 @@ const SEAT_CHOICES: Record<SeatChoice, string> = { person: "Person here", cpu: "
 const ABSENT = "Connection lost";
 /** The row that opens the room to guests or closes it. */
 const GUESTS_ITEM = "Guests";
-export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: PLAYERS };
+export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: PARTS.setup };
+const ADD_ITEM = "Add a player";
 
 function isDefault(tuning: MatchTuning): boolean {
   return checksumPlain(tuning) === checksumPlain(DEFAULT_TUNING);
 }
 
-/** The rows that set up one seat, in the lobby's own list or on a card. */
+/** Whose settings a row is about. Null once a player is gone. */
+export type SeatAt = () => number | "shared" | null;
+
+/** What the lobby says about its seats, and what can be changed there. */
 interface SeatRows {
-  heading(seat: number): string;
-  /** Everything about the seat. `onRemoved` runs once it is gone. */
-  items(seat: number, onRemoved: () => void): MenuItem[];
-  /** All of it in one row. */
-  summary(seat: number): MenuItem;
+  /** One player in the list. */
+  row(id: number): MenuItem;
+  /** Everything about them, for the side panel. `onRemoved` runs once they are gone. */
+  items(id: number, onRemoved: () => void): MenuItem[];
+  name(seat: number): string;
+  role(seat: number): string;
 }
 
 /** One item for a board, and one that opens the list of them in Swap. Only the one for the match type is shown. */
-function gameItems(app: App, room: Room, seat: number | "shared"): MenuItem[] {
+function gameItems(app: App, room: Room, seat: SeatAt): MenuItem[] {
   const isSwap = () => room.lobby.setup.matchType === "swap";
   return [{ ...gameItem(room, seat), hidden: isSwap }, { ...swapBoardsItem(app, room, seat), hidden: () => !isSwap() }];
 }
 
 /** Any match type but Swap. */
-function gameItem(room: Room, seat: number | "shared"): MenuItem {
-  const board = () => (seat === "shared" ? sharedChoice(room.lobby) : choiceOf(room.lobby, seat)) as BoardChoice;
+function gameItem(room: Room, at: SeatAt): MenuItem {
+  const board = () => {
+    const seat = at();
+    return (seat === "shared" ? sharedChoice(room.lobby) : choiceOf(room.lobby, seat!)) as BoardChoice;
+  };
   const item = choice("Game", () => choiceName(board()), (direction) => {
     const built: BoardChoice[] = room.lobby.setup.matchType === "fusion" ? fusionBoards() : builtBoards();
-    const at = built.findIndex((other) => boardName(other) === choiceName(board()));
-    room.chooseBoard(seat, cycle(built, at, direction));
+    const now = built.findIndex((other) => boardName(other) === choiceName(board()));
+    const seat = at();
+    if (seat !== null) room.chooseBoard(seat, cycle(built, now, direction));
   });
   return { ...item, games: () => gamesOf(board()) };
 }
 
-function seatRows(app: App, room: Room): SeatRows {
+function seatRows(app: App, room: Room, ids: SeatIds): SeatRows {
   const isHere = (seat: number) => room.localPlayer(seat) !== null;
   const forHost = (item: MenuItem) => (room.isHost ? item : readOnly(item));
   const isShared = () => room.lobby.setup.selection === "shared";
@@ -83,135 +91,165 @@ function seatRows(app: App, room: Room): SeatRows {
 
   /** A seat that was a CPU before gets the same level back. */
   const lastLevels = new Map<number, CpuLevel>();
-  const levelFor = (seat: number) => cpuLevel(seat) ?? lastLevels.get(seat) ?? DEFAULT_CPU_LEVEL;
+  const levelFor = (seat: number) => cpuLevel(seat) ?? lastLevels.get(ids.all[seat]!) ?? DEFAULT_CPU_LEVEL;
   const setPlayer = (seat: number, who: SeatChoice, level: CpuLevel) => {
-    lastLevels.set(seat, level);
+    lastLevels.set(ids.all[seat]!, level);
     room.setPlayer(seat, who, level);
   };
 
-  const playedBy = (seat: number): MenuItem => {
+  const playedBy = (at: () => number): MenuItem => {
     const choices: SeatChoice[] = ["person", "cpu"];
-    const kind = () => room.lobby.seats[seat]!.player.kind;
+    const kind = () => room.lobby.seats[at()]!.player.kind;
     const now = (): SeatChoice => (kind() === "cpu" ? "cpu" : "person");
-    const text = () => (room.isAbsent(seat) ? ABSENT : kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
+    const text = () => (room.isAbsent(at()) ? ABSENT : kind() === "remote" ? "On another computer" : SEAT_CHOICES[now()]);
     const item = choice("Played by", text, (direction) => {
       // Nobody is thrown out by a stray press. "Remove" does that.
-      if (kind() !== "remote") setPlayer(seat, cycle(choices, choices.indexOf(now()), direction), levelFor(seat));
+      if (kind() !== "remote") setPlayer(at(), cycle(choices, choices.indexOf(now()), direction), levelFor(at()));
     });
     return forHost({ ...item, dimmed: () => kind() === "remote" });
   };
   const changeLevel = (seat: number, direction: number) => setPlayer(seat, "cpu", cycle(CPU_LEVELS, CPU_LEVELS.indexOf(levelFor(seat)), direction));
-  const level = (seat: number) => choice("CPU level", () => `${cpuLevel(seat)} of ${CPU_LEVELS.length}`, (direction) => changeLevel(seat, direction));
+  const level = (at: () => number) => choice("CPU level", () => levelText(levelFor(at())), (direction) => changeLevel(at(), direction));
   const deviceName = (seat: number) => DEVICE_NAMES[player(seat).device] + (isConnected(player(seat).device) ? "" : " (not connected)");
-  const input = (seat: number) =>
-    choice("Controls", () => deviceName(seat), (direction) => {
-      const { device } = player(seat);
+  const input = (at: () => number) =>
+    choice("Controls", () => deviceName(at()), (direction) => {
+      const { device } = player(at());
       const available = DEVICE_CHOICES.filter((c) => c === device || isConnected(c));
-      app.setLocalPlayer(room.localPlayer(seat)!, { device: cycle(available, available.indexOf(device), direction) });
+      app.setLocalPlayer(room.localPlayer(at())!, { device: cycle(available, available.indexOf(device), direction) });
     });
   /** Left and right pick a profile. Selecting it opens its bindings. */
-  const profile = (seat: number): MenuItem => ({
+  const profile = (at: () => number): MenuItem => ({
     label: "Profile",
-    detail: () => app.profile(player(seat).profileId).name,
+    detail: () => app.profile(player(at()).profileId).name,
     adjust: (direction) => {
-      const ids = app.settings.profiles.map(({ id }) => id);
-      app.setLocalPlayer(room.localPlayer(seat)!, { profileId: cycle(ids, ids.indexOf(player(seat).profileId), direction) });
+      const profiles = app.settings.profiles.map(({ id }) => id);
+      app.setLocalPlayer(room.localPlayer(at())!, { profileId: cycle(profiles, profiles.indexOf(player(at()).profileId), direction) });
     },
     run: () => {
-      const kind = player(seat).device === "keyboard" ? "keyboard" : "controller";
-      app.screens.push(bindingsScreen(app, player(seat).profileId, boardOf(room.lobby, seat).gameMode, kind));
+      const kind = player(at()).device === "keyboard" ? "keyboard" : "controller";
+      app.screens.push(bindingsScreen(app, player(at()).profileId, boardOf(room.lobby, at()).gameMode, kind));
     },
   });
   const isReady = (seat: number) => room.lobby.seats[seat]!.ready;
-  const readyText = (seat: number) => (isReady(seat) ? "✔ Ready" : "Not ready");
   const toggleReady = (seat: number) => room.setReady(seat, !isReady(seat));
 
-  const heading = (seat: number) => {
-    const notes = [...(seat === room.hostSeat ? ["host"] : []), ...(room.online && isHere(seat) ? ["you"] : [])];
-    return `Player ${seat + 1}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`;
+  const name = (seat: number) => shortName(room.lobby.seats[seat]!.player.name);
+  const role = (seat: number) => {
+    if (isCpu(seat)) return "";
+    if (seat === room.hostSeat) return room.online && isHere(seat) ? "host, you" : "host";
+    if (!room.online) return "";
+    return isHere(seat) ? "you" : "player";
   };
-  const items = (seat: number, onRemoved: () => void): MenuItem[] => {
-    const forSeat = (item: MenuItem) => (isHere(seat) || (isCpu(seat) && room.isHost) ? item : readOnly(item));
-    // The last rows of a list that is about to get shorter are asked once more.
-    const exists = () => seat < room.lobby.seats.length;
-    const shown = (item: MenuItem, isShown: () => boolean): MenuItem => ({
+  /** An item that asks and does nothing any more once its player is gone. */
+  const shown = (id: number, item: MenuItem, isShown: (seat: number) => boolean = () => true): MenuItem => {
+    const exists = () => ids.seatOf(id) !== null;
+    const { detail, games, dimmed, adjust, run } = item;
+    return {
       ...item,
-      detail: () => (exists() ? ((typeof item.detail === "function" ? item.detail() : item.detail) ?? "") : ""),
-      hidden: () => !exists() || !isShown(),
-      ...(item.games ? { games: () => (exists() ? item.games!() : []) } : {}),
-      ...(item.dimmed ? { dimmed: () => exists() && item.dimmed!() } : {}),
-    });
+      detail: () => (exists() ? ((typeof detail === "function" ? detail() : detail) ?? "") : ""),
+      hidden: () => !exists() || (item.hidden?.() ?? false) || !isShown(ids.seatOf(id)!),
+      ...(games ? { games: () => (exists() ? games() : []) } : {}),
+      ...(dimmed ? { dimmed: () => exists() && dimmed() } : {}),
+      ...(adjust ? { adjust: (direction) => { if (exists()) adjust(direction); } } : {}),
+      ...(run ? { run: () => { if (exists()) run(); } } : {}),
+    };
+  };
+  const items = (id: number, onRemoved: () => void): MenuItem[] => {
+    const first = ids.seatOf(id)!;
+    const seat = () => ids.seatOf(id)!;
+    const forSeat = (item: MenuItem) => (isHere(first) || (isCpu(first) && room.isHost) ? item : readOnly(item));
     return [
-      shown(playedBy(seat), () => true),
-      shown(forHost(level(seat)), () => isCpu(seat)),
-      shown(input(seat), () => isHere(seat)),
-      shown(profile(seat), () => isHere(seat)),
-      ...gameItems(app, room, seat).map((item) => shown(forSeat(item), () => !isShared() && !item.hidden!())),
-      shown(forSeat(choice("Ready", () => readyText(seat), () => toggleReady(seat))), () => !isCpu(seat)),
-      shown({
+      shown(id, playedBy(seat)),
+      shown(id, forHost(level(seat)), isCpu),
+      shown(id, input(seat), isHere),
+      shown(id, profile(seat), isHere),
+      ...gameItems(app, room, () => ids.seatOf(id)).map((item) => shown(id, forSeat(item), () => !isShared())),
+      shown(id, forSeat(choice("Ready", () => (isReady(seat()) ? "✔ Ready" : "Not ready"), () => toggleReady(seat()))), (at) => !isCpu(at)),
+      shown(id, {
         label: "Remove",
         run: () => {
-          room.removeSeat(seat);
-          lastLevels.clear();
+          room.removeSeat(seat());
+          lastLevels.delete(id);
           onRemoved();
         },
-      }, () => room.canRemove(seat)),
+      }, (at) => room.canRemove(at)),
     ];
   };
-  const summary = (seat: number): MenuItem => ({
-    label: heading(seat),
-    games: () => (isShared() || seat >= room.lobby.seats.length ? [] : gamesOf(choiceOf(room.lobby, seat))),
-    detail: () => {
-      if (seat >= room.lobby.seats.length) return "";
-      const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];
-      if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
-      return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
-    },
-    adjust: (direction) => {
-      if (isCpu(seat)) {
-        if (room.isHost) changeLevel(seat, direction);
-      } else if (isHere(seat)) toggleReady(seat);
-    },
-    run: () => app.screens.push(seatScreen(app, room, seat, { heading, items, summary })),
-  });
-  return { heading, items, summary };
+  const controls = (seat: number) => {
+    const own = cpuLevel(seat);
+    if (own !== null) return `CPU · ${CPU_LEVEL_NAMES[own]}`;
+    return isHere(seat) ? `${deviceName(seat)} · ${app.profile(player(seat).profileId).name}` : "Another computer";
+  };
+  const row = (id: number): MenuItem => {
+    const seat = () => ids.seatOf(id)!;
+    const text = (read: (seat: number) => string) => () => (ids.seatOf(id) === null ? "" : read(seat()));
+    return {
+      ...shown(id, {
+        label: name(seat()),
+        games: () => gamesOf(choiceOf(room.lobby, seat())),
+        detail: () => (room.isAbsent(seat()) ? ABSENT : isReady(seat()) ? "Ready" : "Not ready"),
+        // For anyone else, left and right have nothing to change here and go across.
+        ...(isCpu(seat()) && room.isHost ? { adjust: (direction) => changeLevel(seat(), direction) } : {}),
+        ...(isHere(seat()) ? { adjust: () => toggleReady(seat()) } : {}),
+        run: () => app.screens.push(seatScreen(app, room, ids, id, { row, items, name, role })),
+      }),
+      key: `player ${id}`,
+      part: PARTS.players,
+      columns: [
+        { name: "role", text: text(role) },
+        { name: "game", text: text((at) => shortChoiceName(choiceOf(room.lobby, at))) },
+        { name: "controls", text: text(controls) },
+      ],
+      tone: () => (ids.seatOf(id) !== null && isReady(seat()) && !room.isAbsent(seat()) ? "good" : "warning"),
+    };
+  };
+  return { row, items, name, role };
 }
 
-/** One seat of a long list. */
-function seatScreen(app: App, room: Room, seat: number, rows: SeatRows): Screen {
+/** Everything about one player. */
+function seatScreen(app: App, room: Room, ids: SeatIds, id: number, rows: SeatRows): Screen {
   const close = () => app.screens.pop();
-  /** Whose seat it is: a guest's player, or anyone of the host's. Null once it is gone. */
-  const owner = () => {
-    const player = room.lobby.setup.seats[seat]?.player;
-    if (!player) return null;
-    return player.kind === "person" && player.computer !== HOST_COMPUTER ? `${player.computer} ${player.localPlayer}` : "host";
+  const title = el("h2");
+  const menu = new Menu(app.sounds, [...rows.items(id, close), { label: "Back", run: close }], close);
+  menu.onRefresh = () => {
+    const seat = ids.seatOf(id);
+    if (seat !== null) title.textContent = rows.name(seat);
   };
-  const opened = owner();
-  /** Someone at another computer may have left, and someone else have moved up to this place. */
-  const onRoomChanged = () => {
-    if (owner() === opened) return menu.refresh();
-    app.screens.returnTo(screen);
-    close();
+  menu.refresh();
+  const screen: Screen = {
+    ...menuCard("seat", title, menu, "← → change · Select a profile to see and change its controls"),
+    onReturn: () => menu.refresh(),
+    onSettingsChanged: () => menu.refresh(),
+    onRoomChanged: () => {
+      if (ids.seatOf(id) !== null) return menu.refresh();
+      app.screens.returnTo(screen);
+      close();
+    },
   };
-  const menu = new Menu(app.sounds, [...rows.items(seat, close), { label: "Back", run: close }], close);
-  const screen: Screen = { ...menuCard("seat", `Player ${seat + 1}`, menu, "← → change · Select a profile to see and change its controls"), onReturn: () => menu.refresh(), onRoomChanged };
   return screen;
 }
 
+/** How to join, for the host to pass on. The text reads the same without the styles. */
+function invitationText({ address, code }: Invitation): (Node | string)[] {
+  const line = (label: string, value: string) => el("span", { class: label === "Address" ? "address" : "code" }, el("small", {}, label), "  ", el("strong", {}, value));
+  return code ? [line("Address", address), "\n", line("Room code", code)] : [address];
+}
+
 /**
- * Match setup. Any device can move through all of it. Everyone in an online room sees the same, and can
- * change what is theirs.
+ * The match setup on the left, and the players on the right with what is about them. Both are one list, so any device
+ * gets everywhere with up and down. Everyone in an online room sees the same, and can change what is theirs.
  */
 export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
   const forHost = (item: MenuItem) => (room.isHost ? item : readOnly(item));
   const isShared = () => room.lobby.setup.selection === "shared";
   const seats = () => room.lobby.seats.map((_, seat) => seat);
-  const rows = seatRows(app, room);
+  const ids = new SeatIds(() => room.lobby.setup.seats);
+  const rows = seatRows(app, room, ids);
 
   const warning = el("p", { class: "warning", role: "status" });
   const tuning = el("p", { class: "hint tuning" });
   const invitation = el("p", { class: "invitation" });
-  const hint = el("p", { class: "hint" });
+  const count = el("p", { class: "hint count" });
   /** Between two players there are no targets to choose. */
   const hasTargets = () => room.lobby.seats.length > 2;
   const inputsOf = (seat: number, player: number): LocalInputs => ({
@@ -219,66 +257,62 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     controls: boardsOfSeat(room.lobby, seat).map((board) => app.localControls(player, board.gameMode)),
     ...(hasTargets() ? { targeting: app.localTargeting(player) } : {}),
   });
+  const here = () => seats().filter((seat) => room.localPlayer(seat) !== null).length;
+  const isWatching = () => !room.isHost && here() === 0;
   const refreshAround = () => {
-    const here = seats().flatMap((seat) => {
+    const inputs = seats().flatMap((seat) => {
       const player = room.localPlayer(seat);
       return player === null ? [] : [inputsOf(seat, player)];
     });
     tuning.textContent = tuningSummary(room.lobby.setup.tuning, seats().flatMap((seat) => boardsOfSeat(room.lobby, seat)));
-    warning.textContent = room.online?.warning || overlapText(sharedAmong(here));
+    warning.textContent = room.online?.warning || overlapText(sharedAmong(inputs));
     // Only the host has one.
-    invitation.textContent = room.online?.invitation ?? "";
-    const forOne = room.lobby.setup.matchType === "swap" ? "Select a profile or games to see and change them" : "Select a profile to see and change its controls";
-    hint.textContent = isLong() ? "← → change, get ready or set a CPU's level · Select a player for the rest" : `← → change · ${forOne}`;
+    invitation.replaceChildren(...(room.online?.invitation ? invitationText(room.online.invitation) : []));
+    count.textContent = `${room.lobby.seats.length} of ${MAX_SEATS} · ${isWatching() ? "You are watching" : `${here()} of ${MAX_LOCAL_PLAYERS} here`}`;
   };
 
-  let newLevel: CpuLevel = DEFAULT_CPU_LEVEL;
-  const here = () => seats().filter((seat) => room.localPlayer(seat) !== null).length;
+  /** Another CPU is like the last one. */
+  const newLevel = () => cpuLevels(room.lobby.setup).findLast((level) => level !== null) ?? DEFAULT_CPU_LEVEL;
   const counted = (count: number, what: string) => (count === 0 ? "" : `${count} ${what}${count === 1 ? "" : "s"}`);
-  const isWatching = () => !room.isHost && here() === 0;
   const guestsText = () => {
     if (!room.online) return "Open the room to other computers";
     const guests = room.lobby.setup.seats.filter(({ player }) => player.kind === "person" && player.computer !== room.computer).length;
     const away = [counted(guests, "player"), counted(room.watching, "spectator")].filter(Boolean);
     return away.length === 0 ? "Open · Select to close it" : `Open · Select to close it and send ${joinNames(away)} away`;
   };
-  const adding = (): MenuItem[] => [
+  const addItems = (): MenuItem[] => [
     {
-      heading: PLAYERS,
-      label: "Add a player here",
-      detail: () => (isWatching() ? "You are watching · Select to play" : `${here()} of ${MAX_LOCAL_PLAYERS} at this computer`),
+      part: PARTS.add,
+      hidden: () => !room.isHost,
+      label: "All CPUs",
+      run: () => app.screens.push(cpusScreen(app, room)),
+    },
+    {
+      part: PARTS.add,
+      beside: true,
+      hidden: () => room.isHost || isWatching(),
+      label: "Only watch",
+      run: () => {
+        // From the end, so that the others stay where they are.
+        for (const seat of seats().reverse()) if (room.localPlayer(seat) !== null) room.removeSeat(seat);
+        menu.focusItem(ADD_ITEM, PARTS.add);
+      },
+    },
+    {
+      part: PARTS.add,
+      beside: true,
+      landing: true,
+      label: ADD_ITEM,
       dimmed: () => !canAddSeat(room.lobby, "person", room.computer),
       run: () => room.addSeat(null),
     },
     {
-      hidden: () => room.isHost || isWatching(),
-      label: "Only watch",
-      detail: "Gives up your seats",
-      run: () => {
-        // From the end, so that the others stay where they are.
-        for (const seat of seats().reverse()) if (room.localPlayer(seat) !== null) room.removeSeat(seat);
-        menu.focusItem("Add a player here", PLAYERS);
-      },
-    },
-    {
+      part: PARTS.add,
+      beside: true,
       hidden: () => !room.isHost,
       label: "Add a CPU",
-      detail: () => `Level ${newLevel} · ${room.lobby.seats.length} of ${MAX_SEATS} players`,
       dimmed: () => !canAddSeat(room.lobby, "cpu"),
-      adjust: (direction) => (newLevel = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(newLevel), direction)),
-      run: () => room.addSeat(newLevel),
-    },
-    {
-      hidden: () => !room.isHost,
-      label: "CPU players",
-      detail: () => cpusText(room),
-      run: () => app.screens.push(cpusScreen(app, room)),
-    },
-    {
-      hidden: () => !room.isHost,
-      label: GUESTS_ITEM,
-      detail: guestsText,
-      run: () => (room.online ? app.hostHere(GUESTS_FOCUS) : app.hostOnline()),
+      run: () => room.addSeat(newLevel()),
     },
   ];
   /** Several people here share one mouse, for clicking on targets. */
@@ -291,60 +325,40 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     }, (direction) => app.saveSettings({ mousePlayer: cycle(players(), players().indexOf(owner()), direction) }));
     return { ...item, hidden: () => !hasTargets() || players().length < 2 };
   };
-  const isLong = () => room.lobby.seats.length > OPEN_SEATS;
-  const waitingFor = () => joinNames(room.lobby.seats.filter((seat) => !seat.ready).map((seat) => seat.player.name), WAITING_SHOWN);
-  const startText = () => {
-    if (room.lobby.seats.length < MIN_SEATS) return "Needs two players";
-    if (!canStart(room.lobby)) return `Waiting for ${waitingFor()}`;
-    return room.isHost ? "" : "The host starts the match";
-  };
 
-  /** A long list says how many are ready, and leads to those who aren't, one after another. */
+  const waiting = () => seats().filter((seat) => !room.lobby.seats[seat]!.ready);
+  const readinessText = () => {
+    const all = room.lobby.seats.length;
+    if (all < MIN_SEATS) return "Needs two players";
+    if (!canStart(room.lobby)) return `${all - waiting().length} of ${all} ready · Waiting for ${joinNames(waiting().map((seat) => room.lobby.seats[seat]!.player.name), WAITING_SHOWN)}`;
+    return room.isHost ? "Everyone is ready" : "Everyone is ready · The host starts the match";
+  };
+  /** Says how many are ready, and leads to those who aren't, one after another. */
   let shownWaiting = -1;
-  const readiness: MenuItem = {
-    label: "Readiness",
-    detail: () => {
-      const ready = room.lobby.seats.filter((seat) => seat.ready).length;
-      return ready === room.lobby.seats.length ? "Everyone is ready" : `${ready} of ${room.lobby.seats.length} ready · Show who isn't`;
+  const startItems = (): MenuItem[] => [
+    {
+      part: PARTS.start,
+      key: "Readiness",
+      label: "",
+      detail: readinessText,
+      dimmed: () => waiting().length === 0,
+      tone: () => (canStart(room.lobby) ? "good" : "warning"),
+      run: () => {
+        shownWaiting = waiting().find((seat) => seat > shownWaiting) ?? waiting()[0]!;
+        menu.focusKey(`player ${ids.all[shownWaiting]}`);
+      },
     },
-    dimmed: () => room.lobby.seats.every((seat) => seat.ready),
-    run: () => {
-      const waiting = seats().filter((seat) => !room.lobby.seats[seat]!.ready);
-      shownWaiting = waiting.find((seat) => seat > shownWaiting) ?? waiting[0]!;
-      menu.focusItem(rows.heading(shownWaiting), PLAYERS);
-    },
-  };
-  const matchItems = (): MenuItem[] => {
-    const start: MenuItem = { label: "Start", detail: startText, dimmed: () => !room.isHost || !canStart(room.lobby), run: () => room.startMatch() };
-    const findable: MenuItem = {
-      ...choice("Show on LAN", () => (app.settings.findableOnLan ? `On, as ${room.online?.name || "a room"}` : "Off"), () =>
-        app.saveSettings({ findableOnLan: !app.settings.findableOnLan }),
-      ),
-      hidden: () => !room.isHost || !room.online,
-    };
-    const [first, ...others] = [findable, ...(isLong() ? [readiness] : []), start];
-    return [
-      { ...first, heading: "Match" },
-      ...others,
-      { label: "Options", run: () => app.openOptions() },
-      { label: room.leaveLabel, run: () => app.showTitle() },
-    ];
-  };
-  const playerItems = (): MenuItem[] => {
-    const own = seats().flatMap((seat): MenuItem[] =>
-      isLong() ? [rows.summary(seat)] : rows.items(seat, () => {}).map((item, i) => (i === 0 ? { ...item, heading: rows.heading(seat) } : item)),
-    );
-    return [...adding(), mouse(), ...own];
-  };
+    { part: PARTS.start, beside: true, landing: true, label: "Start", dimmed: () => !room.isHost || !canStart(room.lobby), run: () => room.startMatch() },
+  ];
 
-  const items = (): MenuItem[] => [
+  const setupItems = (): MenuItem[] => [
     forHost(choice("Match type", () => MATCH_TYPE_NAMES[room.lobby.setup.matchType], (direction) =>
       room.changeSetup({ matchType: cycle(MATCH_TYPES, MATCH_TYPES.indexOf(room.lobby.setup.matchType), direction) }),
     )),
     forHost(choice("Game choice", () => (isShared() ? "Same for everyone" : "Each player picks"), () =>
       room.changeSetup({ selection: isShared() ? "perPlayer" : "shared" }),
     )),
-    ...gameItems(app, room, "shared").map((item) => ({ ...forHost(item), hidden: () => !isShared() || item.hidden!() })),
+    ...gameItems(app, room, () => "shared").map((item) => ({ ...forHost(item), hidden: () => !isShared() || item.hidden!() })),
     { ...forHost(swapIntervalItem(room)), hidden: () => room.lobby.setup.matchType !== "swap" },
     ...scoringItems(room),
     forHost(choice("Pausing", () => (room.lobby.setup.hostOnlyPause ? "Only the host" : "Anyone"), () =>
@@ -361,12 +375,31 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       detail: () => (isDefault(room.lobby.setup.tuning) ? "Defaults" : "Changed"),
       run: () => app.screens.push(tuningScreen(app, room)),
     },
-    // A long list of players comes last, so that nobody has to go through it to start.
-    ...(isLong() ? [...matchItems(), ...playerItems()] : [...playerItems(), ...matchItems()]),
+    mouse(),
+    {
+      hidden: () => !room.isHost,
+      label: GUESTS_ITEM,
+      detail: guestsText,
+      run: () => (room.online ? app.hostHere(GUESTS_FOCUS) : app.hostOnline()),
+    },
+    {
+      ...choice("Show on LAN", () => (app.settings.findableOnLan ? `On, as ${room.online?.name || "a room"}` : "Off"), () =>
+        app.saveSettings({ findableOnLan: !app.settings.findableOnLan }),
+      ),
+      hidden: () => !room.isHost || !room.online,
+    },
+    { label: "Options", run: () => app.openOptions() },
+    { label: room.leaveLabel, run: () => app.showTitle() },
+  ];
+  const items = (): MenuItem[] => [
+    ...setupItems().map((item) => ({ ...item, part: PARTS.setup })),
+    ...addItems(),
+    ...ids.all.map(rows.row),
+    ...startItems(),
   ];
 
-  /** What the list was made for. Another number of seats or another host needs a new one. */
-  const shape = () => seats().map(rows.heading).join("\n");
+  /** What the list was made for. When someone joins, leaves or makes way for a CPU, it needs new rows. */
+  const shape = () => ids.all.map((id, seat) => `${id} ${rows.name(seat)} ${rows.role(seat)}`).join("\n");
   let made = shape();
   const menu = new Menu(app.sounds, items(), () => app.showTitle());
   const update = () => {
@@ -377,16 +410,42 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     refreshAround();
   };
   menu.onRefresh = update;
+  // Players are what most people come for on the right, so that is where "right" goes.
+  menu.onAcross = (direction) => {
+    if (direction < 0) menu.goTo(PARTS.setup);
+    else if (menu.focusedPart === PARTS.setup) menu.goTo(room.lobby.seats.length > 0 ? PARTS.players : PARTS.add);
+  };
   update();
   if (focus) menu.focusItem(focus.label, focus.group);
+  const list = (part: string, name: string) => {
+    const element = menu.part(part);
+    element.classList.add(name);
+    return element;
+  };
   return {
+    fillsWindow: true,
     element: el(
       "section",
-      { class: "screen lobby compact", "data-screen": "lobby" },
-      el("div", { class: "card" }, el("h2", {}, "Match setup"), warning, invitation, menu.element, tuning, hint),
+      { class: "screen lobby", "data-screen": "lobby" },
+      el("div", { class: "setup" }, el("h2", {}, "Match setup"), list(PARTS.setup, "settings"), tuning, invitation),
+      el(
+        "div",
+        { class: "players" },
+        el("header", {}, el("h2", {}, "Players"), count, list(PARTS.add, "buttons")),
+        list(PARTS.players, "seats"),
+        warning,
+        el("footer", {}, el("p", { class: "hint" }, "↑ ↓ choose · ← → change · Tab or LB RB to the next part"), list(PARTS.start, "buttons")),
+      ),
     ),
     onNav: (command) => menu.onNav(command),
+    // Never up a list of 99 players to get to its other end.
+    onPress: ({ input }) => {
+      const direction = input === "RB" ? 1 : input === "LB" ? -1 : input === "Tab" ? (app.devices.some((device) => device.isDown("ShiftLeft") || device.isDown("ShiftRight")) ? -1 : 1) : null;
+      if (direction !== null) menu.nextPart(direction);
+      return direction !== null;
+    },
     onReturn: () => menu.refresh(),
+    onSettingsChanged: () => menu.refresh(),
     onRoomChanged: () => menu.refresh(),
   };
 }

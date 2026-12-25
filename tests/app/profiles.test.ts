@@ -98,9 +98,7 @@ test("with a controller alone, a player makes, rebinds, renames and deletes a pr
     await go(label);
     await app.pressPad("A");
   };
-  // Options stands beside Replays.
-  await go("Replays");
-  await app.pressPad("DpadRight", "A");
+  await pick("Options");
   await pick("Player profiles");
   await pick("New profile");
   await onTop("text-entry");
@@ -161,14 +159,14 @@ test("the lobby warns about overlapping bindings without blocking, and a rebound
   expect(await app.focusedDetail()).toBe("Standard");
   expect(await warning()).toMatch(/^⚠ Player 1 and Player 2 share A {2}← {2}D/);
   await app.screenshotSizes("lobby-overlap");
-  await app.page.setViewportSize({ width: 960, height: 600 });
+  await app.resize(960, 600);
   await app.focus("Profile", GUEST);
   for (let i = 0; i < 2; i++) {
     await app.press("ArrowRight");
     await app.page.waitForTimeout(50);
     expect(await app.focusedItem()).toBe("Profile");
   }
-  await app.page.setViewportSize({ width: 1280, height: 800 });
+  await app.resize(1280, 800);
   await app.choose("Ready", HOST);
   await app.choose("Ready", GUEST);
   await app.choose("Start");

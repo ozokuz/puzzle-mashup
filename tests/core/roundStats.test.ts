@@ -180,6 +180,7 @@ describe("score", () => {
     const d = tetra([...Array<string>(8).fill("#####.####"), "....##...."], "IIOO");
     const quad = () => d.tap(Button.RotateCw).tap(Button.HardDrop);
     expect(lastClear(d, quad)).toBe(800);
+    d.frames(20);
     expect(lastClear(d, quad)).toBe(1200 + 50);
   });
 

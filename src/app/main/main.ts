@@ -1,6 +1,8 @@
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, net, protocol } from "electron";
+import { hexColor } from "../assets/assets";
+import { themeColors } from "../shared/themes";
 import { serveProfileFiles } from "./profileFiles";
 import { ReplayStore } from "./replayStore";
 import { serveRooms } from "./roomBridge";
@@ -35,7 +37,8 @@ function openWindow(settings: SettingsStore): void {
     minWidth: 960,
     minHeight: 600,
     title: "Puzzle Mashup",
-    backgroundColor: "#171432",
+    // Until the page is there.
+    backgroundColor: hexColor(themeColors(settings.get().theme).canvas),
     fullscreen: settings.get().fullscreen,
     webPreferences: {
       preload: join(import.meta.dirname, "preload.cjs"),

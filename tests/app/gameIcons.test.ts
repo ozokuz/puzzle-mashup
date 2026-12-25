@@ -10,7 +10,10 @@ const icons = (app: DesktopApp) =>
   app.page.locator(".screen:last-child .focused canvas.game-icon").evaluateAll((all) =>
     all.map((icon) => {
       const canvas = icon as HTMLCanvasElement;
-      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      // From a copy, because the page keeps its pictures and the browser warns about reading one twice.
+      const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext("2d")!;
+      copy.drawImage(canvas, 0, 0);
+      const { data } = copy.getImageData(0, 0, canvas.width, canvas.height);
       const seen = new Map<string, number>();
       for (let i = 0; i < data.length; i += 4) {
         const color = [data[i]!, data[i + 1]!, data[i + 2]!].join();

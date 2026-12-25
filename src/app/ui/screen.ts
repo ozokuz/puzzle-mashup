@@ -3,7 +3,12 @@ import type { NavCommand, Press } from "../input/device";
 
 /** One screen or overlay. Only the top one receives input. */
 export interface Screen {
+  /** Has the class "screen", and "modal" if nothing below may be clicked meanwhile although it can be seen. */
   readonly element: HTMLElement;
+  /** It takes the whole window. Everything else stands beside the menu of the title, or in a side panel over what is below. */
+  readonly fillsWindow?: true;
+  /** Its menu stays on the left while what it opens stands to the right of it. */
+  readonly menuStays?: true;
   /** A round is played here, so nothing may take the players' input unasked. */
   readonly isPlay?: true;
   onNav(command: NavCommand): void;
@@ -13,8 +18,9 @@ export interface Screen {
   onMouse?(input: MouseInput): void;
   /** What is held on some device changed. */
   onHeldChanged?(): void;
+  /** Something in the settings changed, through this screen or one above it. */
   onSettingsChanged?(): void;
-  /** Someone changed the lobby on another computer. Screens below the top one hear it too. */
+  /** The lobby changed, on another computer or through a screen above this one. Screens below the top one hear it too. */
   onRoomChanged?(): void;
   /** Called when the screen appears, after any screen it replaces has closed. Start things here, not while building. */
   onOpen?(): void;
@@ -55,6 +61,9 @@ export class ScreenStack {
 
   /** Opens a screen over the current one, which stays visible. */
   push(screen: Screen): void {
+    // What these open in turn stands in the same place. The style sheet does the rest.
+    const under = this.stack.findLast(({ fillsWindow }) => fillsWindow);
+    if (!screen.fillsWindow) screen.element.classList.add(under?.menuStays ? "beside" : "side-panel");
     this.stack.push(screen);
     this.root.append(screen.element);
     this.onSwitch();
@@ -86,6 +95,16 @@ export class ScreenStack {
 
   roomChanged(): void {
     for (const screen of this.stack) screen.onRoomChanged?.();
+  }
+
+  /** The top screen changed the lobby. What stays in view behind it has to show that. */
+  changedOnTop(): void {
+    for (const screen of this.stack.slice(0, -1)) screen.onRoomChanged?.();
+  }
+
+  /** The top screen changed the settings, such as how someone plays. */
+  settingsChangedOnTop(): void {
+    for (const screen of this.stack.slice(0, -1)) screen.onSettingsChanged?.();
   }
 
   private removeTop(): void {

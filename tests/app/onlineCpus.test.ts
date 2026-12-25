@@ -38,12 +38,12 @@ const seen = (app: DesktopApp) => app.page.evaluate(() => (window as unknown as 
 
 test("a host fills an online room with CPUs in a few steps, and a guest plays along", async () => {
   await joinRoom(guest, await openRoom(host));
-  await host.choose("CPU players");
+  await host.choose("All CPUs");
   await host.screen("cpus");
   // Faster than the room's answers.
   await host.focus("Level of all");
   await host.press("ArrowRight", "ArrowRight");
-  await expect.poll(() => host.focusedDetail()).toBe("5 of 5");
+  await expect.poll(() => host.focusedDetail()).toBe("5 · Very Hard");
   await host.choose("Fill the room");
   await host.focus("Game of all");
   await host.press("ArrowLeft");
@@ -51,13 +51,13 @@ test("a host fills an online room with CPUs in a few steps, and a guest plays al
   await shows(host, "How many", undefined, "97 of 97");
   await host.screenshotSizes("online-cpus-card");
   await host.press("Escape");
-  await expect.poll(() => detail(guest, "Readiness")).toBe("97 of 99 ready · Show who isn't");
+  await expect.poll(() => detail(guest, "Readiness")).toBe("97 of 99 ready · Waiting for Player 1 and Player 2");
   await Promise.all([host.screenshotSizes("online-cpus-lobby-host"), guest.screenshotSizes("online-cpus-lobby-guest")]);
   await guest.focus("Player 2 (you)");
   await guest.press("ArrowRight");
   await host.focus(HOST_SEAT);
   await host.press("ArrowRight");
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
 
   await Promise.all([watchFrames(host), watchFrames(guest)]);
   await host.choose("Start");

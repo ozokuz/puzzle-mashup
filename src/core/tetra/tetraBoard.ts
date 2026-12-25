@@ -11,7 +11,7 @@ import { rowsUsed, Tile } from "../tiles";
 import { scoreClear, type TetraStreaks } from "./tetraAttack";
 import { isLastKick, kicksFor } from "./tetraKicks";
 import { TETRA_LETTERS, TETRA_PIECES } from "./tetraPieces";
-import { TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "./tetraRules";
+import { CLEAR_FRAMES, TETRA_HEIGHT, TETRA_RULES, TETRA_VISIBLE_HEIGHT, TETRA_WIDTH, type TetraRules } from "./tetraRules";
 import { judgeSpin } from "./tetraSpins";
 
 interface FallingPiece {
@@ -26,7 +26,10 @@ export interface TetraState {
   rulePreset: RulePreset;
   /** Locked tiles, bottom row first, hidden rows included. */
   cells: number[];
+  /** Out of play while rows clear. */
   falling: FallingPiece;
+  /** Frames until the full rows go. 0 unless something is clearing. */
+  clearFrames: number;
   /** Upcoming pieces, always at least as many as are shown. */
   next: number[];
   pieceStream: RandomStream;
@@ -56,6 +59,7 @@ function create(setup: GameBoardSetup, seeds: { pieces: number }): TetraState {
     rulePreset: setup.rulePreset,
     cells: parseRows(start.rows),
     falling: { piece: 0, rotation: 0, x: 0, y: 0 },
+    clearFrames: 0,
     next: [...(start.pieces ?? "")].map((letter) => indexOfLetter(letter)),
     pieceStream: createStream(seeds.pieces),
     heldBefore: 0,
@@ -165,6 +169,11 @@ function tryTurn(state: TetraState, quarters: number): boolean {
   return true;
 }
 
+function pieceCells({ falling: f }: TetraState): PlacedTile[] {
+  const { tile, rotations } = TETRA_PIECES[f.piece]!;
+  return rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
+}
+
 function lowestRow(state: TetraState): number {
   const f = state.falling;
   return f.y + Math.min(...TETRA_PIECES[f.piece]!.rotations[f.rotation]!.map(([, y]) => y));
@@ -189,7 +198,14 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   const rules = rulesOf(state);
   const pressed = buttons & ~state.heldBefore;
   state.heldBefore = buttons;
+  const dx = stepSideways(state.sideways, buttons, pressed, rules.repeatDelay, rules.repeatInterval);
 
+  if (state.clearFrames > 0) {
+    if (--state.clearFrames > 0) return;
+    removeRows(state, fullRows(state));
+    nextPiece(state, context);
+    return;
+  }
   if (state.rest) {
     delete state.rest;
     if (!spawn(state)) {
@@ -217,14 +233,13 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   const turned = (turn & 3) !== 0 && tryTurn(state, turn & 3);
   if (turned) context.emit({ type: "pieceRotated" });
 
-  const dx = stepSideways(state.sideways, buttons, pressed, rules.repeatDelay, rules.repeatInterval);
   const piece = { tryMove: (columns: number, rows: number) => tryMove(state, columns, rows), canFall: () => canMove(state, 0, -1), lowestRow: () => lowestRow(state) };
   const { fellFirst, moved } = moveInPlay(state, buttons, dx, rules, context, piece);
 
   if (rules.holdGhostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const rows = dropDistance(state);
     if (rows > 0) tryMove(state, 0, -rows);
-    context.emit({ type: "hardDropped", rows });
+    context.emit({ type: "hardDropped", rows, cells: pieceCells(state) });
     lock(state, context);
     return;
   }
@@ -248,46 +263,44 @@ function isSolid(state: TetraState, x: number, y: number): boolean {
 }
 
 function lock(state: TetraState, context: BoardContext): void {
-  const f = state.falling;
   const spin = spinOf(state);
-  const { tile, rotations } = TETRA_PIECES[f.piece]!;
-  for (const [cx, cy] of rotations[f.rotation]!) state.cells[(f.y + cy) * TETRA_WIDTH + f.x + cx] = tile;
+  for (const { x, y, tile } of pieceCells(state)) state.cells[y * TETRA_WIDTH + x] = tile;
   context.emit({ type: "pieceLocked" });
 
-  const { lines, garbageLines } = clearLines(state);
-  if (lines > 0) {
-    const boardEmpty = state.cells.every((cell) => cell === Tile.Empty);
-    const { details, units } = scoreClear(rulesOf(state), state.streaks, lines, spin, boardEmpty);
+  state.holdUsed = false;
+  const full = fullRows(state);
+  if (full.length > 0) {
+    const tiles = full.map((y) => rowAt(state, y));
+    const garbageLines = tiles.filter((row) => row.includes(Tile.TetraGarbage)).length;
+    const boardEmpty = state.cells.every((cell, at) => cell === Tile.Empty || full.includes(Math.floor(at / TETRA_WIDTH)));
+    const { details, units } = scoreClear(rulesOf(state), state.streaks, full.length, spin, boardEmpty);
     context.emit({ type: "linesCleared", ...details, garbageLines });
     if (units > 0) context.emit({ type: "attack", units });
-  } else {
-    state.streaks.combo = 0;
-    if (!landGarbage(state, context)) {
-      context.emit({ type: "toppedOut" });
-      return;
-    }
+    state.clearFrames = CLEAR_FRAMES;
+    return;
   }
-  state.holdUsed = false;
+  state.streaks.combo = 0;
+  if (landGarbage(state, context)) nextPiece(state, context);
+  else context.emit({ type: "toppedOut" });
+}
+
+/** Deals the next piece, unless the player is on another board. */
+function nextPiece(state: TetraState, context: BoardContext): void {
   if (context.left) state.rest = true;
   else if (!spawn(state)) context.emit({ type: "toppedOut" });
 }
 
-function clearLines(state: TetraState): { lines: number; garbageLines: number } {
-  const kept: number[] = [];
-  let lines = 0;
-  let garbageLines = 0;
-  for (let y = 0; y < TETRA_HEIGHT; y++) {
-    const row = state.cells.slice(y * TETRA_WIDTH, (y + 1) * TETRA_WIDTH);
-    if (row.includes(Tile.Empty)) kept.push(...row);
-    else {
-      lines++;
-      if (row.includes(Tile.TetraGarbage)) garbageLines++;
-    }
-  }
-  if (lines === 0) return { lines, garbageLines };
-  while (kept.length < state.cells.length) kept.push(Tile.Empty);
-  state.cells = kept;
-  return { lines, garbageLines };
+const rowAt = ({ cells }: TetraState, y: number): number[] => cells.slice(y * TETRA_WIDTH, (y + 1) * TETRA_WIDTH);
+
+/** From the bottom up. */
+function fullRows(state: TetraState): number[] {
+  return Array.from({ length: TETRA_HEIGHT }, (_, y) => y).filter((y) => !rowAt(state, y).includes(Tile.Empty));
+}
+
+/** The rows above come down. */
+function removeRows(state: TetraState, rows: readonly number[]): void {
+  const kept = state.cells.filter((_, at) => !rows.includes(Math.floor(at / TETRA_WIDTH)));
+  state.cells = [...kept, ...new Array<number>(rows.length * TETRA_WIDTH).fill(Tile.Empty)];
 }
 
 /** Rows with one shared hole. */
@@ -306,6 +319,7 @@ function landGarbage(state: TetraState, context: BoardContext): boolean {
     const overflowed = state.cells.slice(kept).some((tile) => tile !== Tile.Empty);
     state.cells = [...added, ...state.cells.slice(0, kept)];
     context.emit({ type: "garbageLanded", units });
+    context.emit({ type: "stackMovedUp", rows: units / UNITS_PER_ROW });
     if (overflowed) return false;
   }
   return true;
@@ -326,7 +340,7 @@ export const tetraBoard: GameModule<TetraState> = {
   rulePresets: ["classic", "modern"],
   create,
   step,
-  activity: (state) => (state.rest ? "rest" : "piece"),
+  activity: ({ clearFrames, rest }) => (rest ? "rest" : clearFrames > 0 ? "settling" : "piece"),
   garbageShape: ({ units, roll }) => ({
     width: TETRA_WIDTH,
     height: units / UNITS_PER_ROW,
@@ -336,11 +350,11 @@ export const tetraBoard: GameModule<TetraState> = {
   }),
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, TETRA_WIDTH), of: TETRA_VISIBLE_HEIGHT }),
   view(state) {
-    const f = state.falling;
     const { holdGhostHardDrop, nextShown } = rulesOf(state);
-    const { tile, rotations } = TETRA_PIECES[f.piece]!;
-    const falling: PlacedTile[] = state.rest ? [] : rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
-    const drop = holdGhostHardDrop && !state.rest ? dropDistance(state) : 0;
+    const isClearing = state.clearFrames > 0;
+    const hasPiece = !isClearing && !state.rest;
+    const falling: PlacedTile[] = hasPiece ? pieceCells(state) : [];
+    const drop = holdGhostHardDrop && hasPiece ? dropDistance(state) : 0;
     const { combo, backToBack } = state.streaks;
     return {
       width: TETRA_WIDTH,
@@ -349,7 +363,9 @@ export const tetraBoard: GameModule<TetraState> = {
       cells: Uint8Array.from(state.cells),
       falling,
       ghost: holdGhostHardDrop ? falling.map((c) => ({ ...c, y: c.y - drop })) : [],
-      clearing: [],
+      clearing: isClearing
+        ? fullRows(state).flatMap((y) => Array.from({ length: TETRA_WIDTH }, (_, x) => ({ x, y, tile: state.cells[y * TETRA_WIDTH + x]! })))
+        : [],
       next: state.next.slice(0, nextShown).map(preview),
       hold: holdGhostHardDrop
         ? { piece: state.held === null ? null : preview(state.held), available: !state.holdUsed }

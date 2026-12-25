@@ -150,9 +150,7 @@ test("with a controller, a profile is exported and imported, and nothing reacts 
     await app.pressPad("A");
   };
   await app.answerFileDialogs(join(folders[0]!.folder, "standard.json"));
-  // Options stands beside Replays.
-  await go("Replays");
-  await app.pressPad("DpadRight", "A");
+  await pick("Options");
   await pick("Player profiles");
   await pick("Standard");
   await pick("Export");

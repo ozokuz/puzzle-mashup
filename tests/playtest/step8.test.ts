@@ -41,8 +41,8 @@ describe("the plan", () => {
       const key = `${kindOf(test)}: ${levelsOf(test).join()}`;
       rounds.set(key, (rounds.get(key) ?? 0) + test.rounds);
     }
-    expect(rounds.size).toBe(33 * 4 * 2);
-    for (const kind of everyKind) for (const level of [2, 3, 4, 5]) {
+    expect(rounds.size).toBe(33 * 6 * 2);
+    for (const kind of everyKind) for (const level of CPU_LEVELS.slice(1)) {
       const own = rounds.get(`${kind}: ${level},${level - 1}`)!;
       expect(own).toBeGreaterThanOrEqual(50);
       expect(rounds.get(`${kind}: ${level - 1},${level}`)).toBe(own);
@@ -53,7 +53,7 @@ describe("the plan", () => {
     const rounds = new Map<number, number>();
     for (const test of pairs.filter((own) => levelsOf(own)[0]! > levelsOf(own)[1]!)) rounds.set(test.rounds * 2, (rounds.get(test.rounds * 2) ?? 0) + 1);
     const close = Object.entries(CLOSE_STEPS).map(([count, steps]) => [Number(count), steps.length] as const);
-    expect(rounds).toEqual(new Map([...close, [100, 33 * 4 - close.reduce((sum, [, steps]) => sum + steps, 0)]]));
+    expect(rounds).toEqual(new Map([...close, [100, 33 * 6 - close.reduce((sum, [, steps]) => sum + steps, 0)]]));
   });
 
   test("plays rounds of 3 to 99 players with every interval", () => {

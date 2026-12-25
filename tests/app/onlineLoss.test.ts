@@ -36,7 +36,7 @@ async function join(): Promise<Cable> {
 async function startMatch(): Promise<void> {
   await guest.choose("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
 }

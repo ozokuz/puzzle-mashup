@@ -2,10 +2,13 @@ import type { MatchSeries } from "../../../core/room/series";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { el } from "../dom";
-import { delayedNav, Menu, type MenuItem } from "../menu";
+import { Menu, type MenuItem } from "../menu";
 import { lostText } from "../names";
-import { hasStandings, scoreCardClass, scoreTable, winnersText } from "../score";
+import { winnersHeading } from "../score";
+import { matchText } from "../scoring";
 import type { Screen } from "../screen";
+import { finalStandings } from "../standings";
+import { resultsScreen } from "./resultsScreen";
 
 export function matchResultsScreen(app: App, room: Room, series: MatchSeries): Screen {
   const own = room.lobby.seats.flatMap((_, seat) => (room.localPlayer(seat) === null ? [] : [seat]));
@@ -34,23 +37,14 @@ export function matchResultsScreen(app: App, room: Room, series: MatchSeries): S
     { label: "Options", run: () => app.openOptions() },
     { label: room.leaveLabel, run: () => app.showTitle() },
   ];
-  // Beside a table there is room for two short rows.
-  const menu = new Menu(app.sounds, hasStandings(series) ? items.map((item, i) => (i % 2 === 1 ? { ...item, beside: true } : item)) : items);
   return {
-    element: el(
-      "section",
-      { class: "screen overlay", "data-screen": "match-results" },
-      el(
-        "div",
-        { class: scoreCardClass(series) },
-        el("h2", {}, winnersText(room.lobby, series.winners, "match")),
-        scoreTable(room.lobby, series, own),
-        warning,
-        menu.element,
-        hint,
-      ),
-    ),
-    onNav: delayedNav(menu),
+    ...resultsScreen("match-results", {
+      about: matchText(series),
+      heading: winnersHeading(room.lobby, series.winners, "match"),
+      notes: [warning, hint],
+      content: finalStandings(room.lobby, series, own),
+      menu: new Menu(app.sounds, items),
+    }),
     onRoomChanged: update,
   };
 }

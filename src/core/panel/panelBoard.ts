@@ -199,7 +199,7 @@ function step(state: PanelState, buttons: number, context: BoardContext): void {
   fall(state, context);
   clearMatches(state, context);
   endChain(state, context);
-  if (!context.left) rise(state, buttons, context.speed);
+  if (!context.left) rise(state, buttons, context);
   bringInGarbage(state, context);
   if (!context.left) watchTop(state, context);
 }
@@ -250,7 +250,7 @@ function swap(state: PanelState, context: BoardContext): void {
   const [tile, flag] = [tiles[left]!, chaining[left]!];
   setCell(state, left, tiles[right]!, Phase.Swapping, SWAP_FRAMES, chaining[right]!);
   setCell(state, right, tile, Phase.Swapping, SWAP_FRAMES, flag);
-  context.emit({ type: "panelsSwapped" });
+  context.emit({ type: "panelsSwapped", ...state.cursor, tiles: [tiles[left]!, tile] });
 }
 
 /** Removes panels whose clear is over, and turns the bottom row of blocks that were beside one. */
@@ -289,6 +289,7 @@ function fall(state: PanelState, context: BoardContext): void {
   state.blocks.sort((a, b) => a.y - b.y || a.x - b.x);
   /** Per column, the row that something fell out of on this frame. */
   const left = new Array<number>(PANEL_WIDTH).fill(-1);
+  const landed: PlacedTile[] = [];
   let nextBlock = 0;
   const dropBlocks = (row: number) => {
     for (; nextBlock < state.blocks.length && state.blocks[nextBlock]!.y <= row; nextBlock++) {
@@ -297,9 +298,10 @@ function fall(state: PanelState, context: BoardContext): void {
   };
   for (let y = 0; y < PANEL_HEIGHT; y++) {
     dropBlocks(y);
-    for (let x = 0; x < PANEL_WIDTH; x++) stepCell(state, x, y, left);
+    for (let x = 0; x < PANEL_WIDTH; x++) stepCell(state, x, y, left, landed);
   }
   dropBlocks(Infinity);
+  if (landed.length > 0) context.emit({ type: "panelsLanded", cells: landed });
 }
 
 function dropBlock(state: PanelState, block: GarbageBlock, left: number[], context: BoardContext): void {
@@ -316,10 +318,12 @@ function dropBlock(state: PanelState, block: GarbageBlock, left: number[], conte
   for (const x of columns) left[x] = block.y + block.height;
 }
 
-function stepCell(state: PanelState, x: number, y: number, left: number[]): void {
+/** Adds a panel that has fallen and comes to rest to `landed`. */
+function stepCell(state: PanelState, x: number, y: number, left: number[], landed: PlacedTile[]): void {
   const { tiles, phases, timers, chaining } = state;
   const at = cellAt(x, y);
   const tile = tiles[at]!;
+  const hasFallen = phases[at] === Phase.Falling;
   if (phases[at] === Phase.Swapping && --timers[at]! === 0) phases[at] = Phase.Still;
   if (!isPanel(tile) || phases[at] === Phase.Swapping || phases[at] === Phase.Clearing) return;
   if (phases[at] === Phase.Hovering) {
@@ -333,7 +337,10 @@ function stepCell(state: PanelState, x: number, y: number, left: number[]): void
     if (y > 0 && phases[below] === Phase.Hovering) {
       phases[at] = Phase.Hovering;
       timers[at] = timers[below]!;
-    } else phases[at] = Phase.Still;
+    } else {
+      if (hasFallen) landed.push({ x, y, tile });
+      phases[at] = Phase.Still;
+    }
     return;
   }
   if (phases[below] === Phase.Swapping) return;
@@ -360,7 +367,7 @@ function clearMatches(state: PanelState, context: BoardContext): void {
     const frames = clearFrames(cells.length + turningCells);
     for (const block of blocks) block.turning = frames;
     for (const at of cells) setCell(state, at, tiles[at]!, Phase.Clearing, clearFrames(cells.length));
-    context.emit({ type: "panelsCleared", panels: cells.length, chain: continues ? state.chain : 1, blocks: blocks.length, garbage: turningCells });
+    context.emit({ type: "panelsCleared", cells: cells.map((at) => ({ x: at % PANEL_WIDTH, y: Math.floor(at / PANEL_WIDTH), tile: tiles[at]! })), panels: cells.length, chain: continues ? state.chain : 1, blocks: blocks.length, garbage: turningCells });
     if (combo.length > 0) {
       context.emit({ type: "attack", units: combo.reduce((sum, width) => sum + width, 0), sameGame: [...combo] });
     }
@@ -404,7 +411,7 @@ function reachesTop(state: PanelState): boolean {
   return state.blocks.some((block) => !block.entering && block.y + block.height > TOP_ROW);
 }
 
-function rise(state: PanelState, held: number, speed: number): void {
+function rise(state: PanelState, held: number, { speed, emit }: BoardContext): void {
   if (isChaining(state)) return;
   const isAtTop = reachesTop(state);
   const isRaising = !isAtTop && (held & Button.Raise) !== 0;
@@ -419,6 +426,7 @@ function rise(state: PanelState, held: number, speed: number): void {
   if (state.riseProgress < goal) return;
   state.riseProgress -= goal;
   addRow(state);
+  emit({ type: "stackMovedUp", rows: 1 });
 }
 
 function addRow(state: PanelState): void {

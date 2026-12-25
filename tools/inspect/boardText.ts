@@ -76,7 +76,8 @@ export function boardText(view: BoardView): string {
   return lines.join("\n");
 }
 
-function garbageText({ waitingGarbage, incoming }: BoardView): string {
+function garbageText({ waitingGarbage, waitingFraction, incoming }: BoardView): string {
+  if (waitingFraction) return "waiting garbage: less than a unit";
   if (waitingGarbage === 0) return "no waiting garbage";
   const sum = (onTheWay: boolean) => incoming.reduce((units, piece) => units + (piece.onTheWay === onTheWay ? piece.units : 0), 0);
   const [ready, onTheWay] = [sum(false), sum(true)];

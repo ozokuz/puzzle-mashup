@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import type { PreparedBoard } from "../../src/core/board";
 import { DEFAULT_SCORING } from "../../src/core/room/series";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
+import { expectAllReadable, standingsShown } from "../support/standings";
 
 /** Tops out within seconds, whoever plays it. */
 const DOOMED: PreparedBoard = { rows: Array.from({ length: 20 }, () => "....ZZ...."), pieces: "OO" };
@@ -32,32 +33,7 @@ afterEach(async () => {
 const heading = () => app.page.locator(".screen:last-child h2").textContent();
 const hint = () => app.page.locator(".screen:last-child .hint").first().textContent();
 const onTop = (screen: string, timeout = 30_000) => expect.poll(() => app.topScreen(), { timeout }).toBe(screen);
-/** Place, name, latest round and total of each player, best first. */
-const table = () =>
-  app.page.locator(".screen:last-child .standing:not(.header)").evaluateAll((rows) =>
-    rows.map((row) => [...row.children].map((cell) => cell.textContent)),
-  );
 const captions = () => app.page.locator('[data-screen="play"] .caption .name').allTextContents();
-/** Nobody in the standings is outside the window, cut off by the card or too small to read. */
-const isAllVisible = () =>
-  app.page.evaluate(() => {
-    const card = document.querySelector(".screen:last-child .card")!.getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>(".screen:last-child .standing")].every((row) => {
-      const box = row.getBoundingClientRect();
-      const name = row.querySelector<HTMLElement>(".name")!;
-      return box.top >= card.top && box.bottom <= Math.min(card.bottom, innerHeight) && box.left >= 0 && box.right <= innerWidth
-        && parseFloat(getComputedStyle(row).fontSize) >= 11 && name.scrollWidth <= name.clientWidth + 1;
-    });
-  });
-
-async function inBothSizes(name: string): Promise<void> {
-  for (const [width, height] of [[960, 600], [1280, 800]] as const) {
-    await app.page.setViewportSize({ width, height });
-    expect(await isAllVisible(), `${name} at ${width}×${height}`).toBe(true);
-  }
-  await app.screenshotSizes(name);
-}
-
 async function detailOf(label: string, group?: string): Promise<string> {
   await app.focus(label, group);
   return app.focusedDetail();
@@ -67,8 +43,7 @@ test("three players tie for the lead, two settle it in a tiebreak round while th
   await app.choose("Host");
   await app.screen("lobby");
   expect(await detailOf("Scoring")).toBe("Automatic: First-to");
-  await app.focus("Add a CPU");
-  await app.press("ArrowLeft", "ArrowLeft", "Enter");
+  await app.addCpus(1, 1);
   expect(await detailOf("Scoring")).toBe("Automatic: Placement");
   expect(await detailOf("Points")).toBe("Automatic: Player count");
   expect(await detailOf("Tie for the lead")).toBe("Tiebreak round");
@@ -85,18 +60,18 @@ test("three players tie for the lead, two settle it in a tiebreak round while th
   await app.choose("Start");
   await onTop("round-result");
   expect(await heading()).toBe("Player 1 and Player 2 share the round");
-  expect(await table()).toEqual([["1", "Player 1", "+3", "3"], ["1", "Player 2", "+3", "3"], ["3", "CPU 3 (level 1)", "+0", "0"]]);
+  expect(await standingsShown(app)).toEqual([["1", "Player 1", "+3", "3"], ["1", "Player 2", "+3", "3"], ["3", "CPU 3 (Very Easy)", "+0", "0"]]);
   expect(await hint()).toBe("Tiebreak round next: Player 1 and Player 2");
   await app.prepare(LOW, DOOMED);
-  await inBothSizes("placement-round");
+  await expectAllReadable(app, "placement-round");
 
   await onTop("play");
   expect(await captions()).toEqual(["Player 1", "Player 2"]);
   await app.screenshotSizes("placement-tiebreak");
   await onTop("match-results");
   expect(await heading()).toBe("Player 1 wins the match");
-  expect(await table()).toEqual([["1", "Player 1", "Won", "3"], ["2", "Player 2", "Out", "3"], ["3", "CPU 3 (level 1)", "", "0"]]);
-  await inBothSizes("placement-results");
+  expect(await standingsShown(app)).toEqual([["1", "Player 1", "Won", "3"], ["2", "Player 2", "Out", "3"], ["3", "CPU 3 (Very Easy)", "", "0"]]);
+  await expectAllReadable(app, "placement-results");
 
   await app.page.waitForTimeout(500);
   await app.choose("Match setup");
@@ -127,7 +102,28 @@ test.each([10, 24, 45, 68, 99])("the final standings of %i players fit in the wi
   await app.fixSeed(1);
   await app.choose("Start");
   await onTop("match-results", 60_000);
-  expect(await table()).toHaveLength(players);
-  await inBothSizes(`standings-${players}`);
+  expect(await standingsShown(app)).toHaveLength(players);
+  await expectAllReadable(app, `standings-${players}`);
+  expect(app.errors).toEqual([]);
+});
+
+test("a tie of many with long names and four games each fits after a round and after the match", async () => {
+  await app.close();
+  const swap = { boards: ["tetra", "blob", "capsule", "panel"].map((gameMode) => ({ gameMode, rulePreset: "modern" })) };
+  const seats = Array.from({ length: 16 }, () => ({ player: { kind: "cpu", level: 1 }, choices: { swap } }));
+  writeFileSync(join(userData.folder, "settings.json"), JSON.stringify({ lobbySetup: { matchType: "swap", seats, scoring: { ...DEFAULT_SCORING, mode: "placement", rounds: 2, tie: "shared" } } }));
+  app = await DesktopApp.launch(userData.folder);
+  await app.choose("Host");
+  await app.screen("lobby");
+  await app.prepare(...seats.map(() => full(20)));
+  await app.fixSeed(1);
+  await app.choose("Start");
+  await onTop("round-result", 60_000);
+  expect(await heading()).toBe("CPU 1 (Very Easy), CPU 2 (Very Easy), CPU 3 (Very Easy), CPU 4 (Very Easy) and 12 more share the round");
+  expect(await app.page.locator(".screen:last-child .standing:nth-child(2) .game-icon").count()).toBe(4);
+  await expectAllReadable(app, "standings-shared-round");
+  await onTop("match-results", 60_000);
+  expect(await heading()).toBe("CPU 1 (Very Easy), CPU 2 (Very Easy), CPU 3 (Very Easy), CPU 4 (Very Easy) and 12 more share the match");
+  await expectAllReadable(app, "standings-shared");
   expect(app.errors).toEqual([]);
 });

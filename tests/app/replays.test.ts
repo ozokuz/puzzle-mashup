@@ -126,7 +126,82 @@ test("a match between two players is saved, listed and played again, with every 
   // From the menu to any round.
   await app.press("Escape");
   await app.screen("replay-menu");
-  await app.screenshot("replay-menu");
+  // It is a side panel like any other, and what it leads to takes its place. The boards stay in view, and all of the bar.
+  const inPanel = async (screen: string) => {
+    await top(app, screen);
+    await app.focusedItem();
+    const panel = (await app.page.locator(".screen:last-child .card").boundingBox())!;
+    const under = (await app.page.locator(".replay-bar").boundingBox())!;
+    const width = await app.page.evaluate(() => innerWidth);
+    expect(Math.round(panel.x + panel.width), screen).toBe(width);
+    expect(panel.x, screen).toBeGreaterThan(width / 2);
+    expect([panel.y, Math.round(panel.y + panel.height)], screen).toEqual([0, Math.round(under.y)]);
+    expect(await app.page.locator(".screen:last-child").evaluate((overlay) => getComputedStyle(overlay).backgroundColor), "the boards are only dimmed").toMatch(/\/ 0\.45\)$/);
+    await lookAtSizes(screen);
+  };
+  /** Pictures at every size, and the window as it was. */
+  const lookAtSizes = async (screen: string) => {
+    const [width, height] = await app.page.evaluate(() => [innerWidth, innerHeight] as const);
+    for (const [w, h] of [[1920, 1080], [1280, 800], [960, 600]] as const) {
+      await app.resize(w, h);
+      await app.focusedItem();
+      await app.screenshot(`replay-panel-${screen}-${w}x${h}`);
+    }
+    await app.resize(width, height);
+  };
+  await inPanel("replay-menu");
+  expect(await app.page.locator(".screen:last-child .card").evaluate((card) => getComputedStyle(card).animationName)).toBe("slide-in");
+  await app.choose("Options");
+  await inPanel("options");
+  await app.choose("Player profiles");
+  await inPanel("profiles");
+  await app.choose("Standard");
+  await inPanel("profile");
+  await app.choose("Controls");
+  await inPanel("bindings");
+  await app.press("Escape");
+  await app.choose("Handling");
+  await inPanel("handling");
+  await app.press("Escape", "Escape", "Escape", "Escape");
+  await top(app, "replay-menu");
+  // The mouse still works the bar.
+  const speed = app.page.locator(".replay-bar button[aria-label=Speed]");
+  await speed.click();
+  expect(await speed.textContent()).toBe("0.5×");
+  expect(await app.page.locator(".screen:last-child .menu-item", { hasText: "Speed" }).locator("small").textContent(), "the menu follows").toBe("0.5×");
+  // The accent color is for the focus alone.
+  await speed.hover();
+  const [hovered, accents] = await speed.evaluate((element) => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    const colors = ["--accent", "--accent-soft"].map((name) => {
+      probe.style.setProperty("color", `var(${name})`);
+      return getComputedStyle(probe).color;
+    });
+    probe.remove();
+    const { backgroundColor, boxShadow } = getComputedStyle(element);
+    return [`${backgroundColor} ${boxShadow}`, colors] as const;
+  });
+  for (const color of accents) expect(hovered).not.toContain(color);
+  expect(hovered).toMatch(/inset/);
+  await app.screenshot("replay-bar-hover");
+  const place = (await app.page.locator(".replay-bar .track").boundingBox())!;
+  await app.page.mouse.click(place.x + place.width * 0.5, place.y + place.height / 2);
+  await expect.poll(async () => (await bar()).frame).toBeCloseTo(saved.info.frames[2]! * 0.5, -1);
+  // Play that reaches the end of a round doesn't take the menu away.
+  await app.page.locator(".replay-bar button[aria-label='Previous round']").click();
+  await top(app, "replay");
+  await expect.poll(async () => (await bar()).status).toMatch(/^Round 2 of 3/);
+  await app.press("Escape");
+  await app.screen("replay-menu");
+  if ((await bar()).state === "paused") await app.page.locator(".replay-bar .wide").click();
+  await app.page.mouse.click(place.x + place.width - 1, place.y + place.height / 2);
+  await expect.poll(async () => (await bar()).status).toBe("Player 1 wins the round");
+  await app.page.waitForTimeout(2500);
+  expect(await app.topScreen()).toBe("replay-menu");
+  await app.press("Escape");
+  await expect.poll(async () => (await bar()).status, { timeout: 10_000 }).toMatch(/^Round 3 of 3/);
+  await app.press("Escape");
+  await app.screen("replay-menu");
   await app.choose("Round 1");
   await top(app, "replay");
   await expect.poll(async () => (await bar()).status).toBe("Round 1 of 3");

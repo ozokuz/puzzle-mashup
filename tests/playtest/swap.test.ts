@@ -1,6 +1,7 @@
 // #40: the playtest plays Swap: its players, its checks, its counters and its cases.
 import { describe, expect, test } from "vitest";
 import type { BoardView, SwapView } from "../../src/core/boardView";
+import { CPU_LEVELS } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch } from "../../src/core/match";
 import { compareMatchups } from "../../tools/playtest/balance";
@@ -117,14 +118,14 @@ describe("reports", () => {
     const cases = [...swapLevels(boardsFor(["tetra", "blob"], 0), 30, 40), ...swapLevels(boardsFor(["tetra", "panel"], 0), 10, 40)];
     const summaries = cases.map((c) => summarize(c, Array.from({ length: c.rounds }, (_, i) => round(i, 0))));
     const steps = compareLevels(cases, summaries);
-    expect(steps).toHaveLength(8);
-    expect(steps[0]).toMatchObject({ board: "tetra classic + blob modern every 30 s", higher: 2, lower: 1, decided: 40, wins: 20 });
-    expect(steps[4]!.board).toBe("tetra classic + panel modern every 10 s");
-    expect(buildReport("p", summaries, steps).cases[0]!.seats[0]!.label).toBe("tetra classic + blob modern (CPU level 2)");
+    expect(steps).toHaveLength(12);
+    expect(steps[0]).toMatchObject({ board: "tetra classic + blob modern every 30 s", higher: 1, lower: 0, decided: 40, wins: 20 });
+    expect(steps[6]!.board).toBe("tetra classic + panel modern every 10 s");
+    expect(buildReport("p", summaries, steps).cases[0]!.seats[0]!.label).toBe("tetra classic + blob modern (CPU level 1)");
   });
 
   test("Swap rounds never count towards the balance of Versus", () => {
-    const cases = ([3, 4, 5] as const).map((level): PlaytestCase => ({
+    const cases = ([4, 5, 6] as const).map((level): PlaytestCase => ({
       ...caseOf(30), match: swapMatch([boardsFor(["tetra", "blob"], 0), boardsFor(["tetra", "blob"], 0)], 30), players: [{ kind: "cpu", level }, { kind: "cpu", level }],
     }));
     expect(compareMatchups(cases, cases.map(() => Array.from({ length: 100 }, (_, i) => round(i, 0))))).toEqual([]);
@@ -132,7 +133,7 @@ describe("reports", () => {
 
   test("the swap plan has every set of games at every level", () => {
     const names = PLANS.swap!().map(({ name }) => name);
-    for (const games of gameSets()) for (const level of [1, 2, 3, 4, 5]) {
+    for (const games of gameSets()) for (const level of CPU_LEVELS) {
       const own = names.filter((name) => name.endsWith(`CPU level ${level}`) && games.every((game) => name.includes(game)));
       expect(own.length, `${games.join()} ${level}`).toBeGreaterThan(0);
     }

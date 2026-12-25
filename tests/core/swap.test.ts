@@ -171,6 +171,35 @@ describe("what a board that was left finishes", () => {
     expect(d.of("garbageSent")).toMatchObject([{ to: 1, units: 8 }]);
   });
 
+  test("Tetra rows that were clearing go on time, and the next piece waits for the player", () => {
+    const double = () => new SwapDriver([[game("tetra", ["####..####", "####..####", "....#....."], "OTI"), other("tetra")]]);
+    const d = double().frames(1, Button.HardDrop).frames(7).swapNow(1);
+    // The swap comes 8 frames after the lock.
+    d.frames(12);
+    expect(d.board(0).clearing).toHaveLength(20);
+    expect(count(d.board(0))).toBe(21);
+    d.frames(1);
+    expect(d.board(0)).toMatchObject({ clearing: [], falling: [] });
+    expect(count(d.board(0))).toBe(1);
+    const before = d.board(0);
+    expect(d.frames(100).board(0)).toEqual(before);
+    d.swapNow(2).frames(1);
+    expect(d.view().falling.map(({ tile }) => tile)).toEqual(before.next[0]!.cells.map(({ tile }) => tile));
+    expect(d.of("linesCleared", 0)).toHaveLength(1);
+  });
+
+  test("Tetra rows still clearing when the player is back go on time, and bring the next piece", () => {
+    const d = new SwapDriver([[game("tetra", ["####..####", "####..####", "....#....."], "OTI"), other("tetra")]]);
+    d.frames(1, Button.HardDrop).frames(4).swapNow(1).frames(5).swapNow(2).frames(10);
+    expect(d.view().clearing).toHaveLength(20);
+    d.frames(1, Button.SoftDrop);
+    expect(d.view().clearing).toEqual([]);
+    expect(d.view().falling).toHaveLength(4);
+    // Nobody has touched the new piece, so it is gone once it lands.
+    d.swapNow(3).settle();
+    expect(d.of("pieceLocked", 0)).toHaveLength(1);
+  });
+
   test("Capsule lines clear, and nothing raises the stack", () => {
     const d = new SwapDriver([[game("capsule", ["RRr....."], "RBRYRYRY"), TETRA], [TETRA, other("tetra")]]);
     // Raise is asked for while the board settles, which would bring a row with the next capsule.

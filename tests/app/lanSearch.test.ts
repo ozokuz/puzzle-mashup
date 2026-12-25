@@ -115,7 +115,7 @@ test("by controller: the host allows it, and a guest finds the room and picks it
   await go(host, "Show on LAN");
   await host.pressPad("A");
   const name = (await host.focusedDetail()).slice("On, as ".length);
-  await go(guest, "Join");
+  await go(guest, "Join a room");
   await guest.pressPad("A");
   await guest.screen("join");
   await go(guest, "Search the LAN");

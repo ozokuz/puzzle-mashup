@@ -1,21 +1,71 @@
-/* The menus' colors. The four after them are the games' (GAME_COLORS in assets/drawn/palette.ts). */
+/*
+ * The base of every screen. `applyTheme` in ui/theme.ts sets the colors, which are in shared/themes.ts:
+ *   --canvas, --surface, --raised: the window, panels on it, and items and buttons on those. --thin and --line are lines.
+ *   --text, --muted: text, and text that matters less. Both can be read on all of these and on --accent-soft.
+ *   --accent, --accent-soft: only for the focused item, a bar and the ground behind it. --on-accent is text on a bright color.
+ *   --own, --good, --warning, --attacker: alike in every theme. --own is for a player's own row, round wins and points.
+ */
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 400;
+  src: url("../assets/fonts/BarlowSemiCondensed-Regular.ttf");
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 500;
+  src: url("../assets/fonts/BarlowSemiCondensed-Medium.ttf");
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 600;
+  src: url("../assets/fonts/BarlowSemiCondensed-SemiBold.ttf");
+}
+
+/* Arrows and other signs that Barlow lacks. A new one must be added to the file. */
+@font-face {
+  font-family: "Puzzle Mashup Symbols";
+  font-weight: 400 600;
+  src: url("../assets/fonts/PuzzleMashupSymbols.ttf");
+}
+
+/*
+ * One rem is 16 pixels at 1280 × 800 and follows the window, as `interfaceScale` does in script. A window is at least
+ * 80rem wide and 50rem high, whatever its size. The mockup's pixels divided by 21.6 are rem.
+ */
+html {
+  font-size: min(1.25vw, 2vh);
+}
+
 :root {
-  --ink: #f6f4ff;
-  --soft: #c9c6f2;
-  --card: #1f1940;
-  --item: #342c69;
-  --well: #100c22;
-  --focus: #ffd93b;
-  --on-focus: #1a1433;
-  --warning: #ffb04a;
-  --tetra: #1c78c4;
-  --blob: #a04c66;
-  --capsule: #8dcfab;
-  --panel: #cc852e;
-  --games: linear-gradient(to right, var(--tetra) 25%, var(--blob) 25% 50%, var(--capsule) 50% 75%, var(--panel) 75%);
-  font-family: "Trebuchet MS", "Noto Sans", system-ui, sans-serif;
-  color: var(--ink);
-  background: var(--well);
+  /* No text is smaller. */
+  --smallest: 13px;
+  --type-small: max(var(--smallest), 0.85rem);
+  --type-note: max(var(--smallest), 0.95rem);
+  --type-body: max(var(--smallest), 1rem);
+  --type-item: max(var(--smallest), 1.1rem);
+  --type-large: 1.35rem;
+  --type-row: 1.5rem;
+  --type-number: 1.8rem;
+  --type-title: 2.25rem;
+  --type-display: 2.6rem;
+  --type-name: 3.5rem;
+  --radius: 0.2rem;
+  /* The widths of the title's menu and of a side panel, and the height of the bar under a replay. */
+  --rail: 27.8rem;
+  --panel: 28.7rem;
+  --replay-bar: 5.25rem;
+  font-family: "Barlow Semi Condensed", "Puzzle Mashup Symbols", sans-serif;
+  color: var(--text);
+  background: var(--canvas);
+}
+
+/* The focused item of any list or keyboard: a ground and a bar, which also differ in lightness from the items around it. `:root` lets it win over an item's own rules below. */
+:root .focused {
+  color: var(--text);
+  background: var(--accent-soft);
+  box-shadow: inset 0.35rem 0 var(--accent);
 }
 
 * {
@@ -25,6 +75,7 @@
 
 body {
   overflow: hidden;
+  font-size: var(--type-body);
   user-select: none;
   cursor: default;
 }
@@ -46,8 +97,8 @@ body > canvas,
   padding: 2rem;
 }
 
-/* Only the top menu shows. The board under it stays. */
-.screen:not(.play, :last-child) {
+/* Only the top menu shows. The boards or the lobby under it stay, and so do the title's menu and the results of a match. */
+.screen:not(.play, .lobby, .title, [data-screen$="results"], :last-child) {
   visibility: hidden;
 }
 
@@ -56,7 +107,7 @@ body > canvas,
 }
 
 .overlay {
-  background: rgb(14 12 34 / 0.6);
+  background: color-mix(in srgb, var(--canvas) 60%, transparent);
 }
 
 /* A long one, such as several players who lost the connection, takes two lines in a small window. */
@@ -72,30 +123,26 @@ body > canvas,
   max-height: 100%;
   padding: 2rem 2.5rem;
   overflow-y: auto;
-  scrollbar-color: #5a50a8 transparent;
-  /* A band of the four games over every card. */
-  background: var(--games) top / 100% 0.4rem no-repeat, var(--card);
-  border-radius: 0.9rem;
+  scrollbar-color: var(--line) transparent;
+  background: var(--surface);
+  border-radius: var(--radius);
 }
 
+/* The game's name in plain type. */
 h1 {
-  display: flex;
-}
-
-.logo {
-  width: auto;
-  height: clamp(8rem, 25vh, 16rem);
+  font-size: var(--type-name);
+  font-weight: 600;
+  line-height: 0.95;
 }
 
 h2 {
-  font-size: 2.25rem;
-  font-weight: 900;
+  font-size: var(--type-title);
+  font-weight: 600;
 }
 
-.subtitle,
 .hint,
 dt {
-  color: var(--soft);
+  color: var(--muted);
 }
 
 .menu {
@@ -113,12 +160,10 @@ dt {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.8rem 1.2rem;
-  font-size: 1.35rem;
-  font-weight: 800;
-  background: var(--item);
-  border-radius: 0.6rem;
-  /* A thick lower edge, like the tiles have. */
-  box-shadow: inset 0 -0.2rem rgb(20 10 60 / 0.45);
+  font-size: var(--type-large);
+  font-weight: 600;
+  background: var(--raised);
+  border-radius: var(--radius);
   white-space: nowrap;
 }
 
@@ -152,45 +197,21 @@ dt {
 .menu-item small {
   white-space: normal;
   text-align: right;
-  font-size: 0.95rem;
+  font-size: var(--type-note);
   font-weight: 400;
-  opacity: 0.8;
-}
-
-.menu-item.focused {
-  color: var(--on-focus);
-  background: var(--focus);
-  outline: 4px solid #fff;
-}
-
-/* Yellow pieces would vanish on the bright row. */
-.menu-item.focused .game-icons {
-  background: var(--card);
-  border-radius: 0.3rem;
-  box-shadow: 0 0 0 0.15rem var(--card);
-}
-
-.stats {
-  display: flex;
-  gap: 2.5rem;
-  text-align: center;
-}
-
-dd {
-  font-size: 1.8rem;
-  font-weight: 800;
+  color: var(--muted);
 }
 
 .menu-item[hidden] {
   display: none;
 }
 
-.menu-item.dimmed:not(.focused) {
-  opacity: 0.55;
+.menu-item.dimmed {
+  color: var(--muted);
 }
 
-.lobby {
-  padding: 1rem;
+.menu-item.dimmed .game-icons {
+  opacity: 0.55;
 }
 
 .compact .card {
@@ -213,12 +234,12 @@ dd {
   min-height: 0;
   padding: 0.25rem 0.5rem;
   overflow-y: auto;
-  scrollbar-color: #5a50a8 transparent;
+  scrollbar-color: var(--line) transparent;
 }
 
 .compact .menu-item {
   padding: 0.3rem 1rem;
-  font-size: 1.1rem;
+  font-size: var(--type-item);
 }
 
 .compact .menu-item {
@@ -229,19 +250,13 @@ dd {
   text-align: right;
 }
 
-.tuning {
-  max-width: 35rem;
-  font-size: 0.95rem;
-  text-align: center;
-}
-
 .warning {
   max-width: 34rem;
   padding: 0.35rem 0.9rem;
-  font-weight: 700;
-  color: var(--on-focus);
+  font-weight: 600;
+  color: var(--on-accent);
   background: var(--warning);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
 }
 
 /* It must not cover the middle of the boards, where the pieces are. */
@@ -253,19 +268,18 @@ dd {
   align-items: center;
   gap: 1rem;
   padding: 0.4rem 1.4rem;
-  font-size: 1.35rem;
-  font-weight: 800;
+  font-size: var(--type-large);
+  font-weight: 600;
   white-space: nowrap;
-  background: var(--card);
-  border: 3px solid var(--focus);
-  border-radius: 0.8rem;
+  background: var(--surface);
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
   transform: translateX(-50%);
 }
 
 .countdown strong {
   font-size: 3rem;
   line-height: 1.1;
-  color: var(--focus);
 }
 
 .countdown[hidden] {
@@ -282,10 +296,10 @@ dd {
   bottom: 1rem;
   left: 50%;
   padding: 0.4rem 1.2rem;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
-  background: var(--card);
-  border-radius: 0.8rem;
+  background: var(--surface);
+  border-radius: var(--radius);
   transform: translateX(-50%);
   animation: fade-out 1s 6s forwards;
 }
@@ -295,18 +309,6 @@ dd {
     visibility: hidden;
     opacity: 0;
   }
-}
-
-/* What the host reads out to a friend. */
-.invitation {
-  padding: 0.35rem 0.9rem;
-  font-size: 1.15rem;
-  font-weight: 800;
-  text-align: center;
-  white-space: pre-line;
-  user-select: text;
-  background: var(--well);
-  border-radius: 0.6rem;
 }
 
 .message {
@@ -321,15 +323,18 @@ dd {
 
 .menu-heading {
   margin-top: 0.4rem;
-  font-weight: 800;
-  color: var(--soft);
+  font-weight: 600;
+  color: var(--muted);
 }
 
-/* Each stands above its board. The layout sets their places. */
+/* One line above each board: the name, the wins, and at the right whom the player aims at. The layout sets its place. */
 .captions .caption {
   position: absolute;
-  justify-content: center;
-  padding: 0 0.5rem;
+  gap: 0.6rem;
+  /* Between neighbors' names. */
+  padding-right: 4px;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .captions .caption[hidden] {
@@ -342,6 +347,11 @@ dd {
   white-space: nowrap;
 }
 
+.captions .caption .name {
+  flex: 0 1 auto;
+  min-width: 2.5em;
+}
+
 .caption.narrow .extra {
   display: none;
 }
@@ -352,19 +362,32 @@ dd {
 }
 
 .caption .points {
-  color: var(--focus);
+  color: var(--own);
 }
 
-/* Whom the player aims at, in the color of the frame around that board. */
+.captions .pip,
+.standing .pip {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-color: var(--own);
+  border-width: 1.5px;
+}
+
+.captions .pips,
+.standing .pips {
+  align-items: center;
+  gap: 0.22rem;
+}
+
+/* In the color of the frame around that board. */
 .caption .target {
-  flex-basis: 100%;
-  overflow: hidden;
+  flex: 0 1 auto;
   min-width: 0;
-  font-size: 0.95rem;
-  line-height: 1.1;
-  text-align: center;
+  margin-left: auto;
+  overflow: hidden;
+  font-size: var(--type-body);
+  font-weight: 500;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .caption .target:empty {
@@ -375,79 +398,85 @@ dd {
   content: "◎ ";
 }
 
-/* A second line, where there is one. */
-.captions .caption:not(.small) {
-  flex-wrap: wrap;
-  row-gap: 0;
-  align-content: center;
-  line-height: 1.1;
+.captions .caption.small {
+  gap: 0.35rem;
+  font-size: var(--type-body);
 }
 
 .caption.small .target {
-  flex-basis: auto;
-  font-size: 0.8rem;
+  font-size: var(--type-small);
 }
 
-.caption.attacker .name {
-  color: #ff7a89;
+.captions .caption.quiet {
+  font-weight: 500;
+  color: var(--muted);
 }
 
-.captions .caption.small {
-  gap: 0.35rem;
-  padding: 0 0.15rem;
-  font-size: 0.8rem;
+.captions .caption.attacker .name {
+  color: var(--attacker);
 }
 
-/* No room for a row of pips, so the wins are a number beside one. */
-.caption.small .pip:not(:first-child) {
+/* No room for a row of circles, so the wins are a number. */
+.caption.small .pip {
   display: none;
 }
 
-.caption.small .pip {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-width: 1px;
-}
-
-.caption.small .pips {
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.caption.small .pips::after {
+.caption.small .pips:not([data-wins="0"])::after {
+  color: var(--own);
   content: attr(data-wins);
 }
 
-/* A player's round in numbers, under their board. The layout sets the place and the size of the text. */
+/* A player's round in numbers, at the lower left of their board, or in a line under it. The layout sets the place and the size of the text. */
 .round-numbers {
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.8em;
+  gap: 0.5em;
   line-height: 1;
   white-space: nowrap;
 }
 
-.round-numbers[hidden] {
+.round-numbers[hidden],
+.round-numbers.short .extra {
   display: none;
 }
 
 .round-numbers div {
   display: flex;
   align-items: baseline;
-  gap: 0.25em;
+  gap: 0.2em;
 }
 
 /* Digits of one width, so that nothing shakes while they change. */
 .round-numbers dd {
   font-size: 1em;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .round-numbers dt {
-  font-size: 0.75em;
-  font-weight: 700;
+  font-size: max(var(--smallest), 0.75em);
+  font-weight: 500;
+}
+
+.round-numbers.beside {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.3em;
+}
+
+.round-numbers.beside div {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+
+.round-numbers.beside dt {
+  font-size: max(var(--smallest), 0.56em);
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .waiting {
@@ -455,31 +484,21 @@ dd {
   top: 45%;
   left: 50%;
   padding: 0.8rem 1.6rem;
-  border-radius: 0.8rem;
-  color: var(--on-focus);
+  border-radius: var(--radius);
+  color: var(--on-accent);
   background: var(--warning);
-  font-size: 1.35rem;
-  font-weight: 800;
+  font-size: var(--type-large);
+  font-weight: 600;
   white-space: nowrap;
   transform: translateX(-50%);
-}
-
-.score {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.score .caption {
-  justify-content: space-between;
 }
 
 .caption {
   display: flex;
   align-items: center;
   gap: 1rem;
-  font-size: 1.35rem;
-  font-weight: 800;
+  font-size: var(--type-large);
+  font-weight: 600;
 }
 
 .pips {
@@ -490,13 +509,13 @@ dd {
 .pip {
   width: 1rem;
   height: 1rem;
-  border: 2px solid var(--soft);
+  border: 2px solid var(--muted);
   border-radius: 50%;
 }
 
 .pip.won {
-  background: var(--focus);
-  border-color: var(--focus);
+  background: var(--own);
+  border-color: var(--own);
 }
 
 /* Naming something, with keys a controller can reach. */
@@ -504,12 +523,19 @@ dd {
   min-width: 20rem;
   min-height: 3.4rem;
   padding: 0.5rem 1rem;
-  font-size: 1.6rem;
-  font-weight: 800;
+  font-size: var(--type-number);
+  font-weight: 600;
   text-align: center;
   white-space: pre;
-  background: var(--well);
-  border-radius: 0.75rem;
+  background: var(--canvas);
+  border-radius: var(--radius);
+}
+
+/* Where the next letter goes. */
+.entry::after {
+  content: "";
+  margin-left: 0.05em;
+  border-right: 0.08em solid;
 }
 
 .keys {
@@ -527,110 +553,337 @@ dd {
 .key {
   min-width: 2.8rem;
   padding: 0.45rem 0.7rem;
-  font-size: 1.2rem;
-  font-weight: 800;
+  font-size: var(--type-item);
+  font-weight: 600;
   text-align: center;
-  background: var(--item);
-  border-radius: 0.5rem;
+  background: var(--raised);
+  border-radius: var(--radius);
 }
 
-.key.focused {
-  color: var(--on-focus);
-  background: var(--focus);
-  outline: 3px solid #fff;
+/* The title: a menu on the left that stays, over falling pieces. ScreenStack gives what opens from it the class "beside". */
+.title {
+  display: block;
+  padding: 0;
 }
 
-/* Games stand two to a row. */
-.title .menu {
+/* A replay plays over it. Without a box, nothing falls. */
+.title:has(~ .play) {
+  display: none;
+}
+
+.screen.beside {
+  left: var(--rail);
+  width: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: min(4.2rem, 5vh) 2.8rem 2rem;
+  background: none;
+  pointer-events: none;
+}
+
+.screen.beside > * {
+  pointer-events: auto;
+  animation: open 0.14s ease-out;
+}
+
+@keyframes open {
+  from {
+    transform: translateX(-2rem);
+  }
+}
+
+/* Over the menu too, so that nothing there can be clicked. */
+.beside.modal {
+  left: 0;
+  padding-left: calc(var(--rail) + 2.8rem);
+  pointer-events: auto;
+}
+
+.falling {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.falling-piece {
+  position: absolute;
+  top: 0;
+  opacity: 0.2;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  from {
+    transform: translateY(-12rem);
+  }
+
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Gone at once, when it would have faded. */
+  .watching {
+    animation: fade-out 0s 7s forwards;
+  }
+
+  /* Each stands where it would have begun. */
+  .falling-piece {
+    animation-play-state: paused;
+  }
+
+  .screen.beside > * {
+    animation: none;
+  }
+}
+
+.rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail);
+  padding: 3.2rem 0 1.8rem;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-right: 0.1rem solid var(--line);
+  backdrop-filter: blur(0.28rem);
+}
+
+.rail h1 {
+  padding: 0 2.8rem;
+}
+
+.rail .warning {
+  margin: 1rem 2.8rem 0;
+}
+
+.rail .menu {
+  gap: 0;
+  width: 100%;
+  margin: 3rem 0;
+  padding: 0;
+}
+
+.rail .menu-item {
+  padding: 0.75rem 3.1rem;
+  font-size: var(--type-number);
+  font-weight: 500;
+  line-height: 1.3;
+  background: none;
+  border-radius: 0;
+}
+
+:root .rail .focused {
+  background: var(--accent-soft);
+}
+
+.rail .hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.7rem;
+  margin-top: auto;
+  padding: 0 1rem 0 2.8rem;
+}
+
+kbd {
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+}
+
+/* What is open belongs to this item, but the focus is there. */
+:root .title:not(:last-child) .focused {
+  background: none;
+  box-shadow: inset 0.35rem 0 var(--line);
+}
+
+.title:not(:last-child) .menu-item:hover {
+  background: var(--raised);
+}
+
+/* The content stands on a card with solid ground, in the same place for every step. */
+.screen.beside > .card {
+  align-items: stretch;
+  gap: 1rem;
+  width: 100%;
+  max-width: 53rem;
+  padding: 1.6rem 1.8rem;
+}
+
+.screen.beside .menu {
+  gap: 0;
+  width: 100%;
+  padding: 0.25rem 0;
+}
+
+.screen.beside .card > h2,
+.screen.beside .card > .message {
+  max-width: none;
+  text-align: left;
+}
+
+.screen.beside .card > .menu > .menu-item {
+  padding: 0.55rem 1.4rem;
+  font-weight: 400;
+  background: none;
+  border-top: 1px solid var(--thin);
+  border-radius: 0;
+}
+
+.screen.beside .card > .menu > .focused {
+  background: var(--accent-soft);
+}
+
+.beside.compact .card > .menu > .menu-item {
+  padding: 0.4rem 1.4rem;
+}
+
+.screen.beside .menu-heading {
+  margin-top: 1rem;
+  padding-bottom: 0.3rem;
+}
+
+/* A card per game, all in one row. */
+.beside.play-alone {
+  flex-direction: row;
+  gap: 0.9rem;
+  padding-top: 16vh;
+}
+
+.beside.play-alone > .game {
   display: grid;
+  flex: 1;
   grid-template-columns: 1fr 1fr;
-  width: 30rem;
+  gap: 0.9rem 0.4rem;
+  max-width: 13.5rem;
+  padding: 1.1rem 0.9rem;
+  list-style: none;
 }
 
-.title .menu > :not(.paired) {
+.game > :not(.menu-item) {
   grid-column: 1 / -1;
 }
 
-.title .menu-item.paired {
-  justify-content: flex-start;
-  align-items: center;
-}
-
-/* Two to a row, so the icon stands before the name. */
-.title .paired .game-icons {
+.beside.play-alone .menu-heading {
   order: -1;
-  margin-left: 0;
-}
-
-.title .menu-heading {
-  margin-top: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--type-number);
+  color: var(--text);
   text-align: center;
 }
 
-/* A short window: the title and every item still have to fit. */
-@media (max-height: 850px) {
-  .title {
-    gap: 1rem;
-    padding: 1rem;
-  }
+.game-preview {
+  display: block;
+  width: 78%;
+  margin: auto;
+}
 
-  .logo {
-    height: 20vh;
-  }
+.game small {
+  display: none;
+}
 
-  .title .menu {
-    gap: 0.4rem;
-  }
+.game .menu-item {
+  justify-content: center;
+  padding: 0.6rem 0;
+  font-weight: 400;
+  border-radius: 0;
+}
 
-  .title .menu-item {
-    padding: 0.25rem 1rem;
-    font-size: 1.15rem;
+/* Beside each other, so the bar is below. */
+:root .game .focused {
+  box-shadow: inset 0 -0.25rem var(--accent);
+}
+
+/* The themes to choose from. Their names need some room. */
+.menu-item:has(> .swatches) {
+  flex-wrap: wrap;
+}
+
+.swatches {
+  display: flex;
+  flex-basis: 100%;
+  gap: 0.7rem;
+  container-type: inline-size;
+}
+
+.swatch {
+  flex: 1;
+  padding: 0.5rem;
+  font-size: var(--type-body);
+  background: var(--raised);
+  border: 0.12rem solid transparent;
+}
+
+.swatch.chosen {
+  border-color: var(--text);
+}
+
+.swatch i {
+  display: block;
+  height: 2.6rem;
+  border-bottom: 0.5rem solid;
+}
+
+.swatch span {
+  display: none;
+}
+
+@container (min-width: 32rem) {
+  .swatch span {
+    display: block;
+    margin-top: 0.4rem;
   }
 }
 
-/* Everyone fits in the window at once: the more rows and columns, the smaller the text. A column takes 14em with its name. */
+/*
+ * Results (GDD 7): a side panel after a round, and the whole window after a match or a round played alone.
+ */
 .standings {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  grid-template-rows: repeat(var(--rows), auto);
-  column-gap: 1rem;
-  --width: 30rem;
-  width: var(--width);
-  max-width: 100%;
+  width: 100%;
   padding: 0;
-  font-size: min(1.2rem, calc((100vh - 14rem) / var(--rows) / 1.5), calc((var(--width) - var(--columns) * 1rem) / var(--columns) / 14));
+  font-size: var(--type-large);
   line-height: 1.5;
   list-style: none;
 }
 
-.standings.many {
-  --width: min(94vw, 78rem);
-}
-
 .standing {
   display: grid;
-  grid-template-columns: 1.4em minmax(0, 1fr) 2.6em 2.8em;
+  grid-template-columns: 1.3em auto minmax(0, 1fr) auto minmax(1.7em, auto);
   gap: 0.35em;
-  padding: 0 0.4em;
-  font-weight: 800;
-  border-radius: 0.3em;
+  align-items: center;
+  font-weight: 600;
 }
 
-/* Yellow on its own, because a yellow row would look like the menu's focus. */
 .standing.own {
-  color: var(--focus);
-  background: var(--item);
+  color: var(--own);
 }
 
-.standing.header,
+.standing .icons {
+  display: flex;
+  gap: 0.1em;
+}
+
+.standing .game-icon {
+  width: 1.05em;
+  height: 1.05em;
+}
+
 .standing .last,
 .standing .place {
   font-weight: 400;
+  color: var(--muted);
 }
 
 .standing.header {
-  color: var(--soft);
+  font-size: max(var(--smallest), 0.75em);
+  font-weight: 400;
+  color: var(--muted);
 }
 
 /* Wider than the numbers under it. There is no name beside it. */
@@ -639,10 +892,13 @@ dd {
   white-space: nowrap;
 }
 
-.standing .last,
-.standing .total,
-.standing .place {
+.standing :is(.last, .total) {
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.standing .points {
+  color: var(--own);
 }
 
 .standing .name {
@@ -651,31 +907,235 @@ dd {
   white-space: nowrap;
 }
 
-/* The table needs the height, so the menu takes two rows. */
-.screen:has(> .with-standings) {
-  padding: 0.75rem;
+.eyebrow {
+  font-size: var(--type-large);
+  color: var(--muted);
 }
 
-.with-standings h2 {
-  font-size: 1.75rem;
-}
-
-.card.with-standings {
-  gap: 0.6rem;
-  padding: 0.9rem 1.25rem;
-}
-
-.with-standings .menu {
+/* Over the boards. The rows move closer together where a long heading or lost players need the height. */
+[data-screen="round-result"] > .card > .standings.brief {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-  width: 30rem;
+  flex-shrink: 1;
+  grid-auto-rows: minmax(1.6rem, 2.65rem);
+  min-height: 0;
+  line-height: 1.15;
 }
 
-.with-standings .menu-item {
-  justify-content: center;
-  padding: 0.35rem 1rem;
-  font-size: 1.15rem;
+.standings.brief .standing {
+  gap: 0.6rem;
+}
+
+.standings.brief .after-gap {
+  border-top: 1px solid var(--line);
+}
+
+[data-screen="round-result"] h2.long {
+  font-size: var(--type-number);
+}
+
+[data-screen="round-result"] .eyebrow {
+  margin-bottom: -0.9rem;
+}
+
+[data-screen="round-result"] .hint {
+  font-size: var(--type-item);
+}
+
+/* The outcome and the choices at the left, the standings or numbers at the right. It is 80rem wide or more: the rest goes to the edges. */
+.overlay[data-screen$="results"] {
+  --edge: calc(2.6rem + (100vw - 80rem) * 0.45);
+  --words: calc(100vw - var(--edge) * 2 - 38.9rem - 2rem);
+  --largest: 6.7rem;
+  display: grid;
+  grid-template-columns: var(--words) 38.9rem;
+  gap: 2rem;
+  align-items: start;
+  justify-content: start;
+  padding: 4.6rem var(--edge) 3rem;
+  background: var(--canvas);
+
+  & > .falling {
+    position: absolute;
+  }
+
+  & > .card {
+    position: relative;
+    align-items: stretch;
+    gap: 0;
+    padding: 1.6rem 1.85rem;
+    overflow: hidden;
+    border-radius: 0;
+  }
+
+  /* The best one's row is larger, and the columns stay the same. */
+  & .standings:not(.many) .standing {
+    grid-template-columns: 2.1rem calc(var(--icons) * 1.75rem) minmax(0, 1fr) 4rem 4.2rem;
+    gap: 0.7rem;
+  }
+
+  & .standings:not(.many) .standing:not(.header) {
+    padding: 0.42rem 0;
+    font-size: var(--type-row);
+    border-top: 1px solid var(--thin);
+  }
+
+  & .standings:not(.many) .game-icon {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
+  & .standings:not(.many) .standing.first {
+    font-size: var(--type-title);
+    line-height: 1.6;
+  }
+
+  & .standings:not(.many) .first .last {
+    font-size: var(--type-row);
+  }
+}
+
+/* Many players need the width and the height. */
+.overlay[data-screen$="results"]:has(.many) {
+  --edge: calc(1.6rem + (100vw - 80rem) * 0.45);
+  --words: 17rem;
+  --largest: 4.2rem;
+  grid-template-columns: var(--words) minmax(0, 1fr);
+  gap: 1.4rem;
+  padding: 1.4rem 1.6rem 1.4rem var(--edge);
+
+  & > .outcome {
+    padding: 2.2rem 0 1.6rem;
+  }
+
+  & > .card {
+    height: 100%;
+    padding: 0.9rem 1.2rem;
+    container-type: size;
+  }
+
+  & .menu-item {
+    font-size: var(--type-number);
+  }
+}
+
+/* Everyone fits in at once: the more rows and columns, the smaller the text. A column takes 12.5em with its name, and each of the icons one more. */
+.standings.many {
+  --gap: 2.2rem;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows), auto);
+  column-gap: var(--gap);
+  align-content: space-between;
+  height: 100%;
+  font-size: max(var(--smallest), min(var(--type-large), 100cqh / var(--rows) / 1.3, (100cqw + var(--gap)) / var(--columns) / (12.5 + var(--icons)) - var(--gap) / 13));
+  line-height: 1.3;
+}
+
+.outcome {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: 1rem;
+  min-width: 0;
+
+  & h2 {
+    /* A letter is about half as wide as it is high. */
+    --size: clamp(var(--type-large), var(--words) / var(--letters) / 0.54, var(--largest));
+    width: 100%;
+    margin-top: -0.6rem;
+    font-size: var(--type-title);
+    line-height: 1.05;
+    text-align: left;
+  }
+
+  & .who {
+    display: block;
+    font-size: var(--size);
+    line-height: 1.02;
+    overflow-wrap: anywhere;
+  }
+
+  /* Clear of the letters that reach below the line above it. */
+  & .who + .deed {
+    display: block;
+    margin-top: 0.35em;
+  }
+
+  & .hint {
+    font-size: var(--type-large);
+  }
+
+  & .several .deed {
+    font-size: min(var(--size), 1em);
+  }
+
+  & .level {
+    color: var(--muted);
+  }
+
+  & .menu {
+    gap: 0;
+    width: 100%;
+    margin-top: auto;
+    padding: 0;
+  }
+
+  & .menu-item {
+    justify-content: flex-start;
+    padding: 0.35rem 0 0.35rem 1rem;
+    font-size: var(--type-display);
+    line-height: 1.2;
+    color: var(--muted);
+    background: none;
+    border-radius: 0;
+  }
+
+  & .menu-item.focused {
+    color: var(--text);
+    background: none;
+    box-shadow: inset 0.5rem 0 var(--accent);
+    padding-left: 1.5rem;
+  }
+}
+
+/* The numbers of a round played alone. The score is what counts. */
+.stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.6rem 0;
+  font-size: var(--type-row);
+  border-top: 1px solid var(--thin);
+}
+
+.stats > div:first-child {
+  font-size: var(--type-display);
+  border-top: 0;
+}
+
+.stats dd {
+  font-weight: 600;
+}
+
+/* All of it within a second. The choices are there from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  .outcome h2 {
+    animation: appear 0.25s ease-out backwards;
+  }
+
+  .overlay[data-screen$="results"] :is(.standing, .stats > div) {
+    animation: appear 0.2s calc(0.2s + var(--order, 0) * 0.55s) ease-out backwards;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateX(-1rem);
+  }
 }
 
 /* Two lines beside the date: who played what, and how it went. */
@@ -698,18 +1158,6 @@ dd {
   margin-left: 0;
 }
 
-/* The icons have a column of their own, which is wider than most rows need. */
-.replays .menu-item.focused .game-icons {
-  background: none;
-  box-shadow: none;
-}
-
-.replays .menu-item.focused .game-icon {
-  background: var(--card);
-  border-radius: 0.3rem;
-  box-shadow: 0 0 0 0.1rem var(--card);
-}
-
 .replays .game-icons + small {
   margin-left: 0;
 }
@@ -722,7 +1170,7 @@ dd {
   display: none;
 }
 
-/* Under the boards of a replay. BAR_HEIGHT in replayScreen.ts is its height. */
+/* Under the boards of a replay. BAR_HEIGHT in replayScreen.ts is its height too. */
 .replay-bar {
   position: absolute;
   right: 0;
@@ -731,11 +1179,11 @@ dd {
   display: flex;
   flex-direction: column;
   justify-content: space-evenly;
-  height: 84px;
+  height: var(--replay-bar);
   padding: 0 1.25rem;
-  font-weight: 800;
+  font-weight: 600;
   pointer-events: auto;
-  background: var(--card);
+  background: var(--surface);
 }
 
 .replay-bar .row {
@@ -755,9 +1203,9 @@ dd {
   padding: 0.3rem 0.6rem;
   font: inherit;
   color: inherit;
-  background: var(--item);
+  background: var(--raised);
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
 }
 
 /* The same for both words, so that nothing beside it moves. */
@@ -766,12 +1214,12 @@ dd {
 }
 
 .replay-bar button:hover:enabled {
-  color: var(--on-focus);
-  background: var(--focus);
+  box-shadow: inset 0 -0.2rem var(--muted);
 }
 
 .replay-bar button:disabled {
-  opacity: 0.4;
+  color: var(--muted);
+  background: none;
 }
 
 .replay-bar .time {
@@ -782,14 +1230,13 @@ dd {
   flex: 1;
   overflow: hidden;
   min-width: 0;
-  color: var(--focus);
   text-overflow: ellipsis;
 }
 
 .replay-bar .keys-hint {
-  font-size: 0.85rem;
+  font-size: var(--type-small);
   font-weight: 400;
-  color: var(--soft);
+  color: var(--muted);
 }
 
 /* The menu has it too. */
@@ -807,13 +1254,302 @@ dd {
 
 .replay-bar .track div {
   height: 0.5rem;
-  background: var(--well);
-  border-radius: 0.25rem;
+  background: var(--canvas);
+  border-radius: var(--radius);
 }
 
 .replay-bar .track i {
   display: block;
   height: 100%;
-  background: var(--focus);
-  border-radius: 0.25rem;
+  background: var(--muted);
+  border-radius: var(--radius);
+}
+
+/*
+ * Side panels and the lobby (GDD 7). ScreenStack gives the class to everything that opens over the lobby, the boards or
+ * the results of a match.
+ */
+.screen.side-panel {
+  align-items: flex-end;
+  padding: 0;
+  /* Dimmed, but the boards can still be followed. */
+  background: color-mix(in srgb, var(--canvas) 45%, transparent);
+
+  & > .card {
+    align-items: stretch;
+    gap: 1rem;
+    width: var(--panel);
+    height: 100%;
+    padding: 3.2rem 0 1.5rem;
+    overflow: hidden;
+    border-left: 2px solid var(--line);
+    border-radius: 0;
+  }
+
+  & h2 {
+    text-align: left;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  & > .card > :not(.menu) {
+    flex-shrink: 0;
+    max-width: none;
+    padding: 0 1.85rem;
+    text-align: left;
+  }
+
+  & .key {
+    min-width: 2.3rem;
+    padding: 0.45rem 0.4rem;
+  }
+
+  & .entry {
+    margin: 0 1.85rem;
+    min-width: 0;
+  }
+
+  & .keys {
+    padding: 0 0.5rem;
+  }
+}
+
+/* A replay's bar stays in view and can be clicked, except while something waits for a press. */
+[data-screen="replay"] ~ .side-panel {
+  padding-bottom: var(--replay-bar);
+
+  &:not(.modal) {
+    height: calc(100% - var(--replay-bar));
+    padding: 0;
+  }
+}
+
+/* The first one comes in from the edge. Those it leads to are just there. */
+@media (prefers-reduced-motion: no-preference) {
+  .screen:not(.side-panel) + .side-panel > .card {
+    animation: slide-in 0.13s ease-out;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(40%);
+  }
+}
+
+/* Lists of settings, one line under the other. `:where` keeps them easy to override. */
+:root .menu:where(.lobby .settings, .lobby .seats, .side-panel .menu) {
+  flex: 0 1 auto;
+  gap: 0;
+  width: auto;
+  min-height: 0;
+  /* Lists scroll by whole pixels, so without it the last row could end a fraction below the edge. */
+  padding: 0.15rem 0;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
+
+  & .menu-item {
+    flex-shrink: 0;
+    padding: 0.55rem 1.1rem 0.55rem 1.85rem;
+    font-size: var(--type-large);
+    font-weight: 400;
+    line-height: 1.25;
+    background: none;
+    border-top: 1px solid var(--thin);
+    border-radius: 0;
+  }
+
+  & .menu-item:first-child {
+    border-top-color: transparent;
+  }
+
+  & .menu-item.focused {
+    background: var(--accent-soft);
+  }
+
+  & .menu-item small {
+    font-size: 1em;
+  }
+
+  & .menu-heading {
+    margin: 0.9rem 1.85rem 0.3rem;
+    font-size: var(--type-body);
+  }
+}
+
+.lobby {
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+}
+
+.lobby .setup {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1rem;
+  width: min(29.6rem, 34vw);
+  padding: 2.2rem 0 1.6rem;
+  background: color-mix(in srgb, var(--surface) 62%, var(--canvas));
+  border-right: 2px solid var(--line);
+}
+
+.lobby .setup > :not(.menu) {
+  flex-shrink: 0;
+  padding: 0 1.85rem;
+}
+
+.lobby .tuning {
+  margin-top: auto;
+  font-size: var(--type-small);
+}
+
+/* What the host reads out to a friend. */
+.invitation {
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+  user-select: text;
+}
+
+.invitation small {
+  display: block;
+  font-size: var(--type-note);
+  font-weight: 500;
+}
+
+.invitation strong {
+  font-weight: 600;
+  color: var(--text);
+  white-space: normal;
+}
+
+.invitation .code strong {
+  font-size: var(--type-title);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+}
+
+.lobby .players {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 2.2rem 2rem 1.6rem 2.4rem;
+}
+
+.lobby :is(header, footer) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1rem;
+}
+
+.lobby :is(header, footer) .hint {
+  flex: 1;
+  min-width: 0;
+}
+
+.lobby footer {
+  min-height: 3.2rem;
+  margin-top: auto;
+}
+
+.lobby footer .hint {
+  font-size: var(--type-small);
+}
+
+.lobby .warning {
+  flex-shrink: 0;
+  max-width: none;
+}
+
+.lobby .buttons {
+  flex-direction: row;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.7rem;
+  width: auto;
+  padding: 0;
+}
+
+.lobby .buttons .menu-item {
+  padding: 0.7rem 1.2rem;
+  font-size: var(--type-item);
+}
+
+.lobby .buttons .menu-item.focused {
+  box-shadow: inset 0 -0.25rem var(--accent);
+}
+
+.lobby .buttons .menu-item[data-key="Readiness"] {
+  max-width: 24rem;
+  padding: 0.7rem 0.8rem;
+}
+
+.lobby .buttons .menu-item[data-key="Readiness"]:not(.focused) {
+  background: none;
+}
+
+.lobby .buttons small {
+  font-size: 1em;
+}
+
+.lobby .buttons small:empty {
+  display: none;
+}
+
+/* One row per player: the icon, and the rest in columns. */
+.lobby .seats {
+  --icons: 1.5rem;
+}
+
+/* Swap and Fusion have up to four icons each. */
+.lobby .seats:has(.game-icon:nth-child(2)) {
+  --icons: 3.2rem;
+}
+
+.lobby .seats:has(.game-icon:nth-child(3)) {
+  --icons: 4.9rem;
+}
+
+.lobby .seats .menu-item {
+  display: grid;
+  grid-template-columns: var(--icons) 5rem 4.6rem minmax(0, 1fr) minmax(0, 1.2fr) 5.2rem;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0.35rem 1rem;
+  font-size: var(--type-item);
+  font-weight: 600;
+  white-space: normal;
+}
+
+.lobby .seats .menu-item.dimmed {
+  color: var(--text);
+}
+
+.lobby .seats .menu-item > :not(.game-icons) {
+  font-weight: 400;
+}
+
+.lobby .seats .game-icons {
+  order: -1;
+  flex-wrap: wrap;
+  margin-left: 0;
+}
+
+.lobby .seats :is(.role, .controls) {
+  color: var(--muted);
+}
+
+.menu-item .tone-good {
+  color: var(--good);
+}
+
+.menu-item .tone-warning {
+  color: var(--warning);
 }

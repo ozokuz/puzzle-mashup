@@ -20,8 +20,8 @@ afterEach(async () => {
 
 /** The lowest rows of the board, below the menu in the middle. */
 const board = async () => (await app.page.screenshot({ clip: { x: 0, y: 700, width: 1280, height: 100 } })).toString("base64");
-/** The pictures of games in every menu that is open. */
-const icons = () => app.page.locator("canvas.game-icon").evaluateAll((all) => all.map((icon) => (icon as HTMLCanvasElement).toDataURL()).join());
+/** The pictures of games in every menu that is open, and the falling pieces of the title. */
+const icons = () => app.page.locator("canvas.art").evaluateAll((all) => all.map((icon) => (icon as HTMLCanvasElement).toDataURL()).join());
 
 test("the look changes at once in an open round and in open menus, and comes back exactly", async () => {
   // Saved before there was a choice of look.

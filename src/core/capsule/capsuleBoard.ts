@@ -2,6 +2,7 @@ import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "..
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallOrLock, isAtRest, moveInPlay, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fallsBetween, without } from "../falls";
 import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
@@ -9,7 +10,7 @@ import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
 import { CAPSULE_COLORS, capsuleTile, clearLines, columnTop, countViruses, Form, linedUp, settle } from "./capsuleCells";
 import {
-  CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack,
+  CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack, CLEAR_FRAMES,
   GARBAGE_ROW_UNITS, LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
 } from "./capsuleRules";
 import { canShiftUp, placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
@@ -245,8 +246,9 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
 
   if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const { y } = landing(state);
-    context.emit({ type: "hardDropped", rows: falling.y - y });
+    const rows = falling.y - y;
     falling.y = y;
+    context.emit({ type: "hardDropped", rows, cells: tilesOf(falling) });
     lock(state, context);
     return;
   }
@@ -273,6 +275,7 @@ function raise(state: CapsuleState, context: BoardContext): boolean {
   state.raiseWait = RAISE_WAIT;
   state.raiseAsked = false;
   context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, state.virusStream) });
+  context.emit({ type: "stackMovedUp", rows: 1 });
   return true;
 }
 
@@ -286,17 +289,32 @@ const noResult = (): MoveResult & { chain: number } => ({ chain: 0, lines: 0, vi
 
 function lock(state: CapsuleState, context: BoardContext): void {
   for (const { x, y, tile } of tilesOf(state.falling)) state.cells[y * CAPSULE_WIDTH + x] = tile;
+  const before = [...state.cells];
   settle(state.cells);
   context.emit({ type: "pieceLocked" });
   state.settling = { ...noResult(), frames: SETTLE_FRAMES, garbageLanded: false };
+  tellSettled(state, state.settling, context, before);
+}
+
+/** `before` are the cells before anything fell, without what is `gone`. */
+function tellSettled(state: CapsuleState, { frames }: Settling, { emit }: BoardContext, before: readonly number[], gone: PlacedTile[] = []): void {
+  emit({ type: "tilesSettled", frames, clears: clearing(state).length > 0, fell: fallsBetween(before, state.cells, CAPSULE_WIDTH), gone });
+}
+
+/** How long the board waits after a clear or landed garbage: the clear delay if that made a line, and otherwise `calm`. */
+function clearDelayOr(calm: number, { cells }: CapsuleState): number {
+  return linedUp(cells).length > 0 ? CLEAR_FRAMES : calm;
 }
 
 /** Counts down, then clears lines, or attacks, lands garbage and deals the next capsule. */
 function settleStep(state: CapsuleState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
+  const gone = clearing(state);
+  const uncleared = without(state.cells, gone, CAPSULE_WIDTH);
   const cleared = clearLines(state.cells);
   if (cleared) {
-    settling.frames = LINK_FRAMES;
+    settling.frames = clearDelayOr(LINK_FRAMES, state);
+    tellSettled(state, settling, context, uncleared, gone);
     settling.chain++;
     settling.lines += cleared.lines;
     settling.viruses += cleared.viruses;
@@ -312,6 +330,7 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
     Object.assign(settling, noResult());
   }
   if (!settling.garbageLanded) {
+    const before = [...state.cells];
     const landed = landGarbage(state, context);
     if (landed === "overflowed") {
       context.emit({ type: "toppedOut" });
@@ -319,7 +338,9 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
     }
     if (landed === "landed") {
       settling.garbageLanded = true;
-      settling.frames = SETTLE_FRAMES;
+      settling.frames = clearDelayOr(SETTLE_FRAMES, state);
+      // A row has only moved the stack up.
+      tellSettled(state, settling, context, state.rowDue ? before : state.cells);
       return;
     }
   }
@@ -355,6 +376,7 @@ function landGarbage(state: CapsuleState, context: BoardContext): Landing {
 function landRow({ cells, rowStream }: CapsuleState, context: BoardContext): Landing {
   if (!canShiftUp(cells)) return "overflowed";
   context.emit({ type: "virusesRaised", viruses: addVirusRow(cells, rowStream), garbage: true });
+  context.emit({ type: "stackMovedUp", rows: 1 });
   context.emit({ type: "garbageLanded", units: GARBAGE_ROW_UNITS });
   return "landed";
 }

@@ -1,5 +1,6 @@
 // Plays the benchmark round at 60 frames per second and posts views, as the app's simulation worker does.
 import type { BoardView } from "../../src/core/boardView";
+import type { MatchEvent } from "../../src/core/events";
 import { FRAMES_PER_SECOND } from "../../src/core/match";
 import { CpuThreads } from "../../src/core/cpu/cpuThreads";
 import { startCpuThreads } from "../../src/app/sim/cpuThreads";
@@ -18,7 +19,7 @@ export interface ScreenJob {
 }
 export type ScreenMessage =
   | { type: "ready" }
-  | { type: "views"; views: BoardView[] }
+  | { type: "views"; views: BoardView[]; events: readonly MatchEvent[]; frame: number }
   | { type: "done"; result: SimulationResult };
 
 const FRAME_MS = 1000 / FRAMES_PER_SECOND;
@@ -46,7 +47,8 @@ onmessage = ({ data }: MessageEvent<ScreenJob | "go">) => {
   let frame = 0;
   const run = () => {
     while (nextFrameAt <= performance.now() && !replay.finished) {
-      send({ type: "views", views: replay.frame() });
+      const views = replay.frame();
+      send({ type: "views", views, events: replay.events, frame: replay.match.roundFrame });
       nextFrameAt += FRAME_MS;
       if (performance.now() > nextFrameAt) missedFrames.push(frame);
       frame++;

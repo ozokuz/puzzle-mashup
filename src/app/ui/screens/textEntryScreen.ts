@@ -72,7 +72,7 @@ export function textEntryScreen(app: App, { title, initial, maxLength, onDone, c
     }),
   );
   const draw = () => {
-    shown.textContent = `${text}▏`;
+    shown.textContent = text;
     keys.forEach((row, y) =>
       row.forEach((key, x) => {
         const cell = cells[y]![x]!;

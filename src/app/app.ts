@@ -2,7 +2,9 @@ import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
 import type { Handling } from "../core/handling";
 import { createReplay, writeReplay, type FinishedMatch } from "../core/replay/replay";
+import type { AssetSet } from "./assets/assets";
 import { colorBlindAssets, drawnAssets } from "./assets/drawnAssets";
+import { withTheme } from "./assets/themedAssets";
 import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
 import type { DeviceHandlers, InputDevice } from "./input/device";
@@ -17,16 +19,18 @@ import { ROOM_LINK } from "./shared/bridge";
 import { readLocalPlayers, withLocalPlayer, type LocalPlayer } from "./shared/localPlayers";
 import { bindingsOf, handlingOf, usesColorBlindLook, withColorBlindLook, type Profile } from "./shared/profiles";
 import type { Settings } from "./shared/settings";
+import type { Theme } from "./shared/themes";
 import { SimClient } from "./sim/simClient";
 import { MusicPlayer } from "./sound/musicPlayer";
 import { SoundPlayer } from "./sound/soundPlayer";
-import { useIconsOf } from "./ui/gameArt";
+import { useArtOf } from "./ui/gameArt";
 import { ScreenStack } from "./ui/screen";
 import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
 import type { LobbyFocus } from "./ui/screens/lobbyScreen";
 import { optionsScreen } from "./ui/screens/optionsScreen";
 import { playAlone } from "./ui/screens/soloResultsScreen";
 import { titleScreen } from "./ui/screens/titleScreen";
+import { applyTheme, loadFonts } from "./ui/theme";
 
 const LEAVE_MESSAGES: Record<LeaveReason, string> = {
   version: "The host has a different version of the game. Everyone needs the same one.",
@@ -55,7 +59,8 @@ export class App {
   pointer: Point = { x: -1, y: -1 };
   private onlineRoom: OnlineRoom | null = null;
   private readonly renderer: BoardRenderer;
-  private look = drawnAssets;
+  /** What is on the screen now: a look in a theme. */
+  private shown: { look: AssetSet; theme: Theme } | null = null;
 
   constructor(
     root: HTMLElement,
@@ -80,11 +85,11 @@ export class App {
     this.devices = [new Keyboard(window, handlers), ...controllers.all];
     this.screens = new ScreenStack(root, () => this.devices.forEach((device) => device.releaseAll()));
 
-    this.renderer = new BoardRenderer(canvas, this.look);
+    this.renderer = new BoardRenderer(canvas, drawnAssets);
     this.updateLook();
     const draw = () => {
       controllers.poll(performance.now());
-      this.renderer.draw(this.boards);
+      this.renderer.draw(this.boards, this.settings.effects === "reduced");
       requestAnimationFrame(draw);
     };
     window.addEventListener("pointermove", ({ clientX: x, clientY: y }) => (this.pointer = { x, y }));
@@ -108,7 +113,8 @@ export class App {
     this.screens.show(titleScreen(this, message));
   }
 
-  private leaveOnlineRoom(): void {
+  /** Also gives up joining one. */
+  leaveOnlineRoom(): void {
     this.onlineRoom?.leave();
     this.onlineRoom = null;
   }
@@ -187,8 +193,9 @@ export class App {
     void this.onlineRoom.host(this.settings.lobbySetup);
   }
 
+  /** Opens over the title. */
   openJoin(): void {
-    this.screens.show(joinScreen(this));
+    this.screens.push(joinScreen(this));
   }
 
   /** The address of the room that this computer has joined. */
@@ -262,21 +269,26 @@ export class App {
     this.updateProfile(withColorBlindLook(this.profile(this.settings.localPlayers[0]!.profileId), isOn));
   }
 
+  /** Everything that is open follows at once, also a round behind Options. */
   private updateLook(): void {
     const look = this.colorBlindLook ? colorBlindAssets : drawnAssets;
-    if (look === this.look) return;
-    this.look = look;
-    this.renderer.use(look);
-    useIconsOf(look);
+    const { theme } = this.settings;
+    if (look === this.shown?.look && theme === this.shown.theme) return;
+    this.shown = { look, theme };
+    const assets = withTheme(look, theme);
+    applyTheme(theme);
+    this.renderer.use(assets);
+    useArtOf(assets);
   }
 
   saveSettings(changes: Partial<Settings>): void {
     Object.assign(this.settings, changes);
     if (changes.profiles || changes.localPlayers) this.onlineRoom?.sendHandling();
     this.updateLook();
+    this.screens.settingsChangedOnTop();
     void window.desktop.saveSettings(changes);
   }
 }
 
-const settings = await window.desktop.loadSettings();
+const [settings] = await Promise.all([window.desktop.loadSettings(), loadFonts()]);
 new App(document.querySelector("#screens")!, document.querySelector("canvas")!, settings);

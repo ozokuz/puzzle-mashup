@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
-import { createSeatCpu, type Cpu } from "../../src/core/cpu/cpuPlayer";
-import { CPU_LEVELS, CPU_SKILLS, type CpuLevel } from "../../src/core/cpu/levels";
+import { createSeatCpu, skillOf, type Cpu } from "../../src/core/cpu/cpuPlayer";
+import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch, FRAMES_PER_SECOND, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { playRound } from "../../tools/playtest/playRound";
@@ -62,7 +62,7 @@ export function testSwapCpus(part: number): void {
       let pressed = 0;
       playCpus(createMatch(setup, 4), cpusFor(setup, CPU_LEVELS, 4), INTERVAL * boards, ({ views, buttons, events }) => {
         buttons.forEach((mask, seat) => {
-          expect(mask & ~USED[nextGame(views[seat]!)]!, `${nextGame(views[seat]!)}, level ${seat + 1}`).toBe(0);
+          expect(mask & ~USED[nextGame(views[seat]!)]!, `${nextGame(views[seat]!)}, level ${CPU_LEVELS[seat]}`).toBe(0);
           pressed |= mask;
         });
         for (const event of events) if (event.type === "pieceLocked" || event.type === "panelsSwapped") placedOn[event.seat]!.add(event.board!);
@@ -81,8 +81,8 @@ export function testSwapCpus(part: number): void {
         // Turns of someone who tops out are cut short.
         if (!view.alive || turns.length === 0) return;
         const { press, placed } = turns[seat]!;
-        const { thinkFrames } = CPU_SKILLS[CPU_LEVELS[seat]!];
-        const where = `level ${seat + 1} before frame ${match.roundFrame}`;
+        const { thinkFrames } = skillOf(CPU_LEVELS[seat]!, { matchSeed: 7, seat }, setup.seats[seat]!.board);
+        const where = `level ${CPU_LEVELS[seat]} before frame ${match.roundFrame}`;
         // It needs a frame to see the new board, and thinks for up to a quarter less than the average.
         expect(press, where).toBeGreaterThanOrEqual(1 + thinkFrames - Math.floor(thinkFrames / 4));
         expect(placed, where).toBe(true);
@@ -111,14 +111,14 @@ export function testSwapCpus(part: number): void {
       };
       const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });
       for (const level of CPU_LEVELS) expect(winnerOf([{ kind: "random" }, cpu(level)], level), `level ${level}`).toBe(1);
-      expect([1, 2, 3].filter((seed) => winnerOf([cpu(1), cpu(5)], seed) === 1).length).toBeGreaterThanOrEqual(2);
+      expect([1, 2, 3].filter((seed) => winnerOf([cpu(0), cpu(6)], seed) === 1).length).toBeGreaterThanOrEqual(2);
     });
 
     test("play the same way from the same seed, and another way from another", () => {
       const setup = setupFor(2);
       const play = (seed: number) => {
         const all: number[][] = [];
-        playCpus(createMatch(setup, 3), cpusFor(setup, [2, 5], seed), INTERVAL * 3, ({ buttons }) => all.push(buttons));
+        playCpus(createMatch(setup, 3), cpusFor(setup, [2, 6], seed), INTERVAL * 3, ({ buttons }) => all.push(buttons));
         return all;
       };
       expect(play(3)).toEqual(play(3));
@@ -127,7 +127,7 @@ export function testSwapCpus(part: number): void {
 
     test("aren't affected by what they can't see on any board", () => {
       const setup = swapSetup([boardsFor(games, 0)], INTERVAL);
-      const cpus = () => cpusFor(setup, [5], 11);
+      const cpus = () => cpusFor(setup, [6], 11);
       const [cpu, twin] = [cpus(), cpus()];
       const original = createMatch(setup, 11);
       // Into the second turn, so that a board has been left and another one goes on.

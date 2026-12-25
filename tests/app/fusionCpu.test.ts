@@ -28,7 +28,7 @@ test("a person plays a whole Fusion match against a CPU, with all four games", a
   expect(await app.focusedDetail()).toBe("Fusion");
   await app.choose("Played by", GUEST);
   await app.focus("CPU level", GUEST);
-  expect(await app.focusedDetail()).toBe("3 of 5");
+  expect(await app.focusedDetail()).toBe("3 · Medium");
   for (const seat of [HOST, GUEST]) {
     await app.focus("Game", seat);
     for (let i = 0; i < 11 && (await app.focusedDetail()) !== ALL_FOUR; i++) await app.press("ArrowRight");
@@ -54,7 +54,7 @@ test("a person plays a whole Fusion match against a CPU, with all four games", a
     await app.page.waitForTimeout(200);
   }
   await top(app, "match-results");
-  expect(await heading(app)).toBe("CPU 2 (level 3) wins the match");
+  expect(await heading(app)).toBe("CPU 2 (Medium) wins the match");
   await app.screenshotSizes("fusion-cpu-results");
   expect(app.errors).toEqual([]);
 });

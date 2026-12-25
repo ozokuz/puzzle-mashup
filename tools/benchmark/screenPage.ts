@@ -1,16 +1,23 @@
 // Draws the benchmark with the game's own layout and renderer: one local board and every other board in the grid.
 import type { BoardView } from "../../src/core/boardView";
 import { drawnAssets } from "../../src/app/assets/drawnAssets";
+import { EffectTimeline } from "../../src/app/render/boardEffects";
 import { placeBoards, type BoardPlace } from "../../src/app/render/boardLayout";
 import { BoardRenderer } from "../../src/app/render/boardRenderer";
+import { interfaceScale } from "../../src/app/ui/scale";
+import { loadFonts } from "../../src/app/ui/theme";
 import { timing, type ScreenResult } from "./results";
 import type { ScreenJob, ScreenMessage } from "./screenWorker";
 
 const LATE_MS = 25;
 
 const canvas = document.querySelector("canvas")!;
+await loadFonts();
 const renderer = new BoardRenderer(canvas, drawnAssets);
 let views: BoardView[] = [];
+/** Animations are drawn as in a match with Options → Effects at Full. */
+let effects = new EffectTimeline();
+let shownFrame = 0;
 
 /** Made when the first boards arrive, and in Swap whenever everyone swaps. The window keeps its size. */
 let places: BoardPlace[] = [];
@@ -19,11 +26,11 @@ let placedFor: number | undefined;
 function drawAll(): void {
   const turn = views[0]?.swap?.active;
   if (places.length !== views.length || turn !== placedFor) {
-    const boards = views.map(({ width, height, swap }) => ({ width, height, ...(swap && { others: swap.others }) }));
-    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false });
+    const boards = views.map(({ width, height, visibleHeight, swap }) => ({ width, height, visibleHeight, ...(swap && { others: swap.others }) }));
+    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false, scale: interfaceScale() });
     placedFor = turn;
   }
-  renderer.draw({ views, notices: [], places });
+  renderer.draw({ views, notices: [], effects: (seat, board, view, options) => effects.at(shownFrame, seat, board, view, { ...options, isHere: seat === 0 }), swapProgress: (seat) => effects.swapProgress(shownFrame, seat), places });
 }
 
 /** Called by the command through the automation driver. */
@@ -57,8 +64,13 @@ async function measure(job: ScreenJob): Promise<Omit<ScreenResult, "window">> {
       if (data.type === "ready") {
         worker.postMessage("go");
         requestAnimationFrame(draw);
-      } else if (data.type === "views") views = data.views;
-      else resolve(data.result);
+      } else if (data.type === "views") {
+        // Another round has begun.
+        if (data.frame <= shownFrame) effects = new EffectTimeline();
+        effects.add(data.events, data.frame);
+        views = data.views;
+        shownFrame = data.frame;
+      } else resolve(data.result);
     };
     worker.postMessage(job);
   });

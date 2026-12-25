@@ -1,6 +1,6 @@
 # Versus balance report
 
-> This is the report of #24 and #56. #68 tuned every matchup again, with other rules and CPUs: see the [current report](../README.md).
+> This is the report of #24 and #56. #68 tuned every matchup again, with other rules and CPUs: see [its report](../per-preset/README.md). The current one is that of [#93](../README.md).
 
 2026-12-23. Covers #24 and the balance part of #25. **Every matchup now has a median round of 1–5 minutes, but eight of the twenty still miss the target for wins.** Before, 3 of 20 matchups met all their targets. Now 12 do.
 

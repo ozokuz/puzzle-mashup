@@ -2,7 +2,6 @@
 import { describe, expect, test } from "vitest";
 import type { BoardSetup } from "../../src/core/board";
 import { createMatch, MAX_SEATS, restoreMatch, type MatchSetup } from "../../src/core/match";
-import { FOUR_LINES } from "../support/capsule";
 import { CrowdDriver } from "../support/crowd";
 import { Button } from "../support/drive";
 import { panelSetup } from "../support/panel";
@@ -16,13 +15,14 @@ const PLAIN = {
 };
 const EMPTY_CAPSULE = start("capsule", ["R......B"], "RBYRBYRR");
 const EMPTY_PANEL = panelSetup(["RGBYRG"]);
-const CAPSULE_CLEAR = start("capsule", FOUR_LINES, "RBYRBYRR");
+/** One line with 2 viruses: 4 units, or 6 pieces for another Capsule player. */
+const CAPSULE_CLEAR = start("capsule", ["RRr....B"], "RBYRBYRR");
 const DOOMED = start("tetra", Array.from({ length: 20 }, () => "....ZZ...."), "OO");
 
 /** Seat 0 clears a quad, worth 24 units at full strength. */
 const quad = (d: CrowdDriver) => d.press({ 0: Button.RotateCw }).press({ 0: Button.HardDrop });
 /** Seat 0 clears four lines at once: 4 pieces to Capsule, 12 units to the others. */
-const fourLines = (d: CrowdDriver) =>
+const clearCapsule = (d: CrowdDriver) =>
   d.press({ 0: Button.RotateCcw }).press().press({ 0: Button.HardDrop }).until(() => d.of("attack").length > 0);
 
 describe("what a target gets", () => {
@@ -32,9 +32,9 @@ describe("what a target gets", () => {
   });
 
   test("a player of the same game gets the game's own garbage, though others play something else", () => {
-    const at = (to: number) => fourLines(new CrowdDriver([CAPSULE_CLEAR, EMPTY_CAPSULE, EMPTY_TETRA], PLAIN).aim([to, 0, 0])).sent;
-    expect(at(1)).toEqual(["0 > 1: 4"]);
-    expect(at(2)).toEqual(["0 > 2: 12"]);
+    const at = (to: number) => clearCapsule(new CrowdDriver([CAPSULE_CLEAR, EMPTY_CAPSULE, EMPTY_TETRA], PLAIN).aim([to, 0, 0])).sent;
+    expect(at(1)).toEqual(["0 > 1: 6"]);
+    expect(at(2)).toEqual(["0 > 2: 4"]);
   });
 
   test("the receiver's rule preset decides the percentage for each opponent apart", () => {
@@ -73,11 +73,11 @@ describe("cancelling goes by the game that the waiting garbage came from", () =>
 
   test("Capsule cancels by pieces against Capsule's garbage and by units against other garbage", () => {
     const after = (from: number, units: number, to: number) =>
-      fourLines(new CrowdDriver([CAPSULE_CLEAR, EMPTY_CAPSULE, EMPTY_TETRA], PLAIN).give(0, units, from).aim([to, 0, 0])).sent;
-    expect(after(1, 3, 2)).toEqual(["0 > 2: 3"]); // 3 of 4 pieces, so a quarter of 12 is left
-    expect(after(1, 3, 1)).toEqual(["0 > 1: 1"]);
-    expect(after(2, 6, 1)).toEqual(["0 > 1: 2"]); // half
-    expect(after(2, 6, 2)).toEqual(["0 > 2: 6"]);
+      clearCapsule(new CrowdDriver([CAPSULE_CLEAR, EMPTY_CAPSULE, EMPTY_TETRA], PLAIN).give(0, units, from).aim([to, 0, 0])).sent;
+    expect(after(1, 3, 2)).toEqual(["0 > 2: 2"]); // 3 of 6 pieces, so half of 4 units is left
+    expect(after(1, 3, 1)).toEqual(["0 > 1: 3"]);
+    expect(after(2, 2, 1)).toEqual(["0 > 1: 3"]); // half
+    expect(after(2, 2, 2)).toEqual(["0 > 2: 2"]);
   });
 
   test("opener protection looks at everything that waits, and cancels as much once more", () => {
@@ -104,7 +104,7 @@ describe("fractions", () => {
     [2, 2, ["0 > 2: 1", "0 > 2: 2"]],
   ] as const)("carry over to the next attack, whoever gets it: seat %i, then seat %i", (first, second, sent) => {
     const d = new CrowdDriver([TWICE, EMPTY_BLOB, EMPTY_TETRA], quarter).aim([first, 0, 0]).press({ 0: Button.HardDrop });
-    d.press().aim([second, 0, 0]).press({ 0: Button.HardDrop });
+    d.frames(20).aim([second, 0, 0]).press({ 0: Button.HardDrop });
     expect(d.of("attack")).toMatchObject([{ units: 6 }, { units: 6 }]);
     expect(d.sent).toEqual(sent);
   });
@@ -112,7 +112,7 @@ describe("fractions", () => {
   test("what cancelling leaves over is not lost", () => {
     // Against 2 from Tetra, 1.5 cancel 1 and leave 0.5. The next 1.5 and that cancel 1 more, and 1 is left.
     const d = new CrowdDriver([TWICE, EMPTY_BLOB, EMPTY_TETRA], quarter).give(0, 2, 2);
-    d.press({ 0: Button.HardDrop }).press().aim([2, 0, 0]).press({ 0: Button.HardDrop });
+    d.press({ 0: Button.HardDrop }).frames(20).aim([2, 0, 0]).press({ 0: Button.HardDrop });
     expect(d.of("garbageCancelled")).toMatchObject([{ units: 1 }, { units: 1 }]);
     expect(d.sent).toEqual(["0 > 2: 1"]);
   });

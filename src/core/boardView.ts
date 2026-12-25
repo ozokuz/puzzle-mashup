@@ -47,7 +47,7 @@ export interface BoardView {
   visibleHeight: number;
   /** Locked tiles, bottom row first. */
   cells: Uint8Array;
-  /** The piece in play. Empty while the board settles. Blob lists the pivot first. */
+  /** The piece in play. Empty while the board settles or clears. Blob lists the pivot first. */
   falling: PlacedTile[];
   /** What `helper` is for the next pieces, for the piece in play. */
   fallingHelper?: HelperKind;
@@ -80,6 +80,8 @@ export interface BoardView {
   streaks: Streak[];
   /** Units accepted but not landed. */
   waitingGarbage: number;
+  /** Only in Swap: garbage waits that comes to less than a unit on this board, so `waitingGarbage` is 0. For the screen alone. No CPU goes by it. */
+  waitingFraction?: true;
   /** The same garbage in the shapes it will land in, soonest first. Too little for any shape is left out. */
   incoming: IncomingGarbage[];
   alive: boolean;

@@ -98,6 +98,7 @@ export class LocalRoom implements Room {
     const changed = lobby.setup !== this.current.setup;
     this.current = lobby;
     if (changed) this.app.saveSettings({ lobbySetup: lobby.setup });
+    this.app.screens.changedOnTop();
     this.prepareCpus();
   }
 
@@ -121,7 +122,7 @@ export class LocalRoom implements Room {
     const { plan, controlsOn, watcherOn } = roundSeats(app, this, lobby, players, people);
     app.screens.show(
       playScreen(app, {
-        play: app.sim.round(setup, seed, players.map((seat) => levels[seat] ?? null), (recording, finish) => this.keep(recording, recordRound(series, finish))),
+        play: app.sim.round(setup, seed, { matchSeed: series.seed, players }, players.map((seat) => levels[seat] ?? null), (recording, finish) => this.keep(recording, recordRound(series, finish))),
         ...plan,
         pausers: (frame) =>
           people.length === 0 ? [{ seat: 0, controls: watcherOn(frame), mayPause: true }] : people.map((seat) => ({ seat, controls: controlsOn(frame, seat), mayPause: mayPause(lobby, seat) })),

@@ -5,8 +5,8 @@ import { isPanel, isPanelGarbage, matchedCells } from "../panel/panelCells";
 import { PANEL_VISIBLE_HEIGHT, PANEL_WIDTH, RAISE_FRAMES } from "../panel/panelRules";
 import { UNITS_PER_ROW } from "../garbage";
 import { Tile } from "../tiles";
-import type { CpuSkill } from "./levels";
-import { tap, type CpuPlanner, type ReportOptions } from "./planner";
+import { tap, type CpuCharacter, type CpuPlanner, type ReportOptions } from "./planner";
+import { boldness, devotion, type CpuPersonality } from "./playstyles";
 
 /** Presses, one after another. They are relative to the cursor, which rises with the stack. */
 type Plan = readonly number[];
@@ -31,6 +31,12 @@ const FLATTEN_VALUE = 1;
 const FLAT = 2;
 /** From this height on, only getting lower counts. */
 const HIGH = 9;
+/** What a bold CPU adds to that, and to the worth of an attack as a share. A careful one takes it away. */
+const BOLD = { rows: 1.5, attack: 0.3 };
+/** Many smaller chains: what an attack sends beyond that of a chain this long counts for little or nothing, so it doesn't wait for one. */
+const SMALL_CHAINS = { links: 4, beyond: 0.5 };
+/** Large chains: how many more rows it stacks up, how much more an attack is worth to it, and how much less a clear without one, while there is room. */
+const LARGE_CHAINS = { rows: 2.5, attack: 0.75, plain: -0.6 };
 /** A CPU that looks ahead brings in more panels while its stack is no higher than this. */
 const LOW_STACK = 4;
 /** No raise lifts the stack higher than this, waiting garbage included. The top row is the 12th. */
@@ -39,7 +45,7 @@ const RAISE_LIMIT = 11;
 const EAGER_RAISE_LIMIT = 9;
 /** A board on the way to a clear costs about as much as this many others. */
 const STEP_COST = 4;
-/** The most frames for one decision: the least that level 5 thinks for, so its first press never waits for the search. */
+/** The most frames for one decision: the least that level 6 thinks for, so its first press never waits for the search. */
 const DECISION_FRAMES = 6;
 /** Frames until panels have dropped, before the next swap can use them. */
 const DROP_FRAMES = 16;
@@ -371,11 +377,40 @@ function heightAfterRaise({ cells, waitingGarbage }: BoardView): number {
   return highest + Math.ceil(waitingGarbage / UNITS_PER_ROW) + 1;
 }
 
-function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>): Generator<void, Plan[]> {
+/** What a CPU's playstyle and personality make of the numbers above. */
+interface Taste {
+  high: number;
+  lowStack: number;
+  /** Whether attacks count even for a CPU that doesn't look ahead. */
+  valuesAttacks: boolean;
+  /** What a clear's attack is worth, besides its panels. */
+  attackValue(units: number): number;
+  /** Times the value of a clear that sends nothing while there is room and no garbage. */
+  plainWorth: number;
+}
+
+function tasteOf(character: CpuPersonality): Taste {
+  const { playstyle, variation } = character;
+  const isSmall = playstyle === "smallChains";
+  const forLarge = playstyle === "largeChains" ? devotion(character) : 0;
+  const bold = boldness(character);
+  const unitValue = UNIT_VALUE * (1 + bold * BOLD.attack) * (1 + LARGE_CHAINS.attack * forLarge);
+  const enough = isSmall ? chainUnits(SMALL_CHAINS.links) : Infinity;
+  return {
+    high: HIGH + Math.round(bold * BOLD.rows),
+    lowStack: LOW_STACK + Math.round(LARGE_CHAINS.rows * forLarge),
+    valuesAttacks: isSmall,
+    attackValue: (units) => unitValue * (units <= enough ? units : enough + (units - enough) * SMALL_CHAINS.beyond * variation),
+    plainWorth: 1 + LARGE_CHAINS.plain * forLarge,
+  };
+}
+
+function* search(view: BoardView, skill: CpuCharacter, report?: ReportOptions<Plan>): Generator<void, Plan[]> {
   const cells = view.cells.slice();
   const cursor = view.cursor!;
   /** Lower levels only see what clears at once, not what comes of it. */
   const looksAhead = skill.lookAhead >= 2;
+  const { high, lowStack, valuesAttacks, attackValue, plainWorth } = tasteOf(skill);
   const isClearing = view.clearing.length > 0;
   for (const { x, y, tile } of view.clearing) cells[cellAt(x, y)] = isPanel(tile) && skill.extendsChains ? GOING : STUCK;
   const chain = skill.extendsChains && isClearing ? (view.streaks.find((streak) => streak.kind === "chain")?.length ?? 1) : 0;
@@ -405,9 +440,10 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
     const after = swapped(cells, swaps);
     const outcome = playOut(after, chain);
     const panels = outcome.panels - anyway.panels;
-    const units = looksAhead && highest < HIGH ? outcome.units - anyway.units : 0;
+    const units = (looksAhead || valuesAttacks) && highest < high ? outcome.units - anyway.units : 0;
     const digs = skill.reach > 1 && outcome.garbage > anyway.garbage;
-    const value = panels + units * UNIT_VALUE + (digs ? GARBAGE_VALUE : 0);
+    const isPlain = units <= 0 && !digs && view.waitingGarbage === 0 && highest < high;
+    const value = (panels + attackValue(units) + (digs ? GARBAGE_VALUE : 0)) * (isPlain ? plainWorth : 1);
     if (panels > 0 && value > 0) add(swaps, value);
     if (effort.spend()) yield;
   }
@@ -425,12 +461,12 @@ function* search(view: BoardView, skill: CpuSkill, report?: ReportOptions<Plan>)
   const spread = mostPanels - Math.min(...panelHeights);
   if (spread > FLAT) {
     const swaps = flatten(cells, panelHeights);
-    if (swaps) add(swaps, (spread - FLAT) * FLATTEN_VALUE * (highest >= HIGH ? 3 : 1));
+    if (swaps) add(swaps, (spread - FLAT) * FLATTEN_VALUE * (highest >= high ? 3 : 1));
   }
   options.sort((a, b) => b.score - a.score);
   const plans = options.map(({ plan }) => plan);
   const raised = heightAfterRaise(view);
-  if (looksAhead && !isBusy && view.waitingGarbage === 0 && raised <= EAGER_RAISE_LIMIT && mostPanels <= LOW_STACK + skill.lookAhead - 2) {
+  if (looksAhead && !isBusy && view.waitingGarbage === 0 && raised <= EAGER_RAISE_LIMIT && mostPanels <= lowStack + skill.lookAhead - 2) {
     plans.unshift([Button.Raise]);
   }
   if (plans.length === 0) {

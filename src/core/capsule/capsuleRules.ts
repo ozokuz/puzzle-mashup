@@ -35,8 +35,12 @@ export const STALL_FRAMES = 600;
 /** It doesn't while the stack is higher than this. */
 export const STALL_HEIGHT = CAPSULE_VISIBLE_HEIGHT / 2;
 
+/** After a lock, whether or not something clears, and after landed garbage that clears nothing. */
 export const SETTLE_FRAMES = 18;
+/** After a clear, if it was the last. */
 export const LINK_FRAMES = 24;
+/** The clear delay of a later link, and of a clear made by the garbage that landed. The first one after a lock has only SETTLE_FRAMES. */
+export const CLEAR_FRAMES = 36;
 
 export const CAPSULE_RULES: Record<RulePreset, CapsuleRules> = {
   classic: {
@@ -71,11 +75,12 @@ export interface MoveResult {
   emptied: boolean;
 }
 
-/** GDD 2.3, "Attack": pieces for another Capsule player, units for any other game. */
+/**
+ * GDD 2.3, "Attack": pieces for another Capsule player, units for any other game. Only viruses count differently:
+ * between Capsule players they send more, or rounds would last too long (#93).
+ */
 export function capsuleAttack({ lines, viruses, emptied }: MoveResult): { pieces: number; units: number } {
   const size = Math.min(lines, 4);
-  return {
-    pieces: (size >= 2 ? size : 0) + viruses + (emptied ? 4 : 0),
-    units: (size >= 2 ? (size - 1) * 4 : 0) + viruses * 2 + (emptied ? 12 : 0),
-  };
+  const withoutViruses = (size >= 2 ? (size - 1) * 4 : 0) + (emptied ? 12 : 0);
+  return { pieces: withoutViruses + viruses * 3, units: withoutViruses + viruses * 2 };
 }

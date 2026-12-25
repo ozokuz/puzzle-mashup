@@ -2,13 +2,14 @@ import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
 import { fallOrLock, isAtRest, moveInPlay, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fallsBetween, without } from "../falls";
 import type { RulePreset } from "../gameModes";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
 import { columnHeight, garbageBeside, pop, poppingGroups, settle } from "./blobCells";
 import {
-  BLOB_HEIGHT, BLOB_RULES, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDTH, LINK_FRAMES, SETTLE_FRAMES,
+  BLOB_HEIGHT, BLOB_RULES, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDTH, CLEAR_FRAMES, LINK_FRAMES, SETTLE_FRAMES,
   type BlobRules,
 } from "./blobRules";
 import { linkPoints, POINTS_PER_UNIT } from "./blobScore";
@@ -161,6 +162,12 @@ function tryTurn(state: BlobState, quarters: number): boolean {
   return turned;
 }
 
+/** The pair in play, pivot first. */
+function pairCells({ falling: f }: BlobState): PlacedTile[] {
+  const [dx, dy] = SATELLITE[f.rotation]!;
+  return [{ x: f.x, y: f.y, tile: f.tiles[0] }, { x: f.x + dx, y: f.y + dy, tile: f.tiles[1] }];
+}
+
 function lowestRow({ falling: f }: BlobState): number {
   return f.y + Math.min(0, SATELLITE[f.rotation]![1]);
 }
@@ -205,18 +212,33 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
     // The halves can land at different heights. The one that falls less far counts.
     const [pivot, satellite] = landing(state) as [PlacedTile, PlacedTile];
     const rows = Math.min(falling.y - pivot.y, falling.y + SATELLITE[falling.rotation]![1] - satellite.y);
-    context.emit({ type: "hardDropped", rows });
-    lock(state, context);
+    lock(state, context, rows);
     return;
   }
 
   if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: turned || moved })) lock(state, context);
 }
 
-function lock(state: BlobState, context: BoardContext): void {
+/** `dropped` is how many rows a hard drop took both halves down, and null without one. */
+function lock(state: BlobState, context: BoardContext, dropped: number | null = null): void {
+  const pair = pairCells(state).map((cell) => ({ ...cell, y: cell.y - (dropped ?? 0) }));
+  if (dropped !== null) context.emit({ type: "hardDropped", rows: dropped, cells: pair });
+  const before = [...state.cells];
+  for (const { x, y, tile } of pair) before[y * BLOB_WIDTH + x] = tile;
   for (const { x, y, tile } of landing(state)) state.cells[y * BLOB_WIDTH + x] = tile;
   context.emit({ type: "pieceLocked" });
-  state.settling = { frames: SETTLE_FRAMES, chain: 0, garbageLanded: false };
+  state.settling = { frames: clearDelayOr(SETTLE_FRAMES, state), chain: 0, garbageLanded: false };
+  tellSettled(state, state.settling, context, before, { placed: pair });
+}
+
+/** `before` are the cells before anything fell, without what is `gone`. */
+function tellSettled(state: BlobState, { frames }: Settling, { emit }: BoardContext, before: readonly number[], { placed = [], gone = [] }: { placed?: PlacedTile[]; gone?: PlacedTile[] } = {}): void {
+  emit({ type: "tilesSettled", frames, clears: clearing(state).length > 0, fell: fallsBetween(before, state.cells, BLOB_WIDTH, placed), gone });
+}
+
+/** How long the board waits: the clear delay if something is about to pop, and otherwise `calm`. */
+function clearDelayOr(calm: number, { cells }: BlobState): number {
+  return poppingGroups(cells).length > 0 ? CLEAR_FRAMES : calm;
 }
 
 /** Counts down, then pops a link, lands garbage, or deals the next pair. */
@@ -225,6 +247,7 @@ function settleStep(state: BlobState, settling: Settling, context: BoardContext)
   if (!settling.garbageLanded) {
     if (popLink(state, settling, context)) return;
     if (settling.chain === 0) {
+      const before = [...state.cells];
       const landed = landGarbage(state, context);
       if (landed === "overflowed") {
         context.emit({ type: "toppedOut" });
@@ -233,6 +256,7 @@ function settleStep(state: BlobState, settling: Settling, context: BoardContext)
       if (landed === "landed") {
         settling.garbageLanded = true;
         settling.frames = SETTLE_FRAMES;
+        tellSettled(state, settling, context, before);
         return;
       }
     }
@@ -245,9 +269,12 @@ function popLink(state: BlobState, settling: Settling, context: BoardContext): b
   const groups = poppingGroups(state.cells);
   if (groups.length === 0) return false;
   const chain = ++settling.chain;
-  settling.frames = LINK_FRAMES;
   const points = linkPoints(chain, groups);
+  const gone = clearing(state);
+  const before = without(state.cells, gone, BLOB_WIDTH);
   const { garbage } = pop(state.cells, groups);
+  settling.frames = clearDelayOr(LINK_FRAMES, state);
+  tellSettled(state, settling, context, before, { gone });
 
   const { allClearUnits } = rulesOf(state);
   const bonus = chain === 1 && state.allClearBonus ? allClearUnits : 0;
@@ -305,20 +332,14 @@ export const blobBoard: GameModule<BlobState> = {
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, BLOB_WIDTH), of: BLOB_VISIBLE_HEIGHT }),
   view(state) {
     const { nextShown, ghostHardDrop } = rulesOf(state);
-    const { settling, falling: f } = state;
-    const [dx, dy] = SATELLITE[f.rotation]!;
+    const { settling } = state;
     const hasPair = !settling && !state.rest;
     return {
       width: BLOB_WIDTH,
       height: BLOB_HEIGHT,
       visibleHeight: BLOB_VISIBLE_HEIGHT,
       cells: Uint8Array.from(state.cells),
-      falling: hasPair
-        ? [
-            { x: f.x, y: f.y, tile: f.tiles[0] },
-            { x: f.x + dx, y: f.y + dy, tile: f.tiles[1] },
-          ]
-        : [],
+      falling: hasPair ? pairCells(state) : [],
       ghost: ghostHardDrop && hasPair ? landing(state) : [],
       clearing: clearing(state),
       next: state.next.slice(0, nextShown).map(([pivot, satellite]) => ({

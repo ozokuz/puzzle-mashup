@@ -32,7 +32,7 @@ test("a controller is enough to join, and the guest is told when the host closes
       await guest.pressPad("A");
     }
   };
-  await go("Join");
+  await go("Join a room");
   await guest.pressPad("A");
   await guest.screen("join");
   await guest.pressPad("A");
@@ -43,17 +43,12 @@ test("a controller is enough to join, and the guest is told when the host closes
   await go("Join");
   await guest.pressPad("A");
   await top(guest, "lobby");
-  await go("Controls");
+  await guest.focusWithPad("Controls", "Player 2 (you)");
   await guest.pressPad("DpadRight");
   expect(await guest.focusedDetail()).toBe("Controller 1");
-  await go("Ready");
-  while ((await guest.page.locator(".screen:last-child .focused").getAttribute("data-group")) !== "Player 2 (you)") {
-    await guest.pressPad("DpadDown");
-    await go("Ready");
-  }
-  await guest.pressPad("A");
+  await guest.chooseWithPad("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await guest.screen("play");
   // Only the host may pause this one. The guest gets a menu, and the round goes on.

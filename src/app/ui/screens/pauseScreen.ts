@@ -4,6 +4,7 @@ import type { RoundPause } from "../../sim/simProtocol";
 import { el } from "../dom";
 import { delayedNav, Menu, type MenuItem } from "../menu";
 import type { Screen } from "../screen";
+import { sidePanel } from "./sidePanel";
 
 export interface PauseOptions {
   pause: RoundPause;
@@ -51,7 +52,7 @@ export function pauseScreen(app: App, { pause: first, isPause, resume: ask, quit
   // Nobody here expected it, so what they were just pressing for their board mustn't pick anything.
   const onNav = first.canResume ? (command: Parameters<Menu["onNav"]>[0]) => menu.onNav(command) : delayedNav(menu);
   return {
-    element: el("section", { class: "screen overlay", "data-screen": "pause" }, el("div", { class: "card" }, title, menu.element, note)),
+    element: sidePanel("pause", title, note, menu.element),
     onNav,
     onReturn: () => menu.refresh(),
     // An input the menu needs only moves the menu, even if a player pauses with it.

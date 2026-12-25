@@ -1,5 +1,6 @@
 import type { MatchEvent } from "../../src/core/events";
 import type { CpuObserver } from "../../src/core/cpu/cpuPlayer";
+import type { RoundOfMatch } from "../../src/core/cpu/cpuThreads";
 import type { BoardView } from "../../src/core/boardView";
 import type { GarbageDelivery } from "../../src/core/garbage";
 import { createStream, mixSeed, nextInt, type RandomStream } from "../../src/core/random";
@@ -30,10 +31,14 @@ export class CaseRound {
   /** For what players choose to target. */
   private readonly random: RandomStream;
 
-  constructor(private readonly test: PlaytestCase, seed: number, observerFor?: (seat: number) => CpuObserver) {
+  /** Without `of`, the round is a match of its own. */
+  constructor(private readonly test: PlaytestCase, seed: number, { observerFor, of }: { observerFor?: (seat: number) => CpuObserver; of?: RoundOfMatch } = {}) {
     const { match: setup, players } = test;
     this.match = createMatch(setup, seed);
-    this.players = players.map((spec, i) => createPlayer(spec, setup.seats[i]!, seed, i, observerFor?.(i)));
+    this.players = players.map((spec, i) => {
+      const observer = observerFor?.(i);
+      return createPlayer(spec, setup.seats[i]!, seed, i, { ...(observer && { observer }), ...(of && { identity: { matchSeed: of.matchSeed, seat: of.players[i]! } }) });
+    });
     this.random = createStream(mixSeed(seed, 0x7a29));
     this.views = this.match.views();
     this.events = players.map(() => []);

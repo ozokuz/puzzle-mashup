@@ -1,4 +1,4 @@
-// #89: the numbers under the boards of the players at this computer.
+// #89: the numbers beside the boards of the players at this computer.
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { PreparedBoard } from "../../src/core/board";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
@@ -33,7 +33,7 @@ const badLines = () =>
     all.flatMap((line) => {
       const boxes = [...line.children].map((item) => item.getBoundingClientRect());
       const own = line.getBoundingClientRect();
-      const isFine = boxes.every((box) => box.left >= own.left && box.right <= own.right && box.bottom <= innerHeight) && parseFloat(getComputedStyle(line).fontSize) >= 8.5;
+      const isFine = boxes.every((box) => box.left >= own.left && box.right <= own.right && box.bottom <= innerHeight) && parseFloat(getComputedStyle(line).fontSize) >= 13;
       return isFine ? [] : [line.textContent];
     }),
   );
@@ -82,13 +82,13 @@ test("against others, everyone here has pace, APM and VS Score, and CPUs have no
   for (const player of ["Player 1 (host)", "Player 2"]) await app.choose("Ready", player);
   await app.choose("Start");
   await app.screen("play");
-  const nothing = { PPS: "0.00", APM: "0.0", VS: "0.0" };
+  const nothing = { PPS: "0.00", APM: "0.0", "VS Score": "0.0" };
   await expect.poll(numbers).toEqual([nothing, nothing]);
   await app.press("Space");
   await expect.poll(async () => Number((await numbers())[0]!.APM)).toBeGreaterThan(0);
   const [first, second] = await numbers();
   // One row sent and two garbage rows cleared, with one piece.
-  expect(first!.VS).toBe("300.0");
+  expect(first!["VS Score"]).toBe("300.0");
   expect(first!.APM).toMatch(/^\d+\.\d$/);
   expect(second).toEqual(nothing);
   await app.screenshotSizes("numbers-two-and-cpu");
@@ -99,15 +99,14 @@ test("the numbers of eight players at one computer can be read, also with 22 CPU
   await app.choose("Host");
   await app.screen("lobby");
   for (const count of [8, 30]) {
-    const label = count === 8 ? "Add a player here" : "Add a CPU";
+    const label = count === 8 ? "Add a player" : "Add a CPU";
     for (let i = 0; i < 40; i++) {
-      await app.focus(label);
-      if ((await app.focusedDetail()).startsWith(count === 8 ? "8 of" : "Level 3 · 30")) break;
-      await app.press("Enter");
+      if (parseInt(await app.playerCount()) === count) break;
+      await app.choose(label);
     }
     for (let player = 1; player <= 8; player++) {
-      await app.focus(player === 1 ? "Player 1 (host)" : `Player ${player}`, "Players");
-      if ((await app.focusedDetail()).includes("Not ready")) await app.press("ArrowRight");
+      await app.focus(`Player ${player}`);
+      if ((await app.playerRow(player)).state === "Not ready") await app.press("ArrowRight");
     }
     await app.prepare(...Array.from({ length: count }, () => EMPTY));
     await app.choose("Start");

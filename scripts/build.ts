@@ -46,9 +46,10 @@ await Promise.all([
     },
     outdir: `${dist}/renderer`,
     // Importing an audio file copies it along and gives its address.
-    loader: { ".ogg": "file", ".wav": "file", ".flac": "file", ".mp3": "file" },
+    loader: { ".ogg": "file", ".wav": "file", ".flac": "file", ".mp3": "file", ".ttf": "file" },
     platform: "browser",
     format: "esm",
   }),
 ]);
+for (const license of ["OFL-Barlow.txt", "OFL-symbols.txt"]) cpSync(`${app}/assets/fonts/${license}`, `${dist}/licenses/${license}`);
 cpSync(`${app}/ui/index.html`, `${dist}/renderer/index.html`);

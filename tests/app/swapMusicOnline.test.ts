@@ -38,12 +38,12 @@ test("each computer plays one track of its own song list through the whole round
   await host.focus("Swap every");
   for (let i = 0; i < 12 && (await host.focusedDetail()) !== "10 seconds"; i++) await host.press("ArrowLeft");
   await joinRoom(guest, invitation);
-  await guest.choose("Add a player here");
-  await expect.poll(() => guest.focusedDetail(), { timeout: 5000 }).toBe("2 of 8 at this computer");
+  await guest.choose("Add a player");
+  await expect.poll(() => guest.playerCount(), { timeout: 5000 }).toBe("3 of 99 · 2 of 8 here");
   await guest.choose("Ready", "Player 2 (you)");
   await guest.choose("Ready", "Player 3 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
 

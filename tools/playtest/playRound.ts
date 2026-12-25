@@ -1,4 +1,5 @@
 import type { BoardView } from "../../src/core/boardView";
+import type { RoundOfMatch } from "../../src/core/cpu/cpuThreads";
 import { FRAMES_PER_SECOND, type MatchSetup } from "../../src/core/match";
 import type { ScoringChoices } from "../../src/core/room/series";
 import type { TargetingChoice } from "../../src/core/targeting";
@@ -83,6 +84,8 @@ export interface RoundResult {
 export interface RoundOptions {
   frameLimit?: number;
   check?: FrameCheck;
+  /** The match that it is a round of. */
+  of?: RoundOfMatch;
 }
 
 /** Swap's clock and combo go by the round's frame, also for a player who is out. */
@@ -108,7 +111,7 @@ export function playRound(test: PlaytestCase, seed: number, options: RoundOption
   let frame = 0;
   let finish: number[][] = [];
   try {
-    const round = new CaseRound(test, seed);
+    const round = new CaseRound(test, seed, options);
     const { match } = round;
     const crowd = new CrowdRules(match);
     while (match.phase === "playing" && match.roundFrame < frameLimit) {

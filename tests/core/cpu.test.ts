@@ -3,10 +3,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { builtBoards } from "../../src/core/board";
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL } from "../../src/core/cpu/levels";
+import { CPU_LEVEL_NAMES, CPU_LEVELS, DEFAULT_CPU_LEVEL } from "../../src/core/cpu/levels";
 
-test("there are five levels, and the middle one is the default", () => {
-  expect(CPU_LEVELS).toEqual([1, 2, 3, 4, 5]);
+test("there are seven named levels, and the middle one is the default", () => {
+  expect(CPU_LEVELS.map((level) => `${level} ${CPU_LEVEL_NAMES[level]}`)).toEqual(["0 Starter", "1 Very Easy", "2 Easy", "3 Medium", "4 Hard", "5 Very Hard", "6 Insane"]);
   expect(DEFAULT_CPU_LEVEL).toBe(3);
 });
 

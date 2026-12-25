@@ -71,6 +71,8 @@ Each game has two built-in presets, **Classic** (close to the original) and **Mo
 | Hold, ghost, hard drop | No | Yes |
 | Combo, back-to-back, spins | No | Yes |
 
+**Clear delay:** full rows stay for 20 frames, on both presets, and only then does the next piece appear. **[Start]** The attack is sent at once. Without a clear, the next piece appears right after the lock.
+
 **Attack, in garbage rows:**
 
 | Clear | 1 line | 2 lines | 3 lines | 4 lines |
@@ -105,7 +107,7 @@ A spin that clears no lines sends nothing.
 
 - Four or more connected blobs of one color pop. Garbage beside a pop also disappears.
 - **Quick turn:** pressing rotate twice flips a pair stuck in a one-wide gap.
-- Board settling takes 18 frames before the first pop and 24 frames between links.
+- **Clear delay:** 42 frames before every pop, the first and each later link. **[Start]** Without a pop, the board settles for 18 frames, and for 24 after the last pop.
 - **Score:** `10 × blobs × (chain power + color bonus + group bonus)`, with the bracket limited to 1–999.
   - Chain power: 0, 8, 16, 32, 64, 96, then +32 per link, up to 512.
   - Color bonus for 1/2/3/4/5 colors: 0/3/6/12/24.
@@ -127,7 +129,7 @@ A spin that clears no lines sends nothing.
 | Ghost, hard drop | No | Yes |
 
 - Four or more of one color in a straight line clear. Capsule halves fall together until one is cleared. Viruses don't fall.
-- Cascades wait 18 frames before the first clear and 24 between clears.
+- **Clear delay:** 18 frames before the first clear after a lock, and 36 before each later link and before a clear made by garbage that landed. **[Start]** Without a clear, the board settles for 18 frames, and for 24 after the last clear.
 
 **Viruses are ammunition.** Clearing a virus sends extra garbage, and raising the board brings in more viruses.
 
@@ -139,7 +141,7 @@ A spin that clears no lines sends nothing.
 
 | Target | 2 lines | 3 lines | 4+ lines | Each virus | Emptied bottle |
 | --- | --- | --- | --- | --- | --- |
-| Another Capsule player (pieces) | 2 | 3 | 4 | +1 | +4 |
+| Another Capsule player (pieces) | 4 | 8 | 12 | +3 | +12 |
 | Any other game (units) | 4 | 8 | 12 | +2 | +12 |
 
 ### 2.4 Panel
@@ -191,7 +193,7 @@ Garbage is measured in **units**. 6 units equal one Tetra row.
 | Capsule | Loose colored halves, 1 unit each, taking turns with garbage rows of viruses, 8 units each **[Start]** (3.3) |
 | Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
 
-There are two exceptions to the originals in same-game matches: Capsule vs Capsule has raising and virus attacks, and three games run at another strength than 100% (3.2): Blob vs Blob at 15% on Classic and 12% on Modern, Capsule vs Capsule at 240% and 200%, and Panel vs Panel at 70% on both. Scaling can change which pieces arrive: at 70%, a Panel combo of four waits for the next attack.
+**Against the same game, attacks arrive at 100% by default (3.2),** so Tetra, Blob and Panel keep the attacks of their originals. Capsule vs Capsule has raising and virus attacks, which the original doesn't.
 
 ### 3.2 Matchup percentages
 
@@ -201,23 +203,23 @@ Each sender and receiver has one percentage for Classic and one for Modern. **Th
 
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
-| **Tetra** | 100% | 35% **[Start]** | 75% **[Start]** | 120% **[Start]** |
-| **Blob** | 50% **[Start]** | 15% **[Start]** | 45% **[Start]** | 20% **[Start]** |
-| **Capsule** | 175% **[Start]** | 45% **[Start]** | 240% **[Start]** | 150% **[Start]** |
-| **Panel** | 90% **[Start]** | 10% **[Start]** | 45% **[Start]** | 70% **[Start]** |
+| **Tetra** | 100% | 30% **[Start]** | 68% **[Start]** | 130% **[Start]** |
+| **Blob** | 60% **[Start]** | 100% | 45% **[Start]** | 55% **[Start]** |
+| **Capsule** | 200% **[Start]** | 52% **[Start]** | 100% | 205% **[Start]** |
+| **Panel** | 80% **[Start]** | 14% **[Start]** | 34% **[Start]** | 100% |
 
 **To a Modern receiver:**
 
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
 | **Tetra** | 100% | 15% **[Start]** | 25% **[Start]** | 40% **[Start]** |
-| **Blob** | 30% **[Start]** | 12% **[Start]** | 33% **[Start]** | 25% **[Start]** |
-| **Capsule** | 200% **[Start]** | 90% **[Start]** | 200% **[Start]** | 170% **[Start]** |
-| **Panel** | 120% **[Start]** | 35% **[Start]** | 50% **[Start]** | 70% **[Start]** |
+| **Blob** | 85% **[Start]** | 100% | 35% **[Start]** | 50% **[Start]** |
+| **Capsule** | 415% **[Start]** | 90% **[Start]** | 100% | 200% **[Start]** |
+| **Panel** | 160% **[Start]** | 33% **[Start]** | 48% **[Start]** | 100% |
 
-The aim is room to recover and counter after an early attack, while still rewarding stronger play. In early playtests, Tetra overwhelmed Blob, and the first 4-chain usually won Blob vs Blob.
+**A game against itself is at 100% by default.** The host can change it, as the others. Early on, Blob vs Blob and Panel vs Panel were weakened to make rounds last a minute. Short rounds are fine now.
 
-The values come from rounds between equal CPUs ([balance report](docs/reports/versus-balance/README.md)). They aim at even wins and rounds of 1–5 minutes. Nobody has played with them yet.
+The other values come from rounds between CPUs of the top level, 6 ([balance report](docs/reports/versus-balance/README.md)). They aim at 40–60% of the wins for each game and at most 5 minutes for the median round. Lower levels aren't balanced, because CPUs gain differently from level to level. Nobody has played with these values yet.
 
 ### 3.3 From clear to landing
 
@@ -272,7 +274,7 @@ Each player plays one game.
 
 Each player rotates through 2–4 games, with a separate board for each.
 
-- Everyone swaps at the same moment. The host sets the interval from 10 to 120 seconds; the default is 30. A 3-second warning is shown.
+- Everyone swaps at the same moment. The host sets the interval from 10 to 120 seconds; the default is 30. The last 5 seconds are counted down on every board, with a tick each.
 - **The board you leave** finishes what it's doing and then freezes.
   - If the player moved, rotated or dropped the falling piece, it keeps falling, locks and can clear.
   - If the player never touched it, it vanishes when it lands.
@@ -384,10 +386,21 @@ Eliminated players keep watching. Others can join a room as spectators without t
 ### 5.6 CPU players
 
 - CPUs can play every game and every match type. They may be weaker at Fusion at first.
-- There are **5 difficulty levels**, set per seat, with the middle one as the default. Levels change speed, how far ahead the CPU looks and how often it makes mistakes.
-- **Levels 4 and 5 use the strongest tactics.** In Tetra, they keep a well and save up for quads, unless they have to clear to survive. On Modern, they also build slots for T-spins, and slide or turn pieces under overhangs. They take a perfect clear or a long combo there when the visible pieces send more that way. Once garbage has reached them, and while no long back-to-back would break, they can also build a 4-wide well for a combo. They open about a quarter of their rounds there with one too, before any garbage comes. They give up all of these when the stack and the waiting garbage get too high. **[Start]**
+- There are **7 CPU levels**, set per seat, with the middle one as the default: 0 Starter, 1 Very Easy, 2 Easy, 3 Medium, 4 Hard, 5 Very Hard and 6 Insane. Levels change speed, how far ahead the CPU looks, how often it makes mistakes and which playstyles it knows.
+- **Playstyles:** for every match, each CPU gets one of those that its level knows for its game. In Swap it gets one for each board. Levels 0 and 1 know none: they only clear and survive. **[Start]**
+
+| Game | From level 2 | From level 3 | From level 5 |
+| --- | --- | --- | --- |
+| Tetra (Modern) | Quads | Back-to-back with T-spins and quads | Perfect clears; T-spin doubles and triples from an overhang; a 4-wide |
+| Tetra (Classic) | Quads | – | A 4-wide |
+| Blob | 3-chains | 5-chains | Chains of 6 or more |
+| Capsule | Viruses | Three lines or more in one move | – |
+| Panel | Many small chains | Large chains | – |
+| Fusion | Clearing at once | Building up the shared chain | – |
+
+- **Personality:** each CPU also gets its own aggression, speed (up to 15% more or less thinking time) and readiness to leave its playstyle. They stay for the whole match and have the same bounds at every level. The game shows neither these nor the playstyle. **[Start]**
 - CPUs use the same inputs as people and see only the visible next pieces.
-- **Blob:** levels 4 and 5 save up for a chain of 6 or more while they have room and time. When either runs short, they set off a large 3-chain, or whatever longer one they have. Smaller clears are for holding back garbage and surviving.
+- **Under pressure, surviving comes first,** whatever the playstyle. A CPU for T-spins on Modern slides and turns pieces under overhangs. One for 4-wides opens every round with one, and on Modern builds others once garbage has reached it. In Tetra, CPUs that look ahead also take a perfect clear or a long combo when the visible pieces send clearly more that way. In Blob, CPUs for 5-chains and longer settle for a large 3-chain when room or time runs short.
 
 ---
 
@@ -476,8 +489,9 @@ Title ─┬─ Play alone ──► game and rule preset ──► Round
 - **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
 - **Board heights:** in each group, the local players' boards and the opponents' grid, the visible part of every board is equally high, whatever its game. Floors are level. Cells are whole pixels, so heights may differ by a few pixels. Only the enlarged target and attackers stand out.
 - **Beside each local board:** hold and active streaks on the left, next pieces on the right.
+- **In Swap:** the time to the next swap stands once at the top center of the screen, for everyone. A player's other boards are side by side below their next pieces, the next one first and brightest, on the same floor as the active board. The swap combo is listed with the streaks, or along the board's top edge where there is no room.
 - **Waiting garbage:** a vertical bar at the board's left edge, as high as the rows it will fill. What lands first is at the bottom, with a gap between attacks. Orange lands at the next chance, and blue is on the way. A bar taller than the board stops at the top and shows the remaining rows as a number. Opponents have the bar too while their boards show details. It doesn't show the garbage's exact shape.
-- **At the lower left of each local board,** beside the garbage bar: the round's numbers so far. Opponents have none.
+- **At the lower left of each local board,** beside the garbage bar: the round's numbers so far. Where many boards leave too little room there, they are in a line under the board. Opponents have none.
 
   | Number | Shown | Meaning |
   | --- | --- | --- |
@@ -486,7 +500,7 @@ Title ─┬─ Play alone ──► game and rule preset ──► Round
   | APM | Against others | Tetra rows of garbage sent per minute, after cancelling and the matchup percentage |
   | VS Score | Against others | Rows of garbage sent and removed per 100 pieces, or per 100 swaps in Panel. Cancelled garbage counts as removed. |
 - **After a round,** a side panel shows the score for a few seconds, over the boards. In a large match it has the leaders and the players here.
-- **After a match,** the results take the whole screen: the winner's name, all standings and what to do next.
+- **After a match,** the results take the whole screen: the winner's name, all standings and what to do next. A round played alone ends on the same screen, with its score and numbers.
 - **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
 - F11 toggles fullscreen, and the choice is remembered.
 
@@ -528,7 +542,20 @@ A round played alone has a score. It decides nothing.
 - **Motion in menus:** panels slide in within 150 ms, focus moves at once, and match results appear within a second. Input always works meanwhile. The system's setting for reduced motion turns all of it off and stops the falling pieces.
 - Bright, flat shapes with a distinct style for each game, drawn in code at first.
 - Viruses are original creatures. Linked capsule halves are visibly joined.
-- Clear notices are outlined text on the board, without a background box.
+- Clear notices are outlined text on the board, without a background box. They pop in with a quick scale.
+- **Animations** show what the rules have done. They change no rule and no timing, so a round is the same with and without them. Only boards with cells of 10 pixels or more have them, opponents and replays included.
+
+  | Where | Animation |
+  | --- | --- |
+  | **Tetra** | Full rows flash white, then the stack above drops, all within the clear delay |
+  | **Blob** | Loose blobs and garbage fall one row per frame. Blobs spring without leaving their cell, then grow together with their neighbors. Popping blobs flash 5 times and shrink away. |
+  | **Capsule** | After a clear, loose halves hover for 9 frames, then fall one row per frame. Garbage falls in at once. Clears flash twice in their own color and shrink away. |
+  | **Fusion** | Each tile lands as in its own game, but everything falls at once, without hovering. Clears flash twice, Capsule tiles in their own color. A long fall is faster, so that at least 8 frames are left for the flashes **[Start]**. |
+  | **Panel** | Swapped panels slide past each other and are in place on the third frame, also in Fusion. A clear flashes once, then its panels pop one by one, 4 frames apart. The last is gone 13 frames before the clear is over. Panels are squashed for a moment when they land. |
+  | **Swap** | In the last 5 seconds, each second pops in like a clear notice in the middle of the board. At the swap, the boards trade places within 18 frames, most of the way in the first 6: the new one grows out of its place below the next pieces, and the old one shrinks into its own. Play goes on meanwhile. |
+  | **Hard drop** | A Tetra piece leaves a fading trail and a short line where it lands, also in Fusion. Every piece nudges the board down by a twentieth of a cell for 6 frames, only for players at this computer. What is beside it stands still. |
+
+- **Effects** in Options is Full (the default) or Reduced, and belongs to the computer. Reduced has one brightening instead of flashes, and no shake, trail, springs or scaling notices. In Swap, the new board fades in instead of moving. Falling, connecting, sliding swaps and shrinking stay.
 - Synthesized sound effects at first.
 - Original music tracks that intensify when the player is in danger, added after the gameplay works. Options has three song lists: Calm and Battle with four tracks each, and Random with all of them, which is the default. Each round plays one random track of the chosen list from start to end, through Swap's changes of board too.
 

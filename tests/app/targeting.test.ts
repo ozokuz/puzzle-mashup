@@ -36,13 +36,11 @@ async function clickBoard(seat: number): Promise<void> {
 }
 
 async function startMatch(cpus: number, starts: PreparedBoard[]): Promise<void> {
-  await app.focus("Add a CPU");
-  await app.press("ArrowLeft", "ArrowLeft");
-  for (let i = 0; i < cpus; i++) await app.press("Enter");
+  await app.addCpus(cpus, 1);
   await app.focus("Player 1 (host)");
   await app.press("ArrowRight");
   await app.focus("Player 2");
-  if ((await app.focusedDetail()).includes("Not ready")) await app.press("ArrowRight");
+  if ((await app.playerRow(2)).state === "Not ready") await app.press("ArrowRight");
   await app.prepare(...starts);
   await app.fixSeed(1);
   await app.choose("Start");
@@ -162,9 +160,7 @@ test("one player against seven sees the target and attackers larger, everyone el
   expect(await app.page.locator(".screen:last-child .menu").textContent()).toContain("Right click");
   await app.press("Escape", "Escape");
   await app.choose("Remove", "Player 2");
-  await app.focus("Add a CPU");
-  await app.press("ArrowLeft", "ArrowLeft");
-  for (let i = 0; i < 7; i++) await app.press("Enter");
+  await app.addCpus(7, 1);
   await app.focus("Player 1 (host)");
   await app.press("ArrowRight");
   // With this seed, a double reaches Player 1 at once and waits for as long as their first piece falls.

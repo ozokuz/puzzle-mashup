@@ -23,8 +23,12 @@ export const BLOB_HEIGHT = BLOB_VISIBLE_HEIGHT + 1;
 export const BLOB_SPAWN_X = 2;
 export const BLOB_SPAWN_Y = BLOB_VISIBLE_HEIGHT - 1;
 
+/** After a lock or landed garbage, if nothing pops. Fusion waits this long in any case. */
 export const SETTLE_FRAMES = 18;
+/** After a pop, if it was the last. Fusion waits this long in any case. */
 export const LINK_FRAMES = 24;
+/** The clear delay: before every pop, whatever led to it. */
+export const CLEAR_FRAMES = 42;
 
 export const BLOB_RULES: Record<RulePreset, BlobRules> = {
   classic: {

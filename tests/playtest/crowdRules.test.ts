@@ -8,6 +8,7 @@ import { CrowdRules, type CrowdFrame, type ShownTargets } from "../../tools/play
 import { createPlayer } from "../../tools/playtest/players";
 import { swapCrowd, swapMatch } from "../../tools/playtest/swapSets";
 import { seatsOf } from "../support/lastStanding";
+import { RECORDED_TUNING } from "../support/oldDefaults";
 
 const shownBy = (match: Match): ShownTargets => ({ targets: match.targets, choices: match.choices });
 
@@ -50,12 +51,14 @@ test("so does a round of 99, and one of different Fusion combinations", () => {
 
 test("a wrong target, garbage for the wrong player, lost garbage and a wrong finish are noticed", () => {
   const late = 1500;
-  const aimAt = (target: (seat: number, now: number) => number) => complaint(5, (frame) => (frame.frame < late ? frame : { ...frame, shown: { ...frame.shown, targets: frame.shown.targets.map((now, seat) => target(seat, now)) } }));
+  // With percentages that let the round last longer than that.
+  const spoiled = (spoil: (frame: CrowdFrame) => CrowdFrame) => complaint(5, spoil, { setup: { ...seatsOf(5, builtBoards()), tuning: RECORDED_TUNING } });
+  const aimAt = (target: (seat: number, now: number) => number) => spoiled((frame) => (frame.frame < late ? frame : { ...frame, shown: { ...frame.shown, targets: frame.shown.targets.map((now, seat) => target(seat, now)) } }));
   expect(aimAt((seat) => seat)).toMatch(/not a living opponent|nobody to aim at/);
   expect(aimAt((seat, now) => (now < 0 ? now : (now + 1) % 5 === seat ? (now + 2) % 5 : (now + 1) % 5))).toMatch(/aims at/);
-  expect(complaint(5, (frame) => ({ ...frame, events: frame.events.map((event) => (event.type === "garbageSent" ? { ...event, to: (event.to + 1) % 5 } : event)) }))).toMatch(/but hit/);
-  expect(complaint(5, (frame) => ({ ...frame, events: frame.events.map((event) => (event.type === "garbageSent" ? { ...event, units: event.units + 1 } : event)) }))).toMatch(/garbage waits|received less/);
-  expect(complaint(5, (frame) => ({ ...frame, events: frame.events.map((event) => (event.type === "roundOver" ? { ...event, finish: [...event.finish].reverse() } : event)) }))).toMatch(/Finished as/);
+  expect(spoiled((frame) => ({ ...frame, events: frame.events.map((event) => (event.type === "garbageSent" ? { ...event, to: (event.to + 1) % 5 } : event)) }))).toMatch(/but hit/);
+  expect(spoiled((frame) => ({ ...frame, events: frame.events.map((event) => (event.type === "garbageSent" ? { ...event, units: event.units + 1 } : event)) }))).toMatch(/garbage waits|received less/);
+  expect(spoiled((frame) => ({ ...frame, events: frame.events.map((event) => (event.type === "roundOver" ? { ...event, finish: [...event.finish].reverse() } : event)) }))).toMatch(/Finished as/);
 });
 
 test("in Swap the rules hold too, and garbage that comes from nowhere or gets lost is noticed", () => {

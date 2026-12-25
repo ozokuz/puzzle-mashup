@@ -30,7 +30,7 @@ function matchOf(setup: MatchSetup, frames: number): string {
     gone.forEach((order) => recorder.eliminate(order));
     match.step(held, [], [], gone);
   }
-  const players = setup.seats.map((_, seat) => ({ name: seat === 0 ? "Player 1" : `CPU ${seat + 1} (level 3)`, isOwn: seat === 0 }));
+  const players = setup.seats.map((_, seat) => ({ name: seat === 0 ? "Player 1" : `CPU ${seat + 1} (Medium)`, isOwn: seat === 0 }));
   const after = recordRound(series, finishingGroups(match.winners, match.eliminations));
   return writeReplay(createReplay({ playedAt: 1_766_620_800_000, players, series: after, rounds: [recorder.finish(match.roundFrame)] }));
 }

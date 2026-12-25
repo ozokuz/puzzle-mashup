@@ -61,8 +61,7 @@ test("Modern Capsule plays from title to results by keyboard, with viruses, a cl
 
 test("Classic Capsule plays to the results with a controller, raising with LB", async () => {
   await app.connectController();
-  while ((await app.focusedItem()) !== "Capsule Classic") await app.pressPad("DpadDown");
-  await app.pressPad("A");
+  await app.playAloneByPad("Capsule", "Classic");
   await app.screen("play");
   await app.screenshot("classic-capsule-start");
   await app.pressPad("A", "DpadLeft");

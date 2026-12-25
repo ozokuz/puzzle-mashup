@@ -6,18 +6,21 @@ import type { Room } from "../../room/room";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
 import { boardName, choiceName, gamesOf } from "../names";
 import type { Screen } from "../screen";
+import type { SeatAt } from "./lobbyScreen";
 import { menuCard } from "./menuCard";
 
 const PLACES = ["First", "Second", "Third", "Fourth"];
 
 /** What a seat plays in Swap, or null while the match has another type. */
-function boardsAt(room: Room, seat: number | "shared"): SwapChoice | null {
+function boardsAt(room: Room, at: SeatAt): SwapChoice | null {
+  const seat = at();
+  if (seat === null) return null;
   const now = seat === "shared" ? sharedChoice(room.lobby) : choiceOf(room.lobby, seat);
   return "boards" in now ? now : null;
 }
 
 /** Shows the games in order, and opens the list of them. */
-export function swapBoardsItem(app: App, room: Room, seat: number | "shared"): MenuItem {
+export function swapBoardsItem(app: App, room: Room, seat: SeatAt): MenuItem {
   return {
     label: "Games",
     detail: () => {
@@ -36,21 +39,12 @@ export function swapIntervalItem(room: Room): MenuItem {
 }
 
 /** The games of one seat, or of everyone, in the order they take turns. */
-function swapBoardsScreen(app: App, room: Room, seat: number | "shared"): Screen {
-  /** Who chooses here. Someone else may move up to this place, or the host may make it their own choice. */
-  const chooser = () => {
-    const { selection, seats } = room.lobby.setup;
-    if ((seat === "shared") !== (selection === "shared")) return null;
-    if (seat === "shared") return "everyone";
-    const player = seats[seat]?.player;
-    if (!player) return null;
-    return player.kind === "person" ? `${player.computer} ${player.localPlayer}` : "cpu";
-  };
-  const opened = chooser();
-  const isOpen = () => opened !== null && chooser() === opened && boardsAt(room, seat) !== null;
+function swapBoardsScreen(app: App, room: Room, seat: SeatAt): Screen {
+  /** The player may leave, or the host make it one choice for everyone. */
+  const isOpen = () => (seat() === "shared") === (room.lobby.setup.selection === "shared") && boardsAt(room, seat) !== null;
   const boards = () => (isOpen() ? boardsAt(room, seat)! : { boards: [] });
   const change = (changed: SwapChoice) => {
-    if (isOpen()) room.chooseBoard(seat, changed);
+    if (isOpen()) room.chooseBoard(seat()!, changed);
   };
   const close = () => app.screens.pop();
 
@@ -67,7 +61,8 @@ function swapBoardsScreen(app: App, room: Room, seat: number | "shared"): Screen
     run: () => change(boards().boards[place] ? playLater(boards(), place) : changeSwapBoard(boards(), place, 1)),
   }));
   const menu = new Menu(app.sounds, [...rows, { label: "Back", run: close }], close);
-  const title = seat === "shared" ? "Games for everyone" : `Games of ${room.lobby.seats[seat]!.player.name}`;
+  const first = seat();
+  const title = typeof first === "number" ? `Games of ${room.lobby.seats[first]!.player.name}` : "Games for everyone";
   const screen: Screen = {
     ...menuCard("swap-boards", title, menu, "← → change · Select a game to play it one turn later"),
     onRoomChanged: () => {

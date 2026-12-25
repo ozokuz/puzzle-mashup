@@ -16,30 +16,6 @@ afterEach(async () => {
 
 const stat = (name: string) => app.page.locator(".stats div", { hasText: name }).locator("dd").textContent();
 
-test("the title shows every game without scrolling, and all of it can be reached", async () => {
-  await app.focus("Panel Modern");
-  await app.screenshotSizes("title-with-panel");
-  // A real mouse may lie over the window, and items move under it when the size changes.
-  await app.focus("Panel Modern");
-  await app.press("ArrowLeft");
-  expect(await app.focusedItem()).toBe("Panel Classic");
-  await app.press("ArrowUp", "ArrowDown", "ArrowRight", "ArrowUp");
-  expect(await app.focusedItem()).toMatch(/ Modern$/);
-  await app.page.setViewportSize({ width: 960, height: 600 });
-  const cut = await app.page.evaluate(() => {
-    // As if there were four games, whatever is built today.
-    const menu = document.querySelector(".title .menu")!;
-    const pairs = [...menu.querySelectorAll(".paired")];
-    for (let i = pairs.length; i < 8; i++) pairs.at(-1)!.after(pairs.at(-1)!.cloneNode(true));
-    return [...document.querySelectorAll(".title h1, .title .menu-item, .title .hint")].filter((element) => {
-      const box = element.getBoundingClientRect();
-      return box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth;
-    }).length;
-  });
-  await app.screenshot("title-with-four-games");
-  expect(cut).toBe(0);
-});
-
 test("Modern Panel plays from title to results by keyboard, with a chain built by hand", async () => {
   await app.prepare({ rows: ["######", "######", "..G...", "RRRGYG", "YBYBGB"], pieces: "RGBYRGBYRGBYGBYRGB" });
   await app.choose("Panel Modern");
@@ -67,8 +43,7 @@ test("Modern Panel plays from title to results by keyboard, with a chain built b
 
 test("Classic Panel plays to the results with a controller", async () => {
   await app.connectController();
-  while ((await app.focusedItem()) !== "Panel Classic") await app.pressPad("DpadDown");
-  await app.pressPad("A");
+  await app.playAloneByPad("Panel", "Classic");
   await app.screen("play");
   await app.pressPad("DpadLeft", "DpadDown", "A", "DpadUp", "B");
   await app.screenshotSizes("classic-panel-play");

@@ -33,6 +33,9 @@ export const TETRA_WIDTH = 10;
 export const TETRA_VISIBLE_HEIGHT = 20;
 export const TETRA_HEIGHT = TETRA_VISIBLE_HEIGHT + 2;
 
+/** The clear delay: from a lock that clears until the full rows go and the next piece appears. Without a clear there is no wait. */
+export const CLEAR_FRAMES = 20;
+
 export const TETRA_RULES: Record<RulePreset, TetraRules> = {
   classic: {
     randomizer: "uniform",
