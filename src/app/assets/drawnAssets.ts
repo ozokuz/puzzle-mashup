@@ -5,8 +5,7 @@ import type { AssetSet } from "./assets";
 import { drawBlob, drawPebble } from "./drawn/blobTiles";
 import { drawCorner, drawIcon, drawRow } from "./drawn/boards";
 import { drawHalf, drawVirus } from "./drawn/capsuleTiles";
-import { drawLogo, LOGO_RATIO } from "./drawn/logo";
-import { drawClearing, drawCrushed, drawFrozen, drawHelperMark, drawLanding, drawSinking, drawSolidBase } from "./drawn/marks";
+import { drawClearing, drawCrushed, drawFrozen, drawHelperMark, drawSinking, drawSolidBase } from "./drawn/marks";
 import { BLOBS, CAPSULE_ORDER, GAME_COLORS, hex, PANEL_GREY, PANELS, TILE_COLORS } from "./drawn/palette";
 import { drawFamiliarSmallTile, drawFamiliarTile, familiarTileColor } from "./drawn/familiarTiles";
 import { drawCursor, drawPanel, drawSlab } from "./drawn/panelTiles";
@@ -15,9 +14,10 @@ import type { Context } from "./drawn/shapes";
 import { drawTetraTile } from "./drawn/tetraTiles";
 import { SYNTH_MUSIC } from "./music";
 import { SYNTH_SOUNDS } from "./synthSounds";
+import { aroundBoards } from "./themedAssets";
 
 /** Shapes drawn in code: bright and flat (GDD 8). Each game's are in a file of their own in `drawn/`. */
-const FONT = "800 {size}px 'Trebuchet MS', 'Noto Sans', system-ui, sans-serif";
+const FONT = "600 {size}px 'Barlow Semi Condensed', 'Puzzle Mashup Symbols', sans-serif";
 
 /** How pieces look. Everything around them is alike in both looks. */
 type Pieces = Pick<AssetSet, "drawTile" | "drawSmallTile" | "tileColor" | "flatSmallBoards" | "ghost" | "joint">;
@@ -56,7 +56,6 @@ const withPieces = (pieces: Pieces): AssetSet => ({
   drawIcon: (context, game, size) => drawIcon(context, game, size, pieces.drawTile),
   drawRow,
   drawCorner,
-  logo: { ratio: LOGO_RATIO, draw: (context, height) => drawLogo(context, height, FONT) },
   drawClearing,
   drawCursor,
   isSolid: (tile) => isCapsuleTile(tile) && formOf(tile) === Form.Virus,
@@ -65,7 +64,6 @@ const withPieces = (pieces: Pieces): AssetSet => ({
   drawSinking,
   drawCrushed,
   drawFrozen,
-  drawLanding,
   joins: (tile) => tile in BLOBS,
   boards: {
     tetra: look("tetra"),
@@ -75,10 +73,8 @@ const withPieces = (pieces: Pieces): AssetSet => ({
     fusion: look("fusion"),
   },
   colors: {
-    background: hex("#100c22"),
-    frame: hex("#7d78c9"),
-    panel: hex("#1f1940"),
-    label: hex("#c9c6f2"),
+    // `withTheme` changes these.
+    ...aroundBoards("ocean"),
     notice: hex("#ffffff"),
     garbageOnTheWay: hex("#2f7fd6"),
     garbageReady: hex("#ff5a2c"),

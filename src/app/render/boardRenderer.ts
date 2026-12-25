@@ -3,9 +3,11 @@ import { FRAMES_PER_SECOND } from "../../core/longRounds";
 import { SWAP_COMBO_FRAMES, SWAP_WARNING_FRAMES } from "../../core/swap";
 import { GAME_NAMES } from "../ui/names";
 import type { Notice } from "../ui/notices";
+import { interfaceScale, SMALLEST_TEXT } from "../ui/scale";
 import type { AssetSet, Color } from "../assets/assets";
 import type { BoardEffects } from "./boardEffects";
-import type { BoardPlace, Box, SwapPlace } from "./boardLayout";
+import { DETAIL_CELL, edgeOf, type BoardPlace, type Box, type SwapPlace } from "./boardLayout";
+import { barParts } from "./garbageBar";
 import { SpriteBatch } from "./spriteBatch";
 import { columnTops } from "./stackOutline";
 
@@ -14,14 +16,10 @@ const WHITE: Color = [1, 1, 1, 1];
 const INCOMING_ROW: Color = [0.45, 0.45, 0.5, 1];
 /** A held piece that can't be used again yet. */
 const UNAVAILABLE: Color = [1, 1, 1, 0.35];
-const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "COMBO", backToBack: "BACK-TO-BACK", chain: "CHAIN" };
+const STREAK_NAMES: Record<Streak["kind"], string> = { combo: "Combo", backToBack: "Back-to-back", chain: "Chain" };
 const TILE_PIXELS = 64;
-/** The size of a stud at a corner of a board, in cells. */
-const CORNER = 0.55;
-/** How round the plates beside a board are, in cells. */
+/** How round plates are, in cells. */
 const PLATE_CORNER = 0.35;
-/** Below this many pixels per cell, tiles are small signs of their game and color. */
-const DETAIL_CELL = 10;
 /** Below this, the outline of a piece would hide the piece. */
 const PIECE_OUTLINE_CELL = 6;
 /** A limit counts as low from this part on. */
@@ -34,13 +32,23 @@ const OUTLINE_CELL = 4;
 const STACK_SHADE = 0.45;
 /** How far towards white the edge of an outlined stack is. */
 const OUTLINE_LIGHT = 0.4;
-/** Width of waiting garbage, in cells. */
-const INCOMING_CELLS = 4;
-/** Laid over a board whose player is out. */
-const OUT_SHADE = 0.6;
-
+/** What stands beside a board, in units of `edgeOf`: the cells of its pieces, headings, values, and the inside of a box. */
+const PREVIEW_CELL = 0.73;
+const HEADING = 0.56;
+const VALUE = 1.3;
+const PADDING = 0.35;
+/** The height of one of the next pieces with the space around it, in its own cells. */
+const NEXT_ROWS = 2.75;
+/** Where a shifter also shows what it can become. */
+const NEXT_ROWS_FUSION = 3.4;
+const NEXT_ROWS_CAPSULE = 2;
+/** From this width on, there is room for a plus sign before the rows that a garbage bar can't show. */
+const PLUS_WIDTH = 26;
+/** Laid over a board whose player is out. What is on a board doesn't follow the theme, and so neither do these. */
+const OUT_SHADE: Color = [0.03, 0.06, 0.1, 0.6];
+const OUT_TEXT: Color = [0.75, 0.8, 0.86, 1];
 /** Laid over the boards that a player isn't on, except the next one. */
-const LATER_SHADE = 0.45;
+const LATER_SHADE: Color = [0.03, 0.06, 0.1, 0.45];
 /** In the last seconds before a swap, the number over the board. */
 const COUNTDOWN: Color = [1, 1, 1, 0.75];
 
@@ -100,20 +108,22 @@ export class BoardRenderer {
 
   /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
   private drawPlayer(view: BoardView, notice: Notice | null, effects: BoardEffects | undefined, place: BoardPlace, marksOut: boolean): void {
-    const { x, y, cell, hasSides, swap } = place;
+    const { x, y, cell, sides, bar, swap } = place;
     this.drawBoard(view, x, y, cell, effects);
     const width = view.width * cell;
     const top = y + (view.height - view.visibleHeight) * cell;
-    if (hasSides) {
-      this.drawNext(view, x + width + cell, top, cell);
-      const used = this.drawHoldAndStreaks(view, x - cell, top, cell);
-      this.drawIncoming(view, x - cell, used, y + view.height * cell, cell);
+    const height = view.visibleHeight * cell;
+    const { unit } = edgeOf(height);
+    if (sides) {
+      this.drawNext(view, sides.right, unit);
+      this.drawHoldAndStreaks(view, sides.left, unit);
     }
+    if (bar) this.drawGarbageBar(view, bar, cell);
     if (swap && view.swap) this.drawSwap(view.swap, swap);
     if (view.swap?.combo && !swap?.combo && view.alive) this.drawSmallCombo(view.swap.combo, x, top, width, cell);
-    if (hasSides && view.alive && view.swap) this.drawWarning(view.swap.framesLeft, x, top, width, view.visibleHeight * cell, cell);
+    if (sides && view.alive && view.swap) this.drawWarning(view.swap.framesLeft, x, top, width, height);
     if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
-    else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + cell * 4, width, cell);
+    else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + unit * 4, width, unit);
   }
 
   /** The time to the next swap, the combo, and the boards that the player isn't on. */
@@ -124,7 +134,7 @@ export class BoardRenderer {
     const seconds = String(secondsLeft(framesLeft));
     if (combo) this.drawSwapMeter(clock, "SWAP IN", seconds, framesLeft / interval, color);
     else {
-      this.batch.text(`SWAP IN ${seconds}`, clock.x + clock.width / 2, clock.y, clock.height * 0.65, colors.notice, { font, align: "center" });
+      this.batch.text(`SWAP IN ${seconds}`, clock.x + clock.width / 2, clock.y, readable(clock.height * 0.65), colors.notice, { font, align: "center" });
       this.drawBar({ ...clock, y: clock.y + clock.height * 0.85, height: clock.height * 0.15 }, framesLeft / interval, color);
     }
     if (combo && swap.combo) this.drawSwapMeter(combo, "SWAP COMBO", `+${swap.combo.bonusPercent}%`, swap.combo.framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
@@ -135,12 +145,11 @@ export class BoardRenderer {
       const { name, x, y, cell } = place;
       const isNext = i === 0;
       const text = `${isNext ? "NEXT: " : ""}${GAME_NAMES[view.gameMode].toUpperCase()}`;
-      this.batch.text(text, name.x + name.width / 2, name.y, name.height * 0.85, isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
+      this.batch.text(text, name.x + name.width / 2, name.y, readable(name.height * 0.85), isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
       // Where the piece would land isn't worth a mark that small tiles would show like the stack.
       this.drawBoard({ ...view, ghost: [] }, x, y, cell);
       if (isNext) return;
-      const [red, green, blue] = colors.background;
-      this.batch.rect(x, y, view.width * cell, view.height * cell, [red, green, blue, LATER_SHADE]);
+      this.batch.rect(x, y, view.width * cell, view.height * cell, LATER_SHADE);
     });
   }
 
@@ -150,8 +159,12 @@ export class BoardRenderer {
     const middle = x + width / 2;
     const options = { font, align: "center", maxWidth: width * 0.8 } as const;
     this.plate(x + width * 0.03, y, width * 0.94, height * 0.96, height / 3, colors.panel);
-    this.batch.text(label, middle, y + height * 0.08, Math.min(16, height * 0.22), colors.label, options);
-    this.batch.text(value, middle, y + height * 0.29, height * 0.46, colors.notice, options);
+    const small = readable(Math.min(16 * interfaceScale(), height * 0.22));
+    // Where the label can't shrink any further, the value makes room for it.
+    const isTight = small > height * 0.22;
+    const large = readable(isTight ? height * 0.8 - small - 5 : height * 0.46);
+    this.batch.text(label, middle, y + (isTight ? -1 : height * 0.08), small, colors.label, options);
+    this.batch.text(value, middle, y + (isTight ? height * 0.8 - 3 - large : height * 0.29), large, colors.notice, options);
     this.drawBar({ x: x + width * 0.12, y: y + height * 0.8, width: width * 0.76, height: Math.max(3, height * 0.08) }, part, color, colors.background);
   }
 
@@ -165,25 +178,26 @@ export class BoardRenderer {
     const { colors, font } = this.assets;
     const bar = Math.max(2, Math.round(cell / 3));
     this.drawBar({ x, y: top, width, height: bar }, framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
-    const size = Math.min(width * 0.3, 24);
-    if (size < 8) return;
+    const size = Math.min(width * 0.3, 24 * interfaceScale());
+    if (size < SMALLEST_TEXT) return;
     this.batch.text(`+${bonusPercent}%`, x + width / 2, top + bar + 1, size, colors.notice, { font, align: "center", outline: true, maxWidth: width });
   }
 
   /** The last seconds before a swap, where the player looks: a frame around the board and a number over it. */
-  private drawWarning(framesLeft: number, x: number, top: number, width: number, height: number, cell: number): void {
+  private drawWarning(framesLeft: number, x: number, top: number, width: number, height: number): void {
     if (framesLeft > SWAP_WARNING_FRAMES) return;
     const { colors, font } = this.assets;
-    const line = Math.max(3, Math.round(cell / 5));
+    const { unit, barGap } = edgeOf(height);
+    const line = barGap - 1;
     for (const left of [x - line, x + width]) this.batch.rect(left, top - line, line, height + line * 2, colors.garbageReady);
     for (const y of [top - line, top + height]) this.batch.rect(x, y, width, line, colors.garbageReady);
-    this.batch.text(String(secondsLeft(framesLeft)), x + width / 2, top + cell * 0.4, cell * 2.6, COUNTDOWN, { font, align: "center", outline: true });
+    this.batch.text(String(secondsLeft(framesLeft)), x + width / 2, top + unit * 0.4, unit * 2.6, COUNTDOWN, { font, align: "center", outline: true });
   }
 
   /** A frame for each player who aims at it, one inside the other, and corners for an attacker, so that they differ in more than color. */
   private drawMark({ aimedAtBy, isAttacker }: BoardMark, view: BoardView, { x, y, cell }: BoardPlace): void {
     const { targets, attacker } = this.assets.colors;
-    const line = Math.max(2, Math.min(5, Math.round(cell / 4)));
+    const line = edgeOf(view.visibleHeight * cell).mark;
     const hidden = (view.height - view.visibleHeight) * cell;
     const frame = (inset: number, length: number, thick: number, color: Color) => {
       const [left, top] = [x - thick + inset, y + hidden - thick + inset];
@@ -197,12 +211,11 @@ export class BoardRenderer {
   }
 
   private drawOut(view: BoardView, x: number, y: number, cell: number): void {
-    const { colors, font } = this.assets;
-    const [red, green, blue] = colors.background;
+    const { font } = this.assets;
     const [width, height] = [view.width * cell, view.height * cell];
-    this.batch.rect(x, y, width, height, [red, green, blue, OUT_SHADE]);
-    const size = width * 0.3;
-    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, colors.label, { font, align: "center", outline: true, maxWidth: width });
+    this.batch.rect(x, y, width, height, OUT_SHADE);
+    const size = readable(width * 0.3);
+    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, OUT_TEXT, { font, align: "center", outline: true, maxWidth: width });
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
@@ -218,7 +231,7 @@ export class BoardRenderer {
     const width = view.width * cell;
     const hidden = (view.height - view.visibleHeight) * cell;
     const visible = view.visibleHeight * cell;
-    const line = Math.max(cell < 7 ? 1 : 2, Math.round(cell / 8));
+    const line = edgeOf(visible).frame;
 
     batch.rect(x, y, width, hidden, look.hiddenRows);
     batch.rect(x - line, y + hidden, line, visible + line, look.frame);
@@ -273,7 +286,7 @@ export class BoardRenderer {
     for (let i = 0; i < visibleHeight; i++) {
       this.batch.picture(`row ${gameMode} ${width}`, row, (c) => this.assets.drawRow(c, gameMode, width, TILE_PIXELS), x, y + i * cell, width * cell, cell, WHITE);
     }
-    const size = Math.round(cell * CORNER);
+    const size = edgeOf(visibleHeight * cell).stud;
     for (const left of [x - size, x + width * cell]) {
       for (const top of [y - size, y + visibleHeight * cell]) {
         this.batch.picture(`corner ${gameMode}`, TILE_PIXELS, (c) => this.assets.drawCorner(c, gameMode, TILE_PIXELS), left, top, size, size, WHITE);
@@ -485,113 +498,87 @@ export class BoardRenderer {
     }
   }
 
-  private drawNext(view: BoardView, x: number, y: number, cell: number): void {
-    const { colors, font } = this.assets;
-    const small = cell * 0.8;
-    const width = small * 5;
+  private drawNext(view: BoardView, column: Box, unit: number): void {
     if (view.next.length === 0) return;
-    this.batch.text("NEXT", x, y, cell * 0.6, colors.label, { font });
-    view.next.forEach((piece, i) => {
-      const top = y + cell + i * small * 3.4;
-      this.plate(x, top, width, small * 3.2, cell, colors.panel);
-      this.preview(piece, x + width / 2, top + small * 1.6, small);
-    });
+    const small = previewCell(column, unit);
+    const rows = view.gameMode === "fusion" ? NEXT_ROWS_FUSION : view.gameMode === "capsule" ? NEXT_ROWS_CAPSULE : NEXT_ROWS;
+    const inside = this.box("Next", column, view.next.length * rows * small, unit);
+    view.next.forEach((piece, i) => this.preview(piece, column.x + column.width / 2, inside + (i + 0.5) * rows * small, small));
   }
 
-  /** Left of the board, against its edge at `right`. Returns where it ends. */
-  private drawHoldAndStreaks(view: BoardView, right: number, y: number, cell: number): number {
+  /** A quiet box with a heading, as high as what goes in below it. Returns where that begins. */
+  private box(heading: string, { x, y, width }: Box, height: number, unit: number): number {
     const { colors, font } = this.assets;
-    const small = cell * 0.8;
-    const width = small * 5;
-    let top = y;
+    const padding = Math.max(2, unit * PADDING);
+    const size = readable(unit * HEADING);
+    const top = size * LINE + padding;
+    this.batch.rect(x, y, width, top + height + padding / 2, colors.panel);
+    this.batch.text(heading, x + padding, y + padding / 2, size, colors.label, { font, maxWidth: width - padding * 2 });
+    return y + top;
+  }
+
+  /** Down the left column. The round's numbers are at its bottom. */
+  private drawHoldAndStreaks(view: BoardView, column: Box, unit: number): void {
+    const { colors, font } = this.assets;
+    const { x, width } = column;
+    const right = x + width;
+    const options = { font, align: "right", maxWidth: width } as const;
+    const [heading, value] = [readable(unit * HEADING * 0.9), readable(unit * VALUE)];
+    const [bar, gap] = [Math.max(4, unit * 0.4), Math.max(3, unit * 0.4)];
+    // For the frame of a meter.
+    const edge = Math.max(1, Math.round(bar / 7));
+    let top = column.y;
     if (view.hold) {
       const { piece, available } = view.hold;
-      this.batch.text("HOLD", right, top, cell * 0.6, colors.label, { font, align: "right" });
-      this.plate(right - width, top + cell, width, small * 3.2, cell, colors.panel);
-      if (piece) {
-        const tint = available ? WHITE : UNAVAILABLE;
-        this.preview(piece, right - width / 2, top + cell + small * 1.6, small, tint);
-      }
-      top += cell * 5;
+      const small = previewCell(column, unit);
+      const height = small * (view.gameMode === "fusion" ? 3 : 2.3);
+      const inside = this.box("Hold", column, height, unit);
+      if (piece) this.preview(piece, x + width / 2, inside + height / 2, small, available ? WHITE : UNAVAILABLE);
+      top = inside + height + Math.max(2, unit * PADDING) / 2 + gap;
     }
     if (view.swapMeter) {
       const isLow = this.isLow(view);
-      const label = view.swapMeter.left === 0 ? "SWAP EMPTY" : isLow ? "SWAP LOW" : "SWAP";
-      this.batch.text(label, right, top, cell * 0.6, isLow ? colors.meterLow : colors.label, { font, align: "right", maxWidth: width });
-      this.drawMeter(view.swapMeter, right - width, top + cell * 0.95, width, cell * 0.5, this.meterColor(view));
-      top += cell * 2.2;
+      const label = view.swapMeter.left === 0 ? "Swap empty" : isLow ? "Swap low" : "Swap";
+      this.batch.text(label, right, top, heading, isLow ? colors.meterLow : colors.label, options);
+      this.drawMeter(view.swapMeter, x + edge, top + heading * LINE, width - edge * 2, bar, this.meterColor(view));
+      top += heading * LINE + bar + gap;
     }
     if (view.sharedChain) {
       const { length, left, full } = view.sharedChain;
-      const options = { font, align: "right", maxWidth: width } as const;
       // Out of time, only a piece that is still settling can go on with it.
       const color: Color = left > 0 ? colors.chain : colors.label;
-      this.batch.text("CHAIN", right, top, cell * 0.6, colors.label, options);
-      this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, color, options);
-      this.drawMeter({ left, full }, right - width, top + cell * 2.75, width, cell * 0.5, color);
-      top += cell * 4;
+      this.batch.text("Chain", right, top, heading, colors.label, options);
+      this.batch.text(String(length), right, top + heading, value, color, options);
+      this.drawMeter({ left, full }, x + edge, top + heading + value * LINE, width - edge * 2, bar, color);
+      top += heading + value * LINE + bar + gap;
     }
     for (const { kind, length } of view.streaks) {
       if (kind === "chain" && view.sharedChain) continue;
-      const options = { font, align: "right", maxWidth: width } as const;
-      this.batch.text(STREAK_NAMES[kind], right, top, cell * 0.6, colors.label, options);
-      this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, colors.notice, options);
-      top += cell * 3.2;
+      this.batch.text(STREAK_NAMES[kind], right, top, heading, colors.label, options);
+      this.batch.text(String(length), right, top + heading, value, colors.notice, options);
+      top += heading + value * LINE + gap / 2;
     }
-    return top;
   }
 
-  /**
-   * Waiting garbage in the shape it will arrive in (GDD 7), left of the board. What lands soonest is
-   * at the bottom. Rows that don't fit between `top` and `bottom` are counted instead.
-   */
-  private drawIncoming(view: BoardView, right: number, top: number, bottom: number, cell: number): void {
+  /** Waiting garbage as high as the rows it will fill, what lands soonest at the bottom (GDD 7). */
+  private drawGarbageBar(view: BoardView, { box, more }: NonNullable<BoardPlace["bar"]>, cell: number): void {
     if (view.waitingGarbage === 0) return;
     const { colors, font } = this.assets;
-    const label = cell * 0.6;
-    const small = Math.floor((cell * INCOMING_CELLS) / Math.max(view.width, 8));
-    const edge = Math.max(2, Math.round(small * 0.15));
-    const gap = edge * 2;
-    const width = view.width * small;
-    const left = right - width - edge;
-    let floor = bottom - edge;
-    let hiddenRows = 0;
-    let shown = 0;
-    for (const { units, onTheWay, shape } of view.incoming) {
-      shown += units;
-      const room = Math.floor((floor - edge - top - label * 2.6) / small);
-      const rows = hiddenRows > 0 ? 0 : Math.max(0, Math.min(shape.height, room));
-      hiddenRows += shape.height - rows;
-      if (rows === 0) continue;
-      const height = rows * small;
-      const color = onTheWay ? colors.garbageOnTheWay : colors.garbageReady;
-      this.batch.rect(left - edge, floor - height - edge, width + edge * 2, height + edge * 2, color);
-      this.batch.rect(left, floor - height, width, height, colors.background);
-      const cells = shape.cells.filter((c) => c.y < rows);
-      // Too small for shapes: flat, with a gap so that rows can be counted.
-      if (small < DETAIL_CELL) for (const c of cells) this.batch.rect(left + c.x * small, floor - (c.y + 1) * small, small - 1, small - 1, this.assets.tileColor(c.tile));
-      else this.tiles(cells, left, floor, small, WHITE);
-      if (!onTheWay) {
-        const arrow = Math.min(cell * 0.7, height + edge * 2);
-        this.batch.picture("landing", TILE_PIXELS, (c) => this.assets.drawLanding(c, TILE_PIXELS), left - edge * 2 - arrow, floor + edge - arrow, arrow, arrow, color);
-      }
-      floor -= height + edge * 2 + gap;
-    }
-    // Too little for any shape, such as part of a row, waits for more.
-    const rest = view.waitingGarbage - shown;
-    const text = ["GARBAGE", ...(rest > 0 ? [`+${rest}`] : [])].join(" ");
-    const options = { font, align: "right", maxWidth: cell * INCOMING_CELLS } as const;
-    this.batch.text(text, right, floor - label * 1.3, label, colors.label, options);
-    if (hiddenRows > 0) this.batch.text(`${hiddenRows} MORE ROWS`, right, floor - label * 2.6, label, colors.notice, options);
+    const { parts, moreRows } = barParts(view, cell);
+    const floor = box.y + box.height;
+    for (const { bottom, height, onTheWay } of parts) this.batch.rect(box.x, floor - bottom - height, box.width, height, onTheWay ? colors.garbageOnTheWay : colors.garbageReady);
+    if (moreRows === 0) return;
+    const text = `${more.width >= PLUS_WIDTH ? "+" : ""}${moreRows}`;
+    this.batch.text(text, more.x + more.width, more.y - 1, readable(more.height * 0.9), colors.notice, { font, align: "right", maxWidth: more.width });
   }
 
   /** Outlined text without a box (GDD 8). The first line is the largest. */
-  private drawNotice({ lines, strength }: Notice, centerX: number, y: number, width: number, cell: number): void {
+  private drawNotice({ lines, strength }: Notice, centerX: number, y: number, width: number, unit: number): void {
     const { colors, font } = this.assets;
     const [red, green, blue] = colors.notice;
     let top = y;
     lines.forEach((line, i) => {
-      const size = cell * (i === 0 ? 1.5 : 1);
+      const size = readable(unit * (i === 0 ? 1.5 : 1));
       this.batch.text(line, centerX, top, size, [red, green, blue, strength], {
         font,
         align: "center",
@@ -636,6 +623,15 @@ export class BoardRenderer {
     this.batch.picture(smallKeys(pixels)[tile]!, pixels, (c) => this.assets.drawSmallTile(c, tile, pixels), x, y, cell, cell, tint);
   }
 }
+
+/** The height of a line of text, as a part of its size. */
+const LINE = 1.25;
+
+/** The cells of pieces beside a board. The widest have four. */
+const previewCell = ({ width }: Box, unit: number) => Math.min(unit * PREVIEW_CELL, width / 4.4);
+
+/** Where there is little room, `maxWidth` still makes text narrower. */
+const readable = (size: number) => Math.max(SMALLEST_TEXT, size);
 
 /** The names of tiles' pictures, by tile. Made once, because 99 boards ask for thousands of them in every frame. */
 const TILE_KEYS = Array.from({ length: 256 }, (_, tile) => `tile ${tile}`);

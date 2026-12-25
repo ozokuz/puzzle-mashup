@@ -1,7 +1,6 @@
 import { builtBoards } from "../../../core/board";
 import type { App } from "../../app";
 import { el } from "../dom";
-import { logo } from "../gameArt";
 import { Menu } from "../menu";
 import { boardName } from "../names";
 import type { Screen } from "../screen";
@@ -27,7 +26,7 @@ export function titleScreen(app: App, message = ""): Screen {
     element: el(
       "section",
       { class: "screen title", "data-screen": "title" },
-      logo(),
+      el("h1", {}, "Puzzle Mashup"),
       el("p", { class: "warning", role: "status" }, message),
       menu.element,
       el("p", { class: "hint" }, "↑ ↓ ← → choose · Enter or Ⓐ select · F11 fullscreen"),

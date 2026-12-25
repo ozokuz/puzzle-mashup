@@ -2,6 +2,7 @@ import type { App } from "../../app";
 import { el } from "../dom";
 import { MAX_MUSIC_VOLUME } from "../../shared/settings";
 import { SONG_LISTS, type SongList } from "../../shared/songLists";
+import { THEME_NAMES, THEMES } from "../../shared/themes";
 import { choice, cycle, Menu } from "../menu";
 import type { Screen } from "../screen";
 import { profilesScreen } from "./profilesScreen";
@@ -34,6 +35,11 @@ export function optionsScreen(app: App): Screen {
         () => SONG_LIST_NAMES[app.settings.songList],
         // Counts from the next round on.
         (direction) => app.saveSettings({ songList: cycle(SONG_LISTS, SONG_LISTS.indexOf(app.settings.songList), direction) }),
+      ),
+      choice(
+        "Theme",
+        () => THEME_NAMES[app.settings.theme],
+        (direction) => app.saveSettings({ theme: cycle(THEMES, THEMES.indexOf(app.settings.theme), direction) }),
       ),
       {
         label: "Color-blind look",

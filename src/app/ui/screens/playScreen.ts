@@ -9,7 +9,7 @@ import type { Press } from "../../input/device";
 import { asksForMenu, heldOn, isPlayPress, pauserOf, type Pauser, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
 import { EffectTimeline } from "../../render/boardEffects";
-import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
+import { LARGE_CAPTION, placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import { pickTrack } from "../../shared/songLists";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
@@ -18,6 +18,7 @@ import { musicDanger } from "../../sound/musicDanger";
 import { el } from "../dom";
 import { RoundNumbers } from "../roundNumbers";
 import { Notices } from "../notices";
+import { interfaceScale } from "../scale";
 import { boardMarks, targetText } from "../targetDisplay";
 import type { Screen } from "../screen";
 import { pauseScreen, type PauseScreen } from "./pauseScreen";
@@ -62,7 +63,7 @@ export interface RoundPlan {
   captions?: readonly HTMLElement[];
   /** The pause screen's way out. */
   quitLabel?: string;
-  /** Pixels at the bottom that the boards leave free. */
+  /** Pixels at the bottom that the boards leave free, at a scale of 1. */
   footer?: number;
   /** Called a moment after the round ends, with everyone who played, best first and in groups that share a position. */
   onOver(finish: readonly (readonly number[])[], summary: RoundSummary): void;
@@ -81,7 +82,7 @@ export interface TargetingControls {
 function turnSizes(views: readonly BoardView[]): BoardSize[][] {
   return views.map((view) => {
     const { active, others } = view.swap ?? { active: 0, others: [] };
-    const fromActive = [view, ...others].map(({ width, height }) => ({ width, height }));
+    const fromActive = [view, ...others].map(({ width, height, visibleHeight }) => ({ width, height, visibleHeight }));
     return fromActive.map((_, i) => fromActive[(i - active + fromActive.length) % fromActive.length]!);
   });
 }
@@ -129,7 +130,10 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       if (!swap) return own[0]!;
       return { ...own[swap.active]!, others: own.slice(1).map((_, i) => own[(swap.active + 1 + i) % own.length]!) };
     });
-    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight - footer, boards, local: people, captions: captions !== undefined, stats: true, enlarged });
+    const scale = interfaceScale();
+    const places = placeBoards({
+      width: window.innerWidth, height: window.innerHeight - footer * scale, boards, local: people, captions: captions !== undefined, stats: true, scale, enlarged,
+    });
     app.boards = { ...app.boards, places };
     const withOthers = places.flatMap(({ swap }, seat) => (swap && swap.others.length > 0 ? [seat] : []));
     if (boards.some(({ others }) => others) && shown !== withOthers.join()) {
@@ -141,8 +145,9 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       const box = places[seat]?.caption;
       caption.hidden = !box;
       if (!box) return;
-      caption.classList.toggle("small", box.height < 40);
-      caption.classList.toggle("narrow", box.width < 130);
+      caption.classList.toggle("small", box.height < Math.round(LARGE_CAPTION * scale));
+      caption.classList.toggle("quiet", places.length > 2 && people.length > 0 && !people.includes(seat));
+      caption.classList.toggle("narrow", box.width < 130 * scale);
       Object.assign(caption.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
     });
   };

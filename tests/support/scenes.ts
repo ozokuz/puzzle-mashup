@@ -3,6 +3,7 @@ import { colorBlindAssets, drawnAssets } from "../../src/app/assets/drawnAssets"
 import type { BoardEffects } from "../../src/app/render/boardEffects";
 import { placeBoards } from "../../src/app/render/boardLayout";
 import { BoardRenderer, type BoardMark } from "../../src/app/render/boardRenderer";
+import { interfaceScale } from "../../src/app/ui/scale";
 import type { Notice } from "../../src/app/ui/notices";
 import type { BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
@@ -48,7 +49,7 @@ function draw(drawn: readonly Drawn[], players: number, captions: boolean): bool
   const before = drawn.map(({ checksum }) => checksum());
   const views = boards.map(({ view }) => view);
   const enlarged = new Set(boards.flatMap(({ mark }, i) => (mark && (mark.isAttacker || mark.aimedAtBy.length > 0) ? [i] : [])));
-  const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions, enlarged });
+  const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions, scale: interfaceScale(), enlarged });
   renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: boards.map(({ effects }) => effects), places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) });
   return drawn.some(({ checksum }, i) => checksum() !== before[i]);
 }

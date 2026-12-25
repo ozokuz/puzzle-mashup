@@ -15,7 +15,7 @@ import { playScreen, RESULTS_DELAY_MS } from "./playScreen";
 
 /** What left and right skip. */
 const SKIP_FRAMES = 5 * FRAMES_PER_SECOND;
-/** Of the bar under the boards. The style sheet has the same. */
+/** Of the bar under the boards at a scale of 1. The style sheet has the same, as 5.25rem. */
 const BAR_HEIGHT = 84;
 
 /** Keys besides those of menus. */

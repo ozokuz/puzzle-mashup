@@ -490,7 +490,7 @@ Title ─┬─ Play alone ──► game and rule preset ──► Round
 - **Board heights:** in each group, the local players' boards and the opponents' grid, the visible part of every board is equally high, whatever its game. Floors are level. Cells are whole pixels, so heights may differ by a few pixels. Only the enlarged target and attackers stand out.
 - **Beside each local board:** hold and active streaks on the left, next pieces on the right.
 - **Waiting garbage:** a vertical bar at the board's left edge, as high as the rows it will fill. What lands first is at the bottom, with a gap between attacks. Orange lands at the next chance, and blue is on the way. A bar taller than the board stops at the top and shows the remaining rows as a number. Opponents have the bar too while their boards show details. It doesn't show the garbage's exact shape.
-- **At the lower left of each local board,** beside the garbage bar: the round's numbers so far. Opponents have none.
+- **At the lower left of each local board,** beside the garbage bar: the round's numbers so far. Where many boards leave too little room there, they are in a line under the board. Opponents have none.
 
   | Number | Shown | Meaning |
   | --- | --- | --- |

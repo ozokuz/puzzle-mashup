@@ -3,12 +3,15 @@ import type { BoardView } from "../../src/core/boardView";
 import { drawnAssets } from "../../src/app/assets/drawnAssets";
 import { placeBoards, type BoardPlace } from "../../src/app/render/boardLayout";
 import { BoardRenderer } from "../../src/app/render/boardRenderer";
+import { interfaceScale } from "../../src/app/ui/scale";
+import { loadFonts } from "../../src/app/ui/theme";
 import { timing, type ScreenResult } from "./results";
 import type { ScreenJob, ScreenMessage } from "./screenWorker";
 
 const LATE_MS = 25;
 
 const canvas = document.querySelector("canvas")!;
+await loadFonts();
 const renderer = new BoardRenderer(canvas, drawnAssets);
 let views: BoardView[] = [];
 
@@ -19,8 +22,8 @@ let placedFor: number | undefined;
 function drawAll(): void {
   const turn = views[0]?.swap?.active;
   if (places.length !== views.length || turn !== placedFor) {
-    const boards = views.map(({ width, height, swap }) => ({ width, height, ...(swap && { others: swap.others }) }));
-    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false });
+    const boards = views.map(({ width, height, visibleHeight, swap }) => ({ width, height, visibleHeight, ...(swap && { others: swap.others }) }));
+    places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false, scale: interfaceScale() });
     placedFor = turn;
   }
   renderer.draw({ views, notices: [], places });
