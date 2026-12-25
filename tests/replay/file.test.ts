@@ -26,7 +26,7 @@ function threePlayers(): Replay {
     rounds.push(recorder.finish(match.roundFrame));
     series = recordRound(series, finishingGroups(match.winners, match.eliminations));
   }
-  const players = ["Player 1", "Player 2", "CPU 3 (level 2)"].map((name, seat) => ({ name, isOwn: seat === 1 }));
+  const players = ["Player 1", "Player 2", "CPU 3 (Easy)"].map((name, seat) => ({ name, isOwn: seat === 1 }));
   return createReplay({ playedAt: 1_766_620_800_000, players, series, rounds });
 }
 
@@ -60,6 +60,7 @@ describe("files that can't be played say why", () => {
     ["a newer layout", { version: REPLAY_VERSION + 1, rules: RULES_VERSION }, "newer"],
     ["newer rules", { version: REPLAY_VERSION, rules: RULES_VERSION + 1 }, "newer"],
     ["older rules", { version: REPLAY_VERSION, rules: RULES_VERSION - 1 }, "older"],
+    ["the rules before clears took time", { version: REPLAY_VERSION, rules: 2 }, "older"],
     ["an older layout", { version: REPLAY_VERSION - 1, rules: RULES_VERSION }, "older"],
   ])("%s", (_, versions, problem) => {
     expect(readReplay(changed(versions))).toEqual({ problem });

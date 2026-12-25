@@ -53,7 +53,7 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   await app.screenshotSizes("many-lobby");
   await app.choose("Remove", "Player 3");
   expect(await warning()).toBe("");
-  expect(await detailOf("CPU level", "Player 3")).toBe("1 of 5");
+  expect(await detailOf("CPU level", "Player 3")).toBe("1 · Very Easy");
   await app.choose("Add a CPU");
 
   // Three or more play for points unless the host wants round wins.
@@ -79,7 +79,7 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   await app.press("KeyA", "KeyJ", "Space", "Semicolon", "KeyD", "KeyL", "Space", "Semicolon");
   for (const [width, height] of [[960, 600], [1280, 800]] as const) {
     await app.page.setViewportSize({ width, height });
-    await expect.poll(visibleNames).toEqual(["Player 1", "Player 2", "CPU 3 (level 1)", "CPU 4 (level 1)"]);
+    await expect.poll(visibleNames).toEqual(["Player 1", "Player 2", "CPU 3 (Very Easy)", "CPU 4 (Very Easy)"]);
   }
   await app.screenshotSizes("many-play");
   // The host is out first, and watches the others play on.
@@ -91,14 +91,14 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
     for (let i = 0; i < 80 && (await app.topScreen()) === "play"; i++) await app.press("Semicolon", "Space");
     if (round === 1) {
       await onTop("round-result");
-      expect(await heading()).toBe("CPU 4 (level 1) wins the round");
+      expect(await heading()).toBe("CPU 4 (Very Easy) wins the round");
       await app.screenshotSizes("many-round-result");
       await onTop("play");
       expect(await wins()).toEqual([0, 0, 0, 1]);
     }
   }
   await onTop("match-results");
-  expect(await heading()).toBe("CPU 4 (level 1) wins the match");
+  expect(await heading()).toBe("CPU 4 (Very Easy) wins the match");
   await app.screenshotSizes("many-results");
   await app.close();
 
@@ -106,7 +106,7 @@ test("two players and two CPUs set up a match with the keyboard, play it to its 
   await app.choose("Host");
   await app.screen("lobby");
   expect(await app.playerCount()).toBe("4 of 99 · 2 of 8 here");
-  expect(await detailOf("CPU level", "Player 4")).toBe("1 of 5");
+  expect(await detailOf("CPU level", "Player 4")).toBe("1 · Very Easy");
   expect(await detailOf("Ready", HOST)).toBe("Not ready");
   expect(app.errors).toEqual([]);
 });
@@ -135,7 +135,7 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   expect(await app.playerRow(1)).toMatchObject({ controls: "Keyboard · Standard", state: "Ready" });
   await go("Player 3");
   await app.pressPad("DpadRight");
-  expect((await app.playerRow(3)).controls).toBe("CPU · Level 4");
+  expect((await app.playerRow(3)).controls).toBe("CPU · Hard");
   await pick("Player 2");
   await app.screen("seat");
   await app.screenshotSizes("many-seat");
@@ -166,7 +166,7 @@ test("with a controller alone, a host without a seat chooses for eight CPUs and 
   }
   await app.screenshotSizes("many-watching");
   await onTop("match-results", 60_000);
-  expect(await heading()).toMatch(/^CPU 6 \(level 3\) wins the match$/);
+  expect(await heading()).toMatch(/^CPU 6 \(Medium\) wins the match$/);
   await app.screenshotSizes("many-watching-results");
   expect(app.errors).toEqual([]);
 });

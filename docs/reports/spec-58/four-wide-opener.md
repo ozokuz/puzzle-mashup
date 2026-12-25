@@ -1,5 +1,7 @@
 # Tetra CPUs that open with a 4-wide
 
+**Changed by [issue 90](../../decision-log.md#issue-90-cpu-levels-0-to-6-and-playstyles):** now only CPUs whose playstyle is the 4-wide open with one, in every round. Levels 4 and 5 below are 5 and 6 today.
+
 **In use: CPUs of level 4 and 5 open 25% of their Modern rounds with a 4-wide.** The owner decided this for variety, after seeing the numbers below (`TACTICS.openerPercent`).
 
 **What it costs:** an opener won no more rounds at any share, and it takes away many quads and T-spins, long after it is over. The experiment itself had recommended against it. With 0, every CPU presses the same buttons as before.

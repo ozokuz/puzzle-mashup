@@ -84,7 +84,7 @@ test("three players tie for the lead, two settle it in a tiebreak round while th
   await app.choose("Start");
   await onTop("round-result");
   expect(await heading()).toBe("Player 1 and Player 2 share the round");
-  expect(await table()).toEqual([["1", "Player 1", "+3", "3"], ["1", "Player 2", "+3", "3"], ["3", "CPU 3 (level 1)", "+0", "0"]]);
+  expect(await table()).toEqual([["1", "Player 1", "+3", "3"], ["1", "Player 2", "+3", "3"], ["3", "CPU 3 (Very Easy)", "+0", "0"]]);
   expect(await hint()).toBe("Tiebreak round next: Player 1 and Player 2");
   await app.prepare(LOW, DOOMED);
   await inBothSizes("placement-round");
@@ -94,7 +94,7 @@ test("three players tie for the lead, two settle it in a tiebreak round while th
   await app.screenshotSizes("placement-tiebreak");
   await onTop("match-results");
   expect(await heading()).toBe("Player 1 wins the match");
-  expect(await table()).toEqual([["1", "Player 1", "Won", "3"], ["2", "Player 2", "Out", "3"], ["3", "CPU 3 (level 1)", "", "0"]]);
+  expect(await table()).toEqual([["1", "Player 1", "Won", "3"], ["2", "Player 2", "Out", "3"], ["3", "CPU 3 (Very Easy)", "", "0"]]);
   await inBothSizes("placement-results");
 
   await app.page.waitForTimeout(500);

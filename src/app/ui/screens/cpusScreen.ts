@@ -5,7 +5,7 @@ import { swapChoices } from "../../../core/room/swapChoice";
 import type { App } from "../../app";
 import type { Room } from "../../room/room";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
-import { choiceName, gamesOf } from "../names";
+import { choiceName, gamesOf, levelText } from "../names";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 
@@ -41,9 +41,9 @@ export function cpusScreen(app: App, room: Room): Screen {
     dimmed: () => Math.max(0, Math.min(to(), most())) === count(),
     run: () => setCount(to()),
   });
-  const levelText = () => {
+  const commonLevelText = () => {
     const level = count() > 0 ? common(cpus().map((cpu) => cpu.level)) : newLevel;
-    return level === null ? "Different levels" : `${level} of ${CPU_LEVELS.length}`;
+    return level === null ? "Different levels" : levelText(level);
   };
   const shownGames = () => (count() > 1 ? chosen() : newGames);
   const gamesText = () => {
@@ -56,7 +56,7 @@ export function cpusScreen(app: App, room: Room): Screen {
     { ...choice("How many", () => `${count()} of ${most()}`, (direction) => setCount(count() + direction)), dimmed: () => most() === 0 },
     step(`Add ${STEP}`, () => count() + STEP),
     step("Fill the room", most),
-    choice("Level of all", levelText, (direction) => {
+    choice("Level of all", commonLevelText, (direction) => {
       newLevel = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(newLevel), direction);
       room.changeCpus({ level: newLevel });
     }),

@@ -27,7 +27,7 @@ export function testOnlineSwap(part: number): void {
   describe.each(sets)("%s", (_name, games, i) => {
     test.each([["good", GOOD], ["poor", POOR]] as const)("everyone agrees over %s links", (_links, quality) => {
       const online = swapTable(games, 60 + i, quality);
-      const cpus = endingFrom(1000, online.cpus(...levels(4)));
+      const cpus = endingFrom(1000, online.cpus(...levels(5)));
       let crossed = 0;
       while (!online.rounds[0]!.winners) {
         online.tick(cpus);
@@ -43,7 +43,7 @@ export function testOnlineSwap(part: number): void {
     test("damaged copies are repaired, of the active board and of one that was left", () => {
       const computer = i % 5;
       const online = swapTable(games, 80 + i, [POOR, GOOD]);
-      const cpus = endingFrom(1000, online.cpus(...levels(4)));
+      const cpus = endingFrom(1000, online.cpus(...levels(5)));
       const run = (ticks: number) => {
         for (let tick = 0; tick < ticks; tick++) online.tick(cpus);
       };

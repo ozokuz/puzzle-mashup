@@ -38,7 +38,7 @@ test("somebody joins during a round of two, watches it to its end, and gets a se
   await start(1);
   await host.press("KeyA", "Space", "KeyD", "Space");
   await joinRoom(guest, invitation, "Player", "play");
-  expect(await captions(guest)).toEqual(["Player 1", "CPU 2 (level 3)"]);
+  expect(await captions(guest)).toEqual(["Player 1", "CPU 2 (Medium)"]);
   await expectMoves(guest);
   await guest.screenshotSizes("spectator-two");
   expect(await host.topScreen(), "nobody waited for them").toBe("play");
@@ -64,7 +64,7 @@ test("somebody joins during a round of two, watches it to its end, and gets a se
     if (round < 3) await Promise.all([top(host, "play", 10_000), top(guest, "play", 10_000)]);
   }
   await Promise.all([top(host, "match-results", 10_000), top(guest, "match-results", 10_000)]);
-  expect(await heading(guest)).toBe("CPU 2 (level 3) wins the match");
+  expect(await heading(guest)).toBe("CPU 2 (Medium) wins the match");
   expect(await hint(guest)).toBe("You get a seat once the host goes on");
   expect(await hint(host)).toBe("1 more wants to play, so a rematch opens the match setup first");
   await Promise.all([host.screenshotSizes("spectator-results-host"), guest.screenshotSizes("spectator-results-guest")]);

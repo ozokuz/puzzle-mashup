@@ -43,7 +43,7 @@ test("a host fills an online room with CPUs in a few steps, and a guest plays al
   // Faster than the room's answers.
   await host.focus("Level of all");
   await host.press("ArrowRight", "ArrowRight");
-  await expect.poll(() => host.focusedDetail()).toBe("5 of 5");
+  await expect.poll(() => host.focusedDetail()).toBe("5 · Very Hard");
   await host.choose("Fill the room");
   await host.focus("Game of all");
   await host.press("ArrowLeft");

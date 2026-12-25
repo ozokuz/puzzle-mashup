@@ -50,7 +50,7 @@ export class TimedLive {
     const levels = setup.seats.map((_, seat) => (level === "mixed" ? CPU_LEVELS[Math.floor(seat / kinds) % CPU_LEVELS.length]! : level));
     const roundSeed = seed + this.rounds++;
     this.match = createMatch(setup, roundSeed);
-    this.cpus = createCpus(setup, levels, roundSeed, this.threads);
+    this.cpus = createCpus(setup, levels, roundSeed, this.threads && { threads: this.threads });
     this.views = this.look();
   }
 

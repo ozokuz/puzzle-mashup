@@ -165,7 +165,7 @@ describe("lock and clears", () => {
 
   test("full lines disappear and the rows above come down", () => {
     const d = new SoloDriver({ rows: ["JJ........", "LLL....LLL"], pieces: "IO" });
-    d.dropPiece();
+    d.dropPiece().frames(20);
     expect(d.stack).toEqual(["JJ........"]);
   });
 
@@ -185,8 +185,8 @@ describe("lock and clears", () => {
 
   test("consecutive clears and quads earn no combo, back-to-back or perfect clear bonus", () => {
     const d = new SoloDriver({ rows: Array.from({ length: 8 }, () => "ZZZZZ.ZZZZ"), pieces: "II" });
-    d.tap(Button.RotateCw).dropPiece();
-    d.tap(Button.RotateCw).dropPiece();
+    d.tap(Button.RotateCw).dropPiece().frames(20);
+    d.tap(Button.RotateCw).dropPiece().frames(20);
     expect(d.stack).toEqual([]);
     expect(d.of("attack").map((e) => e.units)).toEqual([24, 24]);
     expect(d.view.streaks).toEqual([]);
@@ -218,7 +218,7 @@ describe("hidden rows and top-out", () => {
     const rows = [...Array.from({ length: 19 }, () => "........ZZ"), "ZZZ....ZZZ"];
     const d = new SoloDriver({ rows, pieces: "OIT" });
     d.tap(Button.Right, 4).dropPiece();
-    d.dropPiece();
+    d.dropPiece().frames(20);
     expect(d.stack).toHaveLength(21);
     expect(d.stack[0]).toBe("........OO");
   });
@@ -249,7 +249,7 @@ describe("garbage given to the board", () => {
 
   test("a placement that clears holds it back", () => {
     const d = new SoloDriver({ rows: ["LLL....LLL"], pieces: "IO" });
-    d.frames(1, 0, 6).dropPiece();
+    d.frames(1, 0, 6).dropPiece().frames(20);
     expect(d.stack).toEqual([]);
     d.dropPiece();
     expect(d.stack).toHaveLength(3);

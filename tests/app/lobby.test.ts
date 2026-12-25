@@ -37,19 +37,19 @@ test("each player has a row with everything about them, and opens in a side pane
   await look("panel");
   await app.focus("Played by");
   await app.press("ArrowRight");
-  expect(await app.playerRow(2)).toMatchObject({ name: "CPU 2", controls: "CPU · Level 3", state: "Ready" });
+  expect(await app.playerRow(2)).toMatchObject({ name: "CPU 2", controls: "CPU · Medium", state: "Ready" });
   await app.press("Escape");
   await onTop("lobby");
   expect(await app.focusedItem()).toBe("CPU 2");
   // On the row itself, left and right change a CPU's level or somebody's readiness.
   await app.press("ArrowRight");
-  expect((await app.playerRow(2)).controls).toBe("CPU · Level 4");
+  expect((await app.playerRow(2)).controls).toBe("CPU · Hard");
   await app.focus("Player 1");
   await app.press("ArrowLeft");
   expect((await app.playerRow(1)).state).toBe("Ready");
   // Another CPU is like the last one.
   await app.choose("Add a CPU");
-  expect(await app.playerRow(3)).toMatchObject({ name: "CPU 3", controls: "CPU · Level 4" });
+  expect(await app.playerRow(3)).toMatchObject({ name: "CPU 3", controls: "CPU · Hard" });
   expect(await app.playerCount()).toBe("3 of 99 · 1 of 8 here");
   expect(app.errors).toEqual([]);
 });

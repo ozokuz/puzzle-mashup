@@ -1,6 +1,6 @@
 import { builtBoards, fusionBoards } from "../../../core/board";
 import { MATCH_TYPES, MAX_SEATS } from "../../../core/match";
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
+import { CPU_LEVEL_NAMES, CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
   boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
 } from "../../../core/room/lobby";
@@ -12,7 +12,7 @@ import type { Invitation, Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, MATCH_TYPE_NAMES, shortChoiceName, shortName } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, levelText, MATCH_TYPE_NAMES, shortChoiceName, shortName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
@@ -41,8 +41,6 @@ const ABSENT = "Connection lost";
 const GUESTS_ITEM = "Guests";
 export const GUESTS_FOCUS: LobbyFocus = { label: GUESTS_ITEM, group: PARTS.setup };
 const ADD_ITEM = "Add a player";
-
-const levelName = (level: CpuLevel) => `Level ${level}`;
 
 function isDefault(tuning: MatchTuning): boolean {
   return checksumPlain(tuning) === checksumPlain(DEFAULT_TUNING);
@@ -111,7 +109,7 @@ function seatRows(app: App, room: Room, ids: SeatIds): SeatRows {
     return forHost({ ...item, dimmed: () => kind() === "remote" });
   };
   const changeLevel = (seat: number, direction: number) => setPlayer(seat, "cpu", cycle(CPU_LEVELS, CPU_LEVELS.indexOf(levelFor(seat)), direction));
-  const level = (at: () => number) => choice("CPU level", () => `${cpuLevel(at())} of ${CPU_LEVELS.length}`, (direction) => changeLevel(at(), direction));
+  const level = (at: () => number) => choice("CPU level", () => levelText(levelFor(at())), (direction) => changeLevel(at(), direction));
   const deviceName = (seat: number) => DEVICE_NAMES[player(seat).device] + (isConnected(player(seat).device) ? "" : " (not connected)");
   const input = (at: () => number) =>
     choice("Controls", () => deviceName(at()), (direction) => {
@@ -179,7 +177,7 @@ function seatRows(app: App, room: Room, ids: SeatIds): SeatRows {
   };
   const controls = (seat: number) => {
     const own = cpuLevel(seat);
-    if (own !== null) return `CPU · ${levelName(own)}`;
+    if (own !== null) return `CPU · ${CPU_LEVEL_NAMES[own]}`;
     return isHere(seat) ? `${deviceName(seat)} · ${app.profile(player(seat).profileId).name}` : "Another computer";
   };
   const row = (id: number): MenuItem => {

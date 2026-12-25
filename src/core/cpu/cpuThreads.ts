@@ -2,10 +2,11 @@
 import type { BoardView } from "../boardView";
 import { builtBoards, fusionBoards, type BoardSetup } from "../board";
 import { createMatch, type MatchSetup } from "../match";
-import { createCpu, createSeatCpu, newPlanner, OPTIONS_IN_REACH, type Cpu, type CpuBoard } from "./cpuPlayer";
+import { createCpu, createSeatCpu, newPlanner, OPTIONS_IN_REACH, type Cpu } from "./cpuPlayer";
 import type { GameMode } from "../gameModes";
 import type { CpuLevel } from "./levels";
 import type { CpuCharacter, CpuPlanner } from "./planner";
+import type { CpuBoard } from "./playstyles";
 import { SHAPES } from "./tetraReach";
 import type { Answer, ThinkingHelper } from "./thought";
 
@@ -93,7 +94,7 @@ function warmUp(): void {
   // Of Fusion, the combination of all four games has all of its code.
   for (const board of [...builtBoards(), fusionBoards().at(-1)!]) {
     const setup = seatedAlone(board);
-    for (const level of [3, 5] as const) {
+    for (const level of [4, 6] as const) {
       const match = createMatch(setup, level);
       const cpu = createCpu(board, level, level, 0);
       for (let frame = 0; frame < WARM_UP_FRAMES; frame++) match.step([cpu.buttons(match.view(0))]);
@@ -193,15 +194,27 @@ function withOwnShape(plan: unknown): unknown {
   return { ...(plan as object), shape: shapesByText.get(shape.text)! };
 }
 
-/** A round's CPUs, by seat, and null for people. `levels` has a CPU's level or null per seat. */
-export function createCpus(setup: MatchSetup, levels: readonly (CpuLevel | null)[], roundSeed: number, threads?: CpuThreads): (Cpu | null)[] {
+/** The match that a round belongs to: its seed, and for each of the round's seats the one in the lobby. */
+export interface RoundOfMatch {
+  matchSeed: number;
+  players: readonly number[];
+}
+
+/**
+ * A round's CPUs, by seat, and null for people. `levels` has a CPU's level or null per seat. With `match`, every CPU keeps
+ * its playstyle and personality from round to round. Without it, the round stands alone.
+ */
+export function createCpus(
+  setup: MatchSetup, levels: readonly (CpuLevel | null)[], roundSeed: number, { threads, match }: { threads?: CpuThreads; match?: RoundOfMatch } = {},
+): (Cpu | null)[] {
   threads?.newRound();
   return setup.seats.map((own, seat) => {
     const level = levels[seat] ?? null;
     if (level === null) return null;
-    if (!threads) return createSeatCpu(own, level, roundSeed, seat);
+    const identity = { matchSeed: match?.matchSeed ?? roundSeed, seat: match?.players[seat] ?? seat };
+    if (!threads) return createSeatCpu(own, level, roundSeed, seat, { identity });
     let frame = 0;
-    const cpu = createSeatCpu(own, level, roundSeed, seat, undefined, (board, turn) => threads.helper(board, turn, () => frame));
+    const cpu = createSeatCpu(own, level, roundSeed, seat, { identity, helperFor: (board, turn) => threads.helper(board, turn, () => frame) });
     return {
       buttons(view) {
         frame++;

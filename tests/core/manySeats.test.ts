@@ -104,7 +104,7 @@ describe("fractions", () => {
     [2, 2, ["0 > 2: 1", "0 > 2: 2"]],
   ] as const)("carry over to the next attack, whoever gets it: seat %i, then seat %i", (first, second, sent) => {
     const d = new CrowdDriver([TWICE, EMPTY_BLOB, EMPTY_TETRA], quarter).aim([first, 0, 0]).press({ 0: Button.HardDrop });
-    d.press().aim([second, 0, 0]).press({ 0: Button.HardDrop });
+    d.frames(20).aim([second, 0, 0]).press({ 0: Button.HardDrop });
     expect(d.of("attack")).toMatchObject([{ units: 6 }, { units: 6 }]);
     expect(d.sent).toEqual(sent);
   });
@@ -112,7 +112,7 @@ describe("fractions", () => {
   test("what cancelling leaves over is not lost", () => {
     // Against 2 from Tetra, 1.5 cancel 1 and leave 0.5. The next 1.5 and that cancel 1 more, and 1 is left.
     const d = new CrowdDriver([TWICE, EMPTY_BLOB, EMPTY_TETRA], quarter).give(0, 2, 2);
-    d.press({ 0: Button.HardDrop }).press().aim([2, 0, 0]).press({ 0: Button.HardDrop });
+    d.press({ 0: Button.HardDrop }).frames(20).aim([2, 0, 0]).press({ 0: Button.HardDrop });
     expect(d.of("garbageCancelled")).toMatchObject([{ units: 1 }, { units: 1 }]);
     expect(d.sent).toEqual(["0 > 2: 1"]);
   });

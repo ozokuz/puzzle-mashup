@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 import type { PreparedBoard } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
+import { CPU_LEVEL_NAMES, CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -114,7 +115,7 @@ export class DesktopApp {
       scope.testStart = { ...scope.testStart, ...(starts ? { starts } : {}), ...(seed === undefined ? {} : { seed }) };
       if (isPatched) return;
       const post = Worker.prototype.postMessage as (message: unknown) => void;
-      Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object; otherBoards?: object[] }[] } }) {
+      Worker.prototype.postMessage = function (message: { type: string; seed?: number; match?: { matchSeed: number }; setup?: { seats: { board: object; otherBoards?: object[] }[] } }) {
         if (message.type === "start") {
           const seen = { events: [] as unknown[], views: [] as unknown[] };
           if (!("seenRound" in scope)) {
@@ -133,7 +134,11 @@ export class DesktopApp {
               [board, ...otherBoards].forEach((own, turn) => starts[turn] && Object.assign(own, { start: starts[turn] }));
             });
           }
-          if (now.seed !== undefined) message.seed = now.seed;
+          if (now.seed !== undefined) {
+            message.seed = now.seed;
+            // It decides who the CPUs are.
+            message.match!.matchSeed = now.seed;
+          }
         }
         post.call(this, message);
       };
@@ -315,6 +320,12 @@ export class DesktopApp {
       await Promise.all(document.getAnimations().filter(isSliding).map(({ finished }) => finished.catch(() => {})));
       const items = [...document.querySelectorAll<HTMLElement>(".screen:last-child .focused")];
       if (items.length !== 1) throw new Error(`${items.length} focused items`);
+      // After a resize the list scrolls as the next frame is drawn, so until then nobody sees where the item was.
+      const isInView = () => {
+        const [own, around] = [items[0]!.getBoundingClientRect(), items[0]!.closest(".menu")?.getBoundingClientRect()];
+        return own.bottom <= innerHeight && own.right <= innerWidth && (!around || (own.top >= around.top && own.bottom <= around.bottom));
+      };
+      if (!isInView()) await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
       const box = items[0]!.getBoundingClientRect();
       if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth || box.height === 0) {
         throw new Error("The focused item is off screen");
@@ -433,7 +444,7 @@ export class DesktopApp {
   }
 
   /** Adds CPUs of one level in the lobby. Another CPU is like the last one, so only the first has its level set. */
-  async addCpus(count: number, level = 3): Promise<void> {
+  async addCpus(count: number, level: CpuLevel = DEFAULT_CPU_LEVEL): Promise<void> {
     const players = async () => parseInt(await this.playerCount());
     const until = async (isTrue: () => Promise<boolean>) => {
       for (let i = 0; i < 100 && !(await isTrue()); i++) await this.page.waitForTimeout(20);
@@ -445,7 +456,10 @@ export class DesktopApp {
       await until(async () => (await players()) === before + 1);
       if (i > 0) continue;
       const own = async () => (await this.playerRow(before + 1)).controls;
-      const levelNow = async () => Number(/\d+/.exec(await own())![0]);
+      const levelNow = async () => {
+        const now = await own();
+        return CPU_LEVELS.find((one) => now === `CPU · ${CPU_LEVEL_NAMES[one]}`)!;
+      };
       while ((await levelNow()) !== level) {
         await this.focus(`CPU ${before + 1}`);
         const now = await own();

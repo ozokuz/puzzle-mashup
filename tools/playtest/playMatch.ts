@@ -39,7 +39,7 @@ export function playMatch(test: PlaytestCase, scoring: ScoringChoices, seed: num
       ...alone, match: { ...setup, seats: of(setup.seats) }, players: of(players),
       // A specific opponent may not be in a tiebreak round.
       ...(targeting ? { targeting: of(targeting).map((choice) => (typeof choice !== "number" ? choice : round.players.includes(choice) ? round.players.indexOf(choice) : "random")) } : {}),
-    }, round.seed, { frameLimit: ROUND_LIMIT_FRAMES, ...options });
+    }, round.seed, { frameLimit: ROUND_LIMIT_FRAMES, ...options, of: { matchSeed: seed, players: round.players } });
     round.players.forEach((seat, i) => (seats[seat] = mergeCounters([seats[seat]!, played.seats[i]!])));
     checksum = played.checksum;
     const finish = played.finish!.map((group) => group.map((seat) => round.players[seat]!));

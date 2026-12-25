@@ -55,7 +55,7 @@ test("a host fills the room in a few steps, finds who isn't ready, and plays a r
   await app.choose("All CPUs");
   await app.screen("cpus");
   expect(await detailOf("How many")).toBe("0 of 97");
-  await turnTo("Level of all", "5 of 5");
+  await turnTo("Level of all", "6 · Insane");
   await turnTo("Game of all", "A mix of all");
   await app.choose("Add 10");
   expect(await detailOf("How many")).toBe("10 of 97");
@@ -72,7 +72,7 @@ test("a host fills the room in a few steps, finds who isn't ready, and plays a r
   await app.press("Escape");
 
   expect(await app.playerCount()).toBe("99 of 99 · 2 of 8 here");
-  expect((await app.playerRow(99)).controls).toBe("CPU · Level 5");
+  expect((await app.playerRow(99)).controls).toBe("CPU · Insane");
   expect(await detailOf("Readiness", "Start")).toBe("97 of 99 ready · Waiting for Player 1 and Player 2");
   await app.screenshotSizes("99-lobby");
   await app.press("Enter");

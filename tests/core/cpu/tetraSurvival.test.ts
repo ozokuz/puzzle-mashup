@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { RULE_PRESETS } from "../../../src/core/gameModes";
 import { CpuAlone } from "../../support/cpu";
 
-const CPUS = RULE_PRESETS.flatMap((rulePreset) => ([4, 5] as const).map((level) => ({ rulePreset, level })));
+const CPUS = RULE_PRESETS.flatMap((rulePreset) => ([5, 6] as const).map((level) => ({ rulePreset, level })));
 const SEEDS = [1, 2, 3];
 
 /** This many rows, each with one gap. The gaps of neighboring rows are in different columns, so only the top one is within reach. */

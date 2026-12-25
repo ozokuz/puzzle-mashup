@@ -86,7 +86,7 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       match = createMatch(data.setup, data.seed);
       const started = match;
       const hasCpus = data.cpus.some((level) => level !== null);
-      cpus = createCpus(data.setup, data.cpus, data.seed, hasCpus ? cpuThreads() : undefined);
+      cpus = createCpus(data.setup, data.cpus, data.seed, { match: data.match, ...(hasCpus && { threads: cpuThreads() }) });
       othersShown = null;
       views = viewsOf(match, othersShown);
       paused = false;

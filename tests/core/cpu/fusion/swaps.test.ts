@@ -8,7 +8,7 @@ import { CpuAlone } from "../../../support/cpu";
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /** What a CPU does first on this board: everything until its first swap has settled or its first piece has landed. */
-function firstMove(level: 2 | 3 | 4 | 5, rows: string[], pieces: string, seed: number): MatchEvent[] {
+function firstMove(level: 2 | 3 | 4 | 5 | 6, rows: string[], pieces: string, seed: number): MatchEvent[] {
   const board: FusionBoardSetup = { gameMode: "fusion", games: ["blob", "panel"], start: { rows, pieces } };
   const cpu = new CpuAlone(board, level, { seed });
   cpu.playUntil(() => cpu.events.some(({ type }) => type === "panelsSwapped" || type === "pieceLocked") || cpu.match.roundFrame > 1000);
@@ -18,7 +18,7 @@ function firstMove(level: 2 | 3 | 4 | 5, rows: string[], pieces: string, seed: n
 
 // After a swap's clear, the board ignores the frozen piece's buttons until the pieces have fallen. A press that is lost there
 // leaves the CPU with another piece than it planned with (#45).
-test.each([2, 3, 4, 5] as const)("at level %i, hold and hard drop always do what the CPU pressed them for", (level) => {
+test.each([2, 3, 4, 5, 6] as const)("at level %i, hold and hard drop always do what the CPU pressed them for", (level) => {
   let clears = 0;
   let pressed = 0;
   for (const games of [["tetra", "panel"], ["blob", "panel"], ["capsule", "panel"]] satisfies FusionBoardSetup["games"][]) {
@@ -41,11 +41,11 @@ test.each([2, 3, 4, 5] as const)("at level %i, hold and hard drop always do what
   expect(pressed).toBeGreaterThan(100);
 });
 
-/** Counts over all seeds, because a CPU below level 5 sometimes makes a mistake on purpose. */
-const swaps = (level: 2 | 3 | 4 | 5, rows: string[], pieces: string) =>
+/** Counts over all seeds, because a CPU below level 6 sometimes makes a mistake on purpose. */
+const swaps = (level: 2 | 3 | 4 | 5 | 6, rows: string[], pieces: string) =>
   SEEDS.filter((seed) => firstMove(level, rows, pieces, seed).some(({ type }) => type === "panelsSwapped")).length;
 
-describe.each([2, 3, 4, 5] as const)("a level %i CPU", (level) => {
+describe.each([2, 3, 4, 5, 6] as const)("a level %i CPU", (level) => {
   test("places the piece when a swap would use up a much better clear", () => {
     // From a playtest round (#23). Dropped in the third column, the panels set off a long chain. One panel of
     // that chain can also be swapped into three blues at once.

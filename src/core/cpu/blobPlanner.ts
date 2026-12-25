@@ -10,8 +10,8 @@ import { GAME_MODES, type RulePreset } from "../gameModes";
 import { Tile } from "../tiles";
 import { DEFAULT_TUNING, matchupPercent } from "../tuning";
 import { beamSearch, type Candidate } from "./beamSearch";
-import type { CpuSkill } from "./levels";
 import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner } from "./planner";
+import { boldness, devotion, LEAST_DEVOTION, type CpuPersonality, type Playstyle } from "./playstyles";
 
 type Pair = readonly [pivot: number, satellite: number];
 
@@ -32,19 +32,26 @@ interface Node {
 
 /**
  * What a board calls for:
- * - `build`: there is room and time, so only a long chain is worth setting off.
+ * - `build`: there is room and time, so only a chain as long as the CPU's playstyle wants is worth setting off.
  * - `hurry`: garbage is about to land or lies on the board, or room is running out. A large 3-chain now is
  *   worth more than a long one later.
  * - `survive`: every blob that goes counts, single pops included.
  */
 type Mood = "build" | "hurry" | "survive";
 
-/** How a level judges boards. */
+/** How a CPU judges boards. */
 interface Taste {
-  /** Values a board by the chains it could set off. Without it, a CPU only gathers colors and pops them. */
-  seesChains: boolean;
-  /** Only a large 3-chain or a long chain is an attack to it. Otherwise any chain from 3 links is. */
-  isChoosy: boolean;
+  /** The links that it builds for, by which it also values boards. With 0, it only gathers colors and pops them. */
+  target: number;
+  attack: number;
+  /** Times the points of every chain, now or later, against a low and even board. */
+  chainWorth: number;
+  mostWorth: number;
+  /** Times what its own aims count for. */
+  devotion: number;
+  hurryLoad: number;
+  surviveLoad: number;
+  highSpawnColumn: number;
 }
 
 const LOST = -1e9;
@@ -55,20 +62,35 @@ const HURRY_LOAD = 38;
 const SURVIVE_LOAD = 44;
 /** So much garbage, on the way or on the board, means that time is short. */
 const PRESSING_GARBAGE = 6;
-/** From this height of the spawn column, only surviving counts. A choosy CPU waits longer, because its long chains need the time. */
+/** From this height of the spawn column, only surviving counts. A CPU that builds long chains waits longer, because they need the time. */
 const HIGH_SPAWN_COLUMN = 8;
-const HIGH_SPAWN_COLUMN_IF_CHOOSY = 10;
+const HIGH_SPAWN_COLUMN_FOR_LONG = 10;
+/** How far beyond these a bold CPU goes, in blobs and in rows, and how much more an attack is worth to it, as a share. A careful one stays as far below. */
+const BOLD = { load: 5, rows: 1, attack: 0.25 };
+/** How many blobs earlier a CPU that varies the most settles for a shorter chain than its own. One that never varies waits as much longer. */
+const VARIED_LOAD = 4;
+/**
+ * Per playstyle, the links that it builds for, the points it adds for setting such a chain off, so that it doesn't build
+ * on, and the most points that a chain it could set off later counts for. A 3-chain makes about 1000, one of 5 about 4800.
+ */
+const PLANS: Partial<Record<Playstyle, Pick<Taste, "target" | "attack" | "mostWorth">>> = {
+  bigThree: { target: 3, attack: 400, mostWorth: 1600 },
+  fiveChains: { target: 5, attack: 1500, mostWorth: 5500 },
+  sixChains: { target: 6, attack: 0, mostWorth: Infinity },
+};
 /** A higher column gets in the way of pairs that have to pass it. The outermost columns don't. */
 const PASSABLE_HEIGHT = 8;
 /** A column this many rows above the average is a tower. It ends rounds while the rest of the board is empty. */
 const TOWER_ROWS = 2;
 const SHORTEST_ATTACK = 3;
-const LONG_CHAIN = 6;
 /** A 3-chain has at least 12 blobs, and is large from this many. */
 const LARGE_BLOBS = 16;
-/** Points that a chain with too few links costs. While building, that is more than a 4-chain earns. */
+/** Points that a chain with too few links costs. While building for a long one, that is more than a 4-chain earns. */
 const SHORT_CHAIN_COST: Record<Exclude<Mood, "survive">, number> = { build: 3000, hurry: 600 };
-/** While hurrying, what a choosy CPU adds to the points of a 3-chain by its size, and of anything between that and a long chain. */
+/** What a CPU with short chains takes from the points of a 2-chain, unless it is a heavy one with this many blobs. */
+const PAIR_COST = 150;
+const HEAVY_PAIR_BLOBS = 10;
+/** While hurrying, what a CPU that builds long chains adds to the points of a 3-chain by its size, and of anything between that and its own length. */
 const HURRIED_CHAIN = { small: -300, large: 300, between: -1000 };
 /** Tenths of the points that the best possible chain counts for, and the average over the colors. */
 const CHAIN_WEIGHTS: Record<Mood, { best: number; average: number }> = {
@@ -155,19 +177,21 @@ function land(cells: Uint8Array, units: number): boolean {
   return true;
 }
 
-function moodOf({ cells, waiting }: Node, heights: readonly number[], isChoosy: boolean): Mood {
+function moodOf({ cells, waiting }: Node, heights: readonly number[], taste: Taste): Mood {
   const load = sumOf(heights) + waiting;
-  if (load > SURVIVE_LOAD || heights[BLOB_SPAWN_X]! >= (isChoosy ? HIGH_SPAWN_COLUMN_IF_CHOOSY : HIGH_SPAWN_COLUMN)) return "survive";
+  if (load > taste.surviveLoad || heights[BLOB_SPAWN_X]! >= taste.highSpawnColumn) return "survive";
   let landed = 0;
   for (const tile of cells) if (tile === Tile.BlobGarbage) landed++;
-  return load > HURRY_LOAD || waiting >= PRESSING_GARBAGE || landed >= PRESSING_GARBAGE ? "hurry" : "build";
+  return load > taste.hurryLoad || waiting >= PRESSING_GARBAGE || landed >= PRESSING_GARBAGE ? "hurry" : "build";
 }
 
 /** Points for setting off this chain rather than another kind, on top of its own. */
-function preference({ links, blobs }: Chain, mood: Exclude<Mood, "survive">, isChoosy: boolean): number {
-  if (links >= LONG_CHAIN) return 0;
-  if (links < SHORTEST_ATTACK || (isChoosy && mood === "build")) return -SHORT_CHAIN_COST[mood];
-  if (!isChoosy) return 0;
+function preference({ links, blobs }: Chain, mood: Exclude<Mood, "survive">, { target, attack, devotion: devoted }: Taste): number {
+  if (links >= target) return attack * devoted;
+  if (target === SHORTEST_ATTACK) return links < 2 ? -SHORT_CHAIN_COST.hurry : blobs < HEAVY_PAIR_BLOBS ? -PAIR_COST * devoted : 0;
+  // One link short costs nothing for a CPU that varies the most.
+  if (mood === "build") return -SHORT_CHAIN_COST.build * (links === target - 1 ? devoted - LEAST_DEVOTION : devoted);
+  if (links < SHORTEST_ATTACK) return -SHORT_CHAIN_COST.hurry;
   if (links > SHORTEST_ATTACK) return HURRIED_CHAIN.between;
   return blobs >= LARGE_BLOBS ? HURRIED_CHAIN.large : HURRIED_CHAIN.small;
 }
@@ -178,7 +202,7 @@ function expand(node: Node, pair: Pair | undefined, taste: Taste, cancelledPerce
   const found: Candidate<Placement, Node>[] = [];
   if (!pair) return found;
   const heights = heightsOf(node.cells);
-  const mood = moodOf(node, heights, taste.isChoosy);
+  const mood = moodOf(node, heights, taste);
   for (const plan of PLACEMENTS) {
     if (pair[0] === pair[1] && plan.rotation >= 2) continue; // the same as rotation 0 or 1
     const other = plan.rotation === 1 ? plan.x + 1 : plan.rotation === 3 ? plan.x - 1 : plan.x;
@@ -186,9 +210,9 @@ function expand(node: Node, pair: Pair | undefined, taste: Taste, cancelledPerce
     const placed = place(node.cells, pair, plan);
     if (!placed) continue;
     const { after, links, points } = placed;
-    let earned = points;
+    let earned = points * taste.chainWorth;
     if (mood === "survive") earned += (sumOf(heights) + 2 - sumOf(heightsOf(after))) * 100;
-    else if (links > 0 && taste.seesChains) earned += preference(placed, mood, taste.isChoosy);
+    else if (links > 0 && taste.target > 0) earned += preference(placed, mood, taste);
     const gained = node.gained + earned;
 
     let { waiting } = node;
@@ -202,7 +226,7 @@ function expand(node: Node, pair: Pair | undefined, taste: Taste, cancelledPerce
     found.push({
       plan,
       // Even then, more pops are better: garbage may land elsewhere than expected.
-      score: lost ? LOST + points : gained + rate(after, mood, taste.seesChains),
+      score: lost ? LOST + points : gained + rate(after, mood, taste),
       open: () => ({ cells: after, gained, waiting }),
     });
   }
@@ -210,7 +234,7 @@ function expand(node: Node, pair: Pair | undefined, taste: Taste, cancelledPerce
 }
 
 /** Points for a tidy board with blobs of one color together, and for the chains it is ready for. */
-function rate(cells: Uint8Array, mood: Mood, seesChains: boolean): number {
+function rate(cells: Uint8Array, mood: Mood, { target, mostWorth, chainWorth }: Taste): number {
   const heights = heightsOf(cells);
   let neighbors = 0;
   for (let at = 0; at < cells.length; at++) {
@@ -226,14 +250,14 @@ function rate(cells: Uint8Array, mood: Mood, seesChains: boolean): number {
   // Also in sixths of a row.
   const towers = heights.reduce((sum, height) => sum + Math.max(0, (height - TOWER_ROWS) * BLOB_WIDTH - total), 0);
   const crowded = Math.max(0, total - 42) * 42 + inTheWay * 600 + towers * 100;
-  return (seesChains ? chainWorth(cells, heights, mood) : 0) + neighbors * 12 - Math.floor((uneven * 10) / 6) - crowded;
+  return (target > 0 ? worthOfChains(cells, heights, mood, mostWorth) * chainWorth : 0) + neighbors * 12 - Math.floor((uneven * 10) / 6) - crowded;
 }
 
 /**
  * Points for the chains that one or two more blobs of a color could set off. The average over the colors counts
  * too: with chains for several of them, it needn't wait for one color until the board is full.
  */
-function chainWorth(cells: Uint8Array, heights: readonly number[], mood: Mood): number {
+function worthOfChains(cells: Uint8Array, heights: readonly number[], mood: Mood, mostWorth: number): number {
   const byColor = new Map<number, number>();
   for (let x = 0; x < BLOB_WIDTH; x++) {
     if (!canReach(heights, x)) continue;
@@ -246,7 +270,7 @@ function chainWorth(cells: Uint8Array, heights: readonly number[], mood: Mood): 
       const trial = oneIsEnough || popsAt(cells, at) ? cells.slice() : null;
       cells[at] = cells[at + BLOB_WIDTH] = Tile.Empty;
       if (!trial) continue;
-      const { points } = runChain(trial, [at]);
+      const points = Math.min(mostWorth, runChain(trial, [at]).points);
       byColor.set(color, Math.max(byColor.get(color) ?? 0, oneIsEnough ? points : Math.floor((points * 9) / 10)));
     }
   }
@@ -277,13 +301,28 @@ function rotationOf([pivot, satellite]: readonly PlacedTile[]): number {
   return dx === 1 ? 1 : dx === -1 ? 3 : satellite!.y > pivot!.y ? 0 : 2;
 }
 
-/** Builds chains if it looks ahead at all, and pops what it can if it doesn't. The best levels save up for long ones. */
+function tasteOf(character: CpuPersonality): Taste {
+  const { playstyle } = character;
+  const plan = (playstyle && PLANS[playstyle]) ?? { target: 0, attack: 0, mostWorth: 0 };
+  const bold = boldness(character);
+  const devoted = devotion(character);
+  return {
+    ...plan,
+    chainWorth: 1 + bold * BOLD.attack,
+    devotion: devoted,
+    hurryLoad: HURRY_LOAD + bold * BOLD.load + (devoted - 1) * 2 * VARIED_LOAD,
+    surviveLoad: SURVIVE_LOAD + bold * BOLD.load,
+    highSpawnColumn: (plan.target > SHORTEST_ATTACK ? HIGH_SPAWN_COLUMN_FOR_LONG : HIGH_SPAWN_COLUMN) + Math.round(bold * BOLD.rows),
+  };
+}
+
+/** Builds chains as long as its playstyle wants, or pops what it can if it has none. */
 export const blobPlanner: CpuPlanner<Placement> = {
   decides: newPieceInPlay,
   search(view: BoardView, skill: CpuCharacter, report) {
     const pairs = [pairOf(view.falling), ...view.next.map(({ cells }) => pairOf(cells))];
     const root: Node = { cells: view.cells.slice(), gained: 0, waiting: view.waitingGarbage };
-    const taste: Taste = { seesChains: skill.lookAhead > 1, isChoosy: skill.tactics };
+    const taste = tasteOf(skill);
     const cancelledPercent = CANCELLED_PERCENT[view.rulePreset!];
     return beamSearch(root, skill, (node, depth) => expand(node, pairs[depth], taste, cancelledPercent), report);
   },

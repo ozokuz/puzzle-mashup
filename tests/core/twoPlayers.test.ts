@@ -5,6 +5,8 @@
 // shifters changed what is dealt.
 // The 12 rounds with Panel were played and recorded anew with #85, by CPUs of levels 4 and 5, because a raise lasts only as
 // long as its button is held. The 28 random pairings with Panel were taken again. The rounds without Panel stayed the same.
+// The 26 rounds and 39 random pairings whose results changed with #105, where clears take longer in Tetra, Blob and Capsule,
+// were taken again. CPUs of levels 4 and 5 played those rounds anew. The rounds of Fusion, and of Panel alone, stayed the same.
 // All of them play with the percentages of that time, which are written out, so that new defaults change nothing here.
 import { expect, test } from "vitest";
 import { goldenPairings, goldenRounds, randomPairings, startGolden, sumUp, unpackButtons } from "../support/goldenRounds";
