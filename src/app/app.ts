@@ -10,7 +10,7 @@ import { Keyboard } from "./input/keyboard";
 import { controlsFor, isConnected, type SeatControls } from "./input/seatControls";
 import type { Point } from "./input/targetPicker";
 import { BoardRenderer, EMPTY_SCENE, type BoardScene } from "./render/boardRenderer";
-import type { LeaveReason } from "../net/room";
+import type { LeaveReason, PlayedMatch } from "../net/room";
 import { LocalRoom } from "./room/localRoom";
 import { OnlineRoom } from "./room/onlineRoom";
 import { ROOM_LINK } from "./shared/bridge";
@@ -232,7 +232,12 @@ export class App {
     if (result === "unreachable") fail("Nobody answers at that address. Check it, and that the host's room is open.");
   }
 
-  /** Every match that ends here or in a room that this computer is in. Play goes on if it can't be saved. */
+  /** Saves every match that ends here or in a room that this computer is in. */
+  saveMatch({ lobby, series, rounds }: PlayedMatch): void {
+    this.saveReplay({ players: lobby.seats.map(({ player }) => ({ name: player.name, isOwn: player.kind === "local" })), series, rounds });
+  }
+
+  /** Play goes on if it can't be saved. */
   saveReplay(match: Omit<FinishedMatch, "playedAt">): void {
     const text = writeReplay(createReplay({ ...match, playedAt: Date.now() }));
     window.desktop.saveReplay(text).catch((error: unknown) => console.error(`Couldn't save a replay: ${error}`));

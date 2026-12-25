@@ -6,11 +6,12 @@ import { ReplayClient } from "../../sim/replayClient";
 import { SPEEDS, type Speed } from "../../sim/replayProtocol";
 import { el } from "../dom";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
-import { scoreCaptions, winnersText } from "../score";
+import { shortName } from "../names";
+import { clock } from "../roundNumbers";
+import { ALONE_RESULT, scoreCaptions, winnersText } from "../score";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 import { playScreen } from "./playScreen";
-import { clock } from "./soloResultsScreen";
 
 /** What left and right skip. */
 const SKIP_FRAMES = 5 * FRAMES_PER_SECOND;
@@ -28,7 +29,7 @@ const seatsOf = ({ players }: ReplayInfo) => ({ seats: players.map((player) => (
 /** How a round of a match ended, in words. */
 function roundText(info: ReplayInfo, round: number): string {
   const { series } = info;
-  if (!series) return "Topped out";
+  if (!series) return ALONE_RESULT;
   const { finish, isTiebreak } = series.rounds[round]!;
   return winnersText(seatsOf(info), finish[0]!, isTiebreak ? "tiebreak round" : "round");
 }
@@ -229,7 +230,7 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
     people,
     controls: () => [],
     pausers: () => [],
-    ...(players.length > 2 && { targeting: { controls: () => app.localTargeting(0), mouseSeat: () => people[0] ?? 0, names: names.map((name) => name.split(" (")[0]!) } }),
+    ...(players.length > 2 && { targeting: { controls: () => app.localTargeting(0), mouseSeat: () => people[0] ?? 0, names: names.map(shortName) } }),
     ...(series && { captions: scoreCaptions(seatsOf(info), seriesBefore(series, round), own.length === 1 ? own : [], players) }),
     footer: BAR_HEIGHT,
     onOver: () => {

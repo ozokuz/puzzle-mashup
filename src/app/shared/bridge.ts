@@ -17,6 +17,9 @@ export interface SavedReplay {
 /** The window message that brings the port of a new connection. */
 export const ROOM_LINK = "puzzle-mashup:room-link";
 
+/** GDD 7, "Replays". A new one takes the place of the oldest. */
+export const MOST_REPLAYS = 50;
+
 /** What the UI may ask of the main process. The preload script exposes it as `window.desktop`. */
 export interface DesktopBridge {
   loadSettings(): Promise<Settings>;

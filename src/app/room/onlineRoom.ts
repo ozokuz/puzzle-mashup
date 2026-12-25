@@ -59,10 +59,7 @@ export class OnlineRoom implements Room {
     private readonly onEnd: (reason: LeaveReason, wasIn: boolean) => void,
   ) {
     this.worker.onmessage = ({ data }: MessageEvent<RoomMessage>) => {
-      if (data.type === "replay") {
-        const { lobby, series, rounds } = data.match;
-        return app.saveReplay({ players: lobby.seats.map(({ player }) => ({ name: player.name, isOwn: player.kind === "local" })), series, rounds });
-      }
+      if (data.type === "replay") return app.saveMatch(data.match);
       if (this.closed) return;
       if (data.type === "state") this.show(data.state);
       else if (data.type === "frame") this.onFrame?.(data);

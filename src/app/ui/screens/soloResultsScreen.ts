@@ -1,11 +1,11 @@
 import type { BoardSetup } from "../../../core/board";
-import { FRAMES_PER_SECOND } from "../../../core/match";
 import type { App } from "../../app";
 import { randomSeed } from "../../room/randomSeed";
 import { el } from "../dom";
 import { delayedNav, Menu } from "../menu";
 import { boardName } from "../names";
-import { wholeNumber } from "../roundNumbers";
+import { clock, wholeNumber } from "../roundNumbers";
+import { ALONE_RESULT } from "../score";
 import type { Screen } from "../screen";
 import { playScreen, type RoundSummary } from "./playScreen";
 
@@ -25,12 +25,6 @@ export function playAlone(app: App, board: BoardSetup): void {
   );
 }
 
-/** A length of time, such as "3:07". */
-export function clock(frames: number): string {
-  const seconds = Math.floor(frames / FRAMES_PER_SECOND);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): Screen {
   const menu = new Menu(app.sounds, [
     { label: "Play again", run: () => app.playAlone(board) },
@@ -45,7 +39,7 @@ function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): 
       el(
         "div",
         { class: "card" },
-        el("h2", {}, "Topped out"),
+        el("h2", {}, ALONE_RESULT),
         el("p", { class: "subtitle" }, boardName(board)),
         el(
           "dl",

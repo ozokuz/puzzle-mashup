@@ -40,6 +40,11 @@ export function shortChoiceName(choice: PlayerChoice): string {
   return "boards" in choice ? choice.boards.map((board) => GAME_NAMES[board.gameMode]).join(" → ") : boardName(choice);
 }
 
+/** A player's name without what stands in brackets, such as a CPU's level, for where there is little room. */
+export function shortName(name: string): string {
+  return name.split(" (")[0]!;
+}
+
 /** "A, B and C". From `most` names on, the rest are counted. */
 export function joinNames(names: readonly string[], most = Infinity): string {
   const shown = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;

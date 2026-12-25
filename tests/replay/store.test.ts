@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { MOST_REPLAYS, ReplayStore } from "../../src/app/main/replayStore";
+import { ReplayStore } from "../../src/app/main/replayStore";
+import { MOST_REPLAYS } from "../../src/app/shared/bridge";
 
 let root: string;
 let folder: string;

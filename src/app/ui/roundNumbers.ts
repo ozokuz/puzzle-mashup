@@ -1,9 +1,16 @@
+import { FRAMES_PER_SECOND } from "../../core/match";
 import type { RoundStats } from "../../core/roundStats";
 import type { Box } from "../render/boardLayout";
 import { el } from "./dom";
 
 /** A large number with separators, such as "12,345". The game is in English whatever the computer's language is. */
 export const wholeNumber = (value: number) => value.toLocaleString("en-US");
+
+/** A length of time, such as "3:07". */
+export function clock(frames: number): string {
+  const seconds = Math.floor(frames / FRAMES_PER_SECOND);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 /** What a player sees of their round: name and value. Alone there is nobody to attack, so the score takes that place. */
 export function roundNumbers({ pace, paceOf, score, apm, vs }: RoundStats, isAlone: boolean): [name: string, value: string][] {

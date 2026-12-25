@@ -139,7 +139,6 @@ export class LocalRoom implements Room {
   private keep(recording: RoundRecording, series: MatchSeries): void {
     this.recordings.push(recording);
     if (series.winners.length === 0) return;
-    const players = this.current.seats.map(({ player }) => ({ name: player.name, isOwn: player.kind === "local" }));
-    this.app.saveReplay({ players, series, rounds: this.recordings });
+    this.app.saveMatch({ lobby: this.current, series, rounds: this.recordings });
   }
 }

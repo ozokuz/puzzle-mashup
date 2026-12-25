@@ -1,14 +1,15 @@
 import type { BoardGame } from "../../../core/gameModes";
 import { readReplay, readReplayHeader, type ReplayHeader, type ReplayInfo, type ReplayProblem } from "../../../core/replay/replay";
 import type { App } from "../../app";
+import { MOST_REPLAYS } from "../../shared/bridge";
 import { el } from "../dom";
 import { Menu, type MenuItem } from "../menu";
-import { boardName, gamesOf, joinNames, MATCH_TYPE_NAMES } from "../names";
-import { winnersText } from "../score";
+import { boardName, gamesOf, joinNames, MATCH_TYPE_NAMES, shortName } from "../names";
+import { clock } from "../roundNumbers";
+import { ALONE_RESULT, winnersText } from "../score";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 import { watchReplay } from "./replayScreen";
-import { clock } from "./soloResultsScreen";
 
 /** How many players a row has room for. */
 const PLAYERS_SHOWN = 4;
@@ -38,8 +39,8 @@ function typeText({ series, matchType, players }: ReplayInfo): string {
 function linesOf({ info, problem }: ReplayHeader): string[] {
   const length = info && clock(info.frames.reduce((sum, frames) => sum + frames, 0));
   // Without the levels of CPUs, which take the room of a name.
-  const short = info?.players.map((player) => ({ player: { name: player.name.split(" (")[0]! } })) ?? [];
-  const result = info?.series ? winnersText({ seats: short }, info.series.winners, "match") : "Topped out";
+  const short = info?.players.map((player) => ({ player: { name: shortName(player.name) } })) ?? [];
+  const result = info?.series ? winnersText({ seats: short }, info.series.winners, "match") : ALONE_RESULT;
   return [
     ...(info ? [info.series ? `${typeText(info)} · ${joinNames(short.map(({ player }) => player.name), PLAYERS_SHOWN)}` : typeText(info)] : []),
     problem ? PROBLEMS[problem] : `${result} · ${length}`,
@@ -73,7 +74,7 @@ function replaysScreen(app: App, first: Entry[]): Screen {
     { label: "Back", key: "back", run: close },
   ];
   const menu = new Menu(app.sounds, items(first), close);
-  const screen = menuCard("replays", "Replays", menu, first.length > 0 ? "The last 50 matches, newest first" : "Every match that ends is saved here by itself");
+  const screen = menuCard("replays", "Replays", menu, first.length > 0 ? `The last ${MOST_REPLAYS} matches, newest first` : "Every match that ends is saved here by itself");
   screen.element.classList.add("replays");
   return screen;
 }
