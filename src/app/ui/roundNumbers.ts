@@ -2,6 +2,7 @@ import { FRAMES_PER_SECOND } from "../../core/match";
 import type { RoundStats } from "../../core/roundStats";
 import type { Box } from "../render/boardLayout";
 import { el } from "./dom";
+import { interfaceScale, SMALLEST_TEXT } from "./scale";
 
 /** A large number with separators, such as "12,345". The game is in English whatever the computer's language is. */
 export const wholeNumber = (value: number) => value.toLocaleString("en-US");
@@ -20,7 +21,7 @@ export function roundNumbers({ pace, paceOf, score, apm, vs }: RoundStats, isAlo
   ];
 }
 
-/** The text is at most this large, and small enough that three long numbers fit side by side. */
+/** The text is at most this large at a scale of 1, and small enough that three long numbers fit side by side. */
 const LARGEST = 18;
 const SIZE_BY_HEIGHT = 0.8;
 const SIZE_BY_WIDTH = 1 / 14;
@@ -45,7 +46,7 @@ export class RoundNumbers {
     this.element.hidden = !box;
     if (!box) return;
     const { x, y, width, height } = box;
-    const size = Math.min(LARGEST, height * SIZE_BY_HEIGHT, width * SIZE_BY_WIDTH);
+    const size = Math.max(SMALLEST_TEXT, Math.min(LARGEST * interfaceScale(), height * SIZE_BY_HEIGHT, width * SIZE_BY_WIDTH));
     Object.assign(this.element.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, fontSize: `${size}px` });
   }
 }

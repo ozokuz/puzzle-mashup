@@ -89,3 +89,15 @@ describe("stats under the boards of the players here (#89)", () => {
     expect([own!.cell, own!.y]).toEqual([other!.cell, other!.y]);
   });
 });
+
+test("in a larger window captions and numbers grow with the text, and in a smaller one they keep room for the smallest", () => {
+  const heights = (width: number, height: number, scale: number, players: number) =>
+    placeBoards({ width, height, boards: Array(players).fill(TETRA), local: [0], captions: true, stats: true, scale }).map(({ caption, stats }) => [caption?.height, stats?.height]);
+  // Two large boards. 48 and 24 pixels at 1280 × 800 are a caption of two lines and a line of numbers.
+  expect(heights(1280, 800, 1, 2)[0]).toEqual([48, 24]);
+  expect(heights(2560, 1600, 2, 2)[0]).toEqual([96, 48]);
+  expect(heights(960, 600, 0.75, 2)[0]).toEqual([36, 18]);
+  for (const [caption] of heights(960, 600, 0.75, 24).filter(([caption]) => caption !== undefined)) expect(caption).toBeGreaterThanOrEqual(16);
+  // The same picture twice as large.
+  expect(heights(2560, 1600, 2, 24)).toEqual(heights(1280, 800, 1, 24).map((all) => all.map((one) => one && one * 2)));
+});

@@ -18,6 +18,7 @@ import { musicDanger } from "../../sound/musicDanger";
 import { el } from "../dom";
 import { RoundNumbers } from "../roundNumbers";
 import { Notices } from "../notices";
+import { interfaceScale } from "../scale";
 import { boardMarks, targetText } from "../targetDisplay";
 import type { Screen } from "../screen";
 import { pauseScreen, type PauseScreen } from "./pauseScreen";
@@ -62,7 +63,7 @@ export interface RoundPlan {
   captions?: readonly HTMLElement[];
   /** The pause screen's way out. */
   quitLabel?: string;
-  /** Pixels at the bottom that the boards leave free. */
+  /** Pixels at the bottom that the boards leave free, at a scale of 1. */
   footer?: number;
   /** Called a moment after the round ends, with everyone who played, best first and in groups that share a position. */
   onOver(finish: readonly (readonly number[])[], summary: RoundSummary): void;
@@ -129,7 +130,10 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       if (!swap) return own[0]!;
       return { ...own[swap.active]!, others: own.slice(1).map((_, i) => own[(swap.active + 1 + i) % own.length]!) };
     });
-    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight - footer, boards, local: people, captions: captions !== undefined, stats: true, enlarged });
+    const scale = interfaceScale();
+    const places = placeBoards({
+      width: window.innerWidth, height: window.innerHeight - footer * scale, boards, local: people, captions: captions !== undefined, stats: true, scale, enlarged,
+    });
     app.boards = { ...app.boards, places };
     const withOthers = places.flatMap(({ swap }, seat) => (swap && swap.others.length > 0 ? [seat] : []));
     if (boards.some(({ others }) => others) && shown !== withOthers.join()) {
@@ -141,8 +145,8 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       const box = places[seat]?.caption;
       caption.hidden = !box;
       if (!box) return;
-      caption.classList.toggle("small", box.height < 40);
-      caption.classList.toggle("narrow", box.width < 130);
+      caption.classList.toggle("small", box.height < Math.round(48 * scale));
+      caption.classList.toggle("narrow", box.width < 130 * scale);
       Object.assign(caption.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
     });
   };

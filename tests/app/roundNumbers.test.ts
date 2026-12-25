@@ -33,7 +33,7 @@ const badLines = () =>
     all.flatMap((line) => {
       const boxes = [...line.children].map((item) => item.getBoundingClientRect());
       const own = line.getBoundingClientRect();
-      const isFine = boxes.every((box) => box.left >= own.left && box.right <= own.right && box.bottom <= innerHeight) && parseFloat(getComputedStyle(line).fontSize) >= 8.5;
+      const isFine = boxes.every((box) => box.left >= own.left && box.right <= own.right && box.bottom <= innerHeight) && parseFloat(getComputedStyle(line).fontSize) >= 13;
       return isFine ? [] : [line.textContent];
     }),
   );

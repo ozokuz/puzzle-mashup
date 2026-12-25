@@ -46,7 +46,7 @@ const isAllVisible = () =>
       const box = row.getBoundingClientRect();
       const name = row.querySelector<HTMLElement>(".name")!;
       return box.top >= card.top && box.bottom <= Math.min(card.bottom, innerHeight) && box.left >= 0 && box.right <= innerWidth
-        && parseFloat(getComputedStyle(row).fontSize) >= 11 && name.scrollWidth <= name.clientWidth + 1;
+        && parseFloat(getComputedStyle(row).fontSize) >= 13 && name.scrollWidth <= name.clientWidth + 1;
     });
   });
 

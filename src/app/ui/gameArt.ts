@@ -29,8 +29,3 @@ export function useIconsOf(assets: AssetSet): void {
   iconAssets = assets;
   for (const icon of document.querySelectorAll<HTMLCanvasElement>("canvas.game-icon")) icon.replaceWith(gameIcon(icon.dataset.game as BoardGame));
 }
-
-const LOGO_HEIGHT = 160;
-
-export const logo = ({ logo: { ratio, draw } }: AssetSet = drawnAssets): HTMLElement =>
-  el("h1", { "aria-label": "Puzzle Mashup" }, picture("logo", LOGO_HEIGHT * ratio, LOGO_HEIGHT, (context) => draw(context, LOGO_HEIGHT)));

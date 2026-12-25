@@ -3,6 +3,7 @@ import { FRAMES_PER_SECOND } from "../../core/longRounds";
 import { SWAP_COMBO_FRAMES, SWAP_WARNING_FRAMES } from "../../core/swap";
 import { GAME_NAMES } from "../ui/names";
 import type { Notice } from "../ui/notices";
+import { interfaceScale, SMALLEST_TEXT } from "../ui/scale";
 import type { AssetSet, Color } from "../assets/assets";
 import type { BoardEffects } from "./boardEffects";
 import type { BoardPlace, Box, SwapPlace } from "./boardLayout";
@@ -36,11 +37,11 @@ const STACK_SHADE = 0.45;
 const OUTLINE_LIGHT = 0.4;
 /** Width of waiting garbage, in cells. */
 const INCOMING_CELLS = 4;
-/** Laid over a board whose player is out. */
-const OUT_SHADE = 0.6;
-
+/** Laid over a board whose player is out. What is on a board doesn't follow the theme, and so neither do these. */
+const OUT_SHADE: Color = [0.03, 0.06, 0.1, 0.6];
+const OUT_TEXT: Color = [0.75, 0.8, 0.86, 1];
 /** Laid over the boards that a player isn't on, except the next one. */
-const LATER_SHADE = 0.45;
+const LATER_SHADE: Color = [0.03, 0.06, 0.1, 0.45];
 /** In the last seconds before a swap, the number over the board. */
 const COUNTDOWN: Color = [1, 1, 1, 0.75];
 
@@ -124,7 +125,7 @@ export class BoardRenderer {
     const seconds = String(secondsLeft(framesLeft));
     if (combo) this.drawSwapMeter(clock, "SWAP IN", seconds, framesLeft / interval, color);
     else {
-      this.batch.text(`SWAP IN ${seconds}`, clock.x + clock.width / 2, clock.y, clock.height * 0.65, colors.notice, { font, align: "center" });
+      this.batch.text(`SWAP IN ${seconds}`, clock.x + clock.width / 2, clock.y, readable(clock.height * 0.65), colors.notice, { font, align: "center" });
       this.drawBar({ ...clock, y: clock.y + clock.height * 0.85, height: clock.height * 0.15 }, framesLeft / interval, color);
     }
     if (combo && swap.combo) this.drawSwapMeter(combo, "SWAP COMBO", `+${swap.combo.bonusPercent}%`, swap.combo.framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
@@ -135,12 +136,11 @@ export class BoardRenderer {
       const { name, x, y, cell } = place;
       const isNext = i === 0;
       const text = `${isNext ? "NEXT: " : ""}${GAME_NAMES[view.gameMode].toUpperCase()}`;
-      this.batch.text(text, name.x + name.width / 2, name.y, name.height * 0.85, isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
+      this.batch.text(text, name.x + name.width / 2, name.y, readable(name.height * 0.85), isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
       // Where the piece would land isn't worth a mark that small tiles would show like the stack.
       this.drawBoard({ ...view, ghost: [] }, x, y, cell);
       if (isNext) return;
-      const [red, green, blue] = colors.background;
-      this.batch.rect(x, y, view.width * cell, view.height * cell, [red, green, blue, LATER_SHADE]);
+      this.batch.rect(x, y, view.width * cell, view.height * cell, LATER_SHADE);
     });
   }
 
@@ -150,8 +150,8 @@ export class BoardRenderer {
     const middle = x + width / 2;
     const options = { font, align: "center", maxWidth: width * 0.8 } as const;
     this.plate(x + width * 0.03, y, width * 0.94, height * 0.96, height / 3, colors.panel);
-    this.batch.text(label, middle, y + height * 0.08, Math.min(16, height * 0.22), colors.label, options);
-    this.batch.text(value, middle, y + height * 0.29, height * 0.46, colors.notice, options);
+    this.batch.text(label, middle, y + height * 0.08, readable(Math.min(16 * interfaceScale(), height * 0.22)), colors.label, options);
+    this.batch.text(value, middle, y + height * 0.29, readable(height * 0.46), colors.notice, options);
     this.drawBar({ x: x + width * 0.12, y: y + height * 0.8, width: width * 0.76, height: Math.max(3, height * 0.08) }, part, color, colors.background);
   }
 
@@ -165,8 +165,8 @@ export class BoardRenderer {
     const { colors, font } = this.assets;
     const bar = Math.max(2, Math.round(cell / 3));
     this.drawBar({ x, y: top, width, height: bar }, framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
-    const size = Math.min(width * 0.3, 24);
-    if (size < 8) return;
+    const size = Math.min(width * 0.3, 24 * interfaceScale());
+    if (size < SMALLEST_TEXT) return;
     this.batch.text(`+${bonusPercent}%`, x + width / 2, top + bar + 1, size, colors.notice, { font, align: "center", outline: true, maxWidth: width });
   }
 
@@ -197,12 +197,11 @@ export class BoardRenderer {
   }
 
   private drawOut(view: BoardView, x: number, y: number, cell: number): void {
-    const { colors, font } = this.assets;
-    const [red, green, blue] = colors.background;
+    const { font } = this.assets;
     const [width, height] = [view.width * cell, view.height * cell];
-    this.batch.rect(x, y, width, height, [red, green, blue, OUT_SHADE]);
-    const size = width * 0.3;
-    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, colors.label, { font, align: "center", outline: true, maxWidth: width });
+    this.batch.rect(x, y, width, height, OUT_SHADE);
+    const size = readable(width * 0.3);
+    this.batch.text("OUT", x + width / 2, y + (height - size) / 2, size, OUT_TEXT, { font, align: "center", outline: true, maxWidth: width });
   }
 
   /** One board with its top-left corner, hidden rows included, at x, y. */
@@ -490,7 +489,7 @@ export class BoardRenderer {
     const small = cell * 0.8;
     const width = small * 5;
     if (view.next.length === 0) return;
-    this.batch.text("NEXT", x, y, cell * 0.6, colors.label, { font });
+    this.label("NEXT", x, y, cell, colors.label, { font, maxWidth: width });
     view.next.forEach((piece, i) => {
       const top = y + cell + i * small * 3.4;
       this.plate(x, top, width, small * 3.2, cell, colors.panel);
@@ -506,7 +505,7 @@ export class BoardRenderer {
     let top = y;
     if (view.hold) {
       const { piece, available } = view.hold;
-      this.batch.text("HOLD", right, top, cell * 0.6, colors.label, { font, align: "right" });
+      this.label("HOLD", right, top, cell, colors.label, { font, align: "right", maxWidth: width });
       this.plate(right - width, top + cell, width, small * 3.2, cell, colors.panel);
       if (piece) {
         const tint = available ? WHITE : UNAVAILABLE;
@@ -517,7 +516,7 @@ export class BoardRenderer {
     if (view.swapMeter) {
       const isLow = this.isLow(view);
       const label = view.swapMeter.left === 0 ? "SWAP EMPTY" : isLow ? "SWAP LOW" : "SWAP";
-      this.batch.text(label, right, top, cell * 0.6, isLow ? colors.meterLow : colors.label, { font, align: "right", maxWidth: width });
+      this.label(label, right, top, cell, isLow ? colors.meterLow : colors.label, { font, align: "right", maxWidth: width });
       this.drawMeter(view.swapMeter, right - width, top + cell * 0.95, width, cell * 0.5, this.meterColor(view));
       top += cell * 2.2;
     }
@@ -526,16 +525,16 @@ export class BoardRenderer {
       const options = { font, align: "right", maxWidth: width } as const;
       // Out of time, only a piece that is still settling can go on with it.
       const color: Color = left > 0 ? colors.chain : colors.label;
-      this.batch.text("CHAIN", right, top, cell * 0.6, colors.label, options);
-      this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, color, options);
+      this.label("CHAIN", right, top, cell, colors.label, options);
+      this.batch.text(String(length), right, top + cell * 0.7, readable(cell * 1.5), color, options);
       this.drawMeter({ left, full }, right - width, top + cell * 2.75, width, cell * 0.5, color);
       top += cell * 4;
     }
     for (const { kind, length } of view.streaks) {
       if (kind === "chain" && view.sharedChain) continue;
       const options = { font, align: "right", maxWidth: width } as const;
-      this.batch.text(STREAK_NAMES[kind], right, top, cell * 0.6, colors.label, options);
-      this.batch.text(String(length), right, top + cell * 0.7, cell * 1.5, colors.notice, options);
+      this.label(STREAK_NAMES[kind], right, top, cell, colors.label, options);
+      this.batch.text(String(length), right, top + cell * 0.7, readable(cell * 1.5), colors.notice, options);
       top += cell * 3.2;
     }
     return top;
@@ -548,7 +547,7 @@ export class BoardRenderer {
   private drawIncoming(view: BoardView, right: number, top: number, bottom: number, cell: number): void {
     if (view.waitingGarbage === 0) return;
     const { colors, font } = this.assets;
-    const label = cell * 0.6;
+    const label = readable(cell * 0.6);
     const small = Math.floor((cell * INCOMING_CELLS) / Math.max(view.width, 8));
     const edge = Math.max(2, Math.round(small * 0.15));
     const gap = edge * 2;
@@ -591,7 +590,7 @@ export class BoardRenderer {
     const [red, green, blue] = colors.notice;
     let top = y;
     lines.forEach((line, i) => {
-      const size = cell * (i === 0 ? 1.5 : 1);
+      const size = readable(cell * (i === 0 ? 1.5 : 1));
       this.batch.text(line, centerX, top, size, [red, green, blue, strength], {
         font,
         align: "center",
@@ -600,6 +599,12 @@ export class BoardRenderer {
       });
       top += size * 1.25;
     });
+  }
+
+  /** A small heading over something beside a board that begins one cell lower. Where it would be too small to read, it grows upwards. */
+  private label(text: string, x: number, y: number, cell: number, color: Color, options: Parameters<SpriteBatch["text"]>[5]): void {
+    const size = readable(cell * 0.6);
+    this.batch.text(text, x, y + Math.min(0, cell * 0.8 - size), size, color, options);
   }
 
   private preview(piece: PiecePreview, centerX: number, centerY: number, cell: number, tint = WHITE): void {
@@ -636,6 +641,9 @@ export class BoardRenderer {
     this.batch.picture(smallKeys(pixels)[tile]!, pixels, (c) => this.assets.drawSmallTile(c, tile, pixels), x, y, cell, cell, tint);
   }
 }
+
+/** Where there is little room, `maxWidth` still makes text narrower. */
+const readable = (size: number) => Math.max(SMALLEST_TEXT, size);
 
 /** The names of tiles' pictures, by tile. Made once, because 99 boards ask for thousands of them in every frame. */
 const TILE_KEYS = Array.from({ length: 256 }, (_, tile) => `tile ${tile}`);

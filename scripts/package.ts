@@ -39,6 +39,8 @@ await Promise.all(
       quiet: true,
     });
     if (!folder) throw new Error(`Nothing was packaged for ${platform}`);
+    // Also where players can find them, beside Electron's own.
+    cpSync(resolve(root, "dist/licenses"), resolve(folder, "licenses"), { recursive: true });
     execFileSync("zip", ["-qry", resolve(release, zip), basename(folder)], { cwd: dirname(folder), stdio: "inherit" });
     console.log(`release/${zip} (${version})`);
   }),

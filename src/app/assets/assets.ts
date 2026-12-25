@@ -10,6 +10,9 @@ export type Color = readonly [red: number, green: number, blue: number, alpha: n
 
 export const cssColor = ([red, green, blue, alpha]: Color): string => `rgb(${[red, green, blue].map((part) => Math.round(part * 255)).join(" ")} / ${alpha})`;
 
+/** Without how clear it is. */
+export const hexColor = (color: Color): string => `#${color.slice(0, 3).map((part) => Math.round(part * 255).toString(16).padStart(2, "0")).join("")}`;
+
 /** Every sound the app can ask for. */
 export type SoundName =
   | "move"
@@ -60,8 +63,6 @@ export interface AssetSet {
   drawCorner(context: CanvasRenderingContext2D, game: BoardGame, size: number): void;
   /** Paints what stands for a game in menus. */
   drawIcon(context: CanvasRenderingContext2D, game: BoardGame, size: number): void;
-  /** The game's name on the title screen, `ratio` times as wide as high. */
-  logo: { ratio: number; draw(context: CanvasRenderingContext2D, height: number): void };
   /** Marks a tile that is about to clear, over the tile itself. */
   drawClearing(context: CanvasRenderingContext2D, size: number): void;
   /** Paints a cursor that covers cells side by side, into a rectangle at 0,0. */
@@ -95,9 +96,11 @@ export interface AssetSet {
   /** Each game's place, recognizable by its frame and fill from the largest board to the smallest. */
   boards: Record<BoardGame, BoardLook>;
   colors: {
+    /** These four follow the theme (`withTheme`): around the boards, */
     background: Color;
-    /** Around meters. */
+    /** around meters, */
     frame: Color;
+    /** boxes beside a board, and labels. */
     panel: Color;
     label: Color;
     notice: Color;
@@ -114,6 +117,7 @@ export interface AssetSet {
     /** Around the boards whose garbage waits for a player here. */
     attacker: Color;
   };
+  /** With "{size}" for the pixels. `loadFonts` must be done before anything is drawn with it. */
   font: string;
   sounds: Record<SoundName, SoundSource>;
   music: Record<TrackName, MusicSource>;
