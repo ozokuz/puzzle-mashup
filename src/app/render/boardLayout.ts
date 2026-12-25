@@ -66,7 +66,7 @@ export interface LayoutRequest {
 }
 
 /** What stands around a board follows its visible height, not its cells, so that it is alike for every game. A unit is a cell of Tetra. */
-const UNITS = 20;
+export const UNITS = 20;
 
 /** Sizes in pixels around a board whose visible part is this high. */
 export function edgeOf(visibleHeight: number) {

@@ -237,7 +237,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     effects.add(frame.events, frame.frame);
     if (!frame.jumped) playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
     const seats = frame.views.length;
-    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effectsAt(frame.frame), clock: clockNow(frame.views) };
+    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effectsAt(frame.frame), swapProgress: (seat) => effects.swapProgress(frame.frame, seat), clock: clockNow(frame.views) };
     if (isFirst) sizes = turnSizes(frame.views);
     people.forEach((seat, i) => {
       const stats = frame.stats[seat];

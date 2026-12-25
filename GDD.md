@@ -274,7 +274,7 @@ Each player plays one game.
 
 Each player rotates through 2–4 games, with a separate board for each.
 
-- Everyone swaps at the same moment. The host sets the interval from 10 to 120 seconds; the default is 30. A 3-second warning is shown.
+- Everyone swaps at the same moment. The host sets the interval from 10 to 120 seconds; the default is 30. The last 5 seconds are counted down on every board, with a tick each.
 - **The board you leave** finishes what it's doing and then freezes.
   - If the player moved, rotated or dropped the falling piece, it keeps falling, locks and can clear.
   - If the player never touched it, it vanishes when it lands.
@@ -489,6 +489,7 @@ Title ─┬─ Play alone ──► game and rule preset ──► Round
 - **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
 - **Board heights:** in each group, the local players' boards and the opponents' grid, the visible part of every board is equally high, whatever its game. Floors are level. Cells are whole pixels, so heights may differ by a few pixels. Only the enlarged target and attackers stand out.
 - **Beside each local board:** hold and active streaks on the left, next pieces on the right.
+- **In Swap:** the time to the next swap stands once at the top center of the screen, for everyone. A player's other boards are side by side below their next pieces, the next one first and brightest, on the same floor as the active board. The swap combo is listed with the streaks, or along the board's top edge where there is no room.
 - **Waiting garbage:** a vertical bar at the board's left edge, as high as the rows it will fill. What lands first is at the bottom, with a gap between attacks. Orange lands at the next chance, and blue is on the way. A bar taller than the board stops at the top and shows the remaining rows as a number. Opponents have the bar too while their boards show details. It doesn't show the garbage's exact shape.
 - **At the lower left of each local board,** beside the garbage bar: the round's numbers so far. Where many boards leave too little room there, they are in a line under the board. Opponents have none.
 
@@ -551,9 +552,10 @@ A round played alone has a score. It decides nothing.
   | **Capsule** | After a clear, loose halves hover for 9 frames, then fall one row per frame. Garbage falls in at once. Clears flash twice in their own color and shrink away. |
   | **Fusion** | Each tile lands as in its own game, but everything falls at once, without hovering. Clears flash twice, Capsule tiles in their own color. A long fall is faster, so that at least 8 frames are left for the flashes **[Start]**. |
   | **Panel** | Swapped panels slide past each other and are in place on the third frame, also in Fusion. A clear flashes once, then its panels pop one by one, 4 frames apart. The last is gone 13 frames before the clear is over. Panels are squashed for a moment when they land. |
+  | **Swap** | In the last 5 seconds, each second pops in like a clear notice in the middle of the board. At the swap, the boards trade places within 18 frames, most of the way in the first 6: the new one grows out of its place below the next pieces, and the old one shrinks into its own. Play goes on meanwhile. |
   | **Hard drop** | A Tetra piece leaves a fading trail and a short line where it lands, also in Fusion. Every piece nudges the board down by a twentieth of a cell for 6 frames, only for players at this computer. What is beside it stands still. |
 
-- **Effects** in Options is Full (the default) or Reduced, and belongs to the computer. Reduced has one brightening instead of flashes, and no shake, trail, springs or scaling notices. Falling, connecting, sliding swaps and shrinking stay.
+- **Effects** in Options is Full (the default) or Reduced, and belongs to the computer. Reduced has one brightening instead of flashes, and no shake, trail, springs or scaling notices. In Swap, the new board fades in instead of moving. Falling, connecting, sliding swaps and shrinking stay.
 - Synthesized sound effects at first.
 - Original music tracks that intensify when the player is in danger, added after the gameplay works. Options has three song lists: Calm and Battle with four tracks each, and Random with all of them, which is the default. Each round plays one random track of the chosen list from start to end, through Swap's changes of board too.
 

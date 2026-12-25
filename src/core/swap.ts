@@ -5,7 +5,8 @@ import type { MatchSetup, SeatSetup } from "./match";
 
 /** GDD 4.2: seconds between swaps. */
 export const SWAP_SECONDS = { least: 10, most: 120, normal: 30 } as const;
-export const SWAP_WARNING_FRAMES = 3 * FRAMES_PER_SECOND;
+/** Seen and heard for this long before a swap. It changes nothing in the round. */
+export const SWAP_WARNING_FRAMES = 5 * FRAMES_PER_SECOND;
 /** GDD 4.2: clears this close together make a swap combo. */
 export const SWAP_COMBO_FRAMES = 5 * FRAMES_PER_SECOND;
 /** What each further clear adds, and the most there is: double. */

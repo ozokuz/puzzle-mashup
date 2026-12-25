@@ -3,13 +3,14 @@ import { FRAMES_PER_SECOND } from "../../core/longRounds";
 import { SWAP_COMBO_FRAMES, SWAP_WARNING_FRAMES } from "../../core/swap";
 import { isCapsuleTile } from "../../core/capsule/capsuleCells";
 import { GAME_NAMES } from "../ui/names";
-import type { Notice } from "../ui/notices";
+import { popScale, type Notice } from "../ui/notices";
 import { interfaceScale, SMALLEST_TEXT } from "../ui/scale";
 import type { AssetSet, Color } from "../assets/assets";
 import { NO_EFFECTS, type BoardEffects, type DropTrail, type EffectOptions, type TileLook } from "./boardEffects";
-import { DETAIL_CELL, edgeOf, type BoardPlace, type Box, type OtherPlace } from "./boardLayout";
+import { DETAIL_CELL, edgeOf, UNITS, type BoardPlace, type Box, type OtherPlace } from "./boardLayout";
 import { barParts } from "./garbageBar";
 import { SpriteBatch } from "./spriteBatch";
+import { swapCover, swapMotion, type Standing } from "./swapMotion";
 import { columnTops } from "./stackOutline";
 
 const WHITE: Color = [1, 1, 1, 1];
@@ -54,8 +55,12 @@ const OUT_SHADE: Color = [0.03, 0.06, 0.1, 0.6];
 const OUT_TEXT: Color = [0.75, 0.8, 0.86, 1];
 /** Laid over the boards that a player isn't on, except the next one. */
 const LATER_SHADE: Color = [0.03, 0.06, 0.1, 0.45];
-/** In the last seconds before a swap, the number over the board. */
-const COUNTDOWN: Color = [1, 1, 1, 0.75];
+/** The size of the seconds before a swap in the middle of a board, in units. They fade before the next one, but not away. */
+const COUNTDOWN = 3.2;
+const COUNTDOWN_FADE_FRAMES = 20;
+const COUNTDOWN_LEAST = 0.35;
+/** A clear notice begins this far below the top of a board, in units. */
+const NOTICE_TOP = 4;
 
 /** What a board is to the people at this computer. */
 export interface BoardMark {
@@ -71,6 +76,8 @@ export interface BoardScene {
   notices: readonly (Notice | null)[];
   /** What a board shows for a moment, asked for whenever it is drawn. `board` is its place in the player's order in Swap, and 0 without. */
   effects?: (seat: number, board: number, view: BoardView, options: Pick<EffectOptions, "isReduced" | "isSmall">) => BoardEffects;
+  /** In Swap, how far each seat's boards are with changing places, from 0 to 1. Left out where they don't move. */
+  swapProgress?: (seat: number) => number;
   places: readonly BoardPlace[];
   marks?: readonly BoardMark[];
   /** The time to the next swap, once for everyone. Only in Swap. */
@@ -101,6 +108,12 @@ const LINE_GROWTH = 0.8;
 /** How much lighter than its own color a Capsule tile flashes. */
 const GLOW_LIGHT = 0.15;
 
+/** The heights of a notice's lines. The first is the largest. */
+const noticeSizes = ({ lines }: Pick<Notice, "lines">, unit: number) => lines.map((_, i) => readable(unit * (i === 0 ? 1.5 : 1)));
+
+const standingOf = ({ width, height, visibleHeight }: BoardView, { x, y, cell }: OtherPlace): Standing => ({ middle: x + (width * cell) / 2, floor: y + height * cell, height: visibleHeight * cell });
+const shadeOf = (part: number): Color => [LATER_SHADE[0], LATER_SHADE[1], LATER_SHADE[2], LATER_SHADE[3] * part];
+
 const rowWidth = (pieces: readonly PiecePreview[], cell: number) => pieces.reduce((sum, { width }) => sum + width + SHAPE_GAP, -SHAPE_GAP) * cell;
 
 /** Draws every board on the one canvas. It reads views and changes nothing. */
@@ -122,13 +135,13 @@ export class BoardRenderer {
   }
 
   /** Every board in its place. `isReduced` is Options → Effects. */
-  draw({ views, notices, effects, places, marks, clock }: BoardScene, isReduced = false): void {
+  draw({ views, notices, effects, places, marks, clock, swapProgress }: BoardScene, isReduced = false): void {
     this.isReduced = isReduced;
     const effectsOf = (seat: number): EffectsOfPlayer => (board, view, cell) => effects?.(seat, board, view, { isReduced, isSmall: cell < DETAIL_CELL }) ?? NO_EFFECTS;
     this.batch.begin(this.assets.colors.background);
     views.forEach((view, seat) => {
       const place = places[seat];
-      if (place) this.drawPlayer(view, notices[seat] ?? null, effectsOf(seat), place, views.length > 1);
+      if (place) this.drawPlayer(view, notices[seat] ?? null, effectsOf(seat), place, views.length > 1, swapProgress?.(seat) ?? 1);
       if (place && marks?.[seat]) this.drawMark(marks[seat], view, place);
     });
     if (clock) this.drawClock(clock);
@@ -136,11 +149,9 @@ export class BoardRenderer {
   }
 
   /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
-  private drawPlayer(view: BoardView, notice: Notice | null, effectsOf: EffectsOfPlayer, place: BoardPlace, marksOut: boolean): void {
+  private drawPlayer(view: BoardView, notice: Notice | null, effectsOf: EffectsOfPlayer, place: BoardPlace, marksOut: boolean, swapProgress: number): void {
     const { x, y, cell, sides, bar, others } = place;
     const effects = effectsOf(view.swap?.active ?? 0, view, cell);
-    // Only the board shakes, and not what stands beside or over it.
-    this.drawBoard(view, x, y + Math.round(effects.shake * cell), cell, effects);
     const width = view.width * cell;
     const top = y + (view.height - view.visibleHeight) * cell;
     const height = view.visibleHeight * cell;
@@ -151,11 +162,23 @@ export class BoardRenderer {
       this.drawHoldAndStreaks(view, sides.left, unit, hasComboBeside);
     }
     if (bar) this.drawGarbageBar(view, bar, cell);
-    if (view.swap) this.drawOthers(view.swap, others, effectsOf);
+    const main: Standing = { middle: x + width / 2, floor: top + height, height };
+    const isMoving = view.swap !== undefined && swapProgress < 1 && others.length > 0 && view.swap.others.length === others.length && cell >= DETAIL_CELL;
+    const motion = isMoving && !this.isReduced
+      ? swapMotion(swapProgress, main, view.swap!.others.map((other, i) => standingOf(other, others[i]!)))
+      : null;
+    if (view.swap) this.drawOthers(view.swap, others, effectsOf, motion?.others, main, swapProgress);
+    // Only the board shakes, and not what stands beside or over it.
+    if (motion) this.drawMoving(view, motion.active, cell, effects);
+    else this.drawBoard(view, x, y + Math.round(effects.shake * cell), cell, effects);
+    if (isMoving && this.isReduced) this.batch.rect(x, y, width, view.height * cell, [...this.assets.colors.background.slice(0, 3), swapCover(swapProgress)] as unknown as Color);
     if (view.swap?.combo && !hasComboBeside && view.alive) this.drawSmallCombo(view.swap.combo, x, top, width, cell);
-    if (sides && view.alive && view.swap) this.drawWarning(view.swap.framesLeft, x, top, width, height);
+    if (sides && view.alive && view.swap && !motion) this.drawWarning(view.swap.framesLeft, x, top, width, height);
     if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
-    else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + unit * 4, width, unit);
+    else if (cell >= DETAIL_CELL) {
+      if (notice) this.drawNotice(notice, x + width / 2, top + unit * NOTICE_TOP, width, unit);
+      if (view.alive && view.swap) this.drawCountdown(view.swap.framesLeft, x + width / 2, top, unit, notice);
+    }
   }
 
   /** The time to the next swap, at the top of the screen. */
@@ -168,7 +191,7 @@ export class BoardRenderer {
   }
 
   /** The boards that the player isn't on. */
-  private drawOthers(swap: SwapView, places: readonly OtherPlace[], effectsOf: EffectsOfPlayer): void {
+  private drawOthers(swap: SwapView, places: readonly OtherPlace[], effectsOf: EffectsOfPlayer, moving: readonly Standing[] | undefined, main: Standing, progress: number): void {
     const { colors, font } = this.assets;
     swap.others.forEach((view, i) => {
       const place = places[i];
@@ -176,11 +199,30 @@ export class BoardRenderer {
       const { name, x, y, cell } = place;
       const isNext = i === 0;
       const text = `${isNext && name.width >= NEXT_NAME_WIDTH * interfaceScale() ? "NEXT: " : ""}${GAME_NAMES[view.gameMode].toUpperCase()}`;
-      this.batch.text(text, name.x + name.width / 2, name.y, readable(name.height * 0.85), isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
+      this.batch.text(text, name.x + name.width / 2, name.y, readable(name.height * 0.85), isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.88 });
       // Where the piece would land isn't worth a mark that small tiles would show like the stack.
-      this.drawBoard({ ...view, ghost: [] }, x, y, cell, effectsOf((swap.active + 1 + i) % (swap.others.length + 1), view, cell));
-      if (isNext) return;
-      this.batch.rect(x, y, view.width * cell, view.height * cell, LATER_SHADE);
+      const board = { ...view, ghost: [] };
+      const effects = (size: number) => effectsOf((swap.active + 1 + i) % (swap.others.length + 1), view, size);
+      const isLeft = i === swap.others.length - 1;
+      if (moving && isLeft) {
+        // Drawn as large as it was, so that it doesn't lose its details on the way.
+        const large = Math.max(cell, Math.round(main.height / view.visibleHeight));
+        this.drawMoving(board, moving[i]!, large, effects(large), isNext ? 0 : progress);
+        return;
+      }
+      const left = moving ? moving[i]!.middle - (view.width * cell) / 2 : x;
+      this.drawBoard(board, left, y, cell, effects(cell));
+      const shade = isNext ? (moving ? 1 - progress : 0) : 1;
+      if (shade > 0) this.batch.rect(left, y, view.width * cell, view.height * cell, shadeOf(shade));
+    });
+  }
+
+  /** A board on its way in a swap, drawn at `cell` and scaled to where it stands. `shade` is how far it is towards a later turn. */
+  private drawMoving(view: BoardView, { middle, floor, height }: Standing, cell: number, effects: BoardEffects, shade = 0): void {
+    const [width, full] = [view.width * cell, view.height * cell];
+    this.batch.scaled(middle, floor, height / (view.visibleHeight * cell), () => {
+      this.drawBoard(view, -width / 2, -full, cell, effects);
+      if (shade > 0) this.batch.rect(-width / 2, -full, width, full, shadeOf(shade));
     });
   }
 
@@ -199,15 +241,29 @@ export class BoardRenderer {
     this.batch.text(`+${bonusPercent}%`, x + width / 2, top + bar + 1, size, colors.notice, { font, align: "center", outline: true, maxWidth: width });
   }
 
-  /** The last seconds before a swap, where the player looks: a frame around the board and a number over it. */
+  /** The last seconds before a swap: a frame around the board. */
   private drawWarning(framesLeft: number, x: number, top: number, width: number, height: number): void {
     if (framesLeft > SWAP_WARNING_FRAMES) return;
-    const { colors, font } = this.assets;
-    const { unit, barGap } = edgeOf(height);
+    const { colors } = this.assets;
+    const { barGap } = edgeOf(height);
     const line = barGap - 1;
     for (const left of [x - line, x + width]) this.batch.rect(left, top - line, line, height + line * 2, colors.garbageReady);
     for (const y of [top - line, top + height]) this.batch.rect(x, y, width, line, colors.garbageReady);
-    this.batch.text(String(secondsLeft(framesLeft)), x + width / 2, top + unit * 0.4, unit * 2.6, COUNTDOWN, { font, align: "center", outline: true });
+  }
+
+  /** The last seconds before a swap, one by one, in the middle of the board. A clear notice that is long pushes them down. */
+  private drawCountdown(framesLeft: number, middle: number, top: number, unit: number, notice: Notice | null): void {
+    if (framesLeft > SWAP_WARNING_FRAMES || framesLeft <= 0) return;
+    const { colors, font } = this.assets;
+    const seconds = secondsLeft(framesLeft);
+    const left = framesLeft - (seconds - 1) * FRAMES_PER_SECOND;
+    const size = readable(unit * COUNTDOWN);
+    const noticeEnd = notice ? top + unit * NOTICE_TOP + noticeSizes(notice, unit).reduce((sum, line) => sum + line, 0) * LINE : top;
+    const center = Math.max(top + (unit * UNITS) / 2, noticeEnd + size / 2);
+    const scale = this.isReduced ? 1 : popScale(FRAMES_PER_SECOND - left);
+    const [red, green, blue] = colors.notice;
+    const strength = Math.max(COUNTDOWN_LEAST, Math.min(1, left / COUNTDOWN_FADE_FRAMES));
+    this.batch.text(String(seconds), middle, center - (size * scale) / 2, size * scale, [red, green, blue, strength], { font, align: "center", outline: true });
   }
 
   /** A frame for each player who aims at it, one inside the other, and corners for an attacker, so that they differ in more than color. */
@@ -665,7 +721,7 @@ export class BoardRenderer {
     const { colors, font } = this.assets;
     const [red, green, blue] = colors.notice;
     const scale = this.isReduced ? 1 : popping;
-    const sizes = lines.map((_, i) => readable(unit * (i === 0 ? 1.5 : 1)));
+    const sizes = noticeSizes({ lines }, unit);
     // It grows around its middle.
     const middle = y + (sizes.reduce((sum, size) => sum + size, 0) * LINE) / 2;
     let top = middle + (y - middle) * scale;

@@ -762,11 +762,11 @@ A player rotates through 2–4 boards. What happens to garbage and clears across
 | How are the games chosen? (**provisional**) | One row, "Games", shows them in order and opens a card with a place for each. Left and right change a place, and offer only games that no other place has. Selecting a game moves it one turn later. | `ui/screens/swapBoardsScreen.ts`, `core/room/swapChoice.ts` |
 | What does a new seat play? (**provisional**) | Tetra Modern, then Blob Modern | `DEFAULT_CHOICES` |
 | Which intervals can the host pick? (**provisional**) | 10 to 120 seconds in steps of 5 | `SWAP_INTERVALS` |
-| Where do the clock, combo and other boards go? (**provisional**) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
-| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.swap` |
+| Where do the clock, combo and other boards go? (**replaced**, see [Swap's display](#swaps-display)) | Above or beside the board, whichever leaves the boards larger. The next one comes first, and the later ones are darker. Nothing changes place at a swap, only the boards' sizes do. | `render/boardLayout.ts`, `divide`, `placeSwap` |
+| Who gets them? | Every board with its next pieces beside it: all players here, and an opponent where there is room | `BoardPlace.others` |
 | And the other opponents? | Their active board, with the combo along its top edge. Their other boards aren't even worked out. | `boardRenderer.ts`, `drawSmallCombo`, `RoundPlay.showOthers` |
 | Who only watches many small boards? | One clock at the top of the window | `placeBoards` |
-| The warning (**provisional**) | For 3 seconds a red frame around the board, a number over its top, and a red clock. Its sound is under [issue 49](#issue-49-music). | `drawWarning` |
+| The warning (**replaced**, see [Swap's display](#swaps-display)) | For 3 seconds a red frame around the board, a number over its top, and a red clock. Its sound is under [issue 49](#issue-49-music). | `drawWarning` |
 | Clear notices | They go with their board. What a board that was left still clears isn't announced over the active one. | `ui/notices.ts` |
 | Shared inputs in the lobby | Any two games of two players are compared, though some never meet, because their turns can differ in number | `sharedAmong` |
 
@@ -1215,7 +1215,7 @@ The rows on pieces, their colors and signs, and small boards describe what is no
 | Garbage about to land | Has an arrow beside it, besides its color. The inside is dark, so that holes show. | `drawLanding` |
 | The ghost | A little brighter, because dark colors were hard to see on the tinted boards | `GHOST` |
 | Menus | The title is written on the games' own tiles, every card has a band of the four games' colors, and items about games show their icons | `drawn/logo.ts`, `ui/gameArt.ts` |
-| Swap's clock and combo | On round plates like the other things beside a board. The icons on a Games row are in the order of play. | `drawSwapMeter` in `render/boardRenderer.ts` |
+| Swap's clock and combo | On round plates like the other things beside a board, until the owner had them moved (see [Swap's display](#swaps-display)). The icons on a Games row are in the order of play. | `drawClock` in `render/boardRenderer.ts` |
 | Outlined stacks under 4 pixels | In the color of the game's frame with a lighter edge, instead of the same gray in every game | `drawOutline`, `OUTLINE_LIGHT` |
 | Tiles of 4 to 9 pixels | Panel's mark is a shade of the panel's color, and Capsule's rim takes on some of the color under 8 pixels. The eye mixes all pixels of such a tile, and white and dark marks made two panels as close as 3.3. Now no two mixed colors of a game are closer than 8. | `drawn/smallTiles.ts`, `tests/app/artLook.test.ts` |
 
@@ -1467,7 +1467,7 @@ The looks come from the prototype on `prototype/issue-86-animations`. The owner 
 | --- | --- | --- |
 | **What does Reduced do with the line where a hard drop lands?** | It goes with the trail | `boardEffects.ts`, `at` |
 | **What happens to an animation when a player tops out or the round ends?** | It ends at once, because no more frames come to count it on | `EffectTimeline.add` |
-| **Do Swap's waiting boards animate?** | Yes, if their cells have 10 pixels. Clears go on there. They never shake. | `boardRenderer.ts`, `drawSwap` |
+| **Do Swap's waiting boards animate?** | Yes, if their cells have 10 pixels. Clears go on there. They never shake. | `boardRenderer.ts`, `drawOthers` |
 | **Whose board shakes in a replay?** | The boards of those who played at this computer | `playScreen.ts`, `effectsAt` |
 | How fast is a long fall in Fusion? | One row per frame, or as fast as it takes to leave 8 frames for the flashes | `haste` |
 | Crushed tiles that rain back and then clear | Fall in 10 frames instead of 14, for the same reason | `returnFrames` |
@@ -1489,3 +1489,17 @@ The owner then tried them and asked for less shake, the other hard drop effects 
 | **In which color do Capsule tiles flash in Fusion?** | In their own, as in Capsule. All others flash white. Reduced and shrinking tiles do the same. | `boardRenderer.ts`, `detailTile` |
 | **How much faster is Panel?** | A swap is in place on the third frame instead of the fourth, and starts faster. The first panel of a clear pops after 16 frames instead of 20, and the next ones 4 apart instead of up to 8. | `SLIDE_FRAMES`, `PANEL_POP_START` |
 | **Do the rules wait for less time in Panel?** | No, that would change the balance. All panels of a clear are gone 13 frames before the rules go on. | `panelRules.ts` |
+
+## Swap's display
+
+The owner asked for four things after trying Swap: "Move the other boards to be below the next piece list", "Have one timer at the top center of the screen", a countdown in the middle of the board for the last 5 seconds because "the swap is way too sudden", and "an animation where the boards actually swap". The choices in bold are ours.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| Can one clock be right for everyone? | Yes. The swap follows from the round frame alone, and nothing holds it up but a pause, which stops the clock too. Whoever is out no longer swaps, so the clock is that of somebody who still plays, those here first. | `playScreen.ts`, `clockNow` |
+| **How much room do the other boards get?** | The column of the next pieces for one of them. Two and three stand side by side and reach further right, for which the active board is a little smaller where the window is narrow. They stay below the longest list, Modern Tetra's, whatever is active, so that a swap doesn't move them. | `OTHERS_UNITS`, `NEXT_UNITS` in `boardLayout.ts` |
+| **Where does the swap combo go?** | Under hold with the streaks. Its old plate stood beside the clock. | `drawHoldAndStreaks` |
+| **Which boards count down?** | All that are large enough for clear notices, opponents' too. A long notice pushes the number down. The red frame lasts as long, and still stands only around boards with their next pieces beside them. | `drawCountdown` |
+| **Does play wait for the boards to trade places?** | No, that would be a rule. The new board takes input at once, and is at 70% of its way after 6 of the 18 frames. | `swapMotion.ts` |
+| **What about boards whose others don't show, or under 10 pixels per cell?** | They change at once, as before | `drawPlayer` |
+| **What if a player goes out or the round ends on the way?** | The boards are in their places at once, like all other animations. The same after a jump in a replay. | `EffectTimeline` |
