@@ -2,7 +2,8 @@ import type { BoardView } from "../../core/boardView";
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchEvent } from "../../core/events";
 import type { RoundStats } from "../../core/roundStats";
-import type { TargetingChoice, TargetingFrame, TargetingInput } from "../../core/targeting";
+import type { RoundRecording } from "../../core/replay/recording";
+import type { TargetingChoice, TargetingFrame } from "../../core/targeting";
 import type { MatchPhase, MatchSetup } from "../../core/match";
 
 export type SimCommand =
@@ -33,16 +34,26 @@ export interface SimFrame {
   waiting?: boolean;
   /** Left out where nobody can choose. */
   targeting?: TargetingFrame;
+  /** In a replay: play has gone to another frame, so what was seen before doesn't lead up to this one. */
+  jumped?: boolean;
 }
 
-/** The simulation threw. Setup, seed, buttons and targeting choices are enough to replay it in a test. */
+/** The round is decided. Comes with its last frame. */
+export interface SimRecorded {
+  type: "recorded";
+  recording: RoundRecording;
+  /** As `finishingGroups` gives it. */
+  finish: number[][];
+}
+
+/** The simulation threw. `ReplayRound` gets there again from the recording. */
 export interface SimCrash {
   type: "crash";
   message: string;
-  recording: { setup: MatchSetup; seed: number; buttons: number[][]; garbage: []; targeting: TargetingInput[] };
+  recording: RoundRecording;
 }
 
-export type SimMessage = SimFrame | SimCrash;
+export type SimMessage = SimFrame | SimRecorded | SimCrash;
 
 /** Why a round stands still, as its screen says it. */
 export interface RoundPause {

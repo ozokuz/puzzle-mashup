@@ -4,12 +4,14 @@ import { CpuThreads, createCpus } from "../../core/cpu/cpuThreads";
 import type { BoardView } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
 import { createMatch, type Match } from "../../core/match";
+import { finishingGroups } from "../../core/referee";
+import { RoundRecorder } from "../../core/replay/recording";
 import { activeBoard, boardsOf } from "../../core/swap";
 import { startCpuThreads, warmedUp } from "./cpuThreads";
 import type { TargetingChoice, TargetingInput } from "../../core/targeting";
 import { FrameClock } from "./frameClock";
 import { SeatButtons } from "./heldButtons";
-import type { SimCommand, SimCrash, SimFrame, SimMessage } from "./simProtocol";
+import type { SimCommand, SimFrame, SimMessage } from "./simProtocol";
 
 let match: Match | null = null;
 /** The boards after the last frame, which is what the CPUs see too. */
@@ -22,10 +24,9 @@ let othersShown: ReadonlySet<number> | null = null;
 /** Started once there are CPUs, and kept. */
 let threads: CpuThreads | undefined;
 let held: SeatButtons[] = [];
-let recorded: number[][] = [];
+let recorder: RoundRecorder;
 /** What people chose since the last frame, by seat. The newest counts. */
 let chosen = new Map<number, TargetingChoice>();
-let recordedChoices: TargetingInput[] = [];
 
 function send(message: SimMessage): void {
   postMessage(message);
@@ -61,17 +62,17 @@ const clock = new FrameClock((due) => {
       const buttons = held.map((own, seat) => cpus[seat]?.buttons(views[seat]!) ?? own.next(activeOf(current, seat)));
       const targeting = [...chosen].map(([seat, choice]): TargetingInput => ({ seat, frame: current.roundFrame, choice }));
       chosen.clear();
-      recorded.push(buttons);
-      recordedChoices.push(...targeting);
+      buttons.forEach((mask, seat) => recorder.play(seat, mask));
+      targeting.forEach((input) => recorder.target(input));
       events.push(...current.step(buttons, [], targeting));
       views = viewsOf(current);
     }
+    if (current.phase !== "playing") send({ type: "recorded", recording: recorder.finish(current.roundFrame), finish: finishingGroups(current.winners, current.eliminations) });
     sendFrame(current, events);
   } catch (error) {
-    const recording: SimCrash["recording"] = { setup: current.setup, seed: current.seed, buttons: recorded, garbage: [], targeting: recordedChoices };
     match = null;
     clock.stop();
-    send({ type: "crash", message: String(error), recording });
+    send({ type: "crash", message: String(error), recording: recorder.finish(current.roundFrame + 1) });
     return;
   }
   if (current.phase !== "playing") clock.stop();
@@ -101,9 +102,8 @@ onmessage = ({ data }: MessageEvent<SimCommand>) => {
       views = viewsOf(match);
       paused = false;
       held = data.setup.seats.map((seat) => new SeatButtons(boardsOf(seat).length));
-      recorded = [];
+      recorder = new RoundRecorder(data.setup, data.seed);
       chosen = new Map();
-      recordedChoices = [];
       sendFrame(match, []);
       if (!hasCpus) clock.start();
       else void warmedUp(cpuThreads()).then(() => begin(started));

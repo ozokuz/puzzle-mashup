@@ -14,7 +14,9 @@ export function playAlone(app: App, board: BoardSetup): void {
   const controls = () => app.soloControls(board.gameMode);
   app.screens.show(
     playScreen(app, {
-      play: app.sim.round({ matchType: "versus", seats: [{ board, handling: app.localHandling(0) }] }, randomSeed(), [null]),
+      play: app.sim.round({ matchType: "versus", seats: [{ board, handling: app.localHandling(0) }] }, randomSeed(), [null], (recording) =>
+        app.saveReplay({ players: [{ name: "Player 1", isOwn: true }], series: null, rounds: [recording] }),
+      ),
       people: [0],
       controls: () => [controls()],
       pausers: () => [{ seat: 0, controls: controls(), mayPause: true }],
@@ -23,7 +25,8 @@ export function playAlone(app: App, board: BoardSetup): void {
   );
 }
 
-function clock(frames: number): string {
+/** A length of time, such as "3:07". */
+export function clock(frames: number): string {
   const seconds = Math.floor(frames / FRAMES_PER_SECOND);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

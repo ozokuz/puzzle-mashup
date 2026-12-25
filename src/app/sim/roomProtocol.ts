@@ -1,7 +1,7 @@
 import type { Handling } from "../../core/handling";
 import type { LobbySetup } from "../../core/room/lobby";
 import type { TargetingChoice } from "../../core/targeting";
-import type { LeaveReason, RoomAction, RoomState } from "../../net/room";
+import type { LeaveReason, PlayedMatch, RoomAction, RoomState } from "../../net/room";
 import type { SimFrame } from "./simProtocol";
 
 export type RoomCommand =
@@ -23,6 +23,8 @@ export type RoomCommand =
 export type RoomMessage =
   | { type: "state"; state: RoomState }
   | SimFrame
+  /** A match is over, and all of its rounds are here. */
+  | { type: "replay"; match: PlayedMatch }
   /** A guest's connection broke. Wants a new `link`. */
   | { type: "cutOff" }
   | { type: "ended"; reason: LeaveReason }

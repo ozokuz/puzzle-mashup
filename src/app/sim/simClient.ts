@@ -1,5 +1,6 @@
 import type { CpuLevel } from "../../core/cpu/levels";
 import type { MatchSetup } from "../../core/match";
+import type { RoundRecording } from "../../core/replay/recording";
 import type { RoundPause, RoundPlay, SimCommand, SimFrame, SimMessage } from "./simProtocol";
 
 /** The UI's handle on the simulation worker. */
@@ -7,9 +8,12 @@ export class SimClient {
   private readonly worker = new Worker("simWorker.js", { type: "module" });
   private listener: ((frame: SimFrame) => void) | null = null;
 
+  private onRecorded: (recording: RoundRecording, finish: number[][]) => void = () => {};
+
   constructor() {
     this.worker.onmessage = ({ data }: MessageEvent<SimMessage>) => {
       if (data.type === "crash") console.error(`Simulation crashed: ${data.message}`, JSON.stringify(data.recording));
+      else if (data.type === "recorded") this.onRecorded(data.recording, data.finish);
       else this.listener?.(data);
     };
     this.worker.onerror = (event) => console.error(`Simulation worker failed: ${event.message}`);
@@ -20,13 +24,17 @@ export class SimClient {
     this.send({ type: "prepareCpus" });
   }
 
-  /** A round with everyone at this computer. `cpus` has a CPU's level or null per seat. */
-  round(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[]): RoundPlay {
+  /**
+   * A round with everyone at this computer. `cpus` has a CPU's level or null per seat. `onRecorded` is called as soon as the
+   * round is decided, even if its screen closes at that moment.
+   */
+  round(setup: MatchSetup, seed: number, cpus: readonly (CpuLevel | null)[], onRecorded: (recording: RoundRecording, finish: number[][]) => void): RoundPlay {
     let onPaused = (_pause: RoundPause | null) => {};
     return {
       start: (onFrame, paused) => {
         this.listener = onFrame;
         onPaused = paused;
+        this.onRecorded = onRecorded;
         this.send({ type: "start", setup, seed, cpus });
       },
       setButtons: (seat, held) => this.send({ type: "buttons", seat, held }),

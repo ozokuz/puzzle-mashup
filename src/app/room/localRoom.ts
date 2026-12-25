@@ -4,6 +4,7 @@ import {
   setCpuCount, setReady, type CpuChanges, type Lobby, type PlayerChoice, type SeatHandling, type SetupChanges,
 } from "../../core/room/lobby";
 import { createSeries, currentRound, recordRound, type MatchSeries } from "../../core/room/series";
+import type { RoundRecording } from "../../core/replay/recording";
 import type { App } from "../app";
 import { scoreCaptions } from "../ui/score";
 import { lobbyScreen, type LobbyFocus } from "../ui/screens/lobbyScreen";
@@ -24,6 +25,9 @@ export class LocalRoom implements Room {
   private current: Lobby;
   /** Of the latest match, from its start on. */
   private handling: SeatHandling = [];
+
+  /** The rounds of the match so far. */
+  private recordings: RoundRecording[] = [];
 
   constructor(private readonly app: App) {
     this.current = createLobby(app.settings.lobbySetup);
@@ -103,6 +107,7 @@ export class LocalRoom implements Room {
 
   startMatch(): void {
     this.handling = matchHandling(this.current, (_, localPlayer) => this.app.localHandling(localPlayer));
+    this.recordings = [];
     this.playRound(createSeries(this.current.seats.length, scoringOf(this.current.setup), randomSeed()));
   }
 
@@ -116,7 +121,7 @@ export class LocalRoom implements Room {
     const { plan, controlsOn, watcherOn } = roundSeats(app, this, lobby, players, people);
     app.screens.show(
       playScreen(app, {
-        play: app.sim.round(setup, seed, players.map((seat) => levels[seat] ?? null)),
+        play: app.sim.round(setup, seed, players.map((seat) => levels[seat] ?? null), (recording, finish) => this.keep(recording, recordRound(series, finish))),
         ...plan,
         pausers: (frame) =>
           people.length === 0 ? [{ seat: 0, controls: watcherOn(frame), mayPause: true }] : people.map((seat) => ({ seat, controls: controlsOn(frame, seat), mayPause: mayPause(lobby, seat) })),
@@ -128,5 +133,13 @@ export class LocalRoom implements Room {
         },
       }),
     );
+  }
+
+  /** Saves the match as soon as it is over, because the app may close before the results are on the screen. */
+  private keep(recording: RoundRecording, series: MatchSeries): void {
+    this.recordings.push(recording);
+    if (series.winners.length === 0) return;
+    const players = this.current.seats.map(({ player }) => ({ name: player.name, isOwn: player.kind === "local" }));
+    this.app.saveReplay({ players, series, rounds: this.recordings });
   }
 }

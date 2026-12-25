@@ -1,6 +1,7 @@
 import type { BoardSetup } from "../core/board";
 import type { BoardGame } from "../core/gameModes";
 import type { Handling } from "../core/handling";
+import { createReplay, writeReplay, type FinishedMatch } from "../core/replay/replay";
 import { colorBlindAssets, drawnAssets } from "./assets/drawnAssets";
 import { MOUSE_INPUTS } from "./input/bindings";
 import { Controllers } from "./input/controllers";
@@ -229,6 +230,12 @@ export class App {
     if (this.onlineRoom !== room) return;
     if (result === "badAddress") fail("That isn't an address. It looks like 192.168.1.5 or 192.168.1.5:47600.");
     if (result === "unreachable") fail("Nobody answers at that address. Check it, and that the host's room is open.");
+  }
+
+  /** Every match that ends here or in a room that this computer is in. Play goes on if it can't be saved. */
+  saveReplay(match: Omit<FinishedMatch, "playedAt">): void {
+    const text = writeReplay(createReplay({ ...match, playedAt: Date.now() }));
+    window.desktop.saveReplay(text).catch((error: unknown) => console.error(`Couldn't save a replay: ${error}`));
   }
 
   async toggleFullscreen(): Promise<void> {

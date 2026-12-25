@@ -62,6 +62,8 @@ export interface RoundPlan {
   captions?: readonly HTMLElement[];
   /** The pause screen's way out. */
   quitLabel?: string;
+  /** Pixels at the bottom that the boards leave free. */
+  footer?: number;
   /** Called a moment after the round ends, with everyone who played, best first and in groups that share a position. */
   onOver(finish: readonly (readonly number[])[], summary: RoundSummary): void;
 }
@@ -85,9 +87,9 @@ function turnSizes(views: readonly BoardView[]): BoardSize[][] {
 }
 
 /** Plays one round. The boards are on the canvas below, so this screen has little content of its own. */
-export function playScreen(app: App, { play, people, pausers, controls, isWatching = () => false, menuText, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
-  const notices = new Notices();
-  const effects = new EffectTimeline();
+export function playScreen(app: App, { play, people, pausers, controls, isWatching = () => false, menuText, targeting, captions, quitLabel, footer = 0, onOver }: RoundPlan): Screen {
+  let notices = new Notices();
+  let effects = new EffectTimeline();
   const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, score: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
   const secondsLeft = el("strong");
@@ -127,7 +129,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       if (!swap) return own[0]!;
       return { ...own[swap.active]!, others: own.slice(1).map((_, i) => own[(swap.active + 1 + i) % own.length]!) };
     });
-    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight, boards, local: people, captions: captions !== undefined, stats: true, enlarged });
+    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight - footer, boards, local: people, captions: captions !== undefined, stats: true, enlarged });
     app.boards = { ...app.boards, places };
     const withOthers = places.flatMap(({ swap }, seat) => (swap && swap.others.length > 0 ? [seat] : []));
     if (boards.some(({ others }) => others) && shown !== withOthers.join()) {
@@ -209,9 +211,15 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     const isFirst = app.boards.views.length !== frame.views.length;
     const hasSwapped = !isFirst && frame.views.some((view, seat) => view.swap?.active !== app.boards.views[seat]!.swap?.active);
     waiting.hidden = !frame.waiting;
+    if (frame.jumped) {
+      clearTimeout(overTimer);
+      over = false;
+      notices = new Notices();
+      effects = new EffectTimeline();
+    }
     notices.add(frame.events, frame.frame, frame.views);
     effects.add(frame.events, frame.frame);
-    playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
+    if (!frame.jumped) playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
     const seats = frame.views.length;
     app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effects.at(frame.frame, seats) };
     if (isFirst) sizes = turnSizes(frame.views);
@@ -222,7 +230,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     if (isFirst || hasSwapped) place();
     const before = aims;
     aims = frame.targeting;
-    showAims(frame.frame, isFirst || people.some((seat) => before?.choices[seat] !== aims?.choices[seat]));
+    showAims(frame.frame, isFirst || frame.jumped === true || people.some((seat) => before?.choices[seat] !== aims?.choices[seat]));
     playMatchSounds(app.sounds, frame.events.filter(isHeard));
     summary.frames = frame.frame;
     summary.score = frame.stats[people[0] ?? 0]?.score ?? 0;

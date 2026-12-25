@@ -5,6 +5,7 @@ import { logo } from "../gameArt";
 import { Menu } from "../menu";
 import { boardName } from "../names";
 import type { Screen } from "../screen";
+import { openReplays } from "./replaysScreen";
 
 export function titleScreen(app: App, message = ""): Screen {
   const menu = new Menu(app.sounds, [
@@ -18,7 +19,8 @@ export function titleScreen(app: App, message = ""): Screen {
       ...(i === 0 ? { heading: "Play alone" } : {}),
       run: () => app.playAlone(board),
     })),
-    { label: "Options", run: () => app.openOptions() },
+    { label: "Replays", run: () => void openReplays(app) },
+    { label: "Options", beside: true, run: () => app.openOptions() },
     { label: "Quit", run: () => void window.desktop.quit() },
   ]);
   return {

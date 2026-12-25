@@ -6,7 +6,7 @@ import { activeBoard } from "../../core/swap";
 import { GuestRoom } from "../../net/guestRoom";
 import { HostRoom } from "../../net/hostRoom";
 import type { Link } from "../../net/link";
-import type { OnlineRoom, RoomState } from "../../net/room";
+import type { OnlineRoom, PlayedMatch, RoomState } from "../../net/room";
 import type { PortClosed } from "../shared/bridge";
 import { startCpuThreads, warmedUp } from "./cpuThreads";
 import { FrameClock } from "./frameClock";
@@ -58,6 +58,8 @@ const clock = new FrameClock((due) =>
   }),
 );
 
+const onReplay = (match: PlayedMatch) => send({ type: "replay", match });
+
 function onState(state: RoomState): void {
   send({ type: "state", state });
   const hasCpus = state.computer === HOST_COMPUTER && cpuLevels(state.lobby.setup).some((level) => level !== null);
@@ -91,7 +93,7 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
       case "host": {
         const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
         const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-        const host = new HostRoom({ setup: data.setup, code: data.code, randomSeed, newToken, onState, cpuThreads });
+        const host = new HostRoom({ setup: data.setup, code: data.code, randomSeed, newToken, onState, onReplay, cpuThreads });
         room = host;
         room.setHandling(handling);
         onState(host.state);
@@ -105,7 +107,7 @@ onmessage = ({ data, ports }: MessageEvent<RoomCommand>) =>
         if (room instanceof HostRoom) room.accept(link);
         else if (room instanceof GuestRoom) room.reconnect(link);
         else {
-          room = new GuestRoom({ link, ...join, onState, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
+          room = new GuestRoom({ link, ...join, onState, onReplay, onEnd: (reason) => send({ type: "ended", reason }), onCutOff: () => send({ type: "cutOff" }) });
           room.setHandling(handling);
         }
         break;

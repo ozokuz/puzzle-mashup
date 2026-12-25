@@ -4,11 +4,16 @@ import { el } from "./dom";
 import { joinNames } from "./names";
 import { standingsTable } from "./standings";
 
+/** All that this needs of a lobby. A replay has no more. */
+export interface NamedSeats {
+  readonly seats: readonly { player: { name: string } }[];
+}
+
 /** Winners named in a title. */
 const WINNERS_SHOWN = 4;
 
 /** "Player 1 wins the round", or everyone who shares it. */
-export function winnersText(lobby: Lobby, winners: readonly number[], prize: string): string {
+export function winnersText(lobby: NamedSeats, winners: readonly number[], prize: string): string {
   const names = winners.map((seat) => lobby.seats[seat]!.player.name);
   return names.length === 1 ? `${names[0]} wins the ${prize}` : `${joinNames(names, WINNERS_SHOWN)} share the ${prize}`;
 }
@@ -17,7 +22,7 @@ export function winnersText(lobby: Lobby, winners: readonly number[], prize: str
  * The name and score of everyone who plays the next round, in the order of its seats, or of these `seats`. In First-to there is one pip per
  * win needed, in Placement the points so far. The seats in `own` are marked as yours.
  */
-export function scoreCaptions(lobby: Lobby, series: MatchSeries, own: readonly number[] = [], seats = currentRound(series).players): HTMLElement[] {
+export function scoreCaptions(lobby: NamedSeats, series: MatchSeries, own: readonly number[] = [], seats = currentRound(series).players): HTMLElement[] {
   const { scoring } = series;
   const score = (seat: number) => {
     if (scoring.mode === "placement") return el("span", { class: "points" }, String(series.points[seat]));
