@@ -87,14 +87,14 @@ export function manyPlayers(seed: number, links: Record<"good" | "average" | "po
     ...compareTargeting(99, "Fusion", fusion, 3, 1),
     ...compareTargeting(99, "Modern", versus, 3, 2),
     ...RULE_PRESETS.flatMap((preset) => compareGames(99, `every ${preset} game`, games(preset), 3, 1)),
-    ...([3, 5] as const).flatMap((level) => compareGames(8, "every combination in Fusion", fusion, level, 3)),
+    ...([3, 6] as const).flatMap((level) => compareGames(8, "every combination in Fusion", fusion, level, 3)),
     ...RULE_PRESETS.flatMap((preset) => [
-      ...([3, 5] as const).flatMap((level) => compareGames(8, `every ${preset} game`, games(preset), level, 8)),
+      ...([3, 6] as const).flatMap((level) => compareGames(8, `every ${preset} game`, games(preset), level, 8)),
       ...CPU_LEVELS.flatMap((level) => compareGames(4, `every ${preset} game`, games(preset), level, 10)),
       ...CPU_LEVELS.flatMap((level) => compareGames(3, `three ${preset} games`, games(preset), level, 5)),
     ]),
-    ...([1, 3, 5] as const).flatMap((level) => compareGames(4, "every combination in Fusion", fusion, level, 2)),
-    ...([1, 3, 5] as const).flatMap((level) => compareGames(3, "every combination in Fusion", fusion, level, 2)),
+    ...([1, 3, 6] as const).flatMap((level) => compareGames(4, "every combination in Fusion", fusion, level, 2)),
+    ...([1, 3, 6] as const).flatMap((level) => compareGames(3, "every combination in Fusion", fusion, level, 2)),
 
     // Targeting strategies against each other.
     ...[...versus, everyGame].flatMap((board) => [

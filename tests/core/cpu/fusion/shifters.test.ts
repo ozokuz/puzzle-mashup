@@ -47,7 +47,7 @@ function shifters(games: GameMode[], shape: Record<GameMode, string>): string[] 
 
 const FLAWLESS = CPU_LEVELS.filter((level) => CPU_SKILLS[level].mistakePercent === 0);
 
-test("there is a level without mistakes", () => expect(FLAWLESS).toEqual([5]));
+test("there is a level without mistakes", () => expect(FLAWLESS).toEqual([6]));
 
 describe.each(fusionBoards())("a CPU at Fusion with $games", ({ games }) => {
   const later = Array.from({ length: 6 }, (_, i) => USELESS[games[i % games.length]!]).join(" ");

@@ -35,6 +35,6 @@ export function swapMatches(links: Record<"average" | "poor", LinkQuality>): Pla
       online(seconds, quality, eliminateAbsent, 3, 3, 1, [1, 1]),
     ]))),
     // To the last tiebreak.
-    ...INTERVALS.map((seconds) => one(4, seconds, "CPU levels 1 to 4, 3 rounds, tiebreak", (seat) => CPU_LEVELS[seat]!, 10, { scoring: { ...DEFAULT_SCORING, mode: "placement", rounds: 3 } })),
+    ...INTERVALS.map((seconds) => one(4, seconds, "CPU levels 0 to 3, 3 rounds, tiebreak", (seat) => CPU_LEVELS[seat]!, 10, { scoring: { ...DEFAULT_SCORING, mode: "placement", rounds: 3 } })),
   ];
 }

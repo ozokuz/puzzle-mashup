@@ -47,7 +47,7 @@ test("two computers join, play a match and agree on boards, garbage and the winn
   guest.act({ type: "ready", seat: 1, ready: true });
   await until(() => host.state.lobby.seats.every((seat) => seat.ready));
   host.act({ type: "startMatch" });
-  const cpus = [createCpu({ gameMode: "blob" }, 4, 21, 0), createCpu({ gameMode: "tetra" }, 4, 21, 1)];
+  const cpus = [createCpu({ gameMode: "blob", rulePreset: "modern" }, 4, 21, 0), createCpu({ gameMode: "tetra", rulePreset: "modern" }, 4, 21, 1)];
   const sent = [0, 0];
   const count = (side: number, room: HostRoom | GuestRoom) => {
     for (const event of room.takeEvents()) if (event.type === "garbageSent") sent[side]! += event.units;

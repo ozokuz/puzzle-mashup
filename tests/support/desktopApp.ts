@@ -100,7 +100,7 @@ export class DesktopApp {
       scope.testStart = { ...scope.testStart, ...(starts ? { starts } : {}), ...(seed === undefined ? {} : { seed }) };
       if (isPatched) return;
       const post = Worker.prototype.postMessage as (message: unknown) => void;
-      Worker.prototype.postMessage = function (message: { type: string; seed?: number; setup?: { seats: { board: object; otherBoards?: object[] }[] } }) {
+      Worker.prototype.postMessage = function (message: { type: string; seed?: number; match?: { matchSeed: number }; setup?: { seats: { board: object; otherBoards?: object[] }[] } }) {
         if (message.type === "start") {
           const seen = { events: [] as unknown[], views: [] as unknown[] };
           if (!("seenRound" in scope)) {
@@ -119,7 +119,11 @@ export class DesktopApp {
               [board, ...otherBoards].forEach((own, turn) => starts[turn] && Object.assign(own, { start: starts[turn] }));
             });
           }
-          if (now.seed !== undefined) message.seed = now.seed;
+          if (now.seed !== undefined) {
+            message.seed = now.seed;
+            // It decides who the CPUs are.
+            message.match!.matchSeed = now.seed;
+          }
         }
         post.call(this, message);
       };

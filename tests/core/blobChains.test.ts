@@ -34,20 +34,20 @@ describe.each(PRESETS)("%s popping", (preset) => {
     expect(new BlobDriver(preset, ["RRB..."], "RR").place().stack).toEqual(["..R...", "..R...", "RRB..."]);
   });
 
-  test("the first pop comes 18 frames after the lock, and the next pair 24 after the last pop", () => {
+  test("the first pop comes 42 frames after the lock, and the next pair 24 after the last pop", () => {
     const d = new BlobDriver(preset, ["RR...."], "RR").dropPiece();
-    expect(pops(d.frames(17))).toHaveLength(0);
+    expect(pops(d.frames(41))).toHaveLength(0);
     expect(pops(d.frames(1))).toHaveLength(1);
     expect(d.frames(23).view.falling).toEqual([]);
     expect(d.frames(1).view.falling).toHaveLength(2);
   });
 
-  test("links are 24 frames apart, and the chain is shown while it runs", () => {
+  test("links are 42 frames apart, and the chain is shown while it runs", () => {
     const d = new BlobDriver(preset, TWO_CHAIN, "RB").tap(Button.Right).dropPiece();
     expect(d.view.clearing.map((c) => `${c.x},${c.y}`).sort()).toEqual(["2,0", "2,1", "2,2", "3,1"]);
-    d.frames(18);
+    d.frames(42);
     expect(d.stack).toEqual(["...B..", "GGGG.."]);
-    expect(pops(d.frames(23))).toHaveLength(1);
+    expect(pops(d.frames(41))).toHaveLength(1);
     expect(d.view.streaks).toEqual([]);
     expect(pops(d.frames(1))).toMatchObject([{ chain: 1 }, { chain: 2 }]);
     expect(d.view.streaks).toEqual([{ kind: "chain", length: 2 }]);

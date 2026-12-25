@@ -21,7 +21,7 @@ const CLEARS = ["linesCleared", "blobsPopped", "capsulesCleared", "panelsCleared
 describe.each(GAME_MODES)("a bad board of %s", (gameMode: GameMode) => {
   const other = GAME_MODES[(GAME_MODES.indexOf(gameMode) + 1) % GAME_MODES.length]!;
 
-  test.each([3, 5] as const)("doesn't beat a CPU of level %i, which clears its way out", (level) => {
+  test.each([4, 6] as const)("doesn't beat a CPU of level %i, which clears its way out", (level) => {
     const outcomes = [1, 2, 3, 4].map((seed) => {
       const swap = new SwapDriver([[game(gameMode), game(other)]]);
       const cpu = createSeatCpu(swap.match.setup.seats[0]!, level, seed, 0);
@@ -39,9 +39,10 @@ describe.each(GAME_MODES)("a bad board of %s", (gameMode: GameMode) => {
       const clears = CLEARS.reduce((sum, type) => sum + swap.of(type, 0).length, 0);
       return { alive: swap.view().alive, height: heightOf(swap.view()), clears };
     });
+    // A CPU that saves up for quads clears seldom, but much at once.
     for (const { alive, clears } of outcomes) {
       expect(alive, JSON.stringify(outcomes)).toBe(true);
-      expect(clears, JSON.stringify(outcomes)).toBeGreaterThanOrEqual(8);
+      expect(clears, JSON.stringify(outcomes)).toBeGreaterThanOrEqual(5);
     }
     // One that only held on wouldn't get lower. The height is that of the highest column.
     const average = outcomes.reduce((sum, { height }) => sum + height, 0) / outcomes.length;

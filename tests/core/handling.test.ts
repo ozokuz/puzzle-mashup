@@ -231,6 +231,41 @@ describe("every game with falling pieces", () => {
     }
   });
 
+  // #105: Tetra's clear delay counts as Blob's settling does.
+  describe.each(["classic", "modern"] as const)("tetra %s, while a row clears", (rulePreset) => {
+    const clears = (row: string): BoardSetup => ({ gameMode: "tetra", rulePreset, start: { rows: [row], pieces: "OOOO" } });
+
+    test("the DAS cut delay holds the next piece from its first frame on", () => {
+      // The O goes to the wall, and fills the row there.
+      for (const [dcd, held] of [[0, 0], [1, 1], [10, 1], [25, 3], [30, 3], [200, 20]] as const) {
+        expect(afterDrop(clears("..########"), dcd, held + 2), `DCD ${dcd / 10}`).toEqual({ start: 4, columns: [...Array<number>(held).fill(4), 0, 0] });
+      }
+    });
+
+    test("a DAS that begins or ends meanwhile has the next piece move by itself", () => {
+      // Pressed this many frames after the lock, the DAS of 5 frames is over on the 5th frame after the press.
+      for (const [pressed, columns] of [[1, [3, 2, 1]], [15, [3, 2, 1]], [16, [3, 2, 1]], [17, [4, 3, 2]], [20, [4, 4, 4]]] as const) {
+        const d = new Handled(clears("####..####"), { das: 50, arr: 10, sdf: "instant" });
+        while (d.of("pieceLocked").length === 0) d.frames(1, SoftDrop);
+        d.frames(pressed - 1).frames(21 - pressed, Left);
+        expect(d.fallingColumns, `pressed ${pressed} frames after the lock`).toEqual([4, 5]);
+        expect(d.columns(3, Left), `pressed ${pressed} frames after the lock`).toEqual(columns);
+      }
+    });
+  });
+
+  test("Tetra: a hard drop does nothing in the 20 frames of a clear, and the 6 frames that block it are over by then", () => {
+    for (const guardHardDrop of [true, false]) {
+      const dropAfter = (frames: number) => {
+        const d = new Handled(tetra(["####..####"]), { sdf: "instant", guardHardDrop });
+        while (d.of("pieceLocked").length === 0) d.frames(1, SoftDrop);
+        expect(d.of("linesCleared")).toHaveLength(1);
+        return d.frames(frames - 1).frames(1, HardDrop).of("hardDropped").length;
+      };
+      expect([1, 6, 7, 19, 20, 21].map(dropAfter)).toEqual([0, 0, 0, 0, 0, 1]);
+    }
+  });
+
   test("Fusion: a direction held while the piece was frozen starts anew afterwards", () => {
     for (const [button, columns] of [[Left, [2, 2, 2, 1]], [Right, [4, 4, 4, 5]]] as const) {
       const d = new Handled(fusion(), { das: 30, arr: 10 });

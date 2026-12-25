@@ -164,13 +164,13 @@ describe.each(PRESETS)("%s clearing and falling", (preset) => {
     expect(d.of("capsulesCleared")).toEqual([]);
   });
 
-  test("the first clear comes 18 frames after the lock and the next 24 later", () => {
+  test("the first clear comes 18 frames after the lock and the next 36 later", () => {
     const d = new CapsuleDriver(preset, THREE_LINES, "RBYB").tap(Button.RotateCcw).dropPiece();
     const lines = () => d.of("capsulesCleared").map((e) => e.totalLines);
     expect(d.frames(17).of("capsulesCleared")).toEqual([]);
     expect(d.view.clearing).toHaveLength(8);
     expect((d.frames(1), lines())).toEqual([2]);
-    expect((d.frames(23), lines())).toEqual([2]);
+    expect((d.frames(35), lines())).toEqual([2]);
     expect((d.frames(1), lines())).toEqual([2, 3]);
     expect(d.view.streaks).toEqual([{ kind: "chain", length: 2 }]);
     expect(d.frames(23).view.falling).toEqual([]);

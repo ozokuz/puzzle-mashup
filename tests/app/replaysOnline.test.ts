@@ -82,6 +82,6 @@ test("somebody who only watched has the match too, although the host closes the 
   const [[atHost], [atGuest]] = await Promise.all([saved(host), saved(guest)]);
   expect(atGuest!.rounds).toEqual(atHost!.rounds);
   expect(own(atGuest!)).toEqual([false, false]);
-  await watch(guest, null, "CPU 2 (level 3) wins the round");
+  await watch(guest, null, "CPU 2 (Medium) wins the round");
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });

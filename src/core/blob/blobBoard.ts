@@ -8,7 +8,7 @@ import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
 import { columnHeight, garbageBeside, pop, poppingGroups, settle } from "./blobCells";
 import {
-  BLOB_HEIGHT, BLOB_RULES, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDTH, LINK_FRAMES, SETTLE_FRAMES,
+  BLOB_HEIGHT, BLOB_RULES, BLOB_SPAWN_X, BLOB_SPAWN_Y, BLOB_VISIBLE_HEIGHT, BLOB_WIDTH, CLEAR_FRAMES, LINK_FRAMES, SETTLE_FRAMES,
   type BlobRules,
 } from "./blobRules";
 import { linkPoints, POINTS_PER_UNIT } from "./blobScore";
@@ -216,7 +216,12 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
 function lock(state: BlobState, context: BoardContext): void {
   for (const { x, y, tile } of landing(state)) state.cells[y * BLOB_WIDTH + x] = tile;
   context.emit({ type: "pieceLocked" });
-  state.settling = { frames: SETTLE_FRAMES, chain: 0, garbageLanded: false };
+  state.settling = { frames: clearDelayOr(SETTLE_FRAMES, state), chain: 0, garbageLanded: false };
+}
+
+/** How long the board waits: the clear delay if something is about to pop, and otherwise `calm`. */
+function clearDelayOr(calm: number, { cells }: BlobState): number {
+  return poppingGroups(cells).length > 0 ? CLEAR_FRAMES : calm;
 }
 
 /** Counts down, then pops a link, lands garbage, or deals the next pair. */
@@ -245,9 +250,9 @@ function popLink(state: BlobState, settling: Settling, context: BoardContext): b
   const groups = poppingGroups(state.cells);
   if (groups.length === 0) return false;
   const chain = ++settling.chain;
-  settling.frames = LINK_FRAMES;
   const points = linkPoints(chain, groups);
   const { garbage } = pop(state.cells, groups);
+  settling.frames = clearDelayOr(LINK_FRAMES, state);
 
   const { allClearUnits } = rulesOf(state);
   const bonus = chain === 1 && state.allClearBonus ? allClearUnits : 0;

@@ -129,6 +129,9 @@ test("clear notices, hold and streaks are drawn, and quick taps all count", asyn
   const quad = ["KeyW", ...Array.from({ length: 5 }, () => "KeyD"), "Space"];
   await app.press(...quad);
   await app.screenshot("modern-tetra-quad");
+  // The next piece comes once the rows are gone. A tap before that is lost.
+  await expect.poll(async () => (await app.matchEvents()).filter(({ type }) => type === "linesCleared").length).toBe(1);
+  await expect.poll(async () => (await app.views())[0]!.falling.length).toBe(4);
   await app.press(...quad);
   await app.page.waitForTimeout(50);
   await app.screenshot("modern-tetra-notices");

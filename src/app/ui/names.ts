@@ -1,3 +1,4 @@
+import { CPU_LEVEL_NAMES, type CpuLevel } from "../../core/cpu/levels";
 import type { BoardGame, GameMode, RulePreset } from "../../core/gameModes";
 import type { MatchType } from "../../core/match";
 import type { BoardChoice, PlayerChoice } from "../../core/room/lobby";
@@ -18,6 +19,9 @@ export const GAME_NAMES: Record<BoardGame, string> = { ...GAME_MODE_NAMES, fusio
 export const MATCH_TYPE_NAMES: Record<MatchType, string> = { versus: "Versus", swap: "Swap", fusion: "Fusion" };
 
 export const PRESET_NAMES: Record<RulePreset, string> = { classic: "Classic", modern: "Modern" };
+
+/** For choosing a level. Elsewhere the name alone is enough. */
+export const levelText = (level: CpuLevel) => `${level} · ${CPU_LEVEL_NAMES[level]}`;
 
 export function boardName(board: BoardChoice): string {
   if (board.gameMode === "fusion") return board.games.map((game) => GAME_NAMES[game]).join(" + ");

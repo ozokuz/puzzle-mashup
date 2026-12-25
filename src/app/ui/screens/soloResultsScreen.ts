@@ -11,10 +11,11 @@ import { playScreen, type RoundSummary } from "./playScreen";
 
 /** One player until they top out, then their results. */
 export function playAlone(app: App, board: BoardSetup): void {
+  const seed = randomSeed();
   const controls = () => app.soloControls(board.gameMode);
   app.screens.show(
     playScreen(app, {
-      play: app.sim.round({ matchType: "versus", seats: [{ board, handling: app.localHandling(0) }] }, randomSeed(), [null], (recording) =>
+      play: app.sim.round({ matchType: "versus", seats: [{ board, handling: app.localHandling(0) }] }, seed, { matchSeed: seed, players: [0] }, [null], (recording) =>
         app.saveReplay({ players: [{ name: "Player 1", isOwn: true }], series: null, rounds: [recording] }),
       ),
       people: [0],

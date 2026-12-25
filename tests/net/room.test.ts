@@ -234,10 +234,24 @@ describe("a match", () => {
     expect(guest.state!.lobby.seats[0]).toMatchObject({ player: { kind: "cpu", level: 4 }, ready: true });
     table.ready();
     table.host.act({ type: "startMatch" });
-    const cpu = createCpu({ gameMode: "tetra" }, 1, 5, 1);
+    const cpu = createCpu({ gameMode: "tetra", rulePreset: "modern" }, 1, 5, 1);
     table.play([nothing, () => cpu.buttons(guest.views()[1]!)], () => guest.state!.phase === "matchOver");
     expect(shared(guest)).toEqual(shared(table.host));
     expect(guest.views()[0]).toEqual(table.host.views()[0]);
+  });
+
+  test("a CPU of level 0 is one for everyone, and plays", () => {
+    const table = new RoomTable(wins(1), { delay: 3, jitter: 2 });
+    const { guest } = table.join();
+    table.wait(20);
+    table.host.act({ type: "addSeat", level: 0 });
+    table.wait(20);
+    expect(guest.state!.lobby.seats[2]).toMatchObject({ player: { kind: "cpu", level: 0, name: "CPU 3 (Starter)" }, ready: true });
+    table.ready();
+    table.host.act({ type: "startMatch" });
+    const placed = () => guest.views()[2]?.cells.some((tile) => tile !== 0) ?? false;
+    table.play([nothing, nothing], placed);
+    expect(placed()).toBe(true);
   });
 
   test("a guest who leaves loses it, and has no seat in the next one", () => {

@@ -1,6 +1,6 @@
 import { builtBoards, fusionBoards } from "../../../core/board";
 import { MATCH_TYPES, MAX_SEATS } from "../../../core/match";
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
+import { CPU_LEVEL_NAMES, CPU_LEVELS, DEFAULT_CPU_LEVEL, type CpuLevel } from "../../../core/cpu/levels";
 import {
   boardOf, boardsOfSeat, canAddSeat, canStart, choiceOf, cpuLevels, HOST_COMPUTER, MAX_LOCAL_PLAYERS, MIN_SEATS, sharedChoice, type BoardChoice,
 } from "../../../core/room/lobby";
@@ -12,7 +12,7 @@ import type { Room, SeatChoice } from "../../room/room";
 import { DEVICE_CHOICES } from "../../shared/localPlayers";
 import { el } from "../dom";
 import { choice, cycle, Menu, readOnly, type MenuItem } from "../menu";
-import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
+import { boardName, choiceName, DEVICE_NAMES, gamesOf, joinNames, levelText, MATCH_TYPE_NAMES, shortChoiceName } from "../names";
 import { overlapText } from "../overlaps";
 import { scoringItems } from "../scoring";
 import type { Screen } from "../screen";
@@ -101,7 +101,7 @@ function seatRows(app: App, room: Room): SeatRows {
     return forHost({ ...item, dimmed: () => kind() === "remote" });
   };
   const changeLevel = (seat: number, direction: number) => setPlayer(seat, "cpu", cycle(CPU_LEVELS, CPU_LEVELS.indexOf(levelFor(seat)), direction));
-  const level = (seat: number) => choice("CPU level", () => `${cpuLevel(seat)} of ${CPU_LEVELS.length}`, (direction) => changeLevel(seat, direction));
+  const level = (seat: number) => choice("CPU level", () => levelText(levelFor(seat)), (direction) => changeLevel(seat, direction));
   const deviceName = (seat: number) => DEVICE_NAMES[player(seat).device] + (isConnected(player(seat).device) ? "" : " (not connected)");
   const input = (seat: number) =>
     choice("Controls", () => deviceName(seat), (direction) => {
@@ -164,7 +164,7 @@ function seatRows(app: App, room: Room): SeatRows {
     detail: () => {
       if (seat >= room.lobby.seats.length) return "";
       const game = isShared() ? [] : [shortChoiceName(choiceOf(room.lobby, seat))];
-      if (isCpu(seat)) return [`CPU level ${cpuLevel(seat)}`, ...game].join(" · ");
+      if (isCpu(seat)) return ["CPU", CPU_LEVEL_NAMES[levelFor(seat)], ...game].join(" · ");
       return [...(isHere(seat) ? [deviceName(seat), app.profile(player(seat).profileId).name] : []), ...game, room.isAbsent(seat) ? ABSENT : readyText(seat)].join(" · ");
     },
     adjust: (direction) => {
@@ -263,7 +263,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     {
       hidden: () => !room.isHost,
       label: "Add a CPU",
-      detail: () => `Level ${newLevel} · ${room.lobby.seats.length} of ${MAX_SEATS} players`,
+      detail: () => `${levelText(newLevel)} · ${room.lobby.seats.length} of ${MAX_SEATS} players`,
       dimmed: () => !canAddSeat(room.lobby, "cpu"),
       adjust: (direction) => (newLevel = cycle(CPU_LEVELS, CPU_LEVELS.indexOf(newLevel), direction)),
       run: () => room.addSeat(newLevel),

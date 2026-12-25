@@ -1,4 +1,3 @@
-import type { BoardSetup, FusionBoardSetup } from "../board";
 import type { BoardView } from "../boardView";
 import type { GameMode } from "../gameModes";
 import type { SeatSetup } from "../match";
@@ -7,14 +6,12 @@ import { boardsOf } from "../swap";
 import { blobPlanner } from "./blobPlanner";
 import { capsulePlanner } from "./capsulePlanner";
 import { fusionPlanner } from "./fusionPlanner";
-import { CPU_SKILLS, type CpuLevel, type CpuSkill } from "./levels";
-import type { BestPlacements, CpuCharacter, CpuPlanner, PlanInfo, RatedPlan, ReportOptions } from "./planner";
+import { CPU_SKILLS, type CpuLevel } from "./levels";
+import type { BestPlacements, CpuCharacter, CpuPlanner, PersonalSkill, PlanInfo, RatedPlan, ReportOptions } from "./planner";
 import { panelPlanner } from "./panelPlanner";
+import { rollPersonality, type CpuBoard, type CpuIdentity } from "./playstyles";
 import { newTetraPlanner } from "./tetraPlanner";
 import { Thought, type ThinkingHelper } from "./thought";
-
-/** What a CPU needs to know about its board besides the view. In Fusion, that is the chosen games. */
-export type CpuBoard = Pick<Exclude<BoardSetup, FusionBoardSetup>, "gameMode"> | Pick<FusionBoardSetup, "gameMode" | "games">;
 
 /** Add a game's planner here. Each CPU asks for its own, in case the planner remembers something. */
 const PLANNERS: Record<GameMode, () => CpuPlanner<unknown>> = {
@@ -84,7 +81,7 @@ export class CpuPlayer implements Cpu {
 
   constructor(
     private readonly planner: CpuPlanner<unknown>,
-    private readonly skill: CpuSkill,
+    private readonly skill: PersonalSkill,
     seed: number,
     /** For tools. It never changes what the CPU does. */
     private readonly observer?: CpuObserver,
@@ -154,7 +151,7 @@ export class CpuPlayer implements Cpu {
   private decide(view: BoardView, before: BoardView | null): void {
     // Whether the last search had ended decides if it took a random number.
     if (this.thought) this.choose(this.thought.settle());
-    const character = { ...this.skill, preference: this.decisions++ < PREFERRED_DECISIONS ? this.preference : null };
+    const character: CpuCharacter = { ...this.skill, preference: this.decisions++ < PREFERRED_DECISIONS ? this.preference : null };
     // Begun even if a helper does the work: planners may remember their decisions.
     const search = this.planner.search(view, character, this.observer && this.watch(view, this.observer), before);
     this.thinking = this.unevenly(this.skill.thinkFrames);
@@ -211,9 +208,19 @@ export function newPlanner(board: CpuBoard): CpuPlanner<unknown> {
   return board.gameMode === "fusion" ? (fusionPlanner(board.games) as CpuPlanner<unknown>) : PLANNERS[board.gameMode]();
 }
 
-/** `roundSeed` is the match's own seed, so a round's seed and setup decide its CPUs' play too. */
-export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, helper?: ThinkingHelper): CpuPlayer {
-  return new CpuPlayer(newPlanner(board), CPU_SKILLS[level], mixSeed(roundSeed, CPU_STREAM, seat), observer, helper);
+/** The fastest that any CPU thinks. */
+const LEAST_THINK_FRAMES = 2;
+
+/** How the CPU with this identity plays its seat's board number `turn`, in every round of the match. */
+export function skillOf(level: CpuLevel, identity: CpuIdentity, board: CpuBoard, turn = 0): PersonalSkill {
+  const skill = CPU_SKILLS[level];
+  const personality = rollPersonality(identity, board, skill.playstyles, turn);
+  return { ...skill, ...personality, thinkFrames: Math.max(LEAST_THINK_FRAMES, Math.round(skill.thinkFrames * personality.speed)) };
+}
+
+/** The CPU for a single board, in a round that stands alone and is its own match. The seed and the setup decide all of its play. */
+export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver): CpuPlayer {
+  return new CpuPlayer(newPlanner(board), skillOf(level, { matchSeed: roundSeed, seat }, board), mixSeed(roundSeed, CPU_STREAM, seat), observer);
 }
 
 /** Plays a seat in Swap: each board by its own game's planner, whenever that board is the active one. */
@@ -234,10 +241,21 @@ class SwapCpu implements Cpu {
   }
 }
 
-/** The CPU for a whole seat, in every match type. `helperFor` is asked once for each of its boards. */
+export interface SeatCpuOptions {
+  observer?: CpuObserver;
+  /** Asked once for each of the seat's boards. */
+  helperFor?: (board: CpuBoard, turn: number) => ThinkingHelper | undefined;
+  /** Decides its playstyle and personality, and `roundSeed` its choices in this round. Without it, the round is its own match. */
+  identity?: CpuIdentity;
+}
+
+/** The CPU for a whole seat, in every match type. */
 export function createSeatCpu(
-  setup: SeatSetup, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, helperFor?: (board: CpuBoard, turn: number) => ThinkingHelper | undefined,
+  setup: SeatSetup, level: CpuLevel, roundSeed: number, seat: number, { observer, helperFor, identity = { matchSeed: roundSeed, seat } }: SeatCpuOptions = {},
 ): Cpu {
-  const players = boardsOf(setup).map((board, i) => createCpu(board, level, i === 0 ? roundSeed : mixSeed(roundSeed, i), seat, observer, helperFor?.(board, i)));
+  const players = boardsOf(setup).map((board, turn) => {
+    const seed = mixSeed(turn === 0 ? roundSeed : mixSeed(roundSeed, turn), CPU_STREAM, seat);
+    return new CpuPlayer(newPlanner(board), skillOf(level, identity, board, turn), seed, observer, helperFor?.(board, turn));
+  });
   return players.length === 1 ? players[0]! : new SwapCpu(players);
 }

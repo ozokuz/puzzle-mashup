@@ -32,6 +32,8 @@ function wait(d: SwapDriver, isSo: () => boolean, buttons = 0): void {
 const combo = (d: SwapDriver) => d.view().swap!.combo;
 const bonus = (d: SwapDriver) => combo(d)?.bonusPercent ?? 0;
 const sent = (d: SwapDriver) => d.of("garbageSent").map(({ units }) => units);
+/** Tetra takes 20 frames to clear, and only then can the next piece drop. */
+const afterClear = (d: SwapDriver) => d.frames(20);
 const drop = (d: SwapDriver) => d.frames(1, Button.HardDrop).frames(1);
 
 /** Pops blobs on the first board. Then the swap comes, and the next frame is this long after the pop. */
@@ -63,7 +65,7 @@ describe("the swap combo (GDD 4.2)", () => {
 
   test("every further clear within 5 seconds adds 25%, on any board, up to double", () => {
     const d = popThen(200);
-    const bonuses = Array.from({ length: 6 }, () => bonus(drop(d)));
+    const bonuses = Array.from({ length: 6 }, () => bonus(drop(afterClear(d))));
     expect(bonuses).toEqual([25, 50, 75, 100, 100, 100]);
     // Fractions carry over: together it is as much as without rounding.
     const exact = d.of("attack").map(({ units }, i) => (units * (100 + bonuses[i]!)) / 100);
@@ -80,7 +82,8 @@ describe("the swap combo (GDD 4.2)", () => {
 
   test("clears on one board alone never make a combo", () => {
     const d = new SwapDriver([[DOUBLES, POP], OPPONENT], undefined, PLAIN);
-    for (let i = 0; i < 5; i++) expect(bonus(drop(d))).toBe(0);
+    for (let i = 0; i < 5; i++) expect(bonus(drop(afterClear(d)))).toBe(0);
+    expect(d.of("linesCleared")).toHaveLength(5);
     expect(sent(d)).toEqual(d.of("attack").map(({ units }) => units));
   });
 

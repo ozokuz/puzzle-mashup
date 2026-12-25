@@ -102,7 +102,7 @@ test("the numbers of eight players at one computer can be read, also with 22 CPU
     const label = count === 8 ? "Add a player here" : "Add a CPU";
     for (let i = 0; i < 40; i++) {
       await app.focus(label);
-      if ((await app.focusedDetail()).startsWith(count === 8 ? "8 of" : "Level 3 · 30")) break;
+      if ((await app.focusedDetail()).startsWith(count === 8 ? "8 of" : "3 · Medium · 30")) break;
       await app.press("Enter");
     }
     for (let player = 1; player <= 8; player++) {

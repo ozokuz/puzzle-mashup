@@ -15,7 +15,7 @@ export const REPLAY_VERSION = 1;
  * attacks of any game change, or how random numbers are drawn. Replays from before then can't be played any more, and say so.
  * New default settings don't count, because every replay has its own. `tests/replay/rules.test.ts` notices most changes.
  */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 /** What a list of replays shows. Seats are the lobby's, and there is one player if somebody played alone. */
 export interface ReplayInfo {

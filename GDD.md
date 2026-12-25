@@ -71,6 +71,8 @@ Each game has two built-in presets, **Classic** (close to the original) and **Mo
 | Hold, ghost, hard drop | No | Yes |
 | Combo, back-to-back, spins | No | Yes |
 
+**Clear delay:** full rows stay for 20 frames, on both presets, and only then does the next piece appear. **[Start]** The attack is sent at once. Without a clear, the next piece appears right after the lock.
+
 **Attack, in garbage rows:**
 
 | Clear | 1 line | 2 lines | 3 lines | 4 lines |
@@ -105,7 +107,7 @@ A spin that clears no lines sends nothing.
 
 - Four or more connected blobs of one color pop. Garbage beside a pop also disappears.
 - **Quick turn:** pressing rotate twice flips a pair stuck in a one-wide gap.
-- Board settling takes 18 frames before the first pop and 24 frames between links.
+- **Clear delay:** 42 frames before every pop, the first and each later link. **[Start]** Without a pop, the board settles for 18 frames, and for 24 after the last pop.
 - **Score:** `10 × blobs × (chain power + color bonus + group bonus)`, with the bracket limited to 1–999.
   - Chain power: 0, 8, 16, 32, 64, 96, then +32 per link, up to 512.
   - Color bonus for 1/2/3/4/5 colors: 0/3/6/12/24.
@@ -127,7 +129,7 @@ A spin that clears no lines sends nothing.
 | Ghost, hard drop | No | Yes |
 
 - Four or more of one color in a straight line clear. Capsule halves fall together until one is cleared. Viruses don't fall.
-- Cascades wait 18 frames before the first clear and 24 between clears.
+- **Clear delay:** 18 frames before the first clear after a lock, and 36 before each later link and before a clear made by garbage that landed. **[Start]** Without a clear, the board settles for 18 frames, and for 24 after the last clear.
 
 **Viruses are ammunition.** Clearing a virus sends extra garbage, and raising the board brings in more viruses.
 
@@ -384,10 +386,21 @@ Eliminated players keep watching. Others can join a room as spectators without t
 ### 5.6 CPU players
 
 - CPUs can play every game and every match type. They may be weaker at Fusion at first.
-- There are **5 difficulty levels**, set per seat, with the middle one as the default. Levels change speed, how far ahead the CPU looks and how often it makes mistakes.
-- **Levels 4 and 5 use the strongest tactics.** In Tetra, they keep a well and save up for quads, unless they have to clear to survive. On Modern, they also build slots for T-spins, and slide or turn pieces under overhangs. They take a perfect clear or a long combo there when the visible pieces send more that way. Once garbage has reached them, and while no long back-to-back would break, they can also build a 4-wide well for a combo. They open about a quarter of their rounds there with one too, before any garbage comes. They give up all of these when the stack and the waiting garbage get too high. **[Start]**
+- There are **7 CPU levels**, set per seat, with the middle one as the default: 0 Starter, 1 Very Easy, 2 Easy, 3 Medium, 4 Hard, 5 Very Hard and 6 Insane. Levels change speed, how far ahead the CPU looks, how often it makes mistakes and which playstyles it knows.
+- **Playstyles:** for every match, each CPU gets one of those that its level knows for its game. In Swap it gets one for each board. Levels 0 and 1 know none: they only clear and survive. **[Start]**
+
+| Game | From level 2 | From level 3 | From level 5 |
+| --- | --- | --- | --- |
+| Tetra (Modern) | Quads | Back-to-back with T-spins and quads | Perfect clears; T-spin doubles and triples from an overhang; a 4-wide |
+| Tetra (Classic) | Quads | – | A 4-wide |
+| Blob | 3-chains | 5-chains | Chains of 6 or more |
+| Capsule | Viruses | Three lines or more in one move | – |
+| Panel | Many small chains | Large chains | – |
+| Fusion | Clearing at once | Building up the shared chain | – |
+
+- **Personality:** each CPU also gets its own aggression, speed (up to 15% more or less thinking time) and readiness to leave its playstyle. They stay for the whole match and have the same bounds at every level. The game shows neither these nor the playstyle. **[Start]**
 - CPUs use the same inputs as people and see only the visible next pieces.
-- **Blob:** levels 4 and 5 save up for a chain of 6 or more while they have room and time. When either runs short, they set off a large 3-chain, or whatever longer one they have. Smaller clears are for holding back garbage and surviving.
+- **Under pressure, surviving comes first,** whatever the playstyle. A CPU for T-spins on Modern slides and turns pieces under overhangs. One for 4-wides opens every round with one, and on Modern builds others once garbage has reached it. In Tetra, CPUs that look ahead also take a perfect clear or a long combo when the visible pieces send clearly more that way. In Blob, CPUs for 5-chains and longer settle for a large 3-chain when room or time runs short.
 
 ---
 

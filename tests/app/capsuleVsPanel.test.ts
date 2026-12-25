@@ -88,14 +88,14 @@ test("a Capsule CPU and a Panel CPU play a whole match", async () => {
   await app.choose("Played by", GUEST);
   await chooseGame(app, "Player 1", "Capsule Classic");
   await chooseGame(app, GUEST, "Panel Classic");
-  // A fixed round of 69 seconds. With seeds 1–40, 23 last longer than this test waits.
-  await app.fixSeed(16);
+  // A fixed round of 46 seconds. With many other seeds, it lasts longer than this test waits.
+  await app.fixSeed(3);
   await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(15_000);
   await app.screenshotSizes("capsule-panel-cpus");
   await top(app, "match-results", 150_000);
-  expect(await heading(app)).toMatch(/^CPU [12] \(level 3\) wins the match$/);
+  expect(await heading(app)).toMatch(/^CPU [12] \(Medium\) wins the match$/);
   expect(app.errors).toEqual([]);
 }, 200_000);
 
