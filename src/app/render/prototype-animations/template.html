@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PROTOTYPE: animations for #86</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;font-family:var(--font-sans,system-ui,sans-serif);font-size:14px;line-height:1.45;color:var(--foreground,CanvasText)}
+button{font:inherit;color:inherit;background:var(--secondary,#8882);border:1px solid var(--border,#8884);border-radius:8px;padding:5px 10px;cursor:pointer}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--primary,#46f);color:var(--primary-foreground,#fff);border-color:transparent}
+button:focus-visible{outline:2px solid var(--ring,#46f);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.gap{width:10px}
+h2{font-size:15px;margin:18px 0 2px}
+p{margin:0 0 10px;color:var(--muted-foreground,#888);max-width:68ch}
+.panes{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.body{display:flex;flex-wrap:wrap;gap:0 26px}
+section{max-width:100%}
+.pane{min-width:0}
+.cap{font-weight:600;font-size:12.5px;line-height:1.3;margin-bottom:5px}
+.cap span{display:block;font-weight:400;color:var(--muted-foreground,#888)}
+.pick{color:var(--success,#2a9d5c)!important;font-weight:600!important}
+canvas{display:block;border-radius:6px}
+.strip{position:relative;height:7px;margin-top:6px;border-radius:3px;overflow:hidden;background:var(--muted,#8883)}
+.strip i{position:absolute;top:0;bottom:0}
+.strip b{position:absolute;top:0;bottom:0;width:2px;background:var(--foreground,#fff)}
+.now{font:11px var(--font-mono,monospace);color:var(--muted-foreground,#888);margin-top:3px;white-space:nowrap}
+</style></head><body><div id="app"></div><script>/*SCRIPT*/</script></body></html>
