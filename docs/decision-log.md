@@ -1367,3 +1367,28 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Who sees them? | Only players at this computer, under their own boards. The strip needs a readable height, so boards can be slightly smaller. Between two players, both boards keep room for it and stay equal. | `placeBoards` |
 | What do the results after playing alone show? | The same score, for every game. Before, only Blob had one. | `soloResultsScreen.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because repaired boards carry the tally | `net/protocol.ts` |
+
+## Issue 91: Replays
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **What marks a replay as outdated?** | `RULES_VERSION`, a number of its own that is raised when a round with the same inputs would go differently. `PROTOCOL_VERSION` also changes with messages and percentages, which would throw replays away for nothing. A test plays random rounds of every game and fails when the rules have changed without it. | `core/replay/replay.ts`, `tests/replay/rules.test.ts` |
+| What if a change slips through? | The replay plays, and says at the end of a round that it went differently. The list always shows the result as it was. | `replayScreen.ts` |
+| Can an outdated replay be played with the old rules? | No. It stays in the list with the reason until it is deleted or pruned. | `replaysScreen.ts` |
+| **What does a recording hold?** | Setup, seed, everyone's buttons, targeting choices, and online also who fell by order and which garbage came late. CPUs' buttons are recorded, so changes to CPUs don't matter. | `RoundRecording` |
+| **Who records online?** | The host, when it judges each frame. A guest sees others late and can't know when garbage counted. | `OnlineRound.recording` |
+| **What do guests and spectators save?** | The host's recording, once the match is over. They ask for it in parts of 32 KB, and hold the next question until a part is there. So the match is the same everywhere, only whose boards are large differs. | `net/recordings.ts` |
+| Somebody who joined late | Gets every round from the first on | `HostRoom` |
+| When does a guest get no replay? | If they or the host leave the room before it has arrived, usually within a second of the end, or if they were away from the end of the match until after a rematch began | `GuestRoom.takeRecording` |
+| Matches that are broken off | Aren't saved, whoever left. A match that goes on without somebody and ends is. | `HostRoom`, `LocalRoom` |
+| Is a replay right after a repaired board? | Yes, as long as the guest's copy was the damaged one. If a fault of the host's own copy was repaired, the replay shows the round without that fault. | `OnlineRound` |
+| When is it saved? | With the last frame, not with the results a moment later. The main process writes it beside, flushes and renames it before anything else, so closing the game right then loses nothing. | `SimRecorded`, `replayStore.ts` |
+| Which one goes at the 51st? | The one saved first. The new match is written before the oldest goes, and always counts as the newest, even if the clock was put back. Damaged files count too. | `ReplayStore.save` |
+| Compressed files? | No. Two players take about 6 KB for a minute, eight about 10 KB and 99 at most 110 KB, so 50 long matches stay in the megabytes. Plain JSON can be read and mended. | `writeReplay` |
+| How fast is going to another place? | States are kept every 5 seconds, and at most 60 of them: beyond that the gaps double. With 99 players a jump then takes under a fifth of a second. A thread makes them ahead of play, in about 3 seconds for 2 minutes of 99 players. | `ReplayRound` |
+| How large may a file be? | 64 MB. Anything larger counts as damaged. | `replayStore.ts` |
+| Keys | Menu keys: Enter or Space plays and pauses, ← → go 5 seconds, ↑ ↓ change the speed, Page Up and Down the round, Home starts it anew, Escape opens the menu. On a controller Ⓐ, D-pad, LB and RB, Ⓧ and Ⓑ. No profile's bindings count. | `replayScreen.ts` |
+| What comes after a round? | The next one, at the same speed, without the score in between. After the last one it stops. | `replayScreen.ts` |
+| Whose boards are large? | Those of the players who were at this computer. Whoever only watched has everyone alike. | `ReplayPlayer.isOwn` |
+| Music and sounds | As in play and at normal pitch, whatever the speed. Music waits while the replay does. | `replayScreen.ts` |
+| Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |

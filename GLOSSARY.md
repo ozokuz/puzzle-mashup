@@ -114,6 +114,11 @@ _Avoid_: for Blob's attack points or match points
 
 **VS Score**: the garbage sent and removed per 100 pieces, in Tetra rows. Panel counts swaps for pieces.
 
+**Recording**: everything that made a round go as it did: its setup, its seed, and what every seat pressed.
+
+**Replay**: a finished match that can be watched again. It holds the recording of each of its rounds.
+_Avoid_: video; "replay" for playing a match anew, which is a rematch
+
 ## Targeting
 
 **Targeting strategy**: an automatic way to choose who receives attacks: Even, Eliminations, Random or Payback.

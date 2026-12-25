@@ -464,6 +464,7 @@ A match keeps the handling it started with. What a rule preset leaves out, such 
 Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─ Rematch
        ├─ Join ──► address + room code,         └─ Match setup
        │           or LAN search ──► Lobby
+       ├─ Replays ──► Replay
        ├─ Options
        └─ Quit
 ```
@@ -497,6 +498,14 @@ A round played alone has a score. It decides nothing.
 - An empty Tetra or Blob board and an emptied bottle add 2000.
 - Soft drop gives 1 point per row and hard drop 2.
 - In Swap, all boards count together.
+
+### Replays
+
+- Every match that is played to its end is saved by itself: alone, at one computer, with CPUs and online. Online, every computer that is in the room at the end saves it, spectators too.
+- The 50 newest are kept. A new one takes the place of the oldest, and any can be deleted.
+- **Replays** in the title menu lists them with date and time, match type, players, result and length.
+- A replay plays the match again with the real rules, seen as its players here saw it. It has play and pause, speeds of 0.5×, 1×, 2× and 4×, steps of 5 seconds, a timeline to go anywhere in the round, and a choice of round.
+- A replay from before a change of the rules can't be played any more, and says so. So does a damaged one, or one from a newer version.
 
 ---
 

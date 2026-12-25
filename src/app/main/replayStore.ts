@@ -2,7 +2,7 @@ import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, re
 import { join } from "node:path";
 import type { SavedReplay } from "../shared/bridge";
 
-/** GDD 5.5. A new one takes the place of the oldest. */
+/** GDD 7, "Replays". A new one takes the place of the oldest. */
 export const MOST_REPLAYS = 50;
 
 /** When it was saved, and something to tell two of the same moment apart. No other name reaches a file. */

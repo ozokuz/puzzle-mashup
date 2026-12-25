@@ -51,6 +51,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `room/lobby.ts` | `Lobby`: match setup, seats and readiness, and who may pause. `changeSetup`, `chooseBoard`, `addSeat`, `removeSeat`, `setCpu`, `setReady`, `canStart`, `matchSetupOf`. See [Seats in the lobby](#seats-in-the-lobby) |
 | `room/series.ts` | Scoring (GDD 5.3): the host's `ScoringChoices`, the `Scoring` that `scoringFor` makes of them for a number of players, and `MatchSeries`, the rounds, points, round wins and winners of one match. `currentRound` gives the next seed and who plays, `recordRound` adds a result and ends a tie that three tiebreak rounds can't decide, `dropPlayers` takes players out between rounds, `standings` gives the positions |
 | `cpu/` | CPU players. See [CPU players](#cpu-players) |
+| `replay/` | Rounds as inputs, and whole matches as files. See [Replays](#replays) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | The fall clock and the lock delay with its resets, for any game with falling pieces. Also dealing the next piece and coming to rest, for boards that settle after every piece |
 | `tetra/` | Tetra's pieces, kicks, T-spin check, rules as data, attack scoring and board |
@@ -107,6 +108,22 @@ Rules to keep:
 - **Held buttons:** the core ignores what was held before a swap until it is released, for everyone who supplies masks. A key can mean something else in the next game, so `SeatButtons` in `app/sim/heldButtons.ts` takes a mask for every board and does the same with keys. The screen sends all masks, and the worker takes the one for the exact frame.
 - **In the lobby,** a `SwapChoice` lists the games in order. `choiceOf` gives a seat's choice in any match type, and `boardsOfSeat` its boards. `boardOf` is only the first one. `LobbySetup.swapSeconds` is the interval.
 - **On the screen,** `placeBoards` gets the sizes of all of a seat's boards, so that no slot moves at a swap. `BoardPlace.swap` says where the clock, the combo and the other boards go, or null without room. `playScreen` tells the simulation through `showOthers` which seats those are, and the views of all others leave `swap.others` empty. Only the first frame of a round has everyone's.
+
+## Replays
+
+| File in `src/core/replay/` | Holds |
+| --- | --- |
+| `runs.ts` | One seat's buttons as text: a mask and for how many frames it was held, over and over |
+| `recording.ts` | `RoundRecording`, `RoundRecorder`, which takes a round down while it is played, and `readRecording` for untrusted data |
+| `replayRound.ts` | `ReplayRound` plays a recording with the real `Match`, from any frame. `seek` starts from the nearest saved state, and `explore` runs ahead to save them |
+| `replay.ts` | `Replay`: the rounds, and `ReplayInfo` for the list. `writeReplay`, `readReplay`, and `readReplayHeader` for the first line alone. `REPLAY_VERSION` and `RULES_VERSION` |
+
+- **A recording has only what counted.** Besides buttons, that is targeting choices, eliminations by order and, online, `late`: garbage that got to a receiver who had played on by then. With those, `Match.step` gives the same round, checksums included. CPUs' buttons are recorded like anyone else's, so better CPUs change no replay.
+- **Raise `RULES_VERSION` whenever a round with the same inputs would go differently**, together with `PROTOCOL_VERSION`. `tests/replay/rules.test.ts` compares what random rounds of every game look like, and fails until it is raised. New default percentages need nothing, because every recording has its own.
+- **Online, the host records**, because it alone knows what was judged and when (`OnlineRound.recording`). `net/recordings.ts` has both ends of handing it out: `RecordingShelf` keeps the latest two matches at the host, and `RecordingRequests` asks for a round one part at a time, so nothing piles up on a slow link. `onReplay` of both rooms calls with a `PlayedMatch` once it is complete.
+- **Saving:** `App.saveReplay` writes the file when the last round is decided, before any result is shown. `main/replayStore.ts` keeps one file per match in `replays/` in the user data folder, and is done with it before the call returns. The page names a replay by its id, never by a path.
+- **Listing** reads the first line of each file, which has everything but the rounds. A file that can't be read is an entry like any other.
+- **Playing:** `sim/replayWorker.ts` plays one round, and seeks and explores in slices of a few milliseconds, so that it always hears the next command. `ReplayClient` is the UI's handle on it, with a `RoundPlay` for `playScreen`. `ui/screens/replayScreen.ts` puts the bar under it and takes all input. After a jump, `SimFrame.jumped` tells `playScreen` to forget notices, effects and the end of the round.
 
 ## Seats in the lobby
 
@@ -231,7 +248,7 @@ A Fusion board is a `FusionBoardSetup`: `gameMode: "fusion"` and `games`, with n
 
 `main/` is the Electron process, with `preload.ts` exposing `DesktopBridge` as `window.desktop`. The page is served from `app://game/`. `app.ts` builds the `App` object that every screen receives.
 
-- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `SeatButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the setup, seed, buttons and targeting choices.
+- **Simulation:** `sim/simWorker.ts` steps an offline match at 60 frames per second (`FrameClock`, `SeatButtons`) and posts views and events. `SimClient` is the UI's handle on it. A crash logs the recording of the round so far, for `ReplayRound`. Once a round is decided, its recording goes to the `onRecorded` of `SimClient.round`.
 - **Drawing:** `SpriteBatch` draws everything in one instanced WebGL call from an atlas. `BoardRenderer.draw(scene)` draws `app.boards`: views, notices, effects and places. Below 10 pixels per cell, boards use `drawSmallTile`, which keeps games and colors apart. With `flatSmallBoards`, those of a single game have plain squares instead. Below 4 the stack is only an outline (`stackOutline.ts`) in the color of the game's frame.
 - **Layout:** `placeBoards` in `render/boardLayout.ts` alone decides where each board and caption goes, how large, and whether next, hold and waiting garbage fit beside it. It is a pure function in CSS pixels. `playScreen` calls it when a round begins, when the window changes and when boards swap, and moves the captions, which are HTML. Local players are on the left and opponents in a grid on the right. Two players get equal halves. `enlarged` gives opponents more of the grid without changing anyone's place or hiding anyone.
 - **Round numbers:** `SimFrame.stats` has them for the seats played here and null for all others. `BoardPlace.stats` is their strip right under the board, and `ui/roundNumbers.ts` words and shows them: the score alone, APM and VS Score against others.
@@ -415,4 +432,5 @@ It then appears on the title screen, in the lobby and in the randomized and dete
 - `tests/core/room/` plays whole matches headlessly, and tests readiness and saved setups.
 - `tests/net/` plays rounds and rooms over the simulated link, and a few over real sockets. `OnlinePair` in `tests/support/online.ts` is one round on two computers, `RoomTable` a host with guests, whose connections can be `cut`, `silence`d and brought `back`. `swap/` plays every set of games between four computers and one that watches. There, `lobbyWithSwap` stands in for the lobby module, so that real rooms play Swap with games and an interval that a lobby doesn't offer. `swap/lobby.test.ts` goes through the real lobby. `several/disconnect.test.ts` breaks them at random moments of whole matches, and `several/spectators.test.ts` has people join at every point of one. `reliability.test.ts` has poor links, damaged boards, bad data and lost connections. `tests/support/twoApps.ts` launches two real apps, and `cable.ts` is a proxy between them that a test can cut, pull and mend. `discovery.test.ts` finds rooms over loopback only, and `DesktopApp` keeps the app to loopback too, with `PUZZLE_MASHUP_DISCOVERY`.
 - `tests/input/` compares the default bindings with GDD 6.1 and 6.2, and checks profiles and that two players' inputs stay apart.
+- `tests/replay/` compares every replayed frame with the round as it was played, offline and over simulated links, with losses, kicks and spectators. It also breaks files in many ways. `expectReplay` in `tests/support/replays.ts` checks any online round.
 - `tests/app/` uses `DesktopApp`, which can plug in a pretend controller (`connectController`, `pressPad`), which gives each launch its own user data folder and collects console errors. `prepare` starts rounds from given boards and `fixSeed` with a given seed. Both are for offline rounds; `watchOnline` lets a test read the views and events of an online one. `answerFileDialogs` replaces the system's file dialogs from outside the app, which has no switch for it. Pick menu items by label with `choose`, never by counting presses. `screenshotSizes` captures 1280×800 and the smallest window.
