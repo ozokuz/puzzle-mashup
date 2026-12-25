@@ -63,6 +63,9 @@ _Avoid_: raised row
 
 **Shared chain**: Fusion's single chain, extended by clears from any chosen game mode.
 
+**Clear delay**: the pause in which clearing cells flash before they disappear. It is part of the rules, so it is the same for everyone.
+_Avoid_: settling, which is pieces falling into place
+
 **Swap combo**: clears on different Swap boards within the combo window, which strengthen the attack.
 
 ## Fusion
