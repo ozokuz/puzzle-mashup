@@ -143,6 +143,12 @@ _Avoid_: player, spectator
 
 **Player**: a human or CPU in a competing seat.
 
+**CPU level**: a CPU's difficulty setting, from 0 (Starter) to 6 (Insane). It governs speed, accuracy, and which **playstyles** the CPU knows.
+_Avoid_: difficulty, skill level
+
+**Playstyle**: a CPU's preferred strategic approach for a **game mode** or **Fusion**, rolled once per **match** from the pool available at its **CPU level**.
+_Avoid_: archetype, strategy, personality (which refers to per-match variation in aggression, speed, and playstyle adherence)
+
 **Spectator**: someone watching without a seat. Spectators don't count toward the player limit.
 
 **Match roster**: the players locked in when a match starts.
