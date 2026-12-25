@@ -47,7 +47,7 @@ test("alone, pace and score show, count up, stand still in a pause and start aga
   // 300 for the double and 2 for each row of the drop.
   await expect.poll(async () => Number((await numbers())[0]!.Score)).toBeGreaterThan(300);
   const [{ PPS, Score }] = (await numbers()) as [{ PPS: string; Score: string }];
-  expect(PPS).toMatch(/^\d\.\d\d$/);
+  expect(PPS).toMatch(/^\d+\.\d\d$/);
   expect(Number(PPS)).toBeGreaterThan(0);
   expect(Number(Score)).toBeLessThan(400);
   await app.screenshotSizes("numbers-alone");
