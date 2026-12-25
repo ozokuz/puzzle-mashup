@@ -7,7 +7,8 @@ import { isHandling, type Handling } from "./handling";
 import { checksumPlain, clonePlain } from "./plainData";
 import { refereeSeed, seedsForSeat } from "./random";
 import { comparableReferee, createReferee, finishingGroups, judgeFrame, type Elimination, type RefereeState } from "./referee";
-import { attackersOf, comparableSeat, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type OrderedElimination, type SeatRules, type SeatState } from "./seat";
+import { attackersOf, comparableSeat, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, seatStats, stepSeat, viewSeat, type OrderedElimination, type SeatRules, type SeatState } from "./seat";
+import type { RoundStats } from "./roundStats";
 import { checkBoards } from "./swap";
 import { isTargetingChoice, type TargetingChoice, type TargetingInput } from "./targeting";
 import type { MatchTuning } from "./tuning";
@@ -160,7 +161,10 @@ export class Match {
     const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports, (seat) => late.find((own) => own.seat === seat)?.arrives ?? round.frame + 1, choices);
     round.frame++;
     this.accept(deliveries);
-    for (const attack of sent) events.push({ type: "garbageSent", ...attack });
+    for (const attack of sent) {
+      this.seat(attack.seat).tally.sent += attack.units;
+      events.push({ type: "garbageSent", ...attack });
+    }
     if (winners) {
       this.state.winners = winners;
       this.state.phase = "finished";
@@ -194,6 +198,11 @@ export class Match {
 
   view(seat: number, withOthers = true): BoardView {
     return viewSeat(this.seat(seat), this.rules[seat]!, this.roundFrame, withOthers);
+  }
+
+  /** The seat's round in numbers, for the HUD. */
+  stats(seat: number): RoundStats {
+    return seatStats(this.seat(seat), this.rules[seat]!);
   }
 
   /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */

@@ -244,8 +244,9 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
   if (moveSideways(context.handling, dx, (cells) => tryMove(cells, 0))) context.emit({ type: "pieceMoved" });
 
   if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
-    context.emit({ type: "hardDropped" });
-    falling.y = landing(state).y;
+    const { y } = landing(state);
+    context.emit({ type: "hardDropped", rows: falling.y - y });
+    falling.y = y;
     lock(state, context);
     return;
   }

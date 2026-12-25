@@ -23,23 +23,30 @@ export interface FallRules {
 }
 
 /** One frame of falling, by `tryFall`, which moves the piece down a row if it can. False if it was due to fall and had no room. */
-export function fall(clock: FallClock, buttons: number, { gravity, softDrop }: FallRules, { speed, handling }: BoardContext, tryFall: () => boolean): boolean {
+export function fall(clock: FallClock, buttons: number, { gravity, softDrop }: FallRules, { speed, handling, emit }: BoardContext, tryFall: () => boolean): boolean {
   const softDropping = (buttons & Button.SoftDrop) !== 0;
-  if (!softDropping || !handling) return !fallDue(clock, softDropping ? softDrop : gravity, speed) || tryFall();
+  if (!softDropping || !handling) {
+    if (!fallDue(clock, softDropping ? softDrop : gravity, speed)) return true;
+    if (!tryFall()) return false;
+    if (softDropping) emit({ type: "softDropped", rows: 1 });
+    return true;
+  }
   const factor = handling.softDropFactor;
   const perRow = gravity * 10;
   if (factor !== "instant") clock.fallProgress += speed * factor;
   let rows = 0;
-  while (factor === "instant" || clock.fallProgress >= perRow) {
-    if (!tryFall()) {
-      clock.fallProgress = 0;
-      // A piece that has just landed gets at least one more frame.
-      return rows > 0;
+  let hasRoom = true;
+  while (hasRoom && (factor === "instant" || clock.fallProgress >= perRow)) {
+    hasRoom = tryFall();
+    if (!hasRoom) clock.fallProgress = 0;
+    else {
+      rows++;
+      if (factor !== "instant") clock.fallProgress -= perRow;
     }
-    rows++;
-    if (factor !== "instant") clock.fallProgress -= perRow;
   }
-  return true;
+  if (rows > 0) emit({ type: "softDropped", rows });
+  // A piece that has just landed gets at least one more frame.
+  return hasRoom || rows > 0;
 }
 
 /** Whether the piece falls before it moves on this frame. One on the ground can always move first. */

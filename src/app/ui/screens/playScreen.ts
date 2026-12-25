@@ -16,6 +16,7 @@ import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds, playSwapSounds } from "../../sound/matchSounds";
 import { musicMood } from "../../sound/musicMood";
 import { el } from "../dom";
+import { RoundNumbers } from "../roundNumbers";
 import { Notices } from "../notices";
 import { boardMarks, targetText } from "../targetDisplay";
 import type { Screen } from "../screen";
@@ -32,8 +33,8 @@ export interface RoundSummary {
   frames: number;
   lines: number;
   pieces: number;
-  /** Blob only. */
-  points: number;
+  /** Of the first player here. */
+  score: number;
   /** Blob and Panel. */
   longestChain: number;
   /** Capsule only. */
@@ -87,7 +88,7 @@ function turnSizes(views: readonly BoardView[]): BoardSize[][] {
 export function playScreen(app: App, { play, people, pausers, controls, isWatching = () => false, menuText, targeting, captions, quitLabel, onOver }: RoundPlan): Screen {
   const notices = new Notices();
   const effects = new EffectTimeline();
-  const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, points: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
+  const summary: RoundSummary = { frames: 0, lines: 0, pieces: 0, score: 0, longestChain: 0, viruses: 0, panels: 0, swaps: 0 };
   const waiting = el("p", { class: "waiting", role: "status", hidden: "" }, "Waiting for another computer…");
   const secondsLeft = el("strong");
   const countdown = el("div", { class: "countdown", role: "timer", hidden: "" }, "Play goes on in", secondsLeft);
@@ -110,6 +111,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     return label;
   });
   if (targeting) people.forEach((seat, i) => captions?.[seat]?.append(targetLabels[i]!));
+  const numbers = people.map(() => new RoundNumbers());
   let aims: TargetingFrame | undefined;
   let marks: readonly BoardMark[] = [];
   let enlarged: ReadonlySet<number> = new Set();
@@ -125,13 +127,14 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       if (!swap) return own[0]!;
       return { ...own[swap.active]!, others: own.slice(1).map((_, i) => own[(swap.active + 1 + i) % own.length]!) };
     });
-    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight, boards, local: people, captions: captions !== undefined, enlarged });
+    const places = placeBoards({ width: window.innerWidth, height: window.innerHeight, boards, local: people, captions: captions !== undefined, stats: true, enlarged });
     app.boards = { ...app.boards, places };
     const withOthers = places.flatMap(({ swap }, seat) => (swap && swap.others.length > 0 ? [seat] : []));
     if (boards.some(({ others }) => others) && shown !== withOthers.join()) {
       shown = withOthers.join();
       play.showOthers(withOthers);
     }
+    people.forEach((seat, i) => numbers[i]!.place(places[seat]?.stats ?? null));
     captions?.forEach((caption, seat) => {
       const box = places[seat]?.caption;
       caption.hidden = !box;
@@ -212,17 +215,21 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     const seats = frame.views.length;
     app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effects.at(frame.frame, seats) };
     if (isFirst) sizes = turnSizes(frame.views);
+    people.forEach((seat, i) => {
+      const stats = frame.stats[seat];
+      if (stats) numbers[i]!.show(stats, seats === 1);
+    });
     if (isFirst || hasSwapped) place();
     const before = aims;
     aims = frame.targeting;
     showAims(frame.frame, isFirst || people.some((seat) => before?.choices[seat] !== aims?.choices[seat]));
     playMatchSounds(app.sounds, frame.events.filter(isHeard));
     summary.frames = frame.frame;
+    summary.score = frame.stats[people[0] ?? 0]?.score ?? 0;
     for (const event of frame.events) {
       if (event.type === "pieceLocked") summary.pieces++;
       if (event.type === "linesCleared") summary.lines += event.lines;
       if (event.type === "blobsPopped") {
-        summary.points += event.points;
         summary.longestChain = Math.max(summary.longestChain, event.chain);
       }
       if (event.type === "capsulesCleared") {
@@ -248,6 +255,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       "section",
       { class: "screen play", "data-screen": "play" },
       ...(captions ? [el("div", { class: "captions" }, ...captions)] : []),
+      ...numbers.map(({ element }) => element),
       waiting,
       countdown,
       watching,

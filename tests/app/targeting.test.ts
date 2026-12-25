@@ -172,7 +172,8 @@ test("one player against seven sees the target and attackers larger, everyone el
   await app.fixSeed(3);
   await app.choose("Start");
   await app.screen("play");
-  await expect.poll(() => app.page.locator(".caption.attacker").count()).toBeGreaterThan(0);
+  // The round itself only starts once the CPUs' threads have warmed up.
+  await expect.poll(() => app.page.locator(".caption.attacker").count(), { timeout: 10_000 }).toBeGreaterThan(0);
   await app.page.waitForTimeout(600);
   await app.screenshotSizes("targeting-attackers");
   const box = await boxOf(5);

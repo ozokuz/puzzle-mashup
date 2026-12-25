@@ -5,6 +5,7 @@ import { randomSeed } from "../../room/randomSeed";
 import { el } from "../dom";
 import { delayedNav, Menu } from "../menu";
 import { boardName } from "../names";
+import { wholeNumber } from "../roundNumbers";
 import type { Screen } from "../screen";
 import { playScreen, type RoundSummary } from "./playScreen";
 
@@ -47,9 +48,9 @@ function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): 
           "dl",
           { class: "stats" },
           row("Time", clock(summary.frames)),
+          row("Score", wholeNumber(summary.score)),
           ...(board.gameMode === "blob"
             ? [
-                row("Score", String(summary.points)),
                 row("Longest chain", String(summary.longestChain)),
                 row("Pairs", String(summary.pieces)),
               ]

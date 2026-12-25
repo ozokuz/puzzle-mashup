@@ -42,7 +42,7 @@ test("Modern Blob plays from title to results by keyboard, with a chain on the w
   await app.screen("results", 5000);
   await app.screenshot("blob-results");
   expect(await stat("Longest chain")).toBe("2");
-  expect(Number(await stat("Score"))).toBeGreaterThanOrEqual(360);
+  expect(Number((await stat("Score"))!.replaceAll(",", ""))).toBeGreaterThanOrEqual(360);
   expect(Number(await stat("Pairs"))).toBeGreaterThan(3);
   expect(app.errors).toEqual([]);
 });

@@ -342,8 +342,9 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   }
 
   if (pressed & Button.HardDrop && !aimsAtCursor && !context.handling?.blocksHardDrop) {
-    context.emit({ type: "hardDropped" });
-    while (tryMove(state, 0, -1));
+    let rows = 0;
+    while (tryMove(state, 0, -1)) rows++;
+    context.emit({ type: "hardDropped", rows });
     lock(state, context, true);
     return;
   }

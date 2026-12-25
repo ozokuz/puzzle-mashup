@@ -5,6 +5,7 @@ import type { Handling } from "../core/handling";
 import type { RoundRecording } from "../core/replay/recording";
 import { hostSeat, type CpuChanges, type Lobby, type PlayerChoice, type SeatHandling, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
+import type { RoundStats } from "../core/roundStats";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { RefusalReason } from "./protocol";
 
@@ -139,6 +140,8 @@ export interface OnlineRoom {
   readonly isWaiting: boolean;
   /** Null where nobody can choose. */
   readonly targeting: TargetingFrame | null;
+  /** The round in numbers for each seat of a person here, and null for all others. */
+  stats(): (RoundStats | null)[];
   /** `withOthers` says for which seats Swap's other boards are included. Left out, for all. */
   views(withOthers?: (seat: number) => boolean): BoardView[];
   takeEvents(): MatchEvent[];

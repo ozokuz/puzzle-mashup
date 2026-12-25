@@ -3,9 +3,9 @@ import { expect, test } from "vitest";
 import { sumOf } from "../../src/core/garbage";
 import { createMatch, type MatchSetup } from "../../src/core/match";
 import { refereeSeed, seedsForSeat } from "../../src/core/random";
-import { createReferee, judgeFrame } from "../../src/core/referee";
+import { createReferee, judgeFrame, type Ruling } from "../../src/core/referee";
 import { UNIT } from "../../src/core/attack";
-import { createSeat, scheduleGarbage, seatRules, stepSeat, type SeatReport } from "../../src/core/seat";
+import { createSeat, scheduleGarbage, seatRules, stepSeat, type SeatReport, type SeatState } from "../../src/core/seat";
 import { Button } from "../support/drive";
 import { FOUR_LINES } from "../support/capsule";
 import { RECORDED_TUNING } from "../support/oldDefaults";
@@ -13,6 +13,12 @@ import { panelSetup } from "../support/panel";
 import { EMPTY_TETRA, QUAD, start, TWO_CHAIN } from "../support/versus";
 
 const setup: MatchSetup = { matchType: "versus", seats: [{ board: QUAD }, { board: EMPTY_TETRA }] };
+
+/** Only the referee knows what went out, so whoever asks the referee writes it down. */
+function noteSent(seats: SeatState[], sent: Ruling["sent"]): void {
+  for (const { seat, units } of sent) seats[seat]!.tally.sent += units;
+}
+
 test("five seats of different games played apart give the same boards, targets and end as a match", () => {
   const five: MatchSetup = { ...setup, tuning: RECORDED_TUNING, seats: [QUAD, TWO_CHAIN, start("capsule", FOUR_LINES, "RBYRBYRR"), panelSetup(["RRRGGG", "BBBYYY"]), EMPTY_TETRA].map((board) => ({ board })) };
   const seats = five.seats.map((own, i) => createSeat(own, seedsForSeat(5, 0, i)));
@@ -32,6 +38,7 @@ test("five seats of different games played apart give the same boards, targets a
       senders.add(delivery.from!);
       scheduleGarbage(seats[delivery.seat]!, delivery);
     }
+    noteSent(seats, ruling.sent);
     winners = ruling.winners;
   }
   // The others spend their attacks on what waits for them.
@@ -58,7 +65,9 @@ test("seats played apart with a referee and no delay give the same boards as a m
     const reports = seats.map((seat, i) =>
       stepSeat(seat, rules[i]!, frame, buttons[i]!, (event) => void (event.type === "garbageLanded" && landed++)),
     );
-    for (const delivery of judgeFrame(referee, setup, frame, reports).deliveries) scheduleGarbage(seats[delivery.seat]!, delivery);
+    const { deliveries, sent } = judgeFrame(referee, setup, frame, reports);
+    for (const delivery of deliveries) scheduleGarbage(seats[delivery.seat]!, delivery);
+    noteSent(seats, sent);
   }
   expect(landed).toBeGreaterThan(0);
   expect(match.save().state.round.seats).toEqual(seats);
