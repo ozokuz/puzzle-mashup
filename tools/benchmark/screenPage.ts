@@ -30,7 +30,7 @@ function drawAll(): void {
     places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false, scale: interfaceScale() });
     placedFor = turn;
   }
-  renderer.draw({ views, notices: [], effects: (seat, board, view, options) => effects.at(shownFrame, seat, board, view, { ...options, isHere: seat === 0 }), places });
+  renderer.draw({ views, notices: [], effects: (seat, board, view, options) => effects.at(shownFrame, seat, board, view, { ...options, isHere: seat === 0 }), swapProgress: (seat) => effects.swapProgress(shownFrame, seat), places });
 }
 
 /** Called by the command through the automation driver. */
