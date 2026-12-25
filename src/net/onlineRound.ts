@@ -6,6 +6,7 @@ import type { MatchSetup } from "../core/match";
 import { checksumPlain, clonePlain } from "../core/plainData";
 import { refereeSeed, seedsForSeat } from "../core/random";
 import { createReferee, finishingGroups, judgeFrame, type RefereeState } from "../core/referee";
+import { RoundRecorder, type RoundRecording } from "../core/replay/recording";
 import { HOST_COMPUTER } from "../core/room/lobby";
 import { isFullFinish } from "../core/room/series";
 import { attackersOf, createSeat, eliminateSeat, scheduleGarbage, seatChecksum, seatRules, stepSeat, viewSeat, type SeatReport, type SeatRules, type SeatState } from "../core/seat";
@@ -41,17 +42,17 @@ export function ticksPerMessage(seats: number): number {
 /** What a seat did on one frame: enough, with the frames before it, to play its board again. */
 interface PlayedFrame {
   buttons: number;
-  garbage: readonly GarbageDelivery[];
+  garbage: readonly PendingGarbage[];
   /** For a guest's own seat: the host's clock as far as was known here. */
   knew?: number;
   /** The seat fell on this frame by order, instead of playing it. */
   isElimination?: boolean;
 }
 
-/** `sentAt` is how many frames the host had played when it sent this to the guests. */
-type PendingGarbage = GarbageDelivery & { sentAt: number };
+/** `sentAt` is how many frames the host had played when it sent this to the guests. Only the host has `judged`, the frame it was sent on. */
+type PendingGarbage = GarbageDelivery & { sentAt: number; judged?: number };
 
-const NO_GARBAGE: readonly GarbageDelivery[] = [];
+const NO_GARBAGE: readonly PendingGarbage[] = [];
 
 function toRow({ seat, from, units, frame, readyFrame = frame, fromBoard, forBoard, attack }: GarbageDelivery): GarbageRow {
   if (!attack) return [seat, from!, units, frame, readyFrame];
@@ -156,6 +157,8 @@ export class OnlineRound {
   winners: readonly number[] | null = null;
   /** With the winners, everyone who played, best first and in groups that share a position. */
   result: readonly (readonly number[])[] = [];
+  /** For the host, with the winners: the round to play again. */
+  recording: RoundRecording | null = null;
   /** Nothing plays here while this is set. What the other computers had already played still arrives. */
   paused = false;
   /** Checksums that didn't match. The board was repaired after each. */
@@ -210,6 +213,8 @@ export class OnlineRound {
   private readonly snapshots: SeatState[][];
   private repairs: { seat: number; to: Peer }[] = [];
   private lastRepair = -REPAIR_TICKS;
+  /** Only the host has every input. Guests have none from before they came in, for example. */
+  private readonly recorder: RoundRecorder | null;
   private readonly news: { garbage: PendingGarbage[]; out: number[]; eliminate: [seat: number, frame: number][]; targets: number[]; choices: TargetingChoice[] };
 
   /** For a guest: boards it has asked the host for. */
@@ -241,6 +246,7 @@ export class OnlineRound {
     this.reports = perSeat(() => []);
     this.snapshots = this.isHost ? this.seats.map((state) => [clonePlain(state)]) : [];
     this.referee = createReferee(setup, refereeSeed(seed, 0));
+    this.recorder = this.isHost ? new RoundRecorder(setup, seed) : null;
     this.showsTargets = setup.seats.length > 2;
     this.news = { garbage: [], out: [], eliminate: [], targets: [...this.referee.targets], choices: [...this.referee.choices] };
   }
@@ -663,9 +669,16 @@ export class OnlineRound {
     this.played[seat] = frame + 1;
     if (this.isHost || this.isOwn(seat)) this.history[seat]!.push(played);
     if (!this.isHost) return;
+    if (!this.winners) this.record(seat, frame, played);
     if (!this.winners && !this.out[seat]) this.reports[seat]!.push(report);
     // Not every seat on the same frame, because copying takes time.
     if ((frame + 1 + seat * 6) % SNAPSHOT_FRAMES === 0) this.takeSnapshot(seat);
+  }
+
+  private record(seat: number, frame: number, { buttons, garbage, isElimination }: PlayedFrame): void {
+    this.recorder!.play(seat, buttons);
+    if (isElimination) this.recorder!.eliminate({ seat, frame });
+    for (const { judged } of garbage) this.recorder!.garbage({ seat, frame: judged!, arrives: frame });
   }
 
   private takeSnapshot(seat: number): void {
@@ -758,10 +771,11 @@ export class OnlineRound {
       const frame = this.judged++;
       const reports = this.reports.map((waiting) => waiting.shift());
       const ruling = judgeFrame(this.referee, setup, frame, reports, (seat) => this.played[seat]!, this.choices.get(frame));
+      for (const [seat, choice] of this.choices.get(frame) ?? []) this.recorder!.target({ seat, frame, choice });
       this.choices.delete(frame);
       for (const delivery of ruling.deliveries) {
         // Until it is sent, no guest can have it.
-        const pending = { ...delivery, sentAt: Infinity };
+        const pending = { ...delivery, sentAt: Infinity, judged: frame };
         this.pending[delivery.seat]!.push(pending);
         this.news.garbage.push(pending);
       }
@@ -773,6 +787,9 @@ export class OnlineRound {
       this.news.out.push(...ruling.eliminated);
       if (!ruling.winners) continue;
       const finish = finishingGroups(ruling.winners, this.referee.eliminations);
+      // Whoever has played this far already will never let it in.
+      this.pending.forEach((waiting, seat) => waiting.forEach((own) => this.recorder!.garbage({ seat, frame: own.judged!, arrives: Math.max(own.frame, this.played[seat]!) })));
+      this.recording = this.recorder!.finish(frame + 1);
       this.finish(finish);
       this.flush();
       for (const { computer, isAway } of this.peers) if (!isAway) this.options.send({ type: "roundOver", round: this.options.round, finish }, computer);

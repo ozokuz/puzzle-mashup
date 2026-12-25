@@ -10,13 +10,18 @@ import { SWAP_BOARDS } from "../core/swap";
  * Both computers must have the same one. Raise it when a message changes, and also when the rules of any
  * game do: computers that play by different rules end up with different boards. New garbage defaults count too,
  * because an older version refuses percentages that it doesn't offer and would play with its own.
+ * When it is the rules, raise `RULES_VERSION` in core/replay/replay.ts too.
  */
-export const PROTOCOL_VERSION = 37;
+export const PROTOCOL_VERSION = 38;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
 /** The same for a guest, who never has much to say. */
 export const MAX_GUEST_MESSAGE_LENGTH = 8 * 1024;
+/** A recording is sent in parts of at most this many characters. Nearly all rounds of a few players fit in one. */
+export const RECORDING_PART_LENGTH = 32 * 1024;
+/** More than any round takes. */
+export const MAX_RECORDING_PARTS = 1000;
 /** Frames in one `play` message from a guest. */
 export const MAX_INPUT_FRAMES = 60;
 export const MAX_CODE_LENGTH = 12;
@@ -138,6 +143,8 @@ const FROM_GUEST = {
     targeting: sparse(row<[seat: number, frame: number, choice: TargetingChoice]>(seat, frame, choice), MAX_LOCAL_PLAYERS * MAX_INPUT_FRAMES),
     checks,
   },
+  /** Asks for one part of a finished round's recording. It asks for the next one when this has arrived, so nothing piles up. */
+  wantRecording: { round, part: integer(0, MAX_RECORDING_PARTS - 1) },
   /** The guest's copy of a board differed from the host's checksum at `frame`. Asks for `state`. */
   outOfStep: { round, seat, frame },
 };
@@ -189,6 +196,8 @@ const FROM_HOST = {
   state: { round, seat, frame, state: object, pending: garbage },
   /** Whenever any of it changes. */
   paused: { round, ...PAUSE },
+  /** The answer to `wantRecording`: a piece of a `RoundRecording` as JSON. No `parts` means that the host doesn't have it any more. */
+  recording: { round, part: integer(0, MAX_RECORDING_PARTS - 1), parts: integer(0, MAX_RECORDING_PARTS), text: text(RECORDING_PART_LENGTH) },
   /** Everyone who played, best first and in groups that share a position. */
   roundOver: { round, finish: list(list(seat, 1, MAX_SEATS), 1, MAX_SEATS) },
 };

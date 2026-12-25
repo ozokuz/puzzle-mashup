@@ -7,8 +7,9 @@ import { createSeries, currentRound, dropPlayers, readSeries, recordRound, type 
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { OnlineRound } from "./onlineRound";
+import { RecordingRequests } from "./recordings";
 import { PROTOCOL_VERSION, readHostMessage, writeMessage, type GuestMessage, type HostMessage } from "./protocol";
-import { isPaused, mayPauseOnline, resultOf, type Interruption, type LeaveReason, type OnlineRoom, type RoomAction, type RoomState } from "./room";
+import { isPaused, mayPauseOnline, resultOf, type Interruption, type LeaveReason, type OnlineRoom, type PlayedMatch, type RoomAction, type RoomState } from "./room";
 
 export interface GuestRoomOptions {
   /** An open connection to the host. */
@@ -17,6 +18,8 @@ export interface GuestRoomOptions {
   /** Joins as a spectator, without a seat. */
   watches?: boolean;
   onState(state: RoomState): void;
+  /** A match is over, and the host has sent the recordings of all its rounds. */
+  onReplay?(match: PlayedMatch): void;
   /** The guest is out, for a reason that isn't their own choice. */
   onEnd(reason: LeaveReason): void;
   /** The connection broke, or a new one did before the guest was back. Wants `reconnect` with another one. */
@@ -42,6 +45,10 @@ export class GuestRoom implements OnlineRoom {
   /** A round that is on, until all of its boards have arrived. */
   private entering: { state: RoomState; play: OnlineRound } | null = null;
   private ended = false;
+  private readonly recordings = new RecordingRequests((round, part) => this.send({ type: "wantRecording", round, part }));
+  /** Matches that are over, until all of their recordings are here. `last` is the room's number of the last round. */
+  private finished: (Omit<PlayedMatch, "rounds"> & { last: number })[] = [];
+  private lastFinished = 0;
   /** For each request that the host hasn't answered: how many calls of `act` its answer settles. */
   private readonly asked: number[] = [];
 
@@ -97,8 +104,31 @@ export class GuestRoom implements OnlineRoom {
   }
 
   private change(state: RoomState): void {
+    const isBack = this.state?.cutOff && !state.cutOff;
     this.state = state;
     this.options.onState(state);
+    if (state.cutOff) return;
+    const { phase, round, lobby, series } = state;
+    if (phase === "matchOver" && round !== this.lastFinished) {
+      this.lastFinished = round;
+      this.finished.push({ lobby, series: series!, last: round });
+    }
+    if (isBack) this.recordings.askAgain();
+    // The rounds of the match that is on come along bit by bit, so that there is little left to send at its end.
+    const isOn = phase === "playing" || phase === "roundOver";
+    this.recordings.want([...this.finished.flatMap(roundsOf), ...(isOn ? roundsOf({ series: series!, last: phase === "playing" ? round - 1 : round }) : [])]);
+  }
+
+  private takeRecording(message: Extract<HostMessage, { type: "recording" }>): void {
+    this.recordings.receive(message);
+    this.finished = this.finished.filter((match) => {
+      const recordings = roundsOf(match).map((round) => this.recordings.get(round));
+      if (recordings.includes(undefined)) return true;
+      const rounds = recordings.filter((recording) => recording != null);
+      // The host didn't have one any more, or sent something else.
+      if (rounds.length === recordings.length) this.options.onReplay?.({ lobby: match.lobby, series: match.series, rounds });
+      return false;
+    });
   }
 
   private receive(message: HostMessage): boolean {
@@ -116,6 +146,10 @@ export class GuestRoom implements OnlineRoom {
     }
     const { state, computer } = this;
     if (computer === null || !this.isWelcome) return false;
+    if (message.type === "recording") {
+      this.takeRecording(message);
+      return true;
+    }
     if (message.type === "match") return this.enter(message, computer);
     if (this.entering) return this.takeBoard(this.entering, message);
     // Nothing else can come before the lobby or the match.
@@ -310,6 +344,11 @@ export class GuestRoom implements OnlineRoom {
     this.play = null;
     this.link?.close();
   }
+}
+
+/** The room's numbers of a match's rounds that are over. */
+function roundsOf({ series, last }: { series: MatchSeries; last: number }): number[] {
+  return series.rounds.map((_, i) => last - series.rounds.length + 1 + i);
 }
 
 function pauseIn(message: Extract<HostMessage, { type: "match" | "paused" }>): { pausedBy: number | null; interruption: Interruption | null } {

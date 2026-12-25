@@ -15,8 +15,9 @@ import type { TargetingChoice, TargetingFrame } from "../core/targeting";
 import type { Link } from "./link";
 import { applyLobbyAction, isLobbyAction, type LobbyAction } from "./lobbyActions";
 import { OnlineRound } from "./onlineRound";
+import { RecordingShelf } from "./recordings";
 import { MAX_GUESTS, PROTOCOL_VERSION, readGuestMessage, writeMessage, type GuestMessage, type HostMessage, type RefusalReason } from "./protocol";
-import { absentSeats, isPaused, mayPauseOnline, resultOf, type Interruption, type OnlineRoom, type RoomAction, type RoomNotice, type RoomState } from "./room";
+import { absentSeats, isPaused, mayPauseOnline, resultOf, type Interruption, type OnlineRoom, type PlayedMatch, type RoomAction, type RoomNotice, type RoomState } from "./room";
 
 export interface HostRoomOptions {
   setup: LobbySetup;
@@ -26,6 +27,8 @@ export interface HostRoomOptions {
   /** A new secret that nobody can guess, up to 64 characters long. */
   newToken(): string;
   onState(state: RoomState): void;
+  /** A match is over. */
+  onReplay?(match: PlayedMatch): void;
   /** Asked at the start of every round with CPUs. Without it they think in the simulation. Play is the same either way. */
   cpuThreads?(): CpuThreads;
 }
@@ -58,6 +61,7 @@ export class HostRoom implements OnlineRoom {
   private play: OnlineRound | null = null;
   /** How the match stood when that round began. Whoever comes in later starts from it. */
   private playedSeries: MatchSeries | null = null;
+  private readonly recordings = new RecordingShelf();
   /** By seat of the round. */
   private cpus = new Map<number, Cpu>();
   /** What each computer said of its people, by their number there. */
@@ -302,8 +306,11 @@ export class HostRoom implements OnlineRoom {
   }
 
   private change(changes: Partial<RoomState>): void {
+    const isOver = this.state.phase === "matchOver";
     this.state = { ...this.state, ...changes };
     this.options.onState(this.state);
+    const { phase, lobby, series } = this.state;
+    if (phase === "matchOver" && !isOver) this.options.onReplay?.({ lobby, series: series!, rounds: this.recordings.latestMatch });
   }
 
   /** Tells the guests, too. A full lobby's setup is long, so it is sent only when it has changed. */
@@ -344,6 +351,10 @@ export class HostRoom implements OnlineRoom {
     if (message.type === "hello") return false;
     if (message.type === "handling") {
       this.handling.set(computer, message.handling);
+      return true;
+    }
+    if (message.type === "wantRecording") {
+      this.guests.get(computer)?.link?.send(writeMessage(this.recordings.part(message.round, message.part)));
       return true;
     }
     if (message.type === "play" || message.type === "outOfStep") {
@@ -422,6 +433,7 @@ export class HostRoom implements OnlineRoom {
 
   private startMatch(): void {
     const { lobby } = this.state;
+    this.recordings.startMatch();
     this.state = { ...this.state, handling: matchHandling(lobby, (computer, localPlayer) => this.handling.get(computer)?.[localPlayer] ?? DEFAULT_HANDLING) };
     this.startRound(createSeries(lobby.seats.length, scoringOf(lobby.setup), this.options.randomSeed()));
   }
@@ -456,6 +468,7 @@ export class HostRoom implements OnlineRoom {
   private checkOver(): void {
     if (this.state.phase !== "playing" || !this.play?.winners) return;
     this.broken = null;
+    this.recordings.add(this.state.round, this.play.recording!);
     this.change({ ...resultOf(recordRound(this.state.series!, this.play.result, this.state.outOfMatch)), pausedBy: null, interruption: null });
   }
 

@@ -2,6 +2,7 @@ import type { BoardView } from "../core/boardView";
 import type { CpuLevel } from "../core/cpu/levels";
 import type { MatchEvent } from "../core/events";
 import type { Handling } from "../core/handling";
+import type { RoundRecording } from "../core/replay/recording";
 import { hostSeat, type CpuChanges, type Lobby, type PlayerChoice, type SeatHandling, type SeatPlayer, type SetupChanges } from "../core/room/lobby";
 import type { MatchSeries } from "../core/room/series";
 import type { TargetingChoice, TargetingFrame } from "../core/targeting";
@@ -69,6 +70,14 @@ export interface RoomState {
   notice: RoomNotice | null;
   /** How many calls of `act` here have been settled, the refused ones too. The state shows what came of them. */
   answered: number;
+}
+
+/** A finished match, to be saved as a replay. */
+export interface PlayedMatch {
+  lobby: Lobby;
+  series: MatchSeries;
+  /** One for each of the series' rounds. */
+  rounds: RoundRecording[];
 }
 
 /** Seats may have moved up by the time an action arrives. `player` is who sat there when it was chosen. */
