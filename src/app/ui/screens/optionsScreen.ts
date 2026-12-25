@@ -1,6 +1,6 @@
 import type { App } from "../../app";
 import { el } from "../dom";
-import { MAX_MUSIC_VOLUME } from "../../shared/settings";
+import { EFFECTS, MAX_MUSIC_VOLUME, type Effects } from "../../shared/settings";
 import { SONG_LISTS, type SongList } from "../../shared/songLists";
 import { cssColor } from "../../assets/assets";
 import { THEME_NAMES, themeColors, THEMES, type Theme } from "../../shared/themes";
@@ -9,6 +9,7 @@ import type { Screen } from "../screen";
 import { profilesScreen } from "./profilesScreen";
 
 const SONG_LIST_NAMES: Record<SongList, string> = { calm: "Calm", battle: "Battle", random: "Random" };
+const EFFECTS_NAMES: Record<Effects, string> = { full: "Full", reduced: "Reduced" };
 
 /** A theme's colors and name. A click chooses it, instead of going on to the next one. */
 function swatch(theme: Theme, choose: () => void): HTMLElement {
@@ -53,6 +54,11 @@ export function optionsScreen(app: App): Screen {
         () => SONG_LIST_NAMES[app.settings.songList],
         // Counts from the next round on.
         (direction) => app.saveSettings({ songList: cycle(SONG_LISTS, SONG_LISTS.indexOf(app.settings.songList), direction) }),
+      ),
+      choice(
+        "Effects",
+        () => EFFECTS_NAMES[app.settings.effects],
+        (direction) => app.saveSettings({ effects: cycle(EFFECTS, EFFECTS.indexOf(app.settings.effects), direction) }),
       ),
       {
         label: "Color-blind look",

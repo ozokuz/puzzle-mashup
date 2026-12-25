@@ -169,6 +169,11 @@ function tryTurn(state: TetraState, quarters: number): boolean {
   return true;
 }
 
+function pieceCells({ falling: f }: TetraState): PlacedTile[] {
+  const { tile, rotations } = TETRA_PIECES[f.piece]!;
+  return rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
+}
+
 function lowestRow(state: TetraState): number {
   const f = state.falling;
   return f.y + Math.min(...TETRA_PIECES[f.piece]!.rotations[f.rotation]!.map(([, y]) => y));
@@ -234,7 +239,7 @@ function step(state: TetraState, buttons: number, context: BoardContext): void {
   if (rules.holdGhostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const rows = dropDistance(state);
     if (rows > 0) tryMove(state, 0, -rows);
-    context.emit({ type: "hardDropped", rows });
+    context.emit({ type: "hardDropped", rows, cells: pieceCells(state) });
     lock(state, context);
     return;
   }
@@ -258,10 +263,8 @@ function isSolid(state: TetraState, x: number, y: number): boolean {
 }
 
 function lock(state: TetraState, context: BoardContext): void {
-  const f = state.falling;
   const spin = spinOf(state);
-  const { tile, rotations } = TETRA_PIECES[f.piece]!;
-  for (const [cx, cy] of rotations[f.rotation]!) state.cells[(f.y + cy) * TETRA_WIDTH + f.x + cx] = tile;
+  for (const { x, y, tile } of pieceCells(state)) state.cells[y * TETRA_WIDTH + x] = tile;
   context.emit({ type: "pieceLocked" });
 
   state.holdUsed = false;
@@ -316,6 +319,7 @@ function landGarbage(state: TetraState, context: BoardContext): boolean {
     const overflowed = state.cells.slice(kept).some((tile) => tile !== Tile.Empty);
     state.cells = [...added, ...state.cells.slice(0, kept)];
     context.emit({ type: "garbageLanded", units });
+    context.emit({ type: "stackMovedUp", rows: units / UNITS_PER_ROW });
     if (overflowed) return false;
   }
   return true;
@@ -346,12 +350,10 @@ export const tetraBoard: GameModule<TetraState> = {
   }),
   stackHeight: (state) => ({ rows: rowsUsed(state.cells, TETRA_WIDTH), of: TETRA_VISIBLE_HEIGHT }),
   view(state) {
-    const f = state.falling;
     const { holdGhostHardDrop, nextShown } = rulesOf(state);
-    const { tile, rotations } = TETRA_PIECES[f.piece]!;
     const isClearing = state.clearFrames > 0;
     const hasPiece = !isClearing && !state.rest;
-    const falling: PlacedTile[] = !hasPiece ? [] : rotations[f.rotation]!.map(([cx, cy]) => ({ x: f.x + cx, y: f.y + cy, tile }));
+    const falling: PlacedTile[] = hasPiece ? pieceCells(state) : [];
     const drop = holdGhostHardDrop && hasPiece ? dropDistance(state) : 0;
     const { combo, backToBack } = state.streaks;
     return {

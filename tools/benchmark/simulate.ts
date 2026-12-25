@@ -1,3 +1,4 @@
+import type { MatchEvent } from "../../src/core/events";
 import type { GarbageDelivery } from "../../src/core/garbage";
 import type { TargetingInput } from "../../src/core/targeting";
 import { createMatch, type Match } from "../../src/core/match";
@@ -7,6 +8,8 @@ import { timing, type SimulationResult } from "./results";
 /** Replays a recording frame by frame, timing each part. */
 export class TimedReplay {
   readonly match: Match;
+  /** Those of the latest frame. */
+  events: readonly MatchEvent[] = [];
   private readonly garbage: Map<number, GarbageDelivery[]>;
   private readonly targeting: Map<number, TargetingInput[]>;
   private readonly steps: number[] = [];
@@ -25,7 +28,7 @@ export class TimedReplay {
   frame(): ReturnType<Match["views"]> {
     const frame = this.match.roundFrame;
     const start = performance.now();
-    this.match.step(this.recording.buttons[frame]!, this.garbage.get(frame), this.targeting.get(frame));
+    this.events = this.match.step(this.recording.buttons[frame]!, this.garbage.get(frame), this.targeting.get(frame));
     const stepped = performance.now();
     // As in the app: only the first seat, the one played here, shows Swap's other boards.
     const views = this.match.views((seat) => seat === 0);
