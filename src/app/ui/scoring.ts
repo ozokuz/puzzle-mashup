@@ -52,3 +52,9 @@ export function progressText(lobby: Lobby, { scoring, rounds, tied }: MatchSerie
   if (scoring.mode === "firstTo") return `First to ${scoring.wins}`;
   return scoring.end === "rounds" ? `Round ${rounds.length} of ${scoring.count}` : `Target score: ${scoring.count}`;
 }
+
+/** After a match: how it was scored, and how long it was. */
+export function matchText({ scoring, rounds }: MatchSeries): string {
+  const mode = scoring.mode === "firstTo" ? `First to ${scoring.wins}` : SCORING_MODE_NAMES.placement;
+  return `${mode} · ${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}`;
+}

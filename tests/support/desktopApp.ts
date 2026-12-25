@@ -530,7 +530,12 @@ export class DesktopApp {
     }
   }
 
+  /** Once panels and results are where they belong. */
   async screenshot(name: string): Promise<void> {
+    await this.page.evaluate(async () => {
+      const isArriving = (animation: Animation) => ["slide-in", "appear"].includes((animation as CSSAnimation).animationName);
+      await Promise.all(document.getAnimations().filter(isArriving).map(({ finished }) => finished.catch(() => {})));
+    });
     mkdirSync(SCREENSHOTS, { recursive: true });
     await this.page.screenshot({ path: join(SCREENSHOTS, `${name}.png`) });
   }

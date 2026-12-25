@@ -499,7 +499,7 @@ Title ─┬─ Play alone ──► game and rule preset ──► Round
   | APM | Against others | Tetra rows of garbage sent per minute, after cancelling and the matchup percentage |
   | VS Score | Against others | Rows of garbage sent and removed per 100 pieces, or per 100 swaps in Panel. Cancelled garbage counts as removed. |
 - **After a round,** a side panel shows the score for a few seconds, over the boards. In a large match it has the leaders and the players here.
-- **After a match,** the results take the whole screen: the winner's name, all standings and what to do next.
+- **After a match,** the results take the whole screen: the winner's name, all standings and what to do next. A round played alone ends on the same screen, with its score and numbers.
 - **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
 - F11 toggles fullscreen, and the choice is remembered.
 
