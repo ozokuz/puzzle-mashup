@@ -63,6 +63,9 @@ _Avoid_: raised row
 
 **Shared chain**: Fusion's single chain, extended by clears from any chosen game mode.
 
+**Clear delay**: the pause in which clearing cells flash before they disappear. It is part of the rules, so it is the same for everyone.
+_Avoid_: settling, which is pieces falling into place
+
 **Swap combo**: clears on different Swap boards within the combo window, which strengthen the attack.
 
 ## Fusion
@@ -143,6 +146,12 @@ _Avoid_: player, spectator
 
 **Player**: a human or CPU in a competing seat.
 
+**CPU level**: a CPU's difficulty setting, from 0 (Starter) to 6 (Insane). It governs speed, accuracy, and which **playstyles** the CPU knows.
+_Avoid_: difficulty, skill level
+
+**Playstyle**: a CPU's preferred strategic approach for a **game mode** or **Fusion**, rolled once per **match** from the pool available at its **CPU level**.
+_Avoid_: archetype, strategy, personality (which refers to per-match variation in aggression, speed, and playstyle adherence)
+
 **Spectator**: someone watching without a seat. Spectators don't count toward the player limit.
 
 **Match roster**: the players locked in when a match starts.
@@ -164,3 +173,8 @@ _Avoid_: rule preset; controls, which are the bindings
 
 **Song list**: the tracks that a round's music is picked from: Calm, Battle or Random, which has all of them.
 _Avoid_: playlist
+
+## Interface
+
+**Theme**: one of the ready-made sets of colors for everything around the boards. It never changes the pieces.
+_Avoid_: preset, which is a rule preset; look, which is how pieces are drawn, as in the color-blind look
