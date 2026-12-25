@@ -9,8 +9,8 @@ import type { Press } from "../../input/device";
 import { asksForMenu, heldOn, isPlayPress, pauserOf, type Pauser, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
 import { EffectTimeline } from "../../render/boardEffects";
-import { LARGE_CAPTION, placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
-import { EMPTY_SCENE, type BoardMark, type BoardScene } from "../../render/boardRenderer";
+import { LARGE_CAPTION, placeBoards, swapClock, type Box, type BoardSize, type SeatBoards } from "../../render/boardLayout";
+import { EMPTY_SCENE, type BoardMark, type BoardScene, type SwapClock } from "../../render/boardRenderer";
 import { pickTrack } from "../../shared/songLists";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
 import { playMatchSounds, playSwapSounds } from "../../sound/matchSounds";
@@ -121,8 +121,15 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
   let enlargedAt = 0;
 
   let sizes: BoardSize[][] = [];
+  let clockBox: Box | null = null;
   /** Which seats the simulation was last told to include the other boards of. Nothing yet. */
   let shown: string | null = null;
+  /** Everyone's clock is the same, but it stands still for whoever is out, and an opponent's may be late online. */
+  const clockNow = (views: readonly BoardView[]): SwapClock | null => {
+    const seat = [...people, ...views.keys()].find((one) => views[one]!.alive) ?? 0;
+    const swap = views[seat]?.swap;
+    return clockBox && swap ? { box: clockBox, framesLeft: swap.framesLeft, interval: swap.interval } : null;
+  };
   /** The layout depends on the window, on the boards' sizes, which change only at a swap, and on who is enlarged. */
   const place = () => {
     const boards = app.boards.views.map(({ swap }, seat): SeatBoards => {
@@ -134,8 +141,9 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     const places = placeBoards({
       width: window.innerWidth, height: window.innerHeight - footer * scale, boards, local: people, captions: captions !== undefined, stats: true, scale, enlarged,
     });
-    app.boards = { ...app.boards, places };
-    const withOthers = places.flatMap(({ swap }, seat) => (swap && swap.others.length > 0 ? [seat] : []));
+    clockBox = swapClock({ width: window.innerWidth, boards, scale });
+    app.boards = { ...app.boards, places, clock: clockNow(app.boards.views) };
+    const withOthers = places.flatMap(({ others }, seat) => (others.length > 0 ? [seat] : []));
     if (boards.some(({ others }) => others) && shown !== withOthers.join()) {
       shown = withOthers.join();
       play.showOthers(withOthers);
@@ -229,7 +237,7 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
     effects.add(frame.events, frame.frame);
     if (!frame.jumped) playSwapSounds(app.sounds, frame.events, app.boards.views, frame.views, people);
     const seats = frame.views.length;
-    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effectsAt(frame.frame) };
+    app.boards = { ...app.boards, views: frame.views, notices: notices.at(frame.frame, seats), effects: effectsAt(frame.frame), swapProgress: (seat) => effects.swapProgress(frame.frame, seat), clock: clockNow(frame.views) };
     if (isFirst) sizes = turnSizes(frame.views);
     people.forEach((seat, i) => {
       const stats = frame.stats[seat];

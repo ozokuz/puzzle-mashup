@@ -5,6 +5,7 @@ import { isPanel } from "../../core/panel/panelCells";
 import { Tile } from "../../core/tiles";
 import { CLEAR_FRAMES as TETRA_CLEAR_FRAMES } from "../../core/tetra/tetraRules";
 import { isColoredBlob } from "../../core/blob/blobCells";
+import { SWAP_MOTION_FRAMES } from "./swapMotion";
 
 /** A tile that was crushed, still shown where that happened. */
 export interface CrushedTile extends PlacedTile {
@@ -458,11 +459,14 @@ const shake = (drop: Drop | null, frame: number) => (drop ? SHAKE_DOWN * part(1 
 export class EffectTimeline {
   /** Per seat, by board. Only Swap has more than one. */
   private readonly seats = new Map<number, Map<number, BoardTimeline>>();
+  /** Per seat, the frame of its last swap to another board. */
+  private readonly swaps = new Map<number, number>();
 
   add(events: readonly MatchEvent[], frame: number): void {
     for (const boards of this.seats.values()) for (const board of boards.values()) board.forget(frame);
     for (const event of events) {
       if (event.type === "roundOver" || !("seat" in event)) continue;
+      if (event.type === "swapped") this.swaps.set(event.seat, frame);
       const boards = this.seats.get(event.seat) ?? new Map<number, BoardTimeline>();
       this.seats.set(event.seat, boards);
       const index = ("board" in event ? event.board : undefined) ?? 0;
@@ -472,9 +476,14 @@ export class EffectTimeline {
     }
     // No more frames come for these, so they show at once how it ended.
     for (const event of events) {
-      if (event.type === "toppedOut") this.seats.delete(event.seat);
-      if (event.type === "roundOver") this.seats.clear();
+      if (event.type === "toppedOut") for (const own of [this.seats, this.swaps]) own.delete(event.seat);
+      if (event.type === "roundOver") for (const own of [this.seats, this.swaps]) own.clear();
     }
+  }
+
+  /** The part of the time for a swap's motion that has passed for a seat, some of it on the swap's own frame. 1 once its boards are in their places. */
+  swapProgress(frame: number, seat: number): number {
+    return part((frame + 1 - (this.swaps.get(seat) ?? -Infinity)) / SWAP_MOTION_FRAMES);
   }
 
   /** `board` is its place in the player's order in Swap, and 0 without. `view` is the board as it is on `frame`. */

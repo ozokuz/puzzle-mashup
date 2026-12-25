@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import type { AssetSet } from "../../src/app/assets/assets";
 import { drawnAssets } from "../../src/app/assets/drawnAssets";
 import { withTheme } from "../../src/app/assets/themedAssets";
-import { placeBoards } from "../../src/app/render/boardLayout";
+import { placeBoards, swapClock } from "../../src/app/render/boardLayout";
 import { BoardRenderer } from "../../src/app/render/boardRenderer";
 import { THEMES } from "../../src/app/shared/themes";
 import { interfaceScale } from "../../src/app/ui/scale";
@@ -35,7 +35,8 @@ function drawMatch(views: readonly BoardView[], assets: AssetSet, [width, height
   vi.stubGlobal("window", { devicePixelRatio: 1, innerWidth: width, innerHeight: height });
   const boards = views.map(({ width, height, visibleHeight, swap }) => ({ width, height, visibleHeight, ...(swap && { others: swap.others }) }));
   const places = placeBoards({ width, height, boards, local: Array.from({ length: here }, (_, i) => i), captions: true, scale: interfaceScale(width, height) });
-  new BoardRenderer({} as HTMLCanvasElement, assets).draw({ views, notices: views.map(() => ({ lines: ["TRIPLE"], strength: 1 })), places });
+  const box = swapClock({ width, boards, scale: interfaceScale(width, height) });
+  new BoardRenderer({} as HTMLCanvasElement, assets).draw({ views, notices: views.map(() => ({ lines: ["TRIPLE"], strength: 1 })), places, clock: box && { box, ...views[0]!.swap! } });
   return places;
 }
 
@@ -50,7 +51,7 @@ test("boards look alike in every theme, also when their player is out or on anot
       const places = drawMatch(views, withTheme(drawnAssets, theme), [1280, 800]);
       const areas = places.flatMap((place, seat) => [
         { ...place, view: views[seat]! },
-        ...(place.swap?.others ?? []).map((other, i) => ({ ...other, view: views[seat]!.swap!.others[i]! })),
+        ...place.others.map((other, i) => ({ ...other, view: views[seat]!.swap!.others[i]! })),
       ]);
       const isOnBoard = ([x, y]: Rect) => areas.some((area) => x >= area.x && x < area.x + area.view.width * area.cell && y >= area.y && y < area.y + area.view.height * area.cell);
       return (drawn.rects as Rect[]).filter(isOnBoard);
@@ -73,16 +74,23 @@ test.each([[1920, 1080], [1280, 800], [960, 600]] as const)("at %i × %i, no tex
   }
 });
 
-test("the smallest Swap clock keeps its label, its number and its bar apart", () => {
-  const seat = () => ({ board: modern("tetra"), otherBoards: [modern("blob"), modern("panel")] });
-  const views = createMatch({ matchType: "swap", swapFrames: 1200, seats: Array.from({ length: 4 }, seat) }, 7).views();
-  const [place] = drawMatch(views, drawnAssets, [960, 600], 4);
-  const clock = place!.swap!.clock;
-  const texts = drawn.texts as [string, number, number, number][];
-  const at = texts.findIndex(([text]) => text === "SWAP IN");
-  const [, , labelTop, labelSize] = texts[at]!;
-  const [, , valueTop, valueSize] = texts[at + 1]!;
-  // A line stands on its top plus its size, and capitals and digits are 0.7 of the size high.
-  expect(valueTop + valueSize * 0.3).toBeGreaterThanOrEqual(labelTop + labelSize + 2);
-  expect(valueTop + valueSize).toBeLessThanOrEqual(clock.y + clock.height * 0.8 - 2);
+test.each([[1920, 1080], [1280, 800], [960, 600]] as const)("at %i × %i, Swap has one clock, at the top center, with its bar under its text", (...size) => {
+  const [width] = size;
+  for (const [players, here] of [[2, 2], [4, 4], [8, 1], [99, 0]] as const) {
+    const seat = () => ({ board: modern("tetra"), otherBoards: [modern("blob"), modern("panel")] });
+    const views = createMatch({ matchType: "swap", swapFrames: 1200, seats: Array.from({ length: players }, seat) }, 7).views();
+    drawMatch(views, drawnAssets, size, here);
+    const clocks = (drawn.texts as [string, number, number, number][]).filter(([text]) => text.includes("SWAP IN"));
+    expect(clocks).toHaveLength(1);
+    const [text, middle, top, pixels] = clocks[0]!;
+    expect([text, middle]).toEqual(["SWAP IN 20", width / 2]);
+    expect(top).toBeGreaterThanOrEqual(0);
+    const bars = (drawn.rects as Rect[]).slice(-2);
+    // A line stands on its top plus its size.
+    for (const [x, y, , height] of bars) {
+      expect(y).toBeGreaterThanOrEqual(top + pixels);
+      expect(x).toBeLessThan(width / 2);
+      expect(y + height).toBeLessThan(46 * interfaceScale(...size));
+    }
+  }
 });

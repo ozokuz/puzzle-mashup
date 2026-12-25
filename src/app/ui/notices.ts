@@ -19,7 +19,8 @@ const SMALLEST = 0.5;
 const LARGEST = 1.18;
 const LINE_NAMES = ["", "Single", "Double", "Triple", "Quad"];
 
-function scaleAt(age: number): number {
+/** The size of something that popped in this many frames ago. */
+export function popScale(age: number): number {
   if (age < GROW_FRAMES) return SMALLEST + (age / GROW_FRAMES) * (LARGEST - SMALLEST);
   return 1 + (LARGEST - 1) * Math.max(0, 1 - (age - GROW_FRAMES) / SHRINK_FRAMES);
 }
@@ -86,7 +87,7 @@ export class Notices {
     return Array.from({ length: seats }, (_, seat) => {
       const notice = this.newest.get(seat);
       const left = notice ? notice.frame + SHOWN_FRAMES - frame : 0;
-      return left > 0 ? { lines: notice!.lines, strength: Math.min(1, left / FADE_FRAMES), scale: this.isOver ? 1 : scaleAt(SHOWN_FRAMES - left) } : null;
+      return left > 0 ? { lines: notice!.lines, strength: Math.min(1, left / FADE_FRAMES), scale: this.isOver ? 1 : popScale(SHOWN_FRAMES - left) } : null;
     });
   }
 }
