@@ -6,7 +6,7 @@ import { readFusionBoard } from "../room/lobby";
 import { readGame } from "../room/swapChoice";
 import type { OrderedElimination } from "../seat";
 import { isTargetingChoice, type TargetingInput } from "../targeting";
-import { readTuning } from "../tuning";
+import { DEFAULT_TUNING, readTuning } from "../tuning";
 import { readRuns, RunWriter } from "./runs";
 
 /**
@@ -64,7 +64,8 @@ export class RoundRecorder {
   finish(frames: number): RoundRecording {
     const inTime = (input: { frame: number }) => input.frame < frames;
     return {
-      setup: this.setup, seed: this.seed >>> 0, frames, inputs: this.runs.map((runs) => runs.text(frames)),
+      // Written out, so that new defaults change nothing here.
+      setup: { tuning: DEFAULT_TUNING, ...this.setup }, seed: this.seed >>> 0, frames, inputs: this.runs.map((runs) => runs.text(frames)),
       targeting: this.targeting.filter(inTime), eliminations: this.eliminations.filter(inTime), late: this.late.filter(inTime),
     };
   }
