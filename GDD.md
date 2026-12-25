@@ -548,10 +548,10 @@ A round played alone has a score. It decides nothing.
   | --- | --- |
   | **Tetra** | Full rows flash white, then the stack above drops, all within the clear delay |
   | **Blob** | Loose blobs and garbage fall one row per frame. Blobs spring without leaving their cell, then grow together with their neighbors. Popping blobs flash 5 times and shrink away. |
-  | **Capsule** | After a clear, loose halves hover for 9 frames, then fall one row per frame. Garbage falls in at once. Clears flash twice and shrink away. |
-  | **Fusion** | Each tile lands as in its own game, but everything falls at once, without hovering. Clears flash twice. A long fall is faster, so that at least 8 frames are left for the flashes **[Start]**. |
-  | **Panel** | Swapped panels slide for 4 frames, also in Fusion. A clear flashes once, then its panels pop one by one. Panels are squashed for a moment when they land. |
-  | **Hard drop** | A fading trail and a short line where the piece lands. The board shakes, only for players at this computer. What is beside it stands still. |
+  | **Capsule** | After a clear, loose halves hover for 9 frames, then fall one row per frame. Garbage falls in at once. Clears flash twice in their own color and shrink away. |
+  | **Fusion** | Each tile lands as in its own game, but everything falls at once, without hovering. Clears flash twice, Capsule tiles in their own color. A long fall is faster, so that at least 8 frames are left for the flashes **[Start]**. |
+  | **Panel** | Swapped panels slide past each other and are in place on the third frame, also in Fusion. A clear flashes once, then its panels pop one by one, 4 frames apart. The last is gone 13 frames before the clear is over. Panels are squashed for a moment when they land. |
+  | **Hard drop** | A Tetra piece leaves a fading trail and a short line where it lands, also in Fusion. Every piece nudges the board down by a twentieth of a cell for 6 frames, only for players at this computer. What is beside it stands still. |
 
 - **Effects** in Options is Full (the default) or Reduced, and belongs to the computer. Reduced has one brightening instead of flashes, and no shake, trail, springs or scaling notices. Falling, connecting, sliding swaps and shrinking stay.
 - Synthesized sound effects at first.

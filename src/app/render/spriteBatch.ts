@@ -40,9 +40,10 @@ in vec4 tint;
 in float whiteness;
 out vec4 pixel;
 void main() {
-  pixel = texture(atlas, texturePoint) * tint;
+  pixel = texture(atlas, texturePoint);
   // Colors are multiplied by their alpha already, so white is as much as the alpha.
   pixel.rgb = mix(pixel.rgb, vec3(pixel.a), whiteness);
+  pixel *= tint;
 }`;
 
 /**
@@ -108,7 +109,7 @@ export class SpriteBatch {
 
   /**
    * `paint` draws into a square of this size, or a rectangle, and runs only the first time `key` is seen. `white` is how far the
-   * picture turns white, from 0 to 1.
+   * picture turns white, from 0 to 1, before it is tinted.
    */
   picture(key: string, size: number | readonly [width: number, height: number], paint: Paint, x: number, y: number, width: number, height: number, tint: Color, white = 0): void {
     const [paintWidth, paintHeight] = typeof size === "number" ? [size, size] : size;

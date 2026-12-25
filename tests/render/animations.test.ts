@@ -27,14 +27,28 @@ describe("Tetra", () => {
     expect(d.effects().looks.size).toBe(0);
   });
 
-  test("a hard drop leaves a trail and a line, and shakes only boards of players here", () => {
+  test("a hard drop leaves a trail and a line, and nudges only boards of players here", () => {
     const d = new Animated(modernBoard("tetra", [], "OI")).frames(1, Button.HardDrop);
     expect(d.effects().drop).toMatchObject({ columns: [{ x: 4, top: 2 }, { x: 5, top: 2 }], bottom: 0, trail: 1, line: 1 });
-    expect(d.effects().shake.y).toBeCloseTo(1 / 6);
-    expect(d.effects({ ...FULL, isHere: false })).toMatchObject({ shake: { x: 0, y: 0 }, drop: { trail: 1 } });
-    expect(d.effects(REDUCED)).toMatchObject({ shake: { x: 0, y: 0 }, drop: null });
-    d.frames(12);
-    expect(d.effects()).toMatchObject({ shake: { x: 0, y: 0 }, drop: null });
+    expect(d.effects().shake).toBeCloseTo(1 / 20);
+    expect(d.effects({ ...FULL, isHere: false })).toMatchObject({ shake: 0, drop: { trail: 1 } });
+    expect(d.effects(REDUCED)).toMatchObject({ shake: 0, drop: null });
+    const nudges = Array.from({ length: 6 }, () => d.frames(1).effects().shake);
+    expect(nudges).toEqual([...nudges].sort((a, b) => b - a));
+    expect(nudges[5]).toBe(0);
+    d.frames(4);
+    expect(d.effects().drop).toBeNull();
+  });
+
+  test("only Tetra pieces leave a trail and a line, in Fusion too, and every piece nudges the board", () => {
+    const drops = [
+      new Animated(modernBoard("blob", [], "RGBY")),
+      new Animated(modernBoard("capsule", [], "RYRY")).frames(1),
+      new Animated(fusionBoard([], "uv O O O")),
+      new Animated(fusionBoard([], "O uv O O")),
+    ].map((d) => d.frames(1, Button.HardDrop).effects());
+    expect(drops.map(({ drop }) => drop !== null)).toEqual([false, false, false, true]);
+    for (const { shake } of drops) expect(shake).toBeCloseTo(1 / 20);
   });
 
   test("garbage that lands with the piece takes the trail up with the stack", () => {
@@ -127,7 +141,7 @@ describe("Capsule", () => {
 });
 
 describe("Panel", () => {
-  test("swapped panels slide past each other in 4 frames", () => {
+  test("swapped panels slide past each other and are in place on the third frame", () => {
     const d = panelAtBottom(["RG....", "GR...."]);
     d.frames(1, Button.Swap);
     const slides = Array.from({ length: 4 }, () => {
@@ -136,28 +150,31 @@ describe("Panel", () => {
       d.frames(1);
       return left;
     });
-    expect(slides).toEqual([0.75, 0.5, 0.25, 0]);
+    expect(slides).toEqual([4 / 9, 1 / 9, 0, 0].map((left) => expect.closeTo(left)));
   });
 
-  test("a clear flashes once, then its panels pop one by one, the last at the end of the clear", () => {
+  test("a clear flashes once, then its panels pop one by one, and all are gone 13 frames before the clear is over", () => {
     const d = panelAtBottom(["R.....", "R.....", "GRB..."]);
     d.frames(1, Button.Swap).until("panelsCleared");
     const popped: number[][] = [[], [], []];
     const white: number[] = [];
+    let goneAt = 0;
     for (let i = 0; i < 42; i++, d.frames(1)) {
       white.push(d.look(0, 0)!.white);
+      if (d.look(0, 0)!.width > 0) goneAt = i + 1;
       [2, 1, 0].forEach((y, place) => {
         if (d.look(0, y)!.width < 1) popped[place]!.push(i);
       });
     }
-    expect(popped.map((frames) => frames[0])).toEqual([21, 29, 37]);
-    [0.9, 0.81, 0.72].forEach((expected, i) => expect(white[i]).toBeCloseTo(expected));
+    expect(popped.map((frames) => frames[0])).toEqual([17, 21, 25]);
+    expect(goneAt).toBe(29);
+    [0.9, 0.7875, 0.675].forEach((expected, i) => expect(white[i]).toBeCloseTo(expected));
     expect(d.view.clearing).toEqual([]);
   });
 });
 
 describe("Fusion", () => {
-  test("a swap slides for 4 frames, and what has no support falls after that", () => {
+  test("a swap slides for 2 frames, and what has no support falls after that", () => {
     const d = fusionSwap();
     expect(d.events.at(-1)).toMatchObject({ type: "tilesSettled", frames: 0, fell: [{ x: 1, y: 0, from: 1 }] });
     const way = Array.from({ length: 5 }, () => {
@@ -165,7 +182,7 @@ describe("Fusion", () => {
       d.frames(1, Button.FreezePiece);
       return [look.across, look.up];
     });
-    expect(way).toEqual([[-0.75, 1], [-0.5, 1], [-0.25, 1], [-0, 1], [0, 0]].map(([across, up]) => [expect.closeTo(across!), up]));
+    expect(way).toEqual([[-4 / 9, 1], [-1 / 9, 1], [-0, 1], [0, 0], [0, 0]].map(([across, up]) => [expect.closeTo(across!), up]));
   });
 
   test("another swap while something is about to clear goes on with its flashes", () => {
