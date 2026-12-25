@@ -169,16 +169,27 @@ test("a panel opened during a match dims the boards but leaves them visible", as
   expect(dimmed).toBeLessThan(before * 0.8);
   expect(dimmed).toBeGreaterThan(before * 0.3);
   // Options and what it leads to take the same place.
-  for (const [item, screen] of [["Options", "options"], ["Player profiles", "profiles"], ["New profile", "text-entry"]] as const) {
-    await app.choose(item);
+  const opens = async (item: string, screen: string, group?: string) => {
+    await app.choose(item, group);
     await onTop(screen);
     await app.focusedItem();
     const box = (await app.page.locator(".screen:last-child .card").boundingBox())!;
-    expect(Math.round(box.x + box.width)).toBe(1280);
-    expect(box.x).toBeGreaterThan(640);
-    if (screen !== "text-entry") await look(`pause-${screen}`);
-    else await app.screenshotSizes("lobby-pause-text-entry");
-  }
+    expect(Math.round(box.x + box.width), screen).toBe(1280);
+    expect(box.x, screen).toBeGreaterThan(640);
+    await look(`pause-${screen}`);
+  };
+  await opens("Options", "options");
+  await opens("Player profiles", "profiles");
+  await opens("New profile", "text-entry");
+  await app.press("Escape");
+  await onTop("profiles");
+  await opens("Standard", "profile", "Profiles");
+  await opens("Controls", "bindings");
+  await app.press("Escape");
+  await onTop("profile");
+  await opens("Handling", "handling");
+  await app.press("Escape", "Escape", "Escape", "Escape", "Escape");
+  await onTop("play");
   expect(app.errors).toEqual([]);
 });
 
