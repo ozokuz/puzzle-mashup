@@ -73,8 +73,8 @@ test("two players at one computer join a host, and the three play a match to its
   await host.choose("Resume");
   await Promise.all([top(host, "play"), top(guest, "play")]);
 
-  // Both of the guest's players fill their boards. Blob takes its time between pieces.
-  for (let i = 0; i < 200 && (await guest.topScreen()) === "play"; i++) await guest.press("Semicolon", "Space");
+  // Both of the guest's players fill their boards. Blob takes its time between pieces, and pops a few by chance.
+  for (let i = 0; i < 600 && (await guest.topScreen()) === "play"; i++) await guest.press("Semicolon", "Space");
   await Promise.all([top(host, "match-results", 20_000), top(guest, "match-results", 20_000)]);
   for (const app of [host, guest]) expect(await heading(app)).toBe("Player 1 wins the match");
   await Promise.all([host.screenshotSizes("online-many-results-host"), guest.screenshotSizes("online-many-results-guest")]);
