@@ -35,6 +35,8 @@ export function cpuRound(boards: readonly BoardSetup[], from: number, isMoment: 
 /** What everything here is drawn with now. */
 export let assets = drawnAssets;
 
+let isReduced = false;
+
 let canvas: HTMLCanvasElement | undefined;
 let renderer: BoardRenderer | undefined;
 
@@ -51,7 +53,7 @@ function draw(drawn: readonly Drawn[], players: number, captions: boolean): bool
   const views = boards.map(({ view }) => view);
   const enlarged = new Set(boards.flatMap(({ mark }, i) => (mark && (mark.isAttacker || mark.aimedAtBy.length > 0) ? [i] : [])));
   const places = placeBoards({ width: innerWidth, height: innerHeight, boards: views, local: [0], captions, scale: interfaceScale(), enlarged });
-  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: (seat, ...rest) => boards[seat]!.effects?.(seat, ...rest) ?? NO_EFFECTS, places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) });
+  renderer.draw({ views, notices: boards.map(({ notice }) => notice ?? null), effects: (seat, ...rest) => boards[seat]!.effects?.(seat, ...rest) ?? NO_EFFECTS, places, marks: boards.map(({ mark }) => mark ?? { aimedAtBy: [], isAttacker: false }) }, isReduced);
   return drawn.some(({ checksum }, i) => checksum() !== before[i]);
 }
 
@@ -65,6 +67,10 @@ export function offerScenes(name: string, scenes: Record<string, () => Drawn[]>,
       useColorBlindLook: (isOn: boolean) => {
         assets = isOn ? colorBlindAssets : drawnAssets;
         renderer?.use(assets);
+      },
+      /** Draws with Options → Effects at Reduced from now on, or at Full. */
+      useReducedEffects: (isOn: boolean) => {
+        isReduced = isOn;
       },
       draw: (scene: string, players?: number) => {
         if (!played.has(scene)) played.set(scene, scenes[scene]!());

@@ -101,6 +101,9 @@ const JOIN_FRAMES = 7;
 /** On the first frame after a swap both panels have moved already, and on the last of its frames they are in place. */
 const SLIDE_FRAMES = SWAP_FRAMES - 1;
 
+/** An opponent's board online can be a little late with a clear. Meanwhile it keeps its last look. */
+const LATE_FRAMES = 15;
+
 const BLOB_FLASHES = 5;
 const FLASHES = 2;
 const FLASH_WHITE = 0.8;
@@ -132,6 +135,8 @@ const LONGEST = 320;
 const LONGEST_MOTION = 64;
 
 const part = (value: number) => Math.max(0, Math.min(1, value));
+/** The age of a wait of `frames`, held at its end while the board is late. Null once it can't be that wait any more. */
+const ageWithin = (age: number, frames: number) => (age < frames + LATE_FRAMES ? Math.min(age, frames - 1) : null);
 const keyOf = (x: number, y: number) => y * 256 + x;
 
 /** What fell at one moment, and the wait of the board that began then. */
@@ -312,26 +317,32 @@ class BoardTimeline {
     if (view.clearing.length === 0) return;
     const { gameMode } = view;
     if (gameMode === "tetra") {
-      const age = this.rowsFull === null ? Infinity : frame - this.rowsFull;
-      if (age < TETRA_CLEAR_FRAMES) rowLooks(age, view, isReduced, change);
+      const age = this.rowsFull === null ? null : ageWithin(frame - this.rowsFull, TETRA_CLEAR_FRAMES);
+      if (age !== null) rowLooks(age, view, isReduced, change);
       return;
     }
     if (gameMode === "panel") {
       const clearing = new Set(view.clearing.map(({ x, y }) => keyOf(x, y)));
+      /** The newest clear of a cell counts. */
+      const latest = new Map<number, [cell: PlacedTile, look: Partial<TileLook>]>();
       for (const { frame: from, cells } of this.panelClears) {
         const frames = clearFrames(cells.length);
-        if (frame - from >= frames) continue;
+        const age = ageWithin(frame - from, frames);
+        if (age === null) continue;
         cells.forEach((cell, i) => {
-          if (clearing.has(keyOf(cell.x, cell.y))) change(cell, panelClearLook(frame - from, popStart(i, cells.length, frames), isReduced));
+          const key = keyOf(cell.x, cell.y);
+          if (clearing.has(key)) latest.set(key, [cell, panelClearLook(age, popStart(i, cells.length, frames), isReduced)]);
         });
       }
+      for (const [cell, look] of latest.values()) change(cell, look);
       return;
     }
     const { fall } = this;
-    if (!fall?.clears || frame - fall.frame >= fall.frames) return;
+    const age = fall?.clears ? ageWithin(frame - fall.frame, fall.frames) : null;
+    if (!fall || age === null) return;
     const returns = this.returned.some((own) => own.frame === fall.frame) ? this.returnFrames(true) : 0;
     const from = Math.min(Math.max(returns, lastLanding(fall, view)) + (gameMode === "capsule" ? 0 : SPRING_LEAD), fall.frames - LEAST_FLASH_FRAMES);
-    const progress = (frame - fall.frame - from) / (fall.frames - from);
+    const progress = (age - from) / (fall.frames - from);
     const look = progress < 0 ? {} : isReduced ? { white: REDUCED_WHITE * progress } : flash(progress, gameMode === "blob" ? BLOB_FLASHES : FLASHES);
     for (const cell of view.clearing) change(cell, look);
   }

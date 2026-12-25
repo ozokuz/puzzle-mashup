@@ -9,6 +9,7 @@ import { colorOf, isCapsuleTile } from "../../src/core/capsule/capsuleCells";
 import { createSeatCpu } from "../../src/core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch, type MatchSetup } from "../../src/core/match";
+import { isPanelGarbage } from "../../src/core/panel/panelCells";
 import { createStream, nextInt } from "../../src/core/random";
 import { ALL_GAMES, Animated, FULL, REDUCED } from "../support/animated";
 import { Button } from "../support/drive";
@@ -116,7 +117,7 @@ describe.each(KINDS)("play in %s", (name, setup) => {
         const now = new Map<string, number>();
         for (const { x, y, tile } of view.clearing) {
           // Garbage that turns into panels keeps its marks.
-          if (view.gameMode === "panel" && tile >= 72) continue;
+          if (view.gameMode === "panel" && isPanelGarbage(tile)) continue;
           const look = looks.get(y * view.width + x);
           const clears = look && (look.white > 0 || look.alpha < 1);
           if (clears) expect(look.up <= 0 || view.gameMode === "panel", `seed ${seed}, frame ${d.match.roundFrame}`).toBe(true);

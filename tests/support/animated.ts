@@ -53,8 +53,8 @@ export class Animated {
     return this.match.view(0);
   }
 
-  effects(options: EffectOptions = FULL, later = 0): BoardEffects {
-    return this.timeline.at(this.match.roundFrame + later, 0, this.view.swap?.active ?? 0, this.view, options);
+  effects(options: EffectOptions = FULL): BoardEffects {
+    return this.timeline.at(this.match.roundFrame, 0, this.view.swap?.active ?? 0, this.view, options);
   }
 
   look(x: number, y: number, options?: EffectOptions): TileLook | undefined {
