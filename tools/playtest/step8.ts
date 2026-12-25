@@ -129,7 +129,10 @@ export function everySwap(firstSeed: number, links: Record<"good" | "average" | 
   ];
 }
 
-/** Attacks whose percentages the owner may still change: from a game to a board. The receiver's preset chooses the percentage. */
+/**
+ * Attacks whose percentages were still open when the plans were recorded: from a game to a board. The receiver's preset chooses
+ * the percentage. #93 has settled those of a game against itself, but the list stays, so that the plans keep their halves.
+ */
 const OPEN_PERCENTAGES: { from: GameMode; to: GameBoardSetup }[] = [
   { from: "tetra", to: { gameMode: "capsule", rulePreset: "modern" } },
   { from: "blob", to: { gameMode: "blob", rulePreset: "modern" } },

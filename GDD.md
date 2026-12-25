@@ -141,7 +141,7 @@ A spin that clears no lines sends nothing.
 
 | Target | 2 lines | 3 lines | 4+ lines | Each virus | Emptied bottle |
 | --- | --- | --- | --- | --- | --- |
-| Another Capsule player (pieces) | 2 | 3 | 4 | +1 | +4 |
+| Another Capsule player (pieces) | 4 | 8 | 12 | +3 | +12 |
 | Any other game (units) | 4 | 8 | 12 | +2 | +12 |
 
 ### 2.4 Panel
@@ -193,7 +193,7 @@ Garbage is measured in **units**. 6 units equal one Tetra row.
 | Capsule | Loose colored halves, 1 unit each, taking turns with garbage rows of viruses, 8 units each **[Start]** (3.3) |
 | Panel | One solid block: a full-width row per 6 units, plus a narrower block for a remainder of 3–5. Less than 3 waits. |
 
-There are two exceptions to the originals in same-game matches: Capsule vs Capsule has raising and virus attacks, and three games run at another strength than 100% (3.2): Blob vs Blob at 15% on Classic and 12% on Modern, Capsule vs Capsule at 240% and 200%, and Panel vs Panel at 70% on both. Scaling can change which pieces arrive: at 70%, a Panel combo of four waits for the next attack.
+**Against the same game, attacks arrive at 100% by default (3.2),** so Tetra, Blob and Panel keep the attacks of their originals. Capsule vs Capsule has raising and virus attacks, which the original doesn't.
 
 ### 3.2 Matchup percentages
 
@@ -203,23 +203,23 @@ Each sender and receiver has one percentage for Classic and one for Modern. **Th
 
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
-| **Tetra** | 100% | 35% **[Start]** | 75% **[Start]** | 120% **[Start]** |
-| **Blob** | 50% **[Start]** | 15% **[Start]** | 45% **[Start]** | 20% **[Start]** |
-| **Capsule** | 175% **[Start]** | 45% **[Start]** | 240% **[Start]** | 150% **[Start]** |
-| **Panel** | 90% **[Start]** | 10% **[Start]** | 45% **[Start]** | 70% **[Start]** |
+| **Tetra** | 100% | 30% **[Start]** | 68% **[Start]** | 130% **[Start]** |
+| **Blob** | 60% **[Start]** | 100% | 45% **[Start]** | 55% **[Start]** |
+| **Capsule** | 200% **[Start]** | 52% **[Start]** | 100% | 205% **[Start]** |
+| **Panel** | 80% **[Start]** | 14% **[Start]** | 34% **[Start]** | 100% |
 
 **To a Modern receiver:**
 
 | Sender ↓ / Receiver → | Tetra | Blob | Capsule | Panel |
 | --- | --- | --- | --- | --- |
 | **Tetra** | 100% | 15% **[Start]** | 25% **[Start]** | 40% **[Start]** |
-| **Blob** | 30% **[Start]** | 12% **[Start]** | 33% **[Start]** | 25% **[Start]** |
-| **Capsule** | 200% **[Start]** | 90% **[Start]** | 200% **[Start]** | 170% **[Start]** |
-| **Panel** | 120% **[Start]** | 35% **[Start]** | 50% **[Start]** | 70% **[Start]** |
+| **Blob** | 85% **[Start]** | 100% | 35% **[Start]** | 50% **[Start]** |
+| **Capsule** | 415% **[Start]** | 90% **[Start]** | 100% | 200% **[Start]** |
+| **Panel** | 160% **[Start]** | 33% **[Start]** | 48% **[Start]** | 100% |
 
-The aim is room to recover and counter after an early attack, while still rewarding stronger play. In early playtests, Tetra overwhelmed Blob, and the first 4-chain usually won Blob vs Blob.
+**A game against itself is at 100% by default.** The host can change it, as the others. Early on, Blob vs Blob and Panel vs Panel were weakened to make rounds last a minute. Short rounds are fine now.
 
-The values come from rounds between equal CPUs ([balance report](docs/reports/versus-balance/README.md)). They aim at even wins and rounds of 1–5 minutes. Nobody has played with them yet.
+The other values come from rounds between CPUs of the top level, 6 ([balance report](docs/reports/versus-balance/README.md)). They aim at 40–60% of the wins for each game and at most 5 minutes for the median round. Lower levels aren't balanced, because CPUs gain differently from level to level. Nobody has played with these values yet.
 
 ### 3.3 From clear to landing
 

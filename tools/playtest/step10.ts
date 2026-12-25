@@ -21,7 +21,7 @@ export function everythingAgain(plans: Readonly<Record<string, () => PlaytestCas
 
 /**
  * What can still change a case's rounds, so that after a change only that share is played again: Fusion's rules and CPUs in
- * whichever plan, or one of the four attacks whose percentages are provisional. The others split what is left by its rules.
+ * whichever plan, or one of the four attacks in `OPEN_PERCENTAGES`. The others split what is left by its rules.
  */
 export const SHARES = ["versus", "balance", "swap", "fusion", "open"] as const;
 export type Share = (typeof SHARES)[number];

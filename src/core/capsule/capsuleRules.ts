@@ -75,11 +75,12 @@ export interface MoveResult {
   emptied: boolean;
 }
 
-/** GDD 2.3, "Attack": pieces for another Capsule player, units for any other game. */
+/**
+ * GDD 2.3, "Attack": pieces for another Capsule player, units for any other game. Only viruses count differently:
+ * between Capsule players they send more, or rounds would last too long (#93).
+ */
 export function capsuleAttack({ lines, viruses, emptied }: MoveResult): { pieces: number; units: number } {
   const size = Math.min(lines, 4);
-  return {
-    pieces: (size >= 2 ? size : 0) + viruses + (emptied ? 4 : 0),
-    units: (size >= 2 ? (size - 1) * 4 : 0) + viruses * 2 + (emptied ? 12 : 0),
-  };
+  const withoutViruses = (size >= 2 ? (size - 1) * 4 : 0) + (emptied ? 12 : 0);
+  return { pieces: withoutViruses + viruses * 3, units: withoutViruses + viruses * 2 };
 }

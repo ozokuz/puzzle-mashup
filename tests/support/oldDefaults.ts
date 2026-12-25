@@ -36,5 +36,25 @@ export function forBothPresets({ matchups: { fusion, ...table }, ...rest }: type
   return { ...rest, matchups: { classic: table, modern: table }, fusionPercent: fusion.fusion };
 }
 
+/** The defaults of #68, the first with other percentages for each rule preset. */
+export const SAVED_FOURTH_DEFAULTS: MatchTuning = {
+  ...REST,
+  fusionPercent: 100,
+  matchups: {
+    classic: {
+      tetra: { tetra: 100, blob: 35, capsule: 75, panel: 120 },
+      blob: { tetra: 50, blob: 15, capsule: 45, panel: 20 },
+      capsule: { tetra: 175, blob: 45, capsule: 240, panel: 150 },
+      panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
+    },
+    modern: {
+      tetra: { tetra: 100, blob: 15, capsule: 25, panel: 40 },
+      blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
+      capsule: { tetra: 200, blob: 90, capsule: 200, panel: 170 },
+      panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
+    },
+  },
+};
+
 /** The percentages of #56, for tests whose numbers or recordings were made with them, so that no change of balance touches those. */
 export const RECORDED_TUNING: MatchTuning = forBothPresets(SAVED_SECOND_DEFAULTS);
