@@ -5,7 +5,7 @@ import type { AssetSet } from "./assets";
 import { drawBlob, drawPebble } from "./drawn/blobTiles";
 import { drawCorner, drawIcon, drawRow } from "./drawn/boards";
 import { drawHalf, drawVirus } from "./drawn/capsuleTiles";
-import { drawClearing, drawCrushed, drawFrozen, drawHelperMark, drawLanding, drawSinking, drawSolidBase } from "./drawn/marks";
+import { drawClearing, drawCrushed, drawFrozen, drawHelperMark, drawSinking, drawSolidBase } from "./drawn/marks";
 import { BLOBS, CAPSULE_ORDER, GAME_COLORS, hex, PANEL_GREY, PANELS, TILE_COLORS } from "./drawn/palette";
 import { drawFamiliarSmallTile, drawFamiliarTile, familiarTileColor } from "./drawn/familiarTiles";
 import { drawCursor, drawPanel, drawSlab } from "./drawn/panelTiles";
@@ -64,7 +64,6 @@ const withPieces = (pieces: Pieces): AssetSet => ({
   drawSinking,
   drawCrushed,
   drawFrozen,
-  drawLanding,
   joins: (tile) => tile in BLOBS,
   boards: {
     tetra: look("tetra"),

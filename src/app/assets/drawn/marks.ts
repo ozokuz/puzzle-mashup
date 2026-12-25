@@ -114,11 +114,3 @@ export function drawFrozen(c: Context, size: number): void {
   }
   c.stroke();
 }
-
-/** An arrow down, beside garbage that lands at the next chance. */
-export function drawLanding(c: Context, size: number): void {
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  for (const [x, y] of [[0.3, 0.05], [0.7, 0.05], [0.7, 0.45], [0.96, 0.45], [0.5, 0.95], [0.04, 0.45], [0.3, 0.45]] as const) c.lineTo(size * x, size * y);
-  c.fill();
-}

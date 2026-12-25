@@ -86,7 +86,7 @@ test("all text is in the game's own fonts and large enough, in menus and on the 
   await app.page.waitForSelector(".replay-bar[data-state=paused]");
   await expectReadable(app, "replay-paused");
   const { all, inSystemFonts } = await canvasText(app);
-  for (const letter of "HOLDNEXT") expect(all).toContain(letter);
+  for (const letter of "HoldNext") expect(all).toContain(letter);
   expect(inSystemFonts).toEqual([]);
   expect(app.errors).toEqual([]);
 });

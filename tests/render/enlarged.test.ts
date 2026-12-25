@@ -2,8 +2,8 @@
 import { describe, expect, test } from "vitest";
 import { placeBoards, seatAt, seatBeside, type BoardPlace, type BoardSize, type Direction } from "../../src/app/render/boardLayout";
 
-const TETRA = { width: 10, height: 22 };
-const MIXED = [TETRA, { width: 6, height: 13 }, { width: 6, height: 13 }, { width: 8, height: 18 }];
+const TETRA = { width: 10, height: 22, visibleHeight: 20 };
+const MIXED = [TETRA, { width: 6, height: 13, visibleHeight: 12 }, { width: 6, height: 13, visibleHeight: 12 }, { width: 8, height: 18, visibleHeight: 16 }];
 const WINDOWS = [[960, 600], [1280, 800], [960, 1200], [1920, 1080], [3440, 1440]] as const;
 const sizes = (count: number): BoardSize[] => Array.from({ length: count }, (_, i) => MIXED[i % MIXED.length]!);
 const first = (count: number) => Array.from({ length: count }, (_, i) => i);

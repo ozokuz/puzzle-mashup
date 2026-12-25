@@ -333,11 +333,14 @@ dd {
   color: var(--muted);
 }
 
-/* Each stands above its board. The layout sets their places. */
+/* One line above each board: the name, the wins, and at the right whom the player aims at. The layout sets its place. */
 .captions .caption {
   position: absolute;
-  justify-content: center;
-  padding: 0 0.5rem;
+  gap: 0.6rem;
+  /* Between neighbors' names. */
+  padding-right: 4px;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .captions .caption[hidden] {
@@ -348,6 +351,11 @@ dd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.captions .caption .name {
+  flex: 0 1 auto;
+  min-width: 2.5em;
 }
 
 .caption.narrow .extra {
@@ -363,16 +371,27 @@ dd {
   color: var(--own);
 }
 
-/* Whom the player aims at, in the color of the frame around that board. */
+.captions .pip {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-color: var(--own);
+  border-width: 1.5px;
+}
+
+.captions .pips {
+  align-items: center;
+  gap: 0.22rem;
+}
+
+/* In the color of the frame around that board. */
 .caption .target {
-  flex-basis: 100%;
-  overflow: hidden;
+  flex: 0 1 auto;
   min-width: 0;
-  font-size: var(--type-note);
-  line-height: 1.1;
-  text-align: center;
+  margin-left: auto;
+  overflow: hidden;
+  font-size: var(--type-body);
+  font-weight: 500;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .caption .target:empty {
@@ -383,68 +402,54 @@ dd {
   content: "◎ ";
 }
 
-/* A second line, where there is one. */
-.captions .caption:not(.small) {
-  flex-wrap: wrap;
-  row-gap: 0;
-  align-content: center;
-  line-height: 1.1;
+.captions .caption.small {
+  gap: 0.35rem;
+  font-size: max(var(--smallest), 1rem);
 }
 
 .caption.small .target {
-  flex-basis: auto;
   font-size: var(--type-small);
 }
 
-.caption.attacker .name {
+.captions .caption.quiet {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.captions .caption.attacker .name {
   color: var(--attacker);
 }
 
-.captions .caption.small {
-  gap: 0.35rem;
-  padding: 0 0.15rem;
-  font-size: var(--type-small);
-}
-
-/* No room for a row of pips, so the wins are a number beside one. */
-.caption.small .pip:not(:first-child) {
+/* No room for a row of circles, so the wins are a number. */
+.caption.small .pip {
   display: none;
 }
 
-.caption.small .pip {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-width: 1px;
-}
-
-.caption.small .pips {
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.caption.small .pips::after {
+.caption.small .pips:not([data-wins="0"])::after {
+  color: var(--own);
   content: attr(data-wins);
 }
 
-/* A player's round in numbers, under their board. The layout sets the place and the size of the text. */
+/* A player's round in numbers, at the lower left of their board, or in a line under it. The layout sets the place and the size of the text. */
 .round-numbers {
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.8em;
+  gap: 0.5em;
   line-height: 1;
   white-space: nowrap;
 }
 
-.round-numbers[hidden] {
+.round-numbers[hidden],
+.round-numbers.short .extra {
   display: none;
 }
 
 .round-numbers div {
   display: flex;
   align-items: baseline;
-  gap: 0.25em;
+  gap: 0.2em;
 }
 
 /* Digits of one width, so that nothing shakes while they change. */
@@ -456,6 +461,29 @@ dd {
 .round-numbers dt {
   font-size: max(var(--smallest), 0.75em);
   font-weight: 500;
+}
+
+.round-numbers.beside {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.3em;
+}
+
+.round-numbers.beside div {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+
+.round-numbers.beside dd {
+  font-weight: 600;
+}
+
+.round-numbers.beside dt {
+  font-size: max(var(--smallest), 0.56em);
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .waiting {

@@ -22,7 +22,7 @@ let placedFor: number | undefined;
 function drawAll(): void {
   const turn = views[0]?.swap?.active;
   if (places.length !== views.length || turn !== placedFor) {
-    const boards = views.map(({ width, height, swap }) => ({ width, height, ...(swap && { others: swap.others }) }));
+    const boards = views.map(({ width, height, visibleHeight, swap }) => ({ width, height, visibleHeight, ...(swap && { others: swap.others }) }));
     places = placeBoards({ width: canvas.clientWidth, height: canvas.clientHeight, boards, local: [0], captions: false, scale: interfaceScale() });
     placedFor = turn;
   }
