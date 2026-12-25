@@ -7,7 +7,7 @@ import type { Notice } from "../ui/notices";
 import { interfaceScale, SMALLEST_TEXT } from "../ui/scale";
 import type { AssetSet, Color } from "../assets/assets";
 import { NO_EFFECTS, type BoardEffects, type DropTrail, type EffectOptions, type TileLook } from "./boardEffects";
-import { DETAIL_CELL, edgeOf, type BoardPlace, type Box, type SwapPlace } from "./boardLayout";
+import { DETAIL_CELL, edgeOf, type BoardPlace, type Box, type OtherPlace } from "./boardLayout";
 import { barParts } from "./garbageBar";
 import { SpriteBatch } from "./spriteBatch";
 import { columnTops } from "./stackOutline";
@@ -43,6 +43,10 @@ const NEXT_ROWS = 2.75;
 /** Where a shifter also shows what it can become. */
 const NEXT_ROWS_FUSION = 3.4;
 const NEXT_ROWS_CAPSULE = 2;
+/** From this many pixels per unit on, a swap combo fits below hold, with every streak and the round's numbers. */
+const COMBO_UNIT = 14;
+/** From this width on, there is room to say which of a player's other boards is the next one, at a scale of 1. */
+const NEXT_NAME_WIDTH = 100;
 /** From this width on, there is room for a plus sign before the rows that a garbage bar can't show. */
 const PLUS_WIDTH = 26;
 /** Laid over a board whose player is out. What is on a board doesn't follow the theme, and so neither do these. */
@@ -69,6 +73,12 @@ export interface BoardScene {
   effects?: (seat: number, board: number, view: BoardView, options: Pick<EffectOptions, "isReduced" | "isSmall">) => BoardEffects;
   places: readonly BoardPlace[];
   marks?: readonly BoardMark[];
+  /** The time to the next swap, once for everyone. Only in Swap. */
+  clock?: SwapClock | null;
+}
+
+export interface SwapClock extends Pick<SwapView, "framesLeft" | "interval"> {
+  box: Box;
 }
 
 export const EMPTY_SCENE: BoardScene = { views: [], notices: [], places: [] };
@@ -112,7 +122,7 @@ export class BoardRenderer {
   }
 
   /** Every board in its place. `isReduced` is Options → Effects. */
-  draw({ views, notices, effects, places, marks }: BoardScene, isReduced = false): void {
+  draw({ views, notices, effects, places, marks, clock }: BoardScene, isReduced = false): void {
     this.isReduced = isReduced;
     const effectsOf = (seat: number): EffectsOfPlayer => (board, view, cell) => effects?.(seat, board, view, { isReduced, isSmall: cell < DETAIL_CELL }) ?? NO_EFFECTS;
     this.batch.begin(this.assets.colors.background);
@@ -121,12 +131,13 @@ export class BoardRenderer {
       if (place) this.drawPlayer(view, notices[seat] ?? null, effectsOf(seat), place, views.length > 1);
       if (place && marks?.[seat]) this.drawMark(marks[seat], view, place);
     });
+    if (clock) this.drawClock(clock);
     this.batch.end();
   }
 
   /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
   private drawPlayer(view: BoardView, notice: Notice | null, effectsOf: EffectsOfPlayer, place: BoardPlace, marksOut: boolean): void {
-    const { x, y, cell, sides, bar, swap } = place;
+    const { x, y, cell, sides, bar, others } = place;
     const effects = effectsOf(view.swap?.active ?? 0, view, cell);
     // Only the board shakes, and not what stands beside or over it.
     this.drawBoard(view, x, y + Math.round(effects.shake * cell), cell, effects);
@@ -134,37 +145,37 @@ export class BoardRenderer {
     const top = y + (view.height - view.visibleHeight) * cell;
     const height = view.visibleHeight * cell;
     const { unit } = edgeOf(height);
+    const hasComboBeside = sides !== null && unit >= COMBO_UNIT;
     if (sides) {
       this.drawNext(view, sides.right, unit);
-      this.drawHoldAndStreaks(view, sides.left, unit);
+      this.drawHoldAndStreaks(view, sides.left, unit, hasComboBeside);
     }
     if (bar) this.drawGarbageBar(view, bar, cell);
-    if (swap && view.swap) this.drawSwap(view.swap, swap, effectsOf);
-    if (view.swap?.combo && !swap?.combo && view.alive) this.drawSmallCombo(view.swap.combo, x, top, width, cell);
+    if (view.swap) this.drawOthers(view.swap, others, effectsOf);
+    if (view.swap?.combo && !hasComboBeside && view.alive) this.drawSmallCombo(view.swap.combo, x, top, width, cell);
     if (sides && view.alive && view.swap) this.drawWarning(view.swap.framesLeft, x, top, width, height);
     if (marksOut && !view.alive) this.drawOut(view, x, y, cell);
     else if (notice && cell >= DETAIL_CELL) this.drawNotice(notice, x + width / 2, top + unit * 4, width, unit);
   }
 
-  /** The time to the next swap, the combo, and the boards that the player isn't on. */
-  private drawSwap(swap: SwapView, { clock, combo, others }: SwapPlace, effectsOf: EffectsOfPlayer): void {
+  /** The time to the next swap, at the top of the screen. */
+  private drawClock({ box: { x, y, width, height }, framesLeft, interval }: SwapClock): void {
     const { colors, font } = this.assets;
-    const { framesLeft, interval } = swap;
-    const color = framesLeft <= SWAP_WARNING_FRAMES ? colors.garbageReady : colors.garbageOnTheWay;
-    const seconds = String(secondsLeft(framesLeft));
-    if (combo) this.drawSwapMeter(clock, "SWAP IN", seconds, framesLeft / interval, color);
-    else {
-      this.batch.text(`SWAP IN ${seconds}`, clock.x + clock.width / 2, clock.y, readable(clock.height * 0.65), colors.notice, { font, align: "center" });
-      this.drawBar({ ...clock, y: clock.y + clock.height * 0.85, height: clock.height * 0.15 }, framesLeft / interval, color);
-    }
-    if (combo && swap.combo) this.drawSwapMeter(combo, "SWAP COMBO", `+${swap.combo.bonusPercent}%`, swap.combo.framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
+    const bar = Math.max(3, height * 0.14);
+    const size = readable(height * 0.72);
+    this.batch.text(`SWAP IN ${secondsLeft(framesLeft)}`, x + width / 2, y + (height - bar - size) / 2 - size * 0.08, size, colors.notice, { font, align: "center", maxWidth: width });
+    this.drawBar({ x, y: y + height - bar, width, height: bar }, framesLeft / interval, framesLeft <= SWAP_WARNING_FRAMES ? colors.garbageReady : colors.garbageOnTheWay);
+  }
 
+  /** The boards that the player isn't on. */
+  private drawOthers(swap: SwapView, places: readonly OtherPlace[], effectsOf: EffectsOfPlayer): void {
+    const { colors, font } = this.assets;
     swap.others.forEach((view, i) => {
-      const place = others[i];
+      const place = places[i];
       if (!place) return;
       const { name, x, y, cell } = place;
       const isNext = i === 0;
-      const text = `${isNext ? "NEXT: " : ""}${GAME_NAMES[view.gameMode].toUpperCase()}`;
+      const text = `${isNext && name.width >= NEXT_NAME_WIDTH * interfaceScale() ? "NEXT: " : ""}${GAME_NAMES[view.gameMode].toUpperCase()}`;
       this.batch.text(text, name.x + name.width / 2, name.y, readable(name.height * 0.85), isNext ? colors.notice : colors.label, { font, align: "center", maxWidth: name.width * 0.96 });
       // Where the piece would land isn't worth a mark that small tiles would show like the stack.
       this.drawBoard({ ...view, ghost: [] }, x, y, cell, effectsOf((swap.active + 1 + i) % (swap.others.length + 1), view, cell));
@@ -173,27 +184,12 @@ export class BoardRenderer {
     });
   }
 
-  /** A label, a value, and a bar that runs out. */
-  private drawSwapMeter({ x, y, width, height }: Box, label: string, value: string, part: number, color: Color): void {
-    const { colors, font } = this.assets;
-    const middle = x + width / 2;
-    const options = { font, align: "center", maxWidth: width * 0.8 } as const;
-    this.plate(x + width * 0.03, y, width * 0.94, height * 0.96, height / 3, colors.panel);
-    const small = readable(Math.min(16 * interfaceScale(), height * 0.22));
-    // Where the label can't shrink any further, the value makes room for it.
-    const isTight = small > height * 0.22;
-    const large = readable(isTight ? height * 0.8 - small - 5 : height * 0.46);
-    this.batch.text(label, middle, y + (isTight ? -1 : height * 0.08), small, colors.label, options);
-    this.batch.text(value, middle, y + (isTight ? height * 0.8 - 3 - large : height * 0.29), large, colors.notice, options);
-    this.drawBar({ x: x + width * 0.12, y: y + height * 0.8, width: width * 0.76, height: Math.max(3, height * 0.08) }, part, color, colors.background);
-  }
-
   private drawBar({ x, y, width, height }: Box, part: number, color: Color, empty = this.assets.colors.panel): void {
     this.batch.rect(x, y, width, height, empty);
     this.batch.rect(x, y, width * Math.max(0, Math.min(1, part)), height, color);
   }
 
-  /** The combo of an opponent whose board has nothing beside it, along the board's top edge. */
+  /** A swap combo that has no room beside the board, along the board's top edge. */
   private drawSmallCombo({ bonusPercent, framesLeft }: NonNullable<SwapView["combo"]>, x: number, top: number, width: number, cell: number): void {
     const { colors, font } = this.assets;
     const bar = Math.max(2, Math.round(cell / 3));
@@ -603,7 +599,7 @@ export class BoardRenderer {
   }
 
   /** Down the left column. The round's numbers are at its bottom. */
-  private drawHoldAndStreaks(view: BoardView, column: Box, unit: number): void {
+  private drawHoldAndStreaks(view: BoardView, column: Box, unit: number, hasCombo: boolean): void {
     const { colors, font } = this.assets;
     const { x, width } = column;
     const right = x + width;
@@ -635,6 +631,13 @@ export class BoardRenderer {
       this.batch.text("Chain", right, top, heading, colors.label, options);
       this.batch.text(String(length), right, top + heading, value, color, options);
       this.drawMeter({ left, full }, x + edge, top + heading + value * LINE, width - edge * 2, bar, color);
+      top += heading + value * LINE + bar + gap;
+    }
+    if (hasCombo && view.swap?.combo) {
+      const { bonusPercent, framesLeft } = view.swap.combo;
+      this.batch.text("Swap combo", right, top, heading, colors.label, options);
+      this.batch.text(`+${bonusPercent}%`, right, top + heading, value, colors.notice, options);
+      this.drawBar({ x, y: top + heading + value * LINE, width, height: bar }, framesLeft / SWAP_COMBO_FRAMES, colors.targets[0]!);
       top += heading + value * LINE + bar + gap;
     }
     for (const { kind, length } of view.streaks) {

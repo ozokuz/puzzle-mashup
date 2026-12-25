@@ -53,8 +53,8 @@ function partsOf(place: BoardPlace, board: SeatBoards): [string, Box][] {
     ["board", { x: place.x, y: place.y, width: board.width * place.cell, height: board.height * place.cell }],
     ["caption", place.caption], ["bar", place.bar?.box], ["rows left over", place.bar?.more], ["next", place.sides?.right],
     ["hold", place.sides && { ...place.sides.left, height: place.sides.left.height - (place.stats && place.stats.isBeside ? place.stats.box.height : 0) }],
-    ["numbers", place.stats?.box], ["clock", place.swap?.clock], ["combo", place.swap?.combo],
-    ...(place.swap?.others ?? []).flatMap((other, i): [string, Box][] => [[`name ${i}`, other.name], [`other ${i}`, { x: other.x, y: other.y, width: board.others![i]!.width * other.cell, height: board.others![i]!.height * other.cell }]]),
+    ["numbers", place.stats?.box],
+    ...place.others.flatMap((other, i): [string, Box][] => [[`name ${i}`, other.name], [`other ${i}`, { x: other.x, y: other.y, width: board.others![i]!.width * other.cell, height: board.others![i]!.height * other.cell }]]),
   ];
   return all.filter((part): part is [string, Box] => Boolean(part[1]));
 }
@@ -62,11 +62,9 @@ function partsOf(place: BoardPlace, board: SeatBoards): [string, Box][] {
 function expectApart(places: readonly BoardPlace[], boards: readonly SeatBoards[], what: string): void {
   const wrong = places.flatMap((place, seat) => {
     const parts = partsOf(place, boards[seat]!);
-    // The clock for those who only watch is alone above all boards.
-    const inside = place.swap && !place.swap.combo ? parts.filter(([name]) => name !== "clock") : parts;
-    return inside.flatMap(([name, box], i) => [
+    return parts.flatMap(([name, box], i) => [
       ...(isWithin(box, place.slot) ? [] : [`${seat}: ${name} leaves its slot`]),
-      ...inside.slice(0, i).flatMap(([other, second]) => (overlap(box, second) ? [`${seat}: ${name} covers ${other}`] : [])),
+      ...parts.slice(0, i).flatMap(([other, second]) => (overlap(box, second) ? [`${seat}: ${name} covers ${other}`] : [])),
     ]);
   });
   expect(wrong, what).toEqual([]);
