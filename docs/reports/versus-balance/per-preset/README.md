@@ -196,13 +196,13 @@ Each matchup can be changed by itself, by one or two numbers. After that, its fi
 | Now | Alternative | What it takes |
 | --- | --- | --- |
 | **Blob CPUs save for long chains on a nearly full board.** About 15 variants were tried. None was clearly stronger and kept the long chains. | Blob starts surviving earlier. Modern Blob vs Blob at 10% then goes from 1:07 to 1:48, but chains of 6 and more fall from 23% to 12%. Not measured with higher percentages, for the level steps or for #54. | Tuning Blob's matchups again |
-| **CPUs have no [preferences](../spec-58/cpu-preferences.md) in Fusion.** #58 leaves those CPUs out, and a Fusion test failed with them. | On, so that equal Fusion CPUs don't mirror each other | One switch, a test with more rounds, and `step-6` again |
+| **CPUs have no [preferences](../../spec-58/cpu-preferences.md) in Fusion.** #58 leaves those CPUs out, and a Fusion test failed with them. | On, so that equal Fusion CPUs don't mirror each other | One switch, a test with more rounds, and `step-6` again |
 | **Tetra's levels 1 to 3 dig on Modern only.** On Classic a trial seemed to make level 3 weaker against Panel: 20% instead of 32% in 100 rounds, which could be chance. | Undo the fix. At level 3, Tetra then falls from 27 to 13% against Panel, 14 to 8% against Blob and 13 to 6% against Capsule. The last one is with 20 / 175. | Playing the four Modern Tetra matchups again |
 | **Panel CPUs trade two panels on a board sealed by garbage,** only to keep moving. A test asks for a press every 2 seconds. | They wait instead | The test would have to count only gaps where something useful was possible |
 
 ## What changed and why
 
-First game → second / second → first. The numbers are what the old percentages gave in the final run, levels 3–5 together, unless a row says otherwise. The [decision log](../../decision-log.md#issue-68-versus-balance-per-rule-preset) has a reason for each single number.
+First game → second / second → first. The numbers are what the old percentages gave in the final run, levels 3–5 together, unless a row says otherwise. The [decision log](../../../decision-log.md#issue-68-versus-balance-per-rule-preset) has a reason for each single number.
 
 ### Classic
 
@@ -279,7 +279,7 @@ Rounds worth a look with `pnpm inspect`. These were played with other percentage
 - **Modern Tetra vs Capsule, level 5, seed 6824000:** Tetra has a low, clean board and a back-to-back of 9. Capsule has 68 units waiting.
 - **Classic Tetra vs Capsule, level 5, seed 6824000:** Tetra loses with an open shaft beside 10 rows and never gets the piece for it.
 
-**The Panel bug:** with garbage between its panels, the CPU could swap the same two for up to 7.6 seconds, and often lost while doing it. At level 5, 11 of 19 losses to Classic Tetra ended that way. The fix made Panel stronger and Panel vs Panel longer. See [issue 61](../spec-58/issue-61.md#later-fix-the-same-two-panels-over-and-over).
+**The Panel bug:** with garbage between its panels, the CPU could swap the same two for up to 7.6 seconds, and often lost while doing it. At level 5, 11 of 19 losses to Classic Tetra ended that way. The fix made Panel stronger and Panel vs Panel longer. See [issue 61](../../spec-58/issue-61.md#later-fix-the-same-two-panels-over-and-over).
 
 **Tetra's habit, on Modern:** levels 1 to 3 kept saving up for a quad in the right column on top of garbage whose holes were elsewhere. At level 3 they passed up 31% of their chances to clear a line on a low stack. It showed when Tetra vs Panel and Panel vs Panel were inspected again after Panel's fix, 8 rounds per level and preset on seeds 6839700–6839707. `pnpm inspect` shows it in Modern Tetra vs Panel at level 3, seed 6839700, frame 2030, with the CPUs of `3a9d95d`.
 
@@ -289,9 +289,9 @@ Rounds worth a look with `pnpm inspect`. These were played with other percentage
 | Against Blob, 15 / 30 | 8% | **14%** | 2:12 → 3:37 |
 | Against Capsule, 20 / 175 | 6% | **13%** | 4:36 → 5:57 |
 
-Levels 4 and 5 and Classic play as before. More is in [issue 63](../spec-58/issue-63.md#levels-1-to-3-dig-on-modern).
+Levels 4 and 5 and Classic play as before. More is in [issue 63](../../spec-58/issue-63.md#levels-1-to-3-dig-on-modern).
 
-**Tetra's losing moves:** at levels 4 and 5, on both presets, it could pick a move that loses at once although a safe one existed, mostly against Tetra. The fix hardly changes the balance: Modern Tetra vs Panel at level 5 went from 80.5 to 83.5%, and Modern Tetra vs Tetra from 3:55 to 4:06. The same eight matchups miss as before it. See [issue 63](../spec-58/issue-63.md#losing-moves).
+**Tetra's losing moves:** at levels 4 and 5, on both presets, it could pick a move that loses at once although a safe one existed, mostly against Tetra. The fix hardly changes the balance: Modern Tetra vs Panel at level 5 went from 80.5 to 83.5%, and Modern Tetra vs Tetra from 3:55 to 4:06. The same eight matchups miss as before it. See [issue 63](../../spec-58/issue-63.md#losing-moves).
 
 **Panel after its fix:** no swap loop is left, and nothing found explains a miss. At level 3 it sometimes evens out its stack for seconds although a clear is one swap away. Without that it won no more often.
 

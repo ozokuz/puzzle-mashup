@@ -48,7 +48,7 @@ The closest step is level 2 against 1 in Classic Blob: 63.5% (58.7–68.1%). All
 
 ### Versus: 7 matchups miss a target
 
-CPUs of equal level on the same preset. The targets for levels 3–5 are 35–65% of wins together, 20–80% at each level, and a median of 1–5 minutes. Bold misses. The other 13 matchups meet everything. All seven missed in the [balance report](../versus-balance/README.md#why-some-matchups-miss) too, which has the reasons.
+CPUs of equal level on the same preset. The targets for levels 3–5 are 35–65% of wins together, 20–80% at each level, and a median of 1–5 minutes. Bold misses. The other 13 matchups meet everything. All seven missed in the [balance report](../versus-balance/per-preset/README.md#why-some-matchups-miss) too, which has the reasons.
 
 | Matchup | First one wins | Levels 3 / 4 / 5 | Median |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ Questions you have already answered are left out.
 
 | # | Question | Now | Otherwise |
 | --- | --- | --- | --- |
-| 1 | **Keep the four provisional percentages?** Modern Tetra to Capsule, Modern Blob to Blob, Modern Blob to Capsule, Classic Capsule to Capsule | 25%, 12%, 33%, 240% | 20%, 10%, 20% (with 75% back), 200%. [What each does](../versus-balance/README.md#what-you-can-choose) |
+| 1 | **Keep the four provisional percentages?** Modern Tetra to Capsule, Modern Blob to Blob, Modern Blob to Capsule, Classic Capsule to Capsule | 25%, 12%, 33%, 240% | 20%, 10%, 20% (with 75% back), 200%. [What each does](../versus-balance/per-preset/README.md#what-you-can-choose) |
 | 2 | **Is the length of Fusion rounds fine?** Four combinations without Tetra are short, and Tetra + Blob is long | As above | Something else that removes grey garbage without Tetra (open in GDD 11), or a [smaller chain bonus](../fusion-tuning/README.md), which makes others too long |
 | 3 | **How many viruses does a Fusion board start with?** (GDD 11) | 4, one of each color | Any number |
 | 4 | **What does raising do in Fusion without Capsule?** (GDD 11) | Nothing | For example a row of loose pieces |

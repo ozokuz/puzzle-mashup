@@ -1,9 +1,9 @@
-// What happens to match tuning saved before the garbage defaults changed (#24, #58).
+// What happens to match tuning saved before the garbage defaults changed (#24, #58, #93).
 import { expect, test } from "vitest";
 import { readSettings, type Settings } from "../../src/app/shared/settings";
 import { createLobby } from "../../src/core/room/lobby";
 import { DEFAULT_TUNING, setMatchup } from "../../src/core/tuning";
-import { forBothPresets, SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS } from "../support/oldDefaults";
+import { forBothPresets, SAVED_FIRST_DEFAULTS, SAVED_FOURTH_DEFAULTS, SAVED_SECOND_DEFAULTS } from "../support/oldDefaults";
 
 const saved = (value: unknown) => JSON.parse(JSON.stringify(value));
 /** #67 gave each rule preset its own table and kept the values of #56. */
@@ -19,6 +19,7 @@ const OLD = [
 ] as const;
 const OLD_PER_PRESET = [
   ["the defaults of #67", SAVED_THIRD, 3],
+  ["the defaults of #68", SAVED_FOURTH_DEFAULTS, 4],
   ["the first defaults, picked again after #67", forBothPresets(SAVED_FIRST_DEFAULTS), 3],
 ] as const;
 
@@ -64,8 +65,7 @@ test.each(OLD_PER_PRESET)("%s with any change keep every value of each rule pres
 
 test("a host who goes back to old defaults by hand keeps them", () => {
   const now: Settings = readSettings(null);
-  for (const old of [SAVED_FIRST_DEFAULTS, SAVED_SECOND_DEFAULTS]) {
-    const tuning = forBothPresets(old);
+  for (const tuning of [forBothPresets(SAVED_FIRST_DEFAULTS), forBothPresets(SAVED_SECOND_DEFAULTS), SAVED_FOURTH_DEFAULTS]) {
     expect(readSettings(saved({ ...now, lobbySetup: { ...now.lobbySetup, tuning } })).lobbySetup.tuning).toEqual(tuning);
   }
 });

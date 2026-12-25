@@ -40,7 +40,7 @@ test("rounds go as they did when RULES_VERSION was last raised", () => {
   // core/replay/replay.ts, and PROTOCOL_VERSION too, and then put the new numbers here.
   expect({ RULES_VERSION, ...Object.fromEntries(SETUPS.map(([name, setup]) => [name, played(setup)])) }).toMatchInlineSnapshot(`
     {
-      "RULES_VERSION": 3,
+      "RULES_VERSION": 4,
       "alone": 1177084598,
       "blob classic": 1581472463,
       "blob modern": 3151777265,

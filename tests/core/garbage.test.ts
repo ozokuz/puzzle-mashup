@@ -22,16 +22,16 @@ describe("matchup percentages (GDD 3.2)", () => {
   test("the whole table for each rule preset", () => {
     expect(DEFAULT_TUNING.matchups).toEqual({
       classic: {
-        tetra: { tetra: 100, blob: 35, capsule: 75, panel: 120 },
-        blob: { tetra: 50, blob: 15, capsule: 45, panel: 20 },
-        capsule: { tetra: 175, blob: 45, capsule: 240, panel: 150 },
-        panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
+        tetra: { tetra: 100, blob: 30, capsule: 68, panel: 130 },
+        blob: { tetra: 60, blob: 100, capsule: 45, panel: 55 },
+        capsule: { tetra: 200, blob: 52, capsule: 100, panel: 205 },
+        panel: { tetra: 80, blob: 14, capsule: 34, panel: 100 },
       },
       modern: {
         tetra: { tetra: 100, blob: 15, capsule: 25, panel: 40 },
-        blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
-        capsule: { tetra: 200, blob: 90, capsule: 200, panel: 170 },
-        panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
+        blob: { tetra: 85, blob: 100, capsule: 35, panel: 50 },
+        capsule: { tetra: 415, blob: 90, capsule: 100, panel: 200 },
+        panel: { tetra: 160, blob: 33, capsule: 48, panel: 100 },
       },
     });
   });
@@ -57,14 +57,14 @@ describe("matchup percentages (GDD 3.2)", () => {
     }
   });
 
-  test("a Tetra quad is 24 units to Tetra, and 8 to Classic and 3 to Modern Blob", () => {
+  test("a Tetra quad is 24 units to Tetra, and 7 to Classic and 3 to Modern Blob", () => {
     expect(new VersusDriver(QUAD, EMPTY_TETRA).drop(0).waiting).toEqual([0, 24]);
-    expect(new VersusDriver(QUAD, classic(EMPTY_BLOB)).drop(0).waiting).toEqual([0, 8]); // 35% is 8.4
+    expect(new VersusDriver(QUAD, classic(EMPTY_BLOB)).drop(0).waiting).toEqual([0, 7]); // 30% is 7.2
     expect(new VersusDriver(QUAD, EMPTY_BLOB).drop(0).waiting).toEqual([0, 3]); // 15% is 3.6
   });
 
-  test("a 5-unit Blob link is 2 to Classic and 1 to Modern Tetra, and to Blob a fraction that waits for the next attack", () => {
-    for (const [board, units] of [[classic(EMPTY_TETRA), 2], [EMPTY_TETRA, 1], [classic(EMPTY_BLOB), 0], [EMPTY_BLOB, 0]] as const) {
+  test("a 5-unit Blob link is 3 to Classic and 4 to Modern Tetra, and 5 to Blob", () => {
+    for (const [board, units] of [[classic(EMPTY_TETRA), 3], [EMPTY_TETRA, 4], [classic(EMPTY_BLOB), 5], [EMPTY_BLOB, 5]] as const) {
       const d = new VersusDriver(TWO_CHAIN, board).drop(0);
       d.until(() => d.of("attack", 0).length > 0);
       expect(d.of("attack", 0)).toMatchObject([{ units: 5 }]);
@@ -76,17 +76,17 @@ describe("matchup percentages (GDD 3.2)", () => {
 describe("Capsule vs Panel (GDD 3.1 and 3.2)", () => {
   const OWN = percentages({ capsule: { panel: 40 }, panel: { capsule: 60 } });
 
-  test("by default 12 units are 20 to Modern and 18 to Classic Panel, and 6 and 5 to Capsule", () => {
-    for (const [board, units] of [[EMPTY_PANEL, 20], [classic(EMPTY_PANEL), 18]] as const) {
+  test("by default 12 units are 24 to Panel on both presets, and 5 to Modern and 4 to Classic Capsule", () => {
+    for (const [board, units] of [[EMPTY_PANEL, 24], [classic(EMPTY_PANEL), 24]] as const) {
       const d = new VersusDriver(FOUR_LINES_CAPSULE, board).frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
       d.until(() => d.of("attack", 0).length > 0);
       expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
-      expect(d.of("garbageSent", 0)).toMatchObject([{ units }]); // 170% is 20.4 and 150% is 18
+      expect(d.of("garbageSent", 0)).toMatchObject([{ units }]); // 200% is 24 and 205% is 24.6
     }
-    for (const [board, units] of [[EMPTY_CAPSULE, 6], [classic(EMPTY_CAPSULE), 5]] as const) {
+    for (const [board, units] of [[EMPTY_CAPSULE, 5], [classic(EMPTY_CAPSULE), 4]] as const) {
       const d = new VersusDriver(panelSetup(["RRRGGG", "BBBYYY"]), board).frames(1);
       expect(d.of("attack", 0)).toMatchObject([{ units: 12 }]);
-      expect(d.of("garbageSent", 0)).toMatchObject([{ units }]); // 50% is 6 and 45% is 5.4
+      expect(d.of("garbageSent", 0)).toMatchObject([{ units }]); // 48% is 5.76 and 34% is 4.08
     }
   });
 
@@ -168,7 +168,7 @@ describe("from clear to landing (GDD 3.3)", () => {
       ["tetra", "tetra", 72], ["tetra", "blob", 25], ["tetra", "capsule", 54], ["tetra", "panel", 18], // of 24 units
       ["blob", "tetra", 6], ["blob", "blob", 1], ["blob", "capsule", 4], ["blob", "panel", 1], // of 5
       ["capsule", "tetra", 72], ["capsule", "blob", 21], ["capsule", "panel", 14], // of 12
-      ["capsule", "capsule", 33], // of 4 pieces
+      ["capsule", "capsule", 99], // of 12 pieces
       ["panel", "tetra", 36], ["panel", "blob", 14], ["panel", "capsule", 21], ["panel", "panel", 18], // of 12
     ] as const)("%s against %s: %i", (from, to, units) => {
       expect(clear(from, to, 0)).toEqual([0, units]);

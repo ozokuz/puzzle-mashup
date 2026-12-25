@@ -297,7 +297,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 | --- | --- |
 | `plans.ts` | `PLANS`: per step, a list of `PlaytestCase`s with match setup, players, rounds, first seed, optional garbage from nobody and what each seat targets. `step7.ts` makes the plan with more than two players, and `step10.ts` all earlier plans once more |
 | `players.ts` | `Player` (view and own events in, buttons out), `PlayerSpec` and `createPlayer`. Add a kind of player here |
-| `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup of equal CPUs with at least 200 rounds over levels 4–6 and both seat orders at each of them, which only the `balance` plan has |
+| `balance.ts` | `compareMatchups`: wins and lengths per matchup, over both seat orders, and whether they meet `TARGETS`. It judges every same-preset matchup between CPUs of the top level with at least 200 rounds and both seat orders, which only the `balance` plan has |
 | `report.ts` `compareLevels` | Win rates between neighboring CPU levels. A plan with them passes only if every 95% interval is above half |
 | `step8.ts` | The cases of `step-8` and `step-8-trial`, with their seeds and numbers of rounds |
 | `step8Matches.ts` | The cases of `step-8-matches`: whole Swap matches of 3 to 99 players, online with `TROUBLES` or on one computer |
@@ -324,7 +324,7 @@ A playtest is data plus a runner. Reports from finished steps are in `docs/repor
 - `step-9` plays full Fusion, with fillers, shifters and many players. `step-9-trial` is the same on other seeds, for trying things out.
 - `swap` is a quick look at Swap: every set of games at every level, with random buttons and scripts, over a poor link, and 8 players. For a plan with Swap, `plans.ts` has `swapping` for any players and `swapLevels` to compare CPU levels.
 - `step-8` plays every set of games in Swap with a swap every 10, 30 and 120 seconds: equal CPUs, each level against the one below, random buttons, online and with 3 to 99 players. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-8-trial` has the same cases with fewer rounds, on seeds of its own.
-- `balance` is the largest plan. It plays every same-preset Versus matchup between equal CPUs and judges it by the targets of #25: about 14 minutes on 18 threads. A missed target is shown but doesn't fail the playtest, because CPUs differ in strength between games. Use `--seed` with fresh seeds after a change; the used ones are in the [balance report](reports/versus-balance/README.md).
+- `balance` plays every same-preset Versus matchup between CPUs of the top level, 200 rounds each, and judges it by the targets of #93 ([ADR 2](adr/0002-same-game-baseline-and-top-cpu-balance.md)). A missed target is shown but doesn't fail the playtest. Its seeds are for the final run only. Use `--seed` with others while tuning; the used ones are in the [balance report](reports/versus-balance/README.md).
 - `step-7` plays 3, 4, 8 and 99 players in Versus and Fusion, with every scoring mode and targeting strategy, on one computer and online. It is meant to be [played in parts](#playing-a-plan-in-parts). `step-7-trial` has the same cases with one in ten rounds, on seeds of its own. The whole plan takes about 70 minutes on 4 threads.
 - `step-10` repeats all of these on fresh seeds: 75,367 rounds, about three hours on 4 threads. See [below](#the-last-plan-in-shares).
 - The `capsule-levels` plan only ranks Capsule's CPU levels, for a quick check after changing its planner.
@@ -364,7 +364,7 @@ pnpm playtest step-10 --join test-results/step-10/versus --join test-results/ste
 | Share | Holds | Rounds | Minutes on 4 threads |
 | --- | --- | --- | --- |
 | `versus` | Versus of steps 1 to 5 and 7, and the CPU levels of Panel and Capsule | 17,359 | 25 |
-| `balance` | The balance plan | 16,000 | 27 |
+| `balance` | The balance plan. It had 16,000 rounds in the final run, and has 4,000 since #93 | 16,000 | 27 |
 | `swap` | Swap | 4,652 | 7 |
 | `fusion` | All Fusion, also of steps 6 and 7 | 10,640 | 55–75 |
 | `open` | Every round of any plan with an attack whose percentage is provisional (`OPEN_PERCENTAGES` in `step8.ts`) | 26,716 | 65 |
