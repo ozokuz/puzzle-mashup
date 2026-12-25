@@ -52,6 +52,7 @@ export function titleScreen(app: App, message = ""): Screen {
         el("p", { class: "hint" }, el("span", {}, key("↑↓←→"), "choose"), el("span", {}, key("Enter"), key("Ⓐ"), "select"), el("span", {}, key("Esc"), "back")),
       ),
     ),
+    fillsWindow: true,
     menuStays: true,
     onNav: (command) => menu.onNav(command),
     // Whatever was open has closed, also joining a room that hasn't answered yet.

@@ -54,7 +54,7 @@ test("host, guest and spectator get along with 2, 8 and 99 players", { timeout: 
   await joinRoom(guest, await openRoom(host));
   await counts(host, "2 of 99 · 1 of 8 here");
   expect(await host.playerRow(1)).toMatchObject({ name: "Player 1", role: "host, you", state: "Not ready" });
-  expect(await host.playerRow(2)).toMatchObject({ name: "Player 2", role: "guest", controls: "Another computer" });
+  expect(await host.playerRow(2)).toMatchObject({ name: "Player 2", role: "player", controls: "Another computer" });
   expect(await guest.playerRow(1)).toMatchObject({ role: "host", controls: "Another computer" });
   expect(await guest.playerRow(2)).toMatchObject({ role: "you", controls: "Keyboard · Standard" });
   // The host passes on the address and the code. Guests don't have them.

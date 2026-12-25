@@ -33,6 +33,11 @@ export function measureGarbage(waiting: WaitingGarbage[], boards: Boards, active
   }
 }
 
+/** Whether something waits that isn't a whole unit on the active board. It counts again on a board where it is. */
+export function isOnlyFraction(waiting: readonly WaitingGarbage[]): boolean {
+  return totalUnits(waiting) === 0 && waiting.some(({ left = 0 }) => left > 0);
+}
+
 /** The waiting garbage as separate pieces: an attack from the active board's own game can bring several. */
 export function piecesInSwap(waiting: readonly WaitingGarbage[], boards: Boards, active: number): WaitingGarbage[] {
   return pieces(waiting, boards, active).flat();

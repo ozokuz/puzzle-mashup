@@ -46,10 +46,16 @@ html {
   --type-body: max(var(--smallest), 1rem);
   --type-item: max(var(--smallest), 1.1rem);
   --type-large: 1.35rem;
+  --type-row: 1.5rem;
   --type-number: 1.8rem;
   --type-title: 2.25rem;
+  --type-display: 2.6rem;
   --type-name: 3.5rem;
   --radius: 0.2rem;
+  /* The widths of the title's menu and of a side panel, and the height of the bar under a replay. */
+  --rail: 27.8rem;
+  --panel: 28.7rem;
+  --replay-bar: 5.25rem;
   font-family: "Barlow Semi Condensed", "Puzzle Mashup Symbols", sans-serif;
   color: var(--text);
   background: var(--canvas);
@@ -394,7 +400,7 @@ dt {
 
 .captions .caption.small {
   gap: 0.35rem;
-  font-size: max(var(--smallest), 1rem);
+  font-size: var(--type-body);
 }
 
 .caption.small .target {
@@ -556,7 +562,6 @@ dt {
 
 /* The title: a menu on the left that stays, over falling pieces. ScreenStack gives what opens from it the class "beside". */
 .title {
-  --rail: 27.8rem;
   display: block;
   padding: 0;
 }
@@ -567,7 +572,6 @@ dt {
 }
 
 .screen.beside {
-  --rail: 27.8rem;
   left: var(--rail);
   width: auto;
   align-items: flex-start;
@@ -620,6 +624,11 @@ dt {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Gone at once, when it would have faded. */
+  .watching {
+    animation: fade-out 0s 7s forwards;
+  }
+
   /* Each stands where it would have begun. */
   .falling-piece {
     animation-play-state: paused;
@@ -966,7 +975,7 @@ kbd {
 
   & .standings:not(.many) .standing:not(.header) {
     padding: 0.42rem 0;
-    font-size: 1.5rem;
+    font-size: var(--type-row);
     border-top: 1px solid var(--thin);
   }
 
@@ -976,12 +985,12 @@ kbd {
   }
 
   & .standings:not(.many) .standing.first {
-    font-size: 2.3rem;
+    font-size: var(--type-title);
     line-height: 1.6;
   }
 
   & .standings:not(.many) .first .last {
-    font-size: 1.5rem;
+    font-size: var(--type-row);
   }
 }
 
@@ -1005,7 +1014,7 @@ kbd {
   }
 
   & .menu-item {
-    font-size: 2rem;
+    font-size: var(--type-number);
   }
 }
 
@@ -1077,7 +1086,7 @@ kbd {
   & .menu-item {
     justify-content: flex-start;
     padding: 0.35rem 0 0.35rem 1rem;
-    font-size: 2.6rem;
+    font-size: var(--type-display);
     line-height: 1.2;
     color: var(--muted);
     background: none;
@@ -1098,12 +1107,12 @@ kbd {
   align-items: baseline;
   justify-content: space-between;
   padding: 0.6rem 0;
-  font-size: 1.5rem;
+  font-size: var(--type-row);
   border-top: 1px solid var(--thin);
 }
 
 .stats > div:first-child {
-  font-size: 2.9rem;
+  font-size: var(--type-display);
   border-top: 0;
 }
 
@@ -1161,7 +1170,7 @@ kbd {
   display: none;
 }
 
-/* Under the boards of a replay. BAR_HEIGHT in replayScreen.ts is its height. */
+/* Under the boards of a replay. BAR_HEIGHT in replayScreen.ts is its height too. */
 .replay-bar {
   position: absolute;
   right: 0;
@@ -1170,7 +1179,7 @@ kbd {
   display: flex;
   flex-direction: column;
   justify-content: space-evenly;
-  height: 5.25rem;
+  height: var(--replay-bar);
   padding: 0 1.25rem;
   font-weight: 600;
   pointer-events: auto;
@@ -1205,8 +1214,7 @@ kbd {
 }
 
 .replay-bar button:hover:enabled {
-  background: var(--accent-soft);
-  box-shadow: inset 0 -0.2rem var(--accent);
+  box-shadow: inset 0 -0.2rem var(--muted);
 }
 
 .replay-bar button:disabled {
@@ -1258,10 +1266,10 @@ kbd {
 }
 
 /*
- * Side panels and the lobby (GDD 7). Every overlay over the lobby or the boards is a panel at the right edge. The
- * results of a match take the whole window, and the menu of a replay has its own look.
+ * Side panels and the lobby (GDD 7). ScreenStack gives the class to everything that opens over the lobby, the boards or
+ * the results of a match.
  */
-:is(.lobby, .play:not([data-screen="replay"])) ~ .overlay:not([data-screen$="results"]) {
+.screen.side-panel {
   align-items: flex-end;
   padding: 0;
   /* Dimmed, but the boards can still be followed. */
@@ -1306,9 +1314,19 @@ kbd {
   }
 }
 
+/* A replay's bar stays in view and can be clicked, except while something waits for a press. */
+[data-screen="replay"] ~ .side-panel {
+  padding-bottom: var(--replay-bar);
+
+  &:not(.modal) {
+    height: calc(100% - var(--replay-bar));
+    padding: 0;
+  }
+}
+
 /* The first one comes in from the edge. Those it leads to are just there. */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.lobby, .play:not([data-screen="replay"]), [data-screen$="results"]) + .overlay:not([data-screen$="results"]) > .card {
+  .screen:not(.side-panel) + .side-panel > .card {
     animation: slide-in 0.13s ease-out;
   }
 }
@@ -1319,12 +1337,8 @@ kbd {
   }
 }
 
-:root {
-  --panel: 28.7rem;
-}
-
 /* Lists of settings, one line under the other. `:where` keeps them easy to override. */
-:root .menu:where(.lobby .settings, .lobby .seats, :is(.lobby, .play:not([data-screen="replay"])) ~ .overlay:not([data-screen$="results"]) .menu) {
+:root .menu:where(.lobby .settings, .lobby .seats, .side-panel .menu) {
   flex: 0 1 auto;
   gap: 0;
   width: auto;

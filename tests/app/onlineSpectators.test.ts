@@ -39,6 +39,12 @@ test("somebody joins during a round of two, watches it to its end, and gets a se
   await host.press("KeyA", "Space", "KeyD", "Space");
   await joinRoom(guest, invitation, "Player", "play");
   expect(await captions(guest)).toEqual(["Player 1", "CPU 2 (Medium)"]);
+  // The hint fades, or with reduced motion is just gone after as long.
+  const leaves = () => guest.page.locator(".watching").evaluate((hint) => (({ animationDuration, animationDelay }) => [animationDuration, animationDelay])(getComputedStyle(hint)));
+  expect(await leaves()).toEqual(["1s", "6s"]);
+  await guest.page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await leaves()).toEqual(["0s", "7s"]);
+  await guest.page.emulateMedia({ reducedMotion: null });
   await expectMoves(guest);
   await guest.screenshotSizes("spectator-two");
   expect(await host.topScreen(), "nobody waited for them").toBe("play");

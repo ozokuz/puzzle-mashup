@@ -13,7 +13,7 @@ import type { MatchSetup, SeatSetup } from "./match";
 import { checksumPlain } from "./plainData";
 import { createStream, type BoardSeeds, type RandomStream } from "./random";
 import { activeBoard, boardsOf, comboFramesLeft, countClear, noCombo, swapTo, type SwapCombo, type SwapState } from "./swap";
-import { measureGarbage, piecesInSwap, takeInSwap } from "./swapGarbage";
+import { isOnlyFraction, measureGarbage, piecesInSwap, takeInSwap } from "./swapGarbage";
 import { countEvent, countFrame, newTally, statsOf, type RoundStats, type RoundTally } from "./roundStats";
 import type { StackHeight } from "./targeting";
 import { DEFAULT_TUNING, openerActions } from "./tuning";
@@ -369,6 +369,7 @@ export function viewSeat(seat: SeatState, { boards, swapFrames }: SeatRules, fra
   return {
     ...viewBoard(setup, seat.board),
     waitingGarbage: alive ? totalUnits(seat.waiting) : 0,
+    ...(alive && isOnlyFraction(seat.waiting) && { waitingFraction: true as const }),
     incoming: incoming.map(({ units, readyFrame, shape }) => ({ units, onTheWay: readyFrame > frame, shape })),
     alive,
     ...(swap && {

@@ -1,12 +1,18 @@
 // GDD 7: waiting garbage is a bar as high as the rows it will fill, in the order in which it lands.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { drawnAssets } from "../../src/app/assets/drawnAssets";
+import { placeBoards } from "../../src/app/render/boardLayout";
+import { BoardRenderer } from "../../src/app/render/boardRenderer";
 import { barParts, garbageRows } from "../../src/app/render/garbageBar";
 import type { BoardSetup } from "../../src/core/board";
 import type { BoardView } from "../../src/core/boardView";
 import type { GameMode } from "../../src/core/gameModes";
 import { createMatch } from "../../src/core/match";
+import { drawnByScene } from "../support/drawnBoards";
 import { CALM } from "../support/panel";
 import { game, SwapDriver } from "../support/swap";
+
+vi.mock("../../src/app/render/spriteBatch", async () => (await import("../support/drawnBoards")).batchThatRecords());
 
 const FUSION: BoardSetup = { gameMode: "fusion", games: ["tetra", "blob"] };
 const single = (gameMode: GameMode): BoardSetup => ({ gameMode, rulePreset: "modern" });
@@ -59,6 +65,39 @@ test("right after a swap it is the garbage of the new board", () => {
   d.match.step([], [{ seat: 0, from: 1, fromBoard: 0, forBoard: 0, units: 24, frame: d.match.roundFrame, readyFrame: 100_000, attack: { units: 24, growth: 1000 } }]);
   const turns = [0, 1, 2, 3, 4].map((turn) => bar((turn === 0 ? d : d.swapNow(turn).frames(1)).view()));
   expect(turns.map((parts) => parts.reduce((sum, [rows]) => sum + (rows as number), 0))).toEqual([4, 8 / 6, 0.5 + 1 + 0.5 + 2 / 8, 1, 4]);
+});
+
+describe("after a swap, garbage that comes to less than a unit on the new board", () => {
+  const to = (gameMode: "blob" | "panel", units: number) => {
+    const boards = [game("tetra", [], "OOOOOOOO"), gameMode === "blob" ? game("blob", [], "RGBYRGBYRGBY") : game("panel", ["RGBYRG"], CALM)];
+    const d = new SwapDriver([boards, boards]);
+    if (units > 0) d.match.step([], [{ seat: 0, from: 1, fromBoard: 0, forBoard: 0, units, frame: d.match.roundFrame, readyFrame: 0, attack: { units, growth: 1000 } }]);
+    return d.swapNow(1).frames(1);
+  };
+
+  test.each([["blob", 1], ["blob", 2], ["panel", 1], ["panel", 3]] as const)("still shows on %s, from %i units for Tetra", (gameMode, units) => {
+    const d = to(gameMode, units);
+    // It is still too little to count, for the rules and for CPUs.
+    expect(d.view()).toMatchObject({ waitingGarbage: 0, incoming: [] });
+    for (const cell of [10, 40]) {
+      const { parts, moreRows } = barParts(d.view(), cell);
+      expect(parts).toEqual([{ bottom: 0, height: 3, onTheWay: true }]);
+      expect(moreRows).toBe(0);
+    }
+    // And the renderer draws it, at the board's left edge.
+    const [place] = placeBoards({ width: 1280, height: 800, boards: [d.view()], local: [0], captions: false });
+    const { x, width } = place!.bar!.box;
+    expect(drawnByScene(new BoardRenderer({} as HTMLCanvasElement, drawnAssets), { views: [d.view()], notices: [], places: [place!] })).toContainEqual(
+      ["rect", x, expect.any(Number), width, 3, drawnAssets.colors.garbageOnTheWay],
+    );
+  });
+  test("is gone once the player is out, and wasn't there without an attack", () => {
+    expect(garbageRows(to("blob", 0).view())).toEqual([]);
+    const d = to("blob", 2);
+    d.match.step([], [], [], [{ seat: 0, frame: d.match.roundFrame }]);
+    expect(d.view().alive).toBe(false);
+    expect(garbageRows(d.view())).toEqual([]);
+  });
 });
 
 describe("on the screen", () => {

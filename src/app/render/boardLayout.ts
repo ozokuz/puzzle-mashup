@@ -165,8 +165,12 @@ export function placeBoards({ width, height, boards, local, captions, stats = fa
   const opponents = all.filter((seat) => !local.includes(seat));
   const put = (seats: readonly number[], area: Box, grid: Grid) =>
     putGrid(seats, area, grid, boards, captions).places.forEach((place, i) => (places[seats[i]!] = local.includes(seats[i]!) ? place : { ...place, stats: null }));
-  const bestFor = (seats: readonly number[], areaWidth: number, sides: "always" | "ifRoom", areaHeight = height) =>
-    bestGrid(seats.map((seat) => boards[seat]!), areaWidth, areaHeight, captions, sides, stats && seats.some((seat) => local.includes(seat)), scale, own.length > 0 && !seats.some((seat) => local.includes(seat)));
+  const bestFor = (seats: readonly number[], areaWidth: number, sides: GridRequest["sides"], areaHeight = height) => {
+    const hasLocal = seats.some((seat) => local.includes(seat));
+    return bestGrid({
+      seats: seats.map((seat) => boards[seat]!), width: areaWidth, height: areaHeight, captions, sides, scale, hasStats: stats && hasLocal, isQuiet: own.length > 0 && !hasLocal,
+    });
+  };
 
   // Two players look at each other as equals, and without a player here nobody is more important.
   if (boards.length <= 2 || opponents.length === 0) put(all, { x: 0, y: 0, width, height }, bestFor(all, width, "always"));
@@ -358,8 +362,17 @@ function placeSwap(area: Box, side: SwapSide, others: readonly BoardSize[], heig
 
 const allBoards = (seats: readonly SeatBoards[]) => seats.flatMap((seat): BoardSize[] => [seat, ...(seat.others ?? [])]);
 
+interface GridRequest extends Size, Pick<Grid, "scale" | "isQuiet"> {
+  seats: readonly SeatBoards[];
+  captions: boolean;
+  /** Whether there is always something beside the boards, or only where they stay large enough. */
+  sides: "always" | "ifRoom";
+  /** Whether somebody among them has the round's numbers. */
+  hasStats: boolean;
+}
+
 /** Tries every number of columns, and takes the one whose boards are largest. */
-function bestGrid(seats: readonly SeatBoards[], width: number, height: number, captions: boolean, sides: "always" | "ifRoom", hasStats: boolean, scale: number, isQuiet: boolean): Grid {
+function bestGrid({ seats, width, height, captions, sides, hasStats, scale, isQuiet }: GridRequest): Grid {
   const heights = equalHeights(allBoards(seats));
   const isSwap = seats.some((seat) => seat.others);
   const search = (hasSides: boolean, stats: Grid["stats"]): Grid => {

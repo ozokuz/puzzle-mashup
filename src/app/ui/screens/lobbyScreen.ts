@@ -138,7 +138,7 @@ function seatRows(app: App, room: Room, ids: SeatIds): SeatRows {
     if (isCpu(seat)) return "";
     if (seat === room.hostSeat) return room.online && isHere(seat) ? "host, you" : "host";
     if (!room.online) return "";
-    return isHere(seat) ? "you" : "guest";
+    return isHere(seat) ? "you" : "player";
   };
   /** An item that asks and does nothing any more once its player is gone. */
   const shown = (id: number, item: MenuItem, isShown: (seat: number) => boolean = () => true): MenuItem => {
@@ -186,7 +186,7 @@ function seatRows(app: App, room: Room, ids: SeatIds): SeatRows {
     return {
       ...shown(id, {
         label: name(seat()),
-        games: () => (isShared() ? [] : gamesOf(choiceOf(room.lobby, seat()))),
+        games: () => gamesOf(choiceOf(room.lobby, seat())),
         detail: () => (room.isAbsent(seat()) ? ABSENT : isReady(seat()) ? "Ready" : "Not ready"),
         // For anyone else, left and right have nothing to change here and go across.
         ...(isCpu(seat()) && room.isHost ? { adjust: (direction) => changeLevel(seat(), direction) } : {}),
@@ -197,7 +197,7 @@ function seatRows(app: App, room: Room, ids: SeatIds): SeatRows {
       part: PARTS.players,
       columns: [
         { name: "role", text: text(role) },
-        { name: "game", text: text((at) => (isShared() ? "" : shortChoiceName(choiceOf(room.lobby, at)))) },
+        { name: "game", text: text((at) => shortChoiceName(choiceOf(room.lobby, at))) },
         { name: "controls", text: text(controls) },
       ],
       tone: () => (ids.seatOf(id) !== null && isReady(seat()) && !room.isAbsent(seat()) ? "good" : "warning"),
@@ -219,6 +219,7 @@ function seatScreen(app: App, room: Room, ids: SeatIds, id: number, rows: SeatRo
   const screen: Screen = {
     ...menuCard("seat", title, menu, "← → change · Select a profile to see and change its controls"),
     onReturn: () => menu.refresh(),
+    onSettingsChanged: () => menu.refresh(),
     onRoomChanged: () => {
       if (ids.seatOf(id) !== null) return menu.refresh();
       app.screens.returnTo(screen);
@@ -422,6 +423,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
     return element;
   };
   return {
+    fillsWindow: true,
     element: el(
       "section",
       { class: "screen lobby", "data-screen": "lobby" },
@@ -443,6 +445,7 @@ export function lobbyScreen(app: App, room: Room, focus?: LobbyFocus): Screen {
       return direction !== null;
     },
     onReturn: () => menu.refresh(),
+    onSettingsChanged: () => menu.refresh(),
     onRoomChanged: () => menu.refresh(),
   };
 }

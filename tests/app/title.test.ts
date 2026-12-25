@@ -329,17 +329,22 @@ test("50 replays with long lines are usable in the smallest window", async () =>
   await items.nth(25).click();
   await top("replay-file");
   await app.screenshotSizes("title-replay-file");
-  // The replay has the whole window, and nothing falls behind it. What opens over it stands in the middle.
+  // The replay has the whole window, and nothing falls behind it. What opens over it is a side panel, not beside a menu that isn't there.
   await app.choose("Watch");
   await top("replay");
   await app.page.waitForTimeout(500);
   await app.press("Escape");
   await top("replay-menu");
+  await app.focusedItem();
   expect(await app.page.locator('[data-screen="replay"]').boundingBox()).toMatchObject({ x: 0, width: 1280 });
   expect(await app.page.locator(".title").isVisible()).toBe(false);
   expect(await app.page.evaluate(() => document.getAnimations().filter((one) => one.playState === "running").length)).toBe(0);
   const box = (await app.page.locator(".screen:last-child .card").boundingBox())!;
-  expect(box.x + box.width / 2).toBeCloseTo(640, 0);
+  expect(box.x + box.width).toBeCloseTo(1280, 0);
+  for (const [width, height] of [[1920, 1080], [1280, 800], [960, 600]] as const) {
+    await app.resize(width, height);
+    await app.screenshot(`replay-menu-${width}x${height}`);
+  }
   await app.choose("Back to the replays");
   await top("replay-file");
   expect(await isBeside()).toBe(true);

@@ -1,11 +1,12 @@
+import type { CpuLevel } from "../../core/cpu/levels";
 import type { Lobby } from "../../core/room/lobby";
 import { currentRound, type MatchSeries } from "../../core/room/series";
 import { el } from "./dom";
-import { joinNames } from "./names";
+import { joinNames, nameAndLevel } from "./names";
 
 /** All that this needs of a lobby. A replay has no more. */
 export interface NamedSeats {
-  readonly seats: readonly { player: { name: string } }[];
+  readonly seats: readonly { player: { name: string; level?: CpuLevel } }[];
 }
 
 /** Winners named in a title. */
@@ -24,21 +25,19 @@ export function winnersText(seats: NamedSeats, winners: readonly number[], prize
 
 /** The same as the heading of a whole screen, with the names large. */
 export function winnersHeading(seats: NamedSeats, winners: readonly number[], prize: string): HTMLHeadingElement {
-  const names = namesOf(seats, winners);
+  const isShared = winners.length > 1;
   // A single winner's level is not the name.
-  const at = winners.length === 1 ? names.indexOf(" (") : -1;
-  const [short, level] = at < 0 ? [names, ""] : [names.slice(0, at), names.slice(at)];
-  return largeHeading(short, ...(level ? [el("span", { class: "level" }, level)] : []), ` ${deedOf(winners, prize)}`);
+  const [names, level] = isShared ? [namesOf(seats, winners), ""] : nameAndLevel(seats.seats[winners[0]!]!.player);
+  return largeHeading(names, isShared, ...(level ? [el("span", { class: "level" }, level)] : []), ` ${deedOf(winners, prize)}`);
 }
 
 /** The lines that several names may take before they get smaller. */
 const LINES = 5;
 
-/** A heading over the left side of a whole screen: `large` as large as there is room for, and the rest under it. */
-export function largeHeading(large: string, ...rest: (Node | string)[]): HTMLHeadingElement {
+/** A heading over the left side of a whole screen: `large` as large as there is room for, and the rest under it. `isList` if it names several players. */
+export function largeHeading(large: string, isList: boolean, ...rest: (Node | string)[]): HTMLHeadingElement {
   const heading = el("h2", {}, el("span", { class: "who" }, large), ...(rest.length > 0 ? [el("span", { class: "deed" }, ...rest)] : []));
   // A name stays in one line. Several can wrap between them.
-  const isList = large.includes(", ") || large.includes(" and ");
   if (isList) heading.classList.add("several");
   heading.style.setProperty("--letters", String(isList ? Math.ceil(large.length / LINES) + 4 : large.length));
   return heading;
@@ -50,10 +49,10 @@ export function largeHeading(large: string, ...rest: (Node | string)[]): HTMLHea
  */
 export function scoreCaptions({ seats }: NamedSeats, series: MatchSeries, own: readonly number[] = [], shown = currentRound(series).players): HTMLElement[] {
   return shown.map((seat) => {
-    const { player } = seats[seat]!;
-    // What stands in brackets gives way where there is little room.
-    const [short, ...rest] = (own.includes(seat) ? `${player.name} (you)` : player.name).split(" (");
-    const name = el("span", { class: "name" }, short!, ...(rest.length > 0 ? [el("span", { class: "extra" }, ` (${rest.join(" (")}`)] : []));
+    const [short, level] = nameAndLevel(seats[seat]!.player);
+    // It gives way where there is little room.
+    const extra = level + (own.includes(seat) ? " (you)" : "");
+    const name = el("span", { class: "name" }, short, ...(extra ? [el("span", { class: "extra" }, extra)] : []));
     return el("div", { class: "caption" }, name, scoreOf(series, seat));
   });
 }

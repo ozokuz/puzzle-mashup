@@ -25,7 +25,7 @@ Choices made where [GDD.md](../GDD.md) is silent. The owner can overrule any of 
 
 | Question | Choice | Where |
 | --- | --- | --- |
-| Playing alone, which GDD 7's screen map doesn't show | Each built game and preset is an item on the title screen, beside the rooms that came later | `ui/screens/titleScreen.ts` |
+| Playing alone, which GDD 7's screen map doesn't show | "Play alone" in the title's menu, with a card per game and an item for each of its presets. Until issue 98, each was an item of the title itself. | `ui/screens/playAloneScreen.ts` |
 | Keys in menus | Arrows move, Enter or Space selects, Escape goes back | `input/keyboard.ts` |
 | Escape during play | Pauses, like P | `ui/screens/playScreen.ts` |
 | Resuming from pause | Immediately. GDD 5.4 gives countdowns only after a disconnect. | `ui/screens/playScreen.ts` |
@@ -1212,9 +1212,9 @@ The rows on pieces, their colors and signs, and small boards describe what is no
 | Viruses | Four creatures grown from the signs: a jagged one with bolts for horns, a ball of rays with three eyes, a one-eyed drifter with waving arms, and a sleepy bulb with leaves | `drawn/capsuleTiles.ts` |
 | Linked halves | Rim and shine run through both, and a white clasp holds the middle. On small boards one rim runs around both. | `drawHalf`, `drawSmallTile` |
 | Small boards of a single game | They now have the small signs of their game that Fusion's had, instead of flat colors | `tile` in `render/boardRenderer.ts` |
-| Garbage about to land | Has an arrow beside it, besides its color. The inside is dark, so that holes show. | `drawLanding` |
+| Garbage about to land | Orange, at the bottom of the garbage bar. Until issue 100 its shape stood on the board, with an arrow beside it. | `drawGarbageBar` in `render/boardRenderer.ts` |
 | The ghost | A little brighter, because dark colors were hard to see on the tinted boards | `GHOST` |
-| Menus | The title is written on the games' own tiles, every card has a band of the four games' colors, and items about games show their icons | `drawn/logo.ts`, `ui/gameArt.ts` |
+| Menus | Items about games show their icons. The title written on the games' tiles and the band of colors on every card went with issue 97. | `ui/gameArt.ts` |
 | Swap's clock and combo | On round plates like the other things beside a board. The icons on a Games row are in the order of play. | `drawSwapMeter` in `render/boardRenderer.ts` |
 | Outlined stacks under 4 pixels | In the color of the game's frame with a lighter edge, instead of the same gray in every game | `drawOutline`, `OUTLINE_LIGHT` |
 | Tiles of 4 to 9 pixels | Panel's mark is a shade of the panel's color, and Capsule's rim takes on some of the color under 8 pixels. The eye mixes all pixels of such a tile, and white and dark marks made two panels as close as 3.3. Now no two mixed colors of a game are closer than 8. | `drawn/smallTiles.ts`, `tests/app/artLook.test.ts` |
@@ -1226,7 +1226,7 @@ On 24 December the owner asked for the familiar pieces back, with the new ones a
 | Question | Choice | Decided by |
 | --- | --- | --- |
 | What does everyone see at first? | The pieces from before this ticket: colors, eyes, signs, viruses and garbage | Owner |
-| What does the option change? | "Color-blind look" in Options switches all pieces to the drawings of this ticket. Frames, board tints and the logo stay in both. | Owner |
+| What does the option change? | "Color-blind look" in Options switches all pieces to the drawings of this ticket. Frames and board tints stay in both. | Owner |
 | **The familiar look is close to the original games.** | This ticket had replaced Blob's eyes, Panel's signs and Tetra's colors for that reason too. They are the default again. **To weigh before a public release.** | Open |
 | Where is it saved? | In the player profile, so that export and import carry it. The screen follows the profile of "Player 1 and playing alone". | Provisional |
 | What about two players at one computer? | They share the screen and so the look | Provisional |
@@ -1367,7 +1367,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Do panel swaps in Fusion count? | No, only pieces | `countEvent` |
 | When do the numbers stop? | When the player is out. Each round starts at 0. | `stepSeat` |
 | How are points given? | By the table in GDD 7. Tetra's are the usual ones without levels, Blob's its own from GDD 2.2, and the others are built alike. | `pointsFor` |
-| Who sees them? | Only players at this computer, under their own boards. The strip needs a readable height, so boards can be slightly smaller. Between two players, both boards keep room for it and stay equal. | `placeBoards` |
+| Who sees them? | Only players at this computer. Since issue 100 they stand at the lower left of the board, beside the garbage bar, or in a line under it where that is too narrow to read. | `placeBoards` |
 | What do the results after playing alone show? | The same score, for every game. Before, only Blob had one. | `soloResultsScreen.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because repaired boards carry the tally | `net/protocol.ts` |
 
@@ -1409,7 +1409,11 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | **Which level does a new CPU get? (provisional)** | The last CPU's in the list, or Medium for the first. "Add a CPU" is a button now, where left and right go to the buttons beside it, so it can't have a level of its own. | `newLevel` |
 | Where is the room code? | At the bottom of the match setup, for the host only, as before | `invitationText` |
 | What does a guest see beside "Start"? | The same count, and "The host starts the match" once everyone is ready | `readinessText` |
-| Which screens are side panels? | Everything that opens over the lobby or a match, except the results, which stay cards until they are redesigned. The menu of a replay is in the middle. | `styles.css` |
+| Which screens are side panels? | Everything that opens over the lobby, a match, a replay or the results of a match. The results of a match, and of a round played alone, take the whole window. | `ScreenStack.push` |
+| How does a replay's bar stay usable under its menu? | The panel ends above it, so the round can still be paused, moved and sped up by mouse. If play then reaches the end of the round, the next one waits until the menu is closed. | `styles.css`, `replayScreen.ts` |
+| What does a row show when everyone plays the same? | The same icons and game in every row | `lobbyScreen.ts` |
+| What is somebody on another computer called? | "player". A guest is a computer, and the row already says "Another computer". | `lobbyScreen.ts` |
+| **How does garbage show that comes to less than a unit after a swap? (provisional)** | As the smallest part of the garbage bar, in the color of what can't land yet, and only if nothing else waits. It still counts for nothing in the rules, and CPUs don't go by it. | `BoardView.waitingFraction` |
 | Is the list of players shown behind a panel? | Yes, dimmed and up to date, so a change in the panel can be seen in the row | `ScreenStack.changedOnTop` |
 
 ## Issue 90: CPU levels 0 to 6 and playstyles

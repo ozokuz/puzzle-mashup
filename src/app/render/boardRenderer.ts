@@ -647,7 +647,6 @@ export class BoardRenderer {
 
   /** Waiting garbage as high as the rows it will fill, what lands soonest at the bottom (GDD 7). */
   private drawGarbageBar(view: BoardView, { box, more }: NonNullable<BoardPlace["bar"]>, cell: number): void {
-    if (view.waitingGarbage === 0) return;
     const { colors, font } = this.assets;
     const { parts, moreRows } = barParts(view, cell);
     const floor = box.y + box.height;

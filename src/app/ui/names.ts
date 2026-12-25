@@ -49,6 +49,12 @@ export function shortName(name: string): string {
   return name.split(" (")[0]!;
 }
 
+/** A player's name and, apart from it, a CPU's level in brackets. Empty for people. */
+export function nameAndLevel({ name, level }: { name: string; level?: CpuLevel }): [name: string, level: string] {
+  const end = level === undefined ? "" : ` (${CPU_LEVEL_NAMES[level]})`;
+  return [name.slice(0, name.length - end.length), end];
+}
+
 /** "A, B and C". From `most` names on, the rest are counted. */
 export function joinNames(names: readonly string[], most = Infinity): string {
   const shown = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;

@@ -11,11 +11,13 @@ interface WaitingRows {
 }
 
 /** All waiting garbage of a board as rows, the next to land first. */
-export function garbageRows({ gameMode, width, incoming, waitingGarbage }: BoardView): WaitingRows[] {
+export function garbageRows({ gameMode, width, incoming, waitingGarbage, waitingFraction }: BoardView): WaitingRows[] {
   const all = incoming.map(({ units, onTheWay, shape }): WaitingRows => {
     const fallsInPieces = gameMode === "blob" || gameMode === "fusion" || (gameMode === "capsule" && !shape.cells.some(({ tile }) => isVirus(tile)));
     return { rows: fallsInPieces ? units / width : shape.height, onTheWay };
   });
+  // After a swap it can be less than a unit. How much less can't be seen in a bar anyway.
+  if (waitingFraction) return [{ rows: 0, onTheWay: true }];
   // Too little for any shape, such as part of a Tetra row. It can't land before more has come.
   const rest = waitingGarbage - incoming.reduce((sum, { units }) => sum + units, 0);
   return rest > 0 ? [...all, { rows: rest / UNITS_PER_ROW, onTheWay: true }] : all;

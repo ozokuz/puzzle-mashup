@@ -1,3 +1,4 @@
+import { CPU_LEVEL_NAMES, CPU_LEVELS } from "../../../core/cpu/levels";
 import { FRAMES_PER_SECOND } from "../../../core/match";
 import { playersIn, seriesBefore, type Replay, type ReplayInfo } from "../../../core/replay/replay";
 import type { App } from "../../app";
@@ -8,7 +9,7 @@ import { el } from "../dom";
 import { choice, cycle, Menu, type MenuItem } from "../menu";
 import { shortName } from "../names";
 import { clock } from "../roundNumbers";
-import { ALONE_RESULT, scoreCaptions, winnersText } from "../score";
+import { ALONE_RESULT, scoreCaptions, winnersText, type NamedSeats } from "../score";
 import type { Screen } from "../screen";
 import { menuCard } from "./menuCard";
 import { playScreen, RESULTS_DELAY_MS } from "./playScreen";
@@ -24,7 +25,15 @@ const COMMANDS: Record<string, "toggle" | "restart" | "previous" | "next" | unde
   Start: "toggle", X: "restart", LB: "previous", RB: "next",
 };
 
-const seatsOf = ({ players }: ReplayInfo) => ({ seats: players.map((player) => ({ player })) });
+/** A replay's file has no more of a player than the name, so a CPU's level is read from there. */
+function seatsOf({ players }: ReplayInfo): NamedSeats {
+  return {
+    seats: players.map(({ name }) => {
+      const level = CPU_LEVELS.find((own) => name.startsWith("CPU ") && name.endsWith(` (${CPU_LEVEL_NAMES[own]})`));
+      return { player: { name, ...(level !== undefined && { level }) } };
+    }),
+  };
+}
 
 /** How a round of a match ended, in words. */
 function roundText(info: ReplayInfo, round: number): string {
@@ -79,13 +88,16 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
   let isBroken = false;
   /** The mouse holds the timeline. */
   let isDragging = false;
+  /** The last one that was opened. The bar can change what it shows. */
+  let menu: Menu | undefined;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Goes on a moment after the end, whether play or a jump got there. */
   const goOnAfterEnd = () => {
     clearTimeout(endTimer);
     endTimer = setTimeout(() => {
-      if (!isPlaying || !isOver || isSeeking || isDragging) return;
+      // A menu over it stays until it is closed.
+      if (!isPlaying || !isOver || isSeeking || isDragging || app.screens.top !== screen) return;
       if (round + 1 < rounds.length) open(round + 1, true, speed);
       else setPlaying(false);
     }, RESULTS_DELAY_MS);
@@ -152,6 +164,7 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
     speed = to;
     client.setSpeed(to);
     update();
+    menu?.refresh();
   };
   const faster = (steps: number) => setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.indexOf(speed) + steps, SPEEDS.length - 1))]!);
   const commands = { toggle, restart: () => seek(0), previous: () => goTo(round - 1), next: () => goTo(round + 1) };
@@ -240,8 +253,9 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
           }))
         : []),
     ];
-    const menu = new Menu(app.sounds, items, back);
-    app.screens.push({ ...menuCard("replay-menu", roundName || "Replay", menu, keys), onReturn: () => menu.refresh() });
+    const opened = new Menu(app.sounds, items, back);
+    menu = opened;
+    app.screens.push({ ...menuCard("replay-menu", roundName || "Replay", opened, keys), onReturn: () => opened.refresh() });
   };
 
   const { isPlay: _, element, onOpen, onClose } = playScreen(app, {
@@ -267,8 +281,10 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
     else faster(command === "up" ? 1 : -1);
   };
 
-  return {
+  const screen: Screen = {
+    fillsWindow: true,
     element,
+    onReturn: goOnAfterEnd,
     onOpen: () => {
       onOpen?.();
       client.setSpeed(speed);
@@ -290,4 +306,5 @@ function replayScreen(app: App, { info, rounds }: Replay, { round, isPlaying: st
       return true;
     },
   };
+  return screen;
 }

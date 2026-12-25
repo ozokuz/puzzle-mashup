@@ -1,5 +1,8 @@
 // The lobby in two halves, and side panels (GDD 7).
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { DEFAULT_LOBBY_SETUP } from "../../src/core/room/lobby";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 import { lookAtLobby } from "../support/lobbyLook";
 
@@ -137,6 +140,33 @@ test("Swap and Fusion with all their rows fit or scroll with the focus in view",
   while ((await app.focusedDetail()) !== "Swap") await app.press("ArrowRight");
   await app.focus("Player 1");
   await look("swap-own");
+  expect(app.errors).toEqual([]);
+});
+
+test("each row has the icons and games of its player, also when everyone plays the same", async () => {
+  const games = ["tetra", "blob", "capsule", "panel"] as const;
+  await app.close();
+  const shared = {
+    ...DEFAULT_LOBBY_SETUP.shared, swap: { boards: games.map((gameMode) => ({ gameMode, rulePreset: "classic" as const })) }, fusion: { gameMode: "fusion" as const, games: [...games] },
+  };
+  const people = DEFAULT_LOBBY_SETUP.seats;
+  const cpus = Array.from({ length: 6 }, () => ({ ...people[0]!, player: { kind: "cpu", level: 3 } }));
+  writeFileSync(join(userData.folder, "settings.json"), JSON.stringify({ lobbySetup: { ...DEFAULT_LOBBY_SETUP, selection: "shared", shared, seats: [...people, ...cpus] } }));
+  app = await DesktopApp.launch(userData.folder);
+  await app.choose("Host");
+  await app.screen("lobby");
+  for (const [type, icons, game] of [["Versus", ["tetra"], "Tetra Modern"], ["Swap", games, "Tetra → Blob → Capsule → Panel"], ["Fusion", games, "Tetra + Blob + Capsule + Panel"]] as const) {
+    await app.focus("Match type");
+    while ((await app.focusedDetail()) !== type) await app.press("ArrowRight");
+    for (const player of [1, 2, 8]) expect(await app.playerRow(player), `${type}, player ${player}`).toMatchObject({ games: icons, game });
+    await look(`shared-${type.toLowerCase()}`);
+  }
+  // It follows the setup.
+  await app.focus("Match type");
+  while ((await app.focusedDetail()) !== "Versus") await app.press("ArrowRight");
+  await app.focus("Game");
+  await app.press("ArrowRight");
+  expect((await app.playerRow(8)).game).toBe(await app.focusedDetail());
   expect(app.errors).toEqual([]);
 });
 

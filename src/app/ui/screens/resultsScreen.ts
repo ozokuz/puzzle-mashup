@@ -17,6 +17,7 @@ export interface ResultsParts {
 /** The whole window after a match, or after a round played alone. The name of each such screen ends in "results", which the style sheet goes by. */
 export function resultsScreen(name: `${string}results`, { about, heading, notes = [], content, menu }: ResultsParts): Screen {
   return {
+    fillsWindow: true,
     element: el(
       "section",
       { class: "screen overlay", "data-screen": name },

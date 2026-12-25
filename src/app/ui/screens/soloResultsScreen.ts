@@ -36,7 +36,7 @@ function soloResultsScreen(app: App, board: BoardSetup, summary: RoundSummary): 
   const row = (name: string, value: string) => el("div", {}, el("dt", {}, name), el("dd", {}, value));
   return resultsScreen("results", {
     about: boardName(board),
-    heading: largeHeading(ALONE_RESULT),
+    heading: largeHeading(ALONE_RESULT, false),
     content: el(
       "dl",
       { class: "stats" },

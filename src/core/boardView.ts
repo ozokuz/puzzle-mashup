@@ -80,6 +80,8 @@ export interface BoardView {
   streaks: Streak[];
   /** Units accepted but not landed. */
   waitingGarbage: number;
+  /** Only in Swap: garbage waits that comes to less than a unit on this board, so `waitingGarbage` is 0. For the screen alone. No CPU goes by it. */
+  waitingFraction?: true;
   /** The same garbage in the shapes it will land in, soonest first. Too little for any shape is left out. */
   incoming: IncomingGarbage[];
   alive: boolean;
