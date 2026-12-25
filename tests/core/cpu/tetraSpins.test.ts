@@ -56,8 +56,16 @@ function streaksOf(clears: TetraClear[]): TetraClear[][] {
   return streaks;
 }
 
-/** Enough for an average, because a single round can have few T-spins. */
-const ROUNDS = 10;
+/**
+ * Enough for an average, because a single round can have few T-spins. Level 5 makes about 3.1 doubles in 100 placements,
+ * close to what is asked for. Ten rounds average anything from 2 to 4, so it takes many more to tell.
+ */
+const ROUNDS: Partial<Record<CpuLevel, number>> = { 5: 100, 6: 10 };
+/**
+ * Since #105 clears take 20 frames, so the same placements take 10 to 20% longer. Garbage comes later by as much,
+ * which is as much for every piece as before.
+ */
+const GARBAGE = { often: 700, seldom: 1000 };
 const average = (numbers: number[]) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
 
 const hasBoth = (streak: TetraClear[]) => streak.some(({ lines }) => lines === 4) && streak.some(({ spin }) => spin === "tSpin");
@@ -83,18 +91,18 @@ describe.each(LEVELS)("a level %i Tetra CPU on Modern", (level) => {
   });
 
   test("builds T-spin slots itself, and mixes T-spins and quads in one back-to-back streak", () => {
-    const played = Array.from({ length: ROUNDS }, (_, i) => i + 1).map((seed) => play(level, [], "", 100, { seed, garbageEvery: 900 }));
+    const played = Array.from({ length: ROUNDS[level]! }, (_, i) => i + 1).map((seed) => play(level, [], "", 100, { seed, garbageEvery: GARBAGE.seldom }));
     const rounds = played.map(({ clears }) => clears.filter((clear) => clear !== null));
     const doubles = rounds.flat().filter(({ spin, lines }) => spin === "tSpin" && lines === 2);
     expect(doubles.length / rounds.length).toBeGreaterThanOrEqual(3);
     // 0 for a round without such a streak. The owner set level 5's number: it averages about 3 over many rounds.
     const mixed = rounds.map((clears) => Math.max(0, ...streaksOf(clears).filter(hasBoth).map((streak) => streak.length)));
     expect(average(mixed)).toBeGreaterThanOrEqual(level === 5 ? 2.5 : 4);
-  });
+  }, 300_000);
 
   test("brings every piece to the planned place, with the planned spin", () => {
     for (const seed of [1, 2, 3]) {
-      const { places } = play(level, [], "", 150, { seed, garbageEvery: 600 });
+      const { places } = play(level, [], "", 150, { seed, garbageEvery: GARBAGE.often });
       expect(places.filter(({ straight }) => !straight).length, `seed ${seed}`).toBeGreaterThan(5);
       for (const { planned, locked } of places) expect(locked, `seed ${seed}`).toBe(planned);
     }

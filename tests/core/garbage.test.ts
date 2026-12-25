@@ -191,7 +191,7 @@ describe("from clear to landing (GDD 3.3)", () => {
     // A double and then a double with combo index 1: 6 units each, 1.5 after scaling.
     const d = new VersusDriver(twice, EMPTY_BLOB, { ...PLAIN, multiplierPercent: 50 }).drop(0);
     expect(d.waiting).toEqual([0, 1]);
-    d.drop(0);
+    d.frames(20).drop(0); // The first double takes 20 frames to go.
     expect(d.of("attack", 0)).toMatchObject([{ units: 6 }, { units: 6 }]);
     expect(d.waiting).toEqual([0, 3]);
   });
@@ -204,7 +204,7 @@ describe("from clear to landing (GDD 3.3)", () => {
     const rows = Array<string>(4).fill("####..####");
     const twice: BoardSetup = { ...DOUBLE, start: { rows: [...rows, "....##...."], pieces: "OOO" } };
     const d = new VersusDriver(twice, EMPTY_BLOB, { ...PLAIN, multiplierPercent: 50, openerPlacements: 0 }).give(0, waiting);
-    d.drop(0).drop(0);
+    d.drop(0).frames(20).drop(0);
     expect(d.of("attack", 0)).toMatchObject([{ units: 6 }, { units: 6 }]);
     expect(d.of("garbageCancelled", 0).reduce((sum, e) => sum + e.units, 0)).toBe(cancelled);
     expect(totalSent(d, 0)).toBe(sent);

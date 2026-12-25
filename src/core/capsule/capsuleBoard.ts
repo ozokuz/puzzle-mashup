@@ -9,7 +9,7 @@ import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
 import { CAPSULE_COLORS, capsuleTile, clearLines, columnTop, countViruses, Form, linedUp, settle } from "./capsuleCells";
 import {
-  CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack,
+  CAPSULE_HEIGHT, CAPSULE_RULES, CAPSULE_SPAWN_X, CAPSULE_SPAWN_Y, CAPSULE_VISIBLE_HEIGHT, CAPSULE_WIDTH, capsuleAttack, CLEAR_FRAMES,
   GARBAGE_ROW_UNITS, LINK_FRAMES, RAISE_WAIT, SETTLE_FRAMES, STALL_FRAMES, STALL_HEIGHT, type CapsuleRules, type MoveResult,
 } from "./capsuleRules";
 import { canShiftUp, placeRaisedViruses, placeStartingViruses, shiftUp } from "./viruses";
@@ -291,12 +291,17 @@ function lock(state: CapsuleState, context: BoardContext): void {
   state.settling = { ...noResult(), frames: SETTLE_FRAMES, garbageLanded: false };
 }
 
+/** How long the board waits after a clear or landed garbage: the clear delay if that made a line, and otherwise `calm`. */
+function clearDelayOr(calm: number, { cells }: CapsuleState): number {
+  return linedUp(cells).length > 0 ? CLEAR_FRAMES : calm;
+}
+
 /** Counts down, then clears lines, or attacks, lands garbage and deals the next capsule. */
 function settleStep(state: CapsuleState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
   const cleared = clearLines(state.cells);
   if (cleared) {
-    settling.frames = LINK_FRAMES;
+    settling.frames = clearDelayOr(LINK_FRAMES, state);
     settling.chain++;
     settling.lines += cleared.lines;
     settling.viruses += cleared.viruses;
@@ -319,7 +324,7 @@ function settleStep(state: CapsuleState, settling: Settling, context: BoardConte
     }
     if (landed === "landed") {
       settling.garbageLanded = true;
-      settling.frames = SETTLE_FRAMES;
+      settling.frames = clearDelayOr(SETTLE_FRAMES, state);
       return;
     }
   }

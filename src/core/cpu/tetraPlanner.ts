@@ -8,7 +8,7 @@ import { Tile } from "../tiles";
 import { DEFAULT_TUNING } from "../tuning";
 import { beamSearch, type Candidate, type Limits } from "./beamSearch";
 import type { RulePreset } from "../gameModes";
-import { hold, newPieceInPlay, tap, type CpuCharacter, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
+import { hold, newPieceInPlay, tap, WAIT, type CpuCharacter, type CpuPlanner, type RatedPlan, type ReportOptions } from "./planner";
 import { heights, landRows, measureHeights, place, scratch } from "./tetraBits";
 import {
   LOST, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, styleOf, TACTICS, WEIGHTS, type TetraStyle,
@@ -345,6 +345,7 @@ export function newTetraPlanner(): CpuPlanner<Placement> {
       return beamSearch<Placement, Node>(root, limits, expand, report, BOARDS_PER_FRAME[view.rulePreset!]);
     },
     steer(view, plan, presses) {
+      if (view.falling.length === 0) return WAIT;
       const drop = view.hold ? tap(Button.HardDrop) : hold(Button.SoftDrop);
       if (presses >= STUCK_PRESSES) return drop;
       // The hold must come first. Afterwards it isn't available, so this is the piece the plan is for.

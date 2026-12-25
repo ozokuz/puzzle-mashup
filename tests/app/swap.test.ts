@@ -81,7 +81,11 @@ test("two players set up Swap with the keyboard, extend a combo across a swap, a
   await app.fixSeed(1);
   await app.choose("Start");
   await app.screen("play");
-  await app.press("Space", "Space");
+  await app.press("Space");
+  await expect.poll(async () => (await eventsOf("linesCleared")).length).toBe(1);
+  // The next piece comes once the row is gone.
+  await expect.poll(async () => (await app.views())[0]!.falling.length).toBe(4);
+  await app.press("Space");
   await expect.poll(async () => (await eventsOf("linesCleared")).length).toBe(2);
   await app.screenshotSizes("swap-first-board");
   // Pausing holds the swap back.
