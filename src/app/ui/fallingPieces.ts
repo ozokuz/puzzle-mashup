@@ -50,7 +50,7 @@ export const FALLING: readonly FallingPiece[] = Array.from({ length: COUNT }, (_
   const games = GAME_MODES.length;
   const speed = SLOWEST + (((i * 7) % 22) / 21) * (FASTEST - SLOWEST);
   return {
-    cells: PIECES[GAME_MODES[i % games]!](i * 5, Math.floor(i / games) % 4),
+    cells: PIECES[GAME_MODES[i % games]!](i, Math.floor(i / games) % 4),
     size: 1.6 + ((i * 13) % 30) / 21,
     across: ((i * 761) % 1920) / 1920,
     fallen: ((i * 433) % 1400) / 1400,
