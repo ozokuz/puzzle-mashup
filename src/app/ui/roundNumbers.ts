@@ -1,6 +1,6 @@
 import { FRAMES_PER_SECOND } from "../../core/match";
 import type { RoundStats } from "../../core/roundStats";
-import type { Box } from "../render/boardLayout";
+import type { BoardPlace } from "../render/boardLayout";
 import { el } from "./dom";
 import { interfaceScale, SMALLEST_TEXT } from "./scale";
 
@@ -17,7 +17,7 @@ export function clock(frames: number): string {
 export function roundNumbers({ pace, paceOf, score, apm, vs }: RoundStats, isAlone: boolean): [name: string, value: string][] {
   return [
     [paceOf === "swaps" ? "SPS" : "PPS", pace.toFixed(2)],
-    ...(isAlone ? [["Score", wholeNumber(score)] satisfies [string, string]] : [["APM", apm.toFixed(1)] satisfies [string, string], ["VS", vs.toFixed(1)] satisfies [string, string]]),
+    ...(isAlone ? [["Score", wholeNumber(score)] satisfies [string, string]] : [["APM", apm.toFixed(1)] satisfies [string, string], ["VS Score", vs.toFixed(1)] satisfies [string, string]]),
   ];
 }
 
@@ -26,7 +26,10 @@ const LARGEST = 18;
 const SIZE_BY_HEIGHT = 0.8;
 const SIZE_BY_WIDTH = 1 / 14;
 
-/** The line of numbers under one player's board. */
+/** In a column, the numbers' size as a part of its height. */
+const SIZE_IN_COLUMN = 0.14;
+
+/** The numbers at the lower left of one player's board, or in a line under it. */
 export class RoundNumbers {
   readonly element = el("dl", { class: "round-numbers", hidden: "" });
   private readonly items: { name: HTMLElement; value: HTMLElement }[] = [];
@@ -37,16 +40,23 @@ export class RoundNumbers {
         this.items[i] = { name: el("dt"), value: el("dd") };
         this.element.append(el("div", {}, this.items[i].value, this.items[i].name));
       }
-      if (this.items[i].name.textContent !== name) this.items[i].name.textContent = name;
+      if (this.items[i].name.textContent !== name) {
+        const [first, ...rest] = name.split(" ");
+        this.items[i].name.replaceChildren(first!, ...(rest.length > 0 ? [el("span", { class: "extra" }, ` ${rest.join(" ")}`)] : []));
+      }
       if (this.items[i].value.textContent !== value) this.items[i].value.textContent = value;
     });
   }
 
-  place(box: Box | null): void {
-    this.element.hidden = !box;
-    if (!box) return;
-    const { x, y, width, height } = box;
-    const size = Math.max(SMALLEST_TEXT, Math.min(LARGEST * interfaceScale(), height * SIZE_BY_HEIGHT, width * SIZE_BY_WIDTH));
+  place(stats: BoardPlace["stats"]): void {
+    this.element.hidden = !stats;
+    if (!stats) return;
+    const { box: { x, y, width, height }, isBeside } = stats;
+    const inLine = Math.min(LARGEST * interfaceScale(), height * SIZE_BY_HEIGHT, width * SIZE_BY_WIDTH);
+    const size = Math.max(SMALLEST_TEXT, isBeside ? height * SIZE_IN_COLUMN : inLine);
+    this.element.classList.toggle("beside", isBeside);
+    // "VS Score" is as wide as a whole column of a small board.
+    this.element.classList.toggle("short", !isBeside || width < size * 4.2);
     Object.assign(this.element.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, fontSize: `${size}px` });
   }
 }

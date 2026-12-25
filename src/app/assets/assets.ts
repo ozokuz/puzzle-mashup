@@ -81,8 +81,6 @@ export interface AssetSet {
   drawCrushed(context: CanvasRenderingContext2D, size: number): void;
   /** Goes over each block of a piece that is frozen in place. */
   drawFrozen(context: CanvasRenderingContext2D, size: number): void;
-  /** Stands beside waiting garbage that lands at the next chance, in white. */
-  drawLanding(context: CanvasRenderingContext2D, size: number): void;
   /** Whether equal tiles side by side are drawn joined, as blobs are. */
   joins(tile: number): boolean;
   /** The bridge between joined tiles: how thick, in cells, and whether four in a square are filled in the middle. */
@@ -104,7 +102,7 @@ export interface AssetSet {
     panel: Color;
     label: Color;
     notice: Color;
-    /** Behind waiting garbage: still traveling, or landing at the next chance. */
+    /** Of the garbage bar: still traveling, or landing at the next chance. */
     garbageOnTheWay: Color;
     garbageReady: Color;
     /** What is left of a limit, and the same when little is left. */

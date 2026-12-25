@@ -9,7 +9,7 @@ import type { Press } from "../../input/device";
 import { asksForMenu, heldOn, isPlayPress, pauserOf, type Pauser, type SeatControls } from "../../input/seatControls";
 import { choiceFor, mouseActions, targetingActions, type Point } from "../../input/targetPicker";
 import { EffectTimeline } from "../../render/boardEffects";
-import { placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
+import { LARGE_CAPTION, placeBoards, type BoardSize, type SeatBoards } from "../../render/boardLayout";
 import { EMPTY_SCENE, type BoardMark } from "../../render/boardRenderer";
 import { pickTrack } from "../../shared/songLists";
 import type { RoundPause, RoundPlay, SimFrame } from "../../sim/simProtocol";
@@ -82,7 +82,7 @@ export interface TargetingControls {
 function turnSizes(views: readonly BoardView[]): BoardSize[][] {
   return views.map((view) => {
     const { active, others } = view.swap ?? { active: 0, others: [] };
-    const fromActive = [view, ...others].map(({ width, height }) => ({ width, height }));
+    const fromActive = [view, ...others].map(({ width, height, visibleHeight }) => ({ width, height, visibleHeight }));
     return fromActive.map((_, i) => fromActive[(i - active + fromActive.length) % fromActive.length]!);
   });
 }
@@ -145,7 +145,8 @@ export function playScreen(app: App, { play, people, pausers, controls, isWatchi
       const box = places[seat]?.caption;
       caption.hidden = !box;
       if (!box) return;
-      caption.classList.toggle("small", box.height < Math.round(48 * scale));
+      caption.classList.toggle("small", box.height < Math.round(LARGE_CAPTION * scale));
+      caption.classList.toggle("quiet", places.length > 2 && people.length > 0 && !people.includes(seat));
       caption.classList.toggle("narrow", box.width < 130 * scale);
       Object.assign(caption.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
     });

@@ -2,10 +2,10 @@
 import { describe, expect, test } from "vitest";
 import { placeBoards, type BoardPlace, type BoardSize, type Box, type SeatBoards } from "../../src/app/render/boardLayout";
 
-const TETRA = { width: 10, height: 22 };
-const BLOB = { width: 6, height: 14 };
-const CAPSULE = { width: 8, height: 17 };
-const PANEL = { width: 6, height: 13 };
+const TETRA = { width: 10, height: 22, visibleHeight: 20 };
+const BLOB = { width: 6, height: 13, visibleHeight: 12 };
+const CAPSULE = { width: 8, height: 18, visibleHeight: 16 };
+const PANEL = { width: 6, height: 13, visibleHeight: 12 };
 const GAMES = [TETRA, BLOB, CAPSULE, PANEL];
 const WINDOWS = [[960, 600], [1280, 800], [960, 1200], [1920, 1080], [3440, 1440]] as const;
 
@@ -22,7 +22,9 @@ const isWithin = (inner: Box, outer: Box) =>
 const box = ({ x, y, cell }: { x: number; y: number; cell: number }, { width, height }: BoardSize): Box => ({ x, y, width: width * cell, height: height * cell });
 const withSides = (place: BoardPlace, board: BoardSize): Box => {
   const own = box(place, board);
-  return place.hasSides ? { ...own, x: own.x - 5 * place.cell, width: own.width + 10 * place.cell } : own;
+  if (!place.sides) return own;
+  const { left, right } = place.sides;
+  return { ...own, x: left.x, width: right.x + right.width - left.x };
 };
 
 describe.each(WINDOWS)("in a window of %i × %i", (width, height) => {
@@ -52,8 +54,8 @@ describe.each(WINDOWS)("in a window of %i × %i", (width, height) => {
 
   test.each([[2, 1], [8, 1], [8, 0], [99, 1], [99, 0]])("%i players, %i of them here: a swap moves only what is inside the slots", (players, here) => {
     const at = (turn: number) =>
-      placeBoards({ width, height, boards: seats(players, 4, turn), local: first(here), captions: true }).map(({ slot, caption, room, hasSides, swap }) => ({
-        slot, caption, room, hasSides, clock: swap?.clock, combo: swap?.combo, names: swap?.others.map(({ name }) => name),
+      placeBoards({ width, height, boards: seats(players, 4, turn), local: first(here), captions: true }).map(({ slot, caption, sides, swap }) => ({
+        slot, caption, hasSides: sides !== null, clock: swap?.clock, combo: swap?.combo, names: swap?.others.map(({ name }) => name),
       }));
     for (const turn of [1, 2, 3]) expect(at(turn)).toEqual(at(0));
   });
