@@ -59,7 +59,7 @@ const HIGH_STACK = 10;
 const BOLD = { highStack: 2, steepFrom: 1.5, units: 0.3 };
 /** Points that a virus clearer adds for each virus and for emptying the bottle, and times what a virus in a run counts for. */
 const VIRUS_STYLE = { virus: 80, emptied: 400, run: 2 };
-/** Points that a combo builder adds for a move of `LONG_COMBO` lines or more, and takes from one with fewer while the stack is low. */
+/** Points that a CPU for large combos, which here means many lines in one move, adds for a move of `LONG_COMBO` lines or more, and takes from one with fewer while the stack is low. */
 const LONG_COMBO = 3;
 const COMBO_STYLE = { long: 300, short: -150 };
 /** Points in a board's rating, found by playing against the CPU from before #62. See its report. */

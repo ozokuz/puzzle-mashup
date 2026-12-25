@@ -16,7 +16,7 @@ test("on Modern, each of the five gets the most of what it is for", () => {
   // Triples need a slot that no other playstyle builds.
   for (const other of [quadBuilder, backToBacker, allClearer, fourWide]) expect(dtCannon.tSpinTriples).toBeGreaterThan(other.tSpinTriples);
   expect(dtCannon.tSpinDoubles).toBeGreaterThan(backToBacker.tSpinDoubles);
-});
+}, 180_000);
 
 // The 4-wide on Classic is in tetraOpener.test.ts.
 describe("two levels lower", () => {

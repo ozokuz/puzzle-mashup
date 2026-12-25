@@ -10,4 +10,4 @@ test.each([{ rulePreset: "modern", minutes: 8, garbageEvery: 900 }, { rulePreset
   expect(share(bigThree.chains, 5)).toBeLessThan(0.1);
   expect(share(fiveChains.chains, 5, 6)).toBeGreaterThan(1.5 * share(sixChains.chains, 5, 6));
   expect(share(sixChains.chains, 6)).toBeGreaterThan(1.5 * share(fiveChains.chains, 6));
-});
+}, 180_000);

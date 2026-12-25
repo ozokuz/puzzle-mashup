@@ -384,7 +384,7 @@ Eliminated players keep watching. Others can join a room as spectators without t
 ### 5.6 CPU players
 
 - CPUs can play every game and every match type. They may be weaker at Fusion at first.
-- There are **7 difficulty levels**, set per seat, with the middle one as the default: 0 Starter, 1 Very Easy, 2 Easy, 3 Medium, 4 Hard, 5 Very Hard and 6 Insane. Levels change speed, how far ahead the CPU looks, how often it makes mistakes and which playstyles it knows.
+- There are **7 CPU levels**, set per seat, with the middle one as the default: 0 Starter, 1 Very Easy, 2 Easy, 3 Medium, 4 Hard, 5 Very Hard and 6 Insane. Levels change speed, how far ahead the CPU looks, how often it makes mistakes and which playstyles it knows.
 - **Playstyles:** for every match, each CPU gets one of those that its level knows for its game. In Swap it gets one for each board. Levels 0 and 1 know none: they only clear and survive. **[Start]**
 
 | Game | From level 2 | From level 3 | From level 5 |

@@ -6,7 +6,7 @@ import { createCpus } from "../../../../src/core/cpu/cpuThreads";
 import { CPU_LEVELS, CPU_SKILLS } from "../../../../src/core/cpu/levels";
 import { playstylesFor, rollPersonality, type CpuBoard, type CpuPersonality } from "../../../../src/core/cpu/playstyles";
 import { createMatch, type MatchSetup } from "../../../../src/core/match";
-import { playMinutes } from "../../../support/playstyles";
+import { from, playMinutes } from "../../../support/playstyles";
 
 const MATCHES = Array.from({ length: 300 }, (_, i) => i + 1);
 const modern = (gameMode: "tetra" | "blob" | "capsule" | "panel") => ({ gameMode, rulePreset: "modern" }) as const;
@@ -80,6 +80,16 @@ describe("personality", () => {
   test("a bold CPU saves up more than a careful one", () => {
     const viruses = (aggression: number) => playMinutes(modern("capsule"), 5, { playstyle: "overThreeCombo", aggression }, 8).moves[1]!;
     expect(viruses(1)).toBeLessThan(viruses(0) * 0.8);
+  });
+
+  test("a bold CPU waits for more than single clears in Fusion", () => {
+    const singles = (aggression: number) => playMinutes({ gameMode: "fusion", games: ["tetra", "blob"] }, 6, { playstyle: "sharedChainBuilder", aggression }, 8).chains[1]!;
+    expect(singles(1)).toBeLessThan(singles(0) * 0.8);
+  });
+
+  test("a CPU for large chains makes fewer of them the more it varies", () => {
+    const large = (variation: number) => from(playMinutes(modern("panel"), 6, { playstyle: "largeChains", variation }, 8).chains, 6);
+    expect(large(1)).toBeLessThan(large(0) * 0.8);
   });
 
   test("a CPU that varies leaves its playstyle more often", () => {

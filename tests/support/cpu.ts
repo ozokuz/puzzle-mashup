@@ -5,12 +5,15 @@ import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
 import { createCpu, CpuPlayer, newPlanner, type CpuObserver } from "../../src/core/cpu/cpuPlayer";
 import { CPU_LEVELS, CPU_SKILLS, type CpuLevel } from "../../src/core/cpu/levels";
-import { EVEN_PERSONALITY, type CpuPersonality } from "../../src/core/cpu/playstyles";
+import type { CpuPersonality } from "../../src/core/cpu/playstyles";
 import type { MatchEvent } from "../../src/core/events";
 import type { BoardGame, GameMode } from "../../src/core/gameModes";
 import { createMatch, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { playRound, type PlaytestCase } from "../../tools/playtest/playRound";
 import type { PlayerSpec } from "../../tools/playtest/players";
+
+/** In the middle of everything, for a CPU with nothing of its own. */
+export const EVEN_PERSONALITY: CpuPersonality = { playstyle: null, aggression: 0.5, speed: 1, variation: 0.5 };
 
 const versus = (...boards: BoardSetup[]): MatchSetup => ({ matchType: boards[0]!.gameMode === "fusion" ? "fusion" : "versus", seats: boards.map((board) => ({ board })) });
 const cpu = (level: CpuLevel): PlayerSpec => ({ kind: "cpu", level });

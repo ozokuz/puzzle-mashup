@@ -4,8 +4,11 @@ import type { FusionBoardSetup } from "../../../../src/core/board";
 import type { BoardView } from "../../../../src/core/boardView";
 import { fusionPlanner } from "../../../../src/core/cpu/fusionPlanner";
 import { CPU_SKILLS, type CpuLevel } from "../../../../src/core/cpu/levels";
-import { EVEN_PERSONALITY } from "../../../../src/core/cpu/playstyles";
+import { EVEN_PERSONALITY } from "../../../support/cpu";
 import { createMatch } from "../../../../src/core/match";
+
+/** The playstyle that saves tiles up for a chain. */
+const builder = { ...EVEN_PERSONALITY, playstyle: "sharedChainBuilder" } as const;
 
 const planner = fusionPlanner(["blob", "panel"]);
 
@@ -18,7 +21,7 @@ function viewOf(rows: string[], pieces: string, left: number | null): BoardView 
 
 /** What the CPU does with the first piece. */
 function choose(level: CpuLevel, rows: string[], pieces: string, left: number | null) {
-  const search = planner.search(viewOf(rows, pieces, left), { ...CPU_SKILLS[level], ...EVEN_PERSONALITY, preference: null });
+  const search = planner.search(viewOf(rows, pieces, left), { ...CPU_SKILLS[level], ...builder, preference: null });
   let step = search.next();
   while (!step.done) step = search.next();
   return planner.describe(step.value[0]!);
@@ -44,7 +47,7 @@ describe.each([5, 6] as const)("a level %i CPU", (level) => {
     const [rows, pieces] = near;
     for (const left of [null, 29, 5]) {
       const chosen = choose(level, [...rows], pieces, left);
-      const { withoutHold, withHold } = planner.bestPlacements!(viewOf([...rows], pieces, left), { ...CPU_SKILLS[level], ...EVEN_PERSONALITY });
+      const { withoutHold, withHold } = planner.bestPlacements!(viewOf([...rows], pieces, left), { ...CPU_SKILLS[level], ...builder });
       expect(planner.describe((chosen.first === "hold" ? withHold : withoutHold)!.plan)).toEqual(chosen);
     }
   });

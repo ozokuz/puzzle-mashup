@@ -28,9 +28,6 @@ export interface CpuPersonality {
   variation: number;
 }
 
-/** In the middle of everything, for a CPU with nothing of its own. */
-export const EVEN_PERSONALITY: CpuPersonality = { playstyle: null, aggression: 0.5, speed: 1, variation: 0.5 };
-
 /** Who a CPU is for a whole match: the match's seed, and its seat in the lobby. A tiebreak round numbers its own seats. */
 export interface CpuIdentity {
   matchSeed: number;

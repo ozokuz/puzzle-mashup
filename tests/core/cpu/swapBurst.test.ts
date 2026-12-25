@@ -4,7 +4,7 @@ import { MOST_THREADS } from "../../../src/app/sim/cpuThreads";
 import { builtBoards } from "../../../src/core/board";
 import { createCpus, CpuThreads, ThinkingThread, type ThinkingMessage } from "../../../src/core/cpu/cpuThreads";
 import { CPU_SKILLS } from "../../../src/core/cpu/levels";
-import { EVEN_PERSONALITY } from "../../../src/core/cpu/playstyles";
+import { EVEN_PERSONALITY } from "../../support/cpu";
 import { createMatch } from "../../../src/core/match";
 import { SWAP_SECONDS } from "../../../src/core/swap";
 import { swapCrowd, swapMatch } from "../../../tools/playtest/swapSets";

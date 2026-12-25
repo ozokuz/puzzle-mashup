@@ -13,7 +13,7 @@ import { heights, landRows, measureHeights, place, scratch } from "./tetraBits";
 import {
   LOST, rate, rateForFourWide, rateForQuads, rateForSpins, readyForCombo, SAFE_HEIGHT, styleOf, TACTICS, WEIGHTS, type TetraStyle,
 } from "./tetraRating";
-import { boldness, type CpuPersonality } from "./playstyles";
+import { boldness, devotion, type CpuPersonality } from "./playstyles";
 import { everyPlacement, straightDrops, type Hand, type Placement, type Stack } from "./tetraPlacements";
 import { nextPress, SHAPES, shapeText, T_PIECE } from "./tetraReach";
 import { findSequences, type Sequence, type Sequences } from "./tetraSequences";
@@ -79,7 +79,7 @@ function expandTidily(node: Node, rules: TetraRules, character: CpuPersonality):
     if (lines > 0) {
       const { units } = scoreClear(rules, streaks, lines, "none", false);
       gained += WEIGHTS.line * lines + WEIGHTS.attackUnit * bold * units;
-      if (safe && units < UNITS_PER_ROW * 2) gained += WEIGHTS.wastedLine * lines;
+      if (safe && units < UNITS_PER_ROW * 2) gained += WEIGHTS.wastedLine * devotion(character) * lines;
     } else {
       streaks.combo = 0;
     }
@@ -155,7 +155,7 @@ function expandWithTactics(node: Node, rules: TetraRules, style: TetraStyle): Ta
     let rating = LOST;
     if (survives) {
       measureHeights(scratch);
-      if (buildsFourWide) rating = rateForFourWide(waiting.length);
+      if (buildsFourWide) rating = rateForFourWide(waiting.length, style.fourWideRow);
       rating = Math.max(rating, readyForT ? rateForSpins(waiting.length, style) : rateForQuads(waiting.length, style.height));
     }
     // Counted again for every further piece, so a lost board stays lost and losing later is better.

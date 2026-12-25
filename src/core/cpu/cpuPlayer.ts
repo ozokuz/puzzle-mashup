@@ -218,14 +218,9 @@ export function skillOf(level: CpuLevel, identity: CpuIdentity, board: CpuBoard,
   return { ...skill, ...personality, thinkFrames: Math.max(LEAST_THINK_FRAMES, Math.round(skill.thinkFrames * personality.speed)) };
 }
 
-/**
- * The CPU for a single board. The seeds and the setup decide all of its play: `roundSeed` its choices in this round, and
- * `identity` its playstyle and personality. Without one, a round stands alone and is its own match.
- */
-export function createCpu(
-  board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver, identity: CpuIdentity = { matchSeed: roundSeed, seat },
-): CpuPlayer {
-  return new CpuPlayer(newPlanner(board), skillOf(level, identity, board), mixSeed(roundSeed, CPU_STREAM, seat), observer);
+/** The CPU for a single board, in a round that stands alone and is its own match. The seed and the setup decide all of its play. */
+export function createCpu(board: CpuBoard, level: CpuLevel, roundSeed: number, seat: number, observer?: CpuObserver): CpuPlayer {
+  return new CpuPlayer(newPlanner(board), skillOf(level, { matchSeed: roundSeed, seat }, board), mixSeed(roundSeed, CPU_STREAM, seat), observer);
 }
 
 /** Plays a seat in Swap: each board by its own game's planner, whenever that board is the active one. */
@@ -250,7 +245,7 @@ export interface SeatCpuOptions {
   observer?: CpuObserver;
   /** Asked once for each of the seat's boards. */
   helperFor?: (board: CpuBoard, turn: number) => ThinkingHelper | undefined;
-  /** See `createCpu`. */
+  /** Decides its playstyle and personality, and `roundSeed` its choices in this round. Without it, the round is its own match. */
   identity?: CpuIdentity;
 }
 

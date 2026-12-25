@@ -101,6 +101,8 @@ export interface TetraStyle {
   spins: boolean;
   /** Whether it opens the round with a 4-wide, and on Modern builds others under attack. */
   fourWide: boolean;
+  /** For each row that is ready in one. */
+  fourWideRow: number;
   /** Whether it also builds slots for T-spin triples. */
   triples: boolean;
   /** Times what a T-spin slot is worth. */
@@ -124,7 +126,7 @@ const PIVOT_UNITS = 20;
 /** An all clearer takes perfect clears that send this much less than usual play, and keeps its stack low for them. */
 const ALL_CLEARER = { perfectClear: -30, height: -45, clear: [0, -60, -50, -40, 300] };
 /** A DT cannon multiplies what slots are worth, and gets this for a quad instead of the usual. */
-export const CANNON = { slots: 1.8, quad: 0 };
+const CANNON = { slots: 1.8, quad: 0 };
 const STREAK_STYLE = 2;
 
 export function styleOf(character: CpuPersonality, hasBonuses: boolean): TetraStyle {
@@ -136,6 +138,7 @@ export function styleOf(character: CpuPersonality, hasBonuses: boolean): TetraSt
   const style: TetraStyle = {
     spins: hasBonuses && playstyle !== "quadBuilder",
     fourWide: playstyle === "fourWide",
+    fourWideRow: TACTICS.fourWideRow * devoted,
     triples: false,
     slots: 1,
     streak: TACTICS.streak,
@@ -169,10 +172,10 @@ export function rate(safe: boolean): number {
   let columnChanges = 0;
   let holeCount = 0;
   let wells = 0;
+  let blocked = 0;
   let above = 0;
   let covered = 0;
   let wellDepth = 0;
-  let blocked = 0;
   for (let y = TETRA_HEIGHT - 1; y >= 0; y--) {
     const row = scratch[y]!;
     if ((row | covered) === 0) continue;
@@ -204,7 +207,7 @@ export function rate(safe: boolean): number {
 }
 
 /** Rates `scratch` by how well it can clear quads. `waitingRows` will still push it up. Like the two below, it needs `heights` measured. */
-export function rateForQuads(waitingRows: number, heightWeight = TACTICS.height): number {
+export function rateForQuads(waitingRows: number, heightWeight: number): number {
   if (spawnBlocked()) return LOST;
   // The well is wherever the stack is lowest, so that the hole of a garbage row becomes one too.
   let well = 0;
@@ -335,13 +338,13 @@ export function readyForCombo(rows: Uint16Array): number {
 }
 
 /** Rates `scratch` by how long a combo it can take in a well of four columns at a wall. */
-export function rateForFourWide(waitingRows: number): number {
+export function rateForFourWide(waitingRows: number, rowWeight: number): number {
   if (spawnBlocked()) return LOST;
-  return Math.max(rateWellAt(0, waitingRows), rateWellAt(TETRA_WIDTH - FOUR_WIDE, waitingRows));
+  return Math.max(rateWellAt(0, waitingRows, rowWeight), rateWellAt(TETRA_WIDTH - FOUR_WIDE, waitingRows, rowWeight));
 }
 
 /** With the four columns from `from` on as the well. */
-function rateWellAt(from: number, waitingRows: number): number {
+function rateWellAt(from: number, waitingRows: number, rowWeight: number): number {
   const wellMask = FOUR_WIDE_MASK << from;
   let seed = 0;
   for (let x = from; x < from + FOUR_WIDE; x++) seed += heights[x]!;
@@ -359,7 +362,7 @@ function rateWellAt(from: number, waitingRows: number): number {
   }
   const height = highest + waitingRows;
   return (
-    TACTICS.fourWideRow * ready + (seed === 0 ? 0 : seed === SEED ? TACTICS.fourWideSeed : -TACTICS.fourWideSeed) +
+    rowWeight * ready + (seed === 0 ? 0 : seed === SEED ? TACTICS.fourWideSeed : -TACTICS.fourWideSeed) +
     TACTICS.hole * holeCount + TACTICS.cover * cover + rateBumps(first, last) +
     TACTICS.topRow * Math.max(0, height - TACTICS.fourWideHeight)
   );

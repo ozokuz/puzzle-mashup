@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { BoardView } from "../../src/core/boardView";
 import { Button } from "../../src/core/buttons";
-import { createSeatCpu, type Cpu } from "../../src/core/cpu/cpuPlayer";
-import { CPU_LEVELS, CPU_SKILLS, type CpuLevel } from "../../src/core/cpu/levels";
+import { createSeatCpu, skillOf, type Cpu } from "../../src/core/cpu/cpuPlayer";
+import { CPU_LEVELS, type CpuLevel } from "../../src/core/cpu/levels";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch, FRAMES_PER_SECOND, restoreMatch, type Match, type MatchSetup } from "../../src/core/match";
 import { playRound } from "../../tools/playtest/playRound";
@@ -81,7 +81,7 @@ export function testSwapCpus(part: number): void {
         // Turns of someone who tops out are cut short.
         if (!view.alive || turns.length === 0) return;
         const { press, placed } = turns[seat]!;
-        const { thinkFrames } = CPU_SKILLS[CPU_LEVELS[seat]!];
+        const { thinkFrames } = skillOf(CPU_LEVELS[seat]!, { matchSeed: 7, seat }, setup.seats[seat]!.board);
         const where = `level ${CPU_LEVELS[seat]} before frame ${match.roundFrame}`;
         // It needs a frame to see the new board, and thinks for up to a quarter less than the average.
         expect(press, where).toBeGreaterThanOrEqual(1 + thinkFrames - Math.floor(thinkFrames / 4));

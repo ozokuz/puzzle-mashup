@@ -189,7 +189,7 @@ test("one player against seven sees everyone, large and small windows alike", as
   await app.choose("Remove", "Player 2");
   for (const game of ["Tetra", "Blob", "Panel", "Capsule", "Tetra", "Blob", "Panel"]) {
     await app.choose("Add a CPU");
-    const added = Number((await app.focusedDetail()).split(" ")[3]);
+    const added = Number(/(\d+) of/.exec(await app.focusedDetail())![1]);
     if (added > 4) await app.choose(`Player ${added}`, PLAYERS);
     await app.focus("Game", added > 4 ? undefined : `Player ${added}`);
     while (!(await app.focusedDetail()).startsWith(game)) await app.press("ArrowRight");

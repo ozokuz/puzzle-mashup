@@ -1403,7 +1403,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | --- | --- | --- |
 | What does each level do? | As the issue says. Levels 1, 2, 4, 5 and 6 have the speed, look-ahead and mistakes of the old 1 to 5. Levels 0 and 3 are new. A saved lobby keeps its number, so an old level 3 to 5 is now one step weaker. | `cpu/levels.ts` |
 | **How are the traits rolled?** | Speed evenly between 85 and 115%. Aggression and variation more often near the middle than at the ends, so that extreme CPUs are rare. **[Start]** | `rollPersonality` |
-| What does aggression change? | How high a stack may get before the CPU gives up on attacks, and in most games what an attack is worth to it | `boldness` in each planner |
+| What does aggression change? | How high a stack may get before the CPU gives up on attacks, and what an attack is worth to it | `boldness` in each planner |
 | What does variation change? | The more, the less its playstyle's own aims count, and the sooner it takes something else that the board offers | `devotion` in each planner |
 | Who is a CPU in a tiebreak round? | The same as before. It goes by the lobby seat, because the round numbers its seats anew. | `RoundOfMatch` |
 | **When does a CPU for 4-wides open with one?** | In every round. This replaces the 25% of rounds from issue 65, because the playstyle now makes the variety. | `cpu/tetraPlanner.ts`, `Opener` |
@@ -1414,5 +1414,5 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Names | `CPU 2 (Medium)`. Where a level is chosen, `3 · Medium`. | `lobby.ts`, `ui/names.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised, because they refuse level 6 and 0 | `net/protocol.ts` |
 | Do replays still play? | Yes. They hold the CPUs' buttons. | |
-| Playtest targets for levels 3 to 5 | Now for 4 to 6, which are those levels. The step 8 trial knew nothing of the new steps 3 against 2 and 4 against 3, so they get the usual number of rounds. | `playtest/balance.ts`, `fusionUse.ts`, `step8.ts` |
+| Playtest targets for levels 3 to 5 | Now for 4 to 6, which are those levels. The step 8 trial knew nothing of the new steps 3 against 2 and 4 against 3, so they get the usual number of rounds. ADR 0002 wants targets only for the top level. That is left to issue 93. | `playtest/balance.ts`, `fusionUse.ts`, `step8.ts` |
 | Panel's opener swaps | **Still 23, but `pnpm opener-swaps` now says 17,** because the new middle level is slower. It is a rule and part of the balance, so it wasn't changed here. | `core/tuning.ts` |

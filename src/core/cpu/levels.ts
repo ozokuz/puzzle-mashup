@@ -31,7 +31,7 @@ export interface CpuSkill {
   breadth: number;
   /** Chance per decision of taking one of the next best options instead of the best. */
   mistakePercent: number;
-  /** The playstyles that it can have. With none, it only clears and survives. */
+  /** The playstyles that it can have. With none, it only clears and survives. With all of them, it also looks one piece further in Tetra. */
   playstyles: PlaystyleTier;
   /** Panel only: the most swaps it plans at once. With 1, it doesn't aim at garbage either. */
   reach: number;

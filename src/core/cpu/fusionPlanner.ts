@@ -57,11 +57,11 @@ const STUCK_PRESSES = 14;
 const STUCK_CURSOR_PRESSES = FUSION_WIDTH + FUSION_VISIBLE_HEIGHT;
 /** From this height on, clearing anything matters more than a strong attack. */
 const HIGH_STACK = 9;
-/** What a bold CPU adds to that, and a careful one takes away. */
-const BOLD_ROWS = 2;
-/** Fast clearer: what each cleared tile adds. It never saves tiles for a chain. */
+/** What a bold CPU adds to that, and to the worth of an attack as a share. A careful one takes it away. */
+const BOLD = { rows: 2, attack: 0.3 };
+/** Fast clearer: what each cleared tile adds. */
 const FAST_TILE_VALUE = 8;
-/** Shared chain builder: what each link after the first adds, more if it's another game's, and what a lone color match costs while it could wait. */
+/** Shared chain builder: only it saves tiles for a chain. What each link after the first adds, more if it's another game's, and what a lone color match costs while it could wait. */
 const CHAIN_STYLE = { link: 90, otherGame: 60, lone: -60 };
 /** A new row of viruses is only worth having with none left, and with room for it. */
 const RAISE_HEIGHT = 5;
@@ -133,6 +133,7 @@ const isHigh = (tops: readonly number[], { highStack }: Taste) => Math.max(...to
 /** What a CPU's playstyle and personality make of the numbers above. */
 interface Taste {
   highStack: number;
+  attackUnit: number;
   savesTiles: boolean;
   tileValue: number;
   link: number;
@@ -142,11 +143,13 @@ interface Taste {
 
 function tasteOf(character: CpuPersonality): Taste {
   const { playstyle } = character;
+  const bold = boldness(character);
   const forSpeed = playstyle === "fastClearer" ? devotion(character) : 0;
   const forChains = playstyle === "sharedChainBuilder" ? devotion(character) : 0;
   return {
-    highStack: HIGH_STACK + Math.round(boldness(character) * BOLD_ROWS),
-    savesTiles: playstyle !== "fastClearer",
+    highStack: HIGH_STACK + Math.round(bold * BOLD.rows),
+    attackUnit: UNIT_VALUE * (1 + bold * BOLD.attack),
+    savesTiles: playstyle === "sharedChainBuilder",
     tileValue: TILE_VALUE + FAST_TILE_VALUE * forSpeed,
     link: CHAIN_STYLE.link * forChains,
     otherGame: CHAIN_STYLE.otherGame * forChains,
@@ -233,7 +236,7 @@ function runChain(cells: Uint8Array, games: readonly GameMode[], taste: Taste, h
     for (const { game } of matches) cleared.add(game);
     removeMatches(cells, matches);
   }
-  return units * UNIT_VALUE + viruses * VIRUS_VALUE + tiles * taste.tileValue * (high ? 3 : 1) + forStyle;
+  return units * taste.attackUnit + viruses * VIRUS_VALUE + tiles * taste.tileValue * (high ? 3 : 1) + forStyle;
 }
 
 /** Points for blocks without gaps and colors close together, against height and buried viruses. */
