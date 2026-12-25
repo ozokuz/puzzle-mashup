@@ -179,6 +179,10 @@ test("a panel opened during a match dims the boards but leaves them visible", as
     await look(`pause-${screen}`);
   };
   await opens("Options", "options");
+  await app.focus("Effects");
+  expect(await app.focusedDetail()).toBe("Full");
+  await app.press("ArrowRight");
+  expect(await app.focusedDetail()).toBe("Reduced");
   await opens("Player profiles", "profiles");
   await opens("New profile", "text-entry");
   await app.press("Escape");
