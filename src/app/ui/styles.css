@@ -1074,9 +1074,9 @@ kbd {
 
 /*
  * Side panels and the lobby (GDD 7). Every overlay over the lobby or the boards is a panel at the right edge. Results
- * have their own look.
+ * and the menu of a replay have their own look.
  */
-:is(.lobby, .play) ~ .overlay:not([data-screen$="result"], [data-screen$="results"]) {
+:is(.lobby, .play:not([data-screen="replay"])) ~ .overlay:not([data-screen$="result"], [data-screen$="results"]) {
   align-items: flex-end;
   padding: 0;
   /* Dimmed, but the boards can still be followed. */
@@ -1123,7 +1123,7 @@ kbd {
 
 /* The first one comes in from the edge. Those it leads to are just there. */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.lobby, .play, [data-screen$="results"]) + .overlay:not([data-screen$="result"], [data-screen$="results"]) > .card {
+  :is(.lobby, .play:not([data-screen="replay"]), [data-screen$="results"]) + .overlay:not([data-screen$="result"], [data-screen$="results"]) > .card {
     animation: slide-in 0.13s ease-out;
   }
 }
@@ -1139,7 +1139,7 @@ kbd {
 }
 
 /* Lists of settings, one line under the other. `:where` keeps them easy to override. */
-:root .menu:where(.lobby .settings, .lobby .seats, :is(.lobby, .play) ~ .overlay:not([data-screen$="result"], [data-screen$="results"]) .menu) {
+:root .menu:where(.lobby .settings, .lobby .seats, :is(.lobby, .play:not([data-screen="replay"])) ~ .overlay:not([data-screen$="result"], [data-screen$="results"]) .menu) {
   flex: 0 1 auto;
   gap: 0;
   width: auto;

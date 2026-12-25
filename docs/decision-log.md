@@ -1409,7 +1409,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | **Which level does a new CPU get? (provisional)** | The last CPU's in the list, or Medium for the first. "Add a CPU" is a button now, where left and right go to the buttons beside it, so it can't have a level of its own. | `newLevel` |
 | Where is the room code? | At the bottom of the match setup, for the host only, as before | `invitationText` |
 | What does a guest see beside "Start"? | The same count, and "The host starts the match" once everyone is ready | `readinessText` |
-| Which screens are side panels? | Everything that opens over the lobby or a match, except the results, which stay cards until they are redesigned | `styles.css` |
+| Which screens are side panels? | Everything that opens over the lobby or a match, except the results, which stay cards until they are redesigned. The menu of a replay is in the middle. | `styles.css` |
 | Is the list of players shown behind a panel? | Yes, dimmed and up to date, so a change in the panel can be seen in the row | `ScreenStack.changedOnTop` |
 
 ## Issue 90: CPU levels 0 to 6 and playstyles
