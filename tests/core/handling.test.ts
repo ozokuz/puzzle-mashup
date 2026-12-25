@@ -96,16 +96,6 @@ describe("DAS cut delay", () => {
     expect([0, 0, 0].map(() => (d.frames(1, Right), right()))).toEqual([before, before, before + 1]);
   });
 
-  test("so does a drop, for the next piece", () => {
-    const next = (dcd: number) => {
-      const d = new Handled(tetra(), { das: 20, arr: 0, dcd });
-      d.frames(5, Right).frames(1, Right | HardDrop);
-      return d.columns(4, Right);
-    };
-    expect(next(0)).toEqual([8, 8, 8, 8]);
-    expect(next(30)).toEqual([4, 4, 8, 8]);
-  });
-
   test("a new press moves on the frame of the turn, and a DAS that isn't over isn't cut", () => {
     const d = new Handled(tetra([], "OOOO"), { das: 20, arr: 10, dcd: 200 });
     d.frames(1, Right | RotateCw);
@@ -210,6 +200,35 @@ describe("every game with falling pieces", () => {
     d.frames(1, HardDrop);
     const isClassic = "rulePreset" in board && board.rulePreset === "classic";
     expect(d.of("hardDropped")).toHaveLength(isClassic ? 0 : 1);
+  });
+
+  /** Holds left at the wall and drops the piece. The next piece's leftmost column on each of its first frames. */
+  const afterDrop = (board: BoardSetup, dcd: number, count: number) => {
+    const d = new Handled(board, { das: 30, arr: 0, sdf: "instant", dcd });
+    d.frames(5, Left);
+    while (d.of("pieceLocked").length === 0) d.frames(1, Left | SoftDrop);
+    // Whatever settles in between has no falling piece on show.
+    for (let i = 0; i < 100 && d.view.falling.length === 0; i++) d.frames(1, Left);
+    return { start: d.fallingColumns[0]!, columns: d.columns(count, Left) };
+  };
+
+  test.each(boards)("%s: the DAS cut delay after a drop holds the next piece from its first frame on", (_, board) => {
+    for (const [dcd, held] of [[0, 0], [1, 1], [10, 1], [25, 3], [30, 3], [200, 20]] as const) {
+      const { start, columns } = afterDrop(board, dcd, held + 2);
+      expect(start).toBeGreaterThan(0);
+      expect(columns, `DCD ${dcd / 10}`).toEqual([...Array<number>(held).fill(start), 0, 0]);
+    }
+  });
+
+  test("a hard drop does the same, also with a DAS that ends while the board settles", () => {
+    for (const [name, board] of boards.filter(([name]) => !name.endsWith("classic"))) {
+      const d = new Handled(board, { das: 30, arr: 0, dcd: 30 });
+      d.frames(1, HardDrop);
+      for (let i = 0; i < 100 && d.view.falling.length === 0; i++) d.frames(1, Left);
+      const start = d.fallingColumns[0]!;
+      // In Tetra the next piece is there at once, so it gets the press and the whole DAS.
+      expect(d.columns(4, Left), name).toEqual(name.startsWith("tetra") ? [start - 1, start - 1, start - 1, 0] : [start, start, start, 0]);
+    }
   });
 
   test("Fusion: a direction held while the piece was frozen starts anew afterwards", () => {

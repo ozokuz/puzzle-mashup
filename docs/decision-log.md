@@ -1314,6 +1314,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | What does changing direction do while "Cancel DAS" is off? | The new direction takes over the DAS as far as it had come. If it was over, the piece goes on at the ARR after its first move. Letting go of both directions always ends it. | `FrameHandling` |
 | Fractions of a frame | A move counts on the first frame at which it is due, and what is left over carries on. With an ARR below 1.0 there are several on one frame. | `FrameHandling` |
 | What does DCD pause? | Automatic moves only, after a turn, and after a lock however it came about, because that is what lets the next piece slide off. A DAS that isn't over goes on. A new press moves at once. | `FrameHandling.notice` |
+| **From when does DCD count after a lock?** | From the first frame on which the next piece can be played, and that frame is part of it. Blob, Capsule and Fusion settle for at least 18 frames in between, so counted from the lock a DCD of up to 18.0 did nothing there, nor one of up to 1.0 in Tetra. A DAS that ends in the meantime is paused too. In Swap the next piece may be on another board. | `FrameHandling.takeMoves` |
 | Soft drop above a row per frame | Falls several rows, also when speed has grown in long rounds. CPUs keep one row per frame. | `core/falling.ts`, `fall` |
 | Fast soft drop on Classic, where a failed step locks | The piece never locks on the frame it lands on. With infinity it locks on the next one if soft drop is still held. | `fall` |
 | When is speed "very high" for "Prefer soft drop"? | When soft drop is faster than a row per frame. Below that, a piece moves before it falls, as always. A piece on the ground moves first in any case, so it can go off a ledge. | `fallsFirst` |
@@ -1331,7 +1332,7 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | --- | --- | --- |
 | What is a half turn of Panel's row of three? | The same as two turns in one direction, so 1 2 3 becomes 2 3 1. A row has only three places to turn to, and reversing it would add orders that turning can't reach. | `step` in `fusionBoard.ts` |
 | And of a filler of two panels? | They trade places, as with any turn. Two turns would change nothing. | `step` in `fusionBoard.ts` |
-| Rotate 180° together with another turn on the same frame | They add up, as in Modern Tetra and Blob | `step` in `fusionBoard.ts` |
+| Rotate 180° together with another turn on the same frame | They add up, as in Modern Tetra and Blob. A full circle is no turn: clockwise and 180° for a row of three panels, either way and 180° for two of them. It makes no sound and wins no time on the ground. For a filler of one block every turn is a full circle. | `step` in `fusionBoard.ts` |
 | Rotate 180° while Swap is held with an empty meter | Does nothing, like the other turns | `step` in `fusionBoard.ts` |
 | Rotate 180° on the ready-made "Shared keyboard" | O, which also swaps panels, just as U turns and swaps | `shared/profiles.ts` |
 | A saved profile that already uses Q or LT for something else in Fusion | It gets the default anyway, so one press does both. The bindings screen shows this, and either can be removed. | `shared/profiles.ts` |

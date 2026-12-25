@@ -1,6 +1,7 @@
 // #91: a replay holds inputs, so it is only right under the rules it was played by. This notices when they change.
 import { expect, test } from "vitest";
 import { builtBoards } from "../../src/core/board";
+import { DEFAULT_HANDLING } from "../../src/core/handling";
 import type { MatchSetup } from "../../src/core/match";
 import { mixSeed } from "../../src/core/random";
 import { RULES_VERSION } from "../../src/core/replay/replay";
@@ -17,6 +18,7 @@ const SETUPS: [string, MatchSetup][] = [
   ["alone", setupOf(modern("tetra"))],
   ["crowd", setupOf(modern("tetra"), modern("blob"), modern("capsule"), modern("panel"), modern("tetra"))],
   ["swap", swap],
+  ["own handling", { matchType: "swap", swapFrames: 300, seats: swap.seats.map((seat) => ({ ...seat, handling: { ...DEFAULT_HANDLING, das: 20, arr: 0, dcd: 40 } })) }],
   ["fusion", { matchType: "fusion", seats: [{ board: { gameMode: "fusion", games: ["tetra", "blob"] } }, { board: { gameMode: "fusion", games: ["capsule", "panel"] } }] }],
 ];
 
@@ -38,7 +40,7 @@ test("rounds go as they did when RULES_VERSION was last raised", () => {
   // core/replay/replay.ts, and PROTOCOL_VERSION too, and then put the new numbers here.
   expect({ RULES_VERSION, ...Object.fromEntries(SETUPS.map(([name, setup]) => [name, played(setup)])) }).toMatchInlineSnapshot(`
     {
-      "RULES_VERSION": 1,
+      "RULES_VERSION": 2,
       "alone": 1177084598,
       "blob classic": 1482461647,
       "blob modern": 4095489353,
@@ -46,6 +48,7 @@ test("rounds go as they did when RULES_VERSION was last raised", () => {
       "capsule modern": 2697590087,
       "crowd": 3158537322,
       "fusion": 3551042116,
+      "own handling": 643378830,
       "panel classic": 4281146707,
       "panel modern": 1846368034,
       "swap": 895966688,

@@ -11,7 +11,7 @@ export interface Handling {
   arr: number;
   /** Delayed auto shift: from the press to the first automatic move. */
   das: number;
-  /** DAS cut delay: how long automatic moves pause after a piece turns or locks. */
+  /** DAS cut delay: how long automatic moves pause after a piece turns, and at the start of the one after a lock. */
   dcd: number;
   /** Soft drop factor: how many times faster than gravity. "instant" goes to the floor at once. */
   sdf: number | "instant";
@@ -74,11 +74,13 @@ export interface HandlingState {
   wait: number;
   /** The DAS is over, so the piece moves by itself. */
   charged: boolean;
+  /** A piece has locked, and the DAS cut delay waits for the next one to be in play. */
+  cutsNext: boolean;
   /** Frames on which a hard drop still does nothing. */
   guard: number;
 }
 
-export const newHandlingState = (): HandlingState => ({ held: 0, direction: 0, wait: 0, charged: false, guard: 0 });
+export const newHandlingState = (): HandlingState => ({ held: 0, direction: 0, wait: 0, charged: false, cutsNext: false, guard: 0 });
 
 /** One frame of a seat with handling, as its board sees it. */
 export class FrameHandling {
@@ -103,8 +105,13 @@ export class FrameHandling {
     if (this.pressed && state.charged) state.wait = Math.max(state.wait, own.arr);
   }
 
-  /** How many cells the piece should move, to the left if it is below 0. Without an end when it goes to the wall. */
-  get cells(): number {
+  /**
+   * How many cells the piece in play should move, to the left if it is below 0. Without an end when it goes to the wall.
+   * Boards ask on every frame with a piece in play and on no other, so the first time after a lock is the next piece's first frame.
+   */
+  takeMoves(): number {
+    if (this.state.cutsNext) this.cut();
+    this.state.cutsNext = false;
     return Math.max(this.pressed, this.automatic) * this.state.direction;
   }
 
@@ -121,7 +128,8 @@ export class FrameHandling {
   /** What happened to the piece in play, as the board tells it. */
   notice(event: BoardEvent["type"]): void {
     if (event === "hardDropped") this.hardDropped = true;
-    if (event === "pieceRotated" || event === "pieceLocked") this.cut();
+    if (event === "pieceRotated") this.cut();
+    if (event === "pieceLocked") this.state.cutsNext = true;
     if (event === "pieceLocked" && !this.hardDropped && this.own.guardHardDrop) this.state.guard = GUARD_FRAMES;
   }
 
@@ -167,7 +175,7 @@ function directionOf(before: number, held: number, pressed: number): number {
 
 /** Moves a piece sideways, as far as its player's handling says, or else by `cells`. False if it stayed where it was. */
 export function moveSideways(handling: FrameHandling | null, cells: number, tryMove: (dx: number) => boolean): boolean {
-  const wanted = handling ? handling.cells : cells;
+  const wanted = handling ? handling.takeMoves() : cells;
   let moved = 0;
   while (moved < Math.abs(wanted) && tryMove(Math.sign(wanted))) moved++;
   return moved > 0;

@@ -12,7 +12,7 @@ import { SWAP_BOARDS } from "../core/swap";
  * because an older version refuses percentages that it doesn't offer and would play with its own.
  * When it is the rules, raise `RULES_VERSION` in core/replay/replay.ts too.
  */
-export const PROTOCOL_VERSION = 39;
+export const PROTOCOL_VERSION = 40;
 
 /** Longer messages from the host are refused unread. The longest are the setup of a full lobby and a whole board. */
 export const MAX_MESSAGE_LENGTH = 256 * 1024;
