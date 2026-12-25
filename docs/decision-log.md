@@ -1488,8 +1488,19 @@ The looks come from the prototype on `prototype/issue-86-animations`. The owner 
 | Crushed tiles that rain back and then clear | Fall in 10 frames instead of 14, for the same reason | `returnFrames` |
 | **Another swap in Fusion while something is about to clear** | The rules begin the wait anew. The flashes go on from where they were, so there are never more than two and Reduced never gets darker. | `clearProgress` |
 | What falls beside a sinking Tetra piece | Falls too. What lies on the piece only comes along with it. | `fusionBoard.ts`, `settleStep` |
-| Something falls after a swap in Fusion | It slides for the 4 frames first | `wait` |
+| Something falls after a swap in Fusion | It slides into place first | `wait` |
 | **Tiles above a clear in Blob and Fusion** | Fall while the cleared ones still shrink, as in the prototype | `BoardTimeline.at` |
 | A clear that wasn't seen from its start, after a jump or a repair | Has the plain marks from before | `clearingLooks` |
 | **An opponent's board online is late with a clear** | It keeps its last look for up to 15 frames. The plain marks would blink otherwise. | `LATE_FRAMES` |
 | Can older replays be watched, and older versions play along? | Yes. No rule changed, and the new events never leave the computer. | |
+
+The owner then tried them and asked for less shake, the other hard drop effects only in Tetra, Capsule clears in their own color, and faster swaps and clears in Panel. The choices in bold are ours.
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| How much does a hard drop shake? | A nudge down by 1/20 of a cell for 6 frames, instead of 1/6 down and 1/9 across for 12 | `SHAKE_DOWN` |
+| **Which hard drops nudge?** | Those of every game, because only the other effects were said to be Tetra's | `shake` |
+| **What about Fusion's pieces?** | Its Tetra pieces keep the trail and the line. The others have none. | `Drop.isTetra` |
+| **In which color do Capsule tiles flash in Fusion?** | In their own, as in Capsule. All others flash white. Reduced and shrinking tiles do the same. | `boardRenderer.ts`, `detailTile` |
+| **How much faster is Panel?** | A swap is in place on the third frame instead of the fourth, and starts faster. The first panel of a clear pops after 16 frames instead of 20, and the next ones 4 apart instead of up to 8. | `SLIDE_FRAMES`, `PANEL_POP_START` |
+| **Do the rules wait for less time in Panel?** | No, that would change the balance. All panels of a clear are gone 13 frames before the rules go on. | `panelRules.ts` |

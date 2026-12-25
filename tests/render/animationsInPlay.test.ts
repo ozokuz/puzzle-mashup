@@ -171,7 +171,7 @@ describe.each(KINDS)("play in %s", (name, setup) => {
       let cells = "";
       playWell(setup, seed, (d) => {
         const { looks, drop, shake } = d.effects(REDUCED);
-        expect([drop, shake]).toEqual([null, { x: 0, y: 0 }]);
+        expect([drop, shake]).toEqual([null, 0]);
         const white = new Map<number, number>();
         const now = `${d.view.swap?.active} ${d.view.clearing.map(({ x, y }) => `${x},${y}`).join(" ")}`;
         for (const [at, look] of looks) {
@@ -190,7 +190,7 @@ describe.each(KINDS)("play in %s", (name, setup) => {
   test("effects change no round, and boards under 10 pixels per cell look as before", () => {
     const d = playRandomly(setup, 5, (d) => {
       const small = d.effects({ ...FULL, isSmall: true });
-      expect([small.looks.size, small.gone, small.drop, small.shake]).toEqual([0, [], null, { x: 0, y: 0 }]);
+      expect([small.looks.size, small.gone, small.drop, small.shake]).toEqual([0, [], null, 0]);
       d.effects();
     });
     const plain = createMatch(structuredClone(setup), 5);

@@ -1,6 +1,7 @@
 import type { BoardView, HelperKind, PiecePreview, PlacedTile, Streak, SwapView } from "../../core/boardView";
 import { FRAMES_PER_SECOND } from "../../core/longRounds";
 import { SWAP_COMBO_FRAMES, SWAP_WARNING_FRAMES } from "../../core/swap";
+import { isCapsuleTile } from "../../core/capsule/capsuleCells";
 import { GAME_NAMES } from "../ui/names";
 import type { Notice } from "../ui/notices";
 import { interfaceScale, SMALLEST_TEXT } from "../ui/scale";
@@ -87,6 +88,9 @@ const LINE_HEIGHT = 0.14;
 /** How far the line grows to each side, in cells. */
 const LINE_GROWTH = 0.8;
 
+/** How much lighter than its own color a Capsule tile flashes. */
+const GLOW_LIGHT = 0.15;
+
 const rowWidth = (pieces: readonly PiecePreview[], cell: number) => pieces.reduce((sum, { width }) => sum + width + SHAPE_GAP, -SHAPE_GAP) * cell;
 
 /** Draws every board on the one canvas. It reads views and changes nothing. */
@@ -125,7 +129,7 @@ export class BoardRenderer {
     const { x, y, cell, sides, bar, swap } = place;
     const effects = effectsOf(view.swap?.active ?? 0, view, cell);
     // Only the board shakes, and not what stands beside or over it.
-    this.drawBoard(view, x + Math.round(effects.shake.x * cell), y + Math.round(effects.shake.y * cell), cell, effects);
+    this.drawBoard(view, x, y + Math.round(effects.shake * cell), cell, effects);
     const width = view.width * cell;
     const top = y + (view.height - view.visibleHeight) * cell;
     const height = view.visibleHeight * cell;
@@ -697,8 +701,13 @@ export class BoardRenderer {
     for (const c of cells) this.tile(c.tile, x + c.x * cell, bottom - (c.y + 1) * cell, cell, tint, isFlat);
   }
 
-  private detailTile(tile: number, x: number, y: number, width: number, height: number, tint: Color, white = 0): void {
-    this.batch.picture(TILE_KEYS[tile]!, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), x, y, width, height, tint, white);
+  /** `flash` is how far the tile turns white, from 0 to 1, or a Capsule tile its own color. */
+  private detailTile(tile: number, x: number, y: number, width: number, height: number, tint: Color, flash = 0): void {
+    const draw = (color: Color, white: number) => this.batch.picture(TILE_KEYS[tile]!, TILE_PIXELS, (c) => this.assets.drawTile(c, tile, TILE_PIXELS), x, y, width, height, color, white);
+    if (flash === 0 || !isCapsuleTile(tile)) return draw(tint, flash);
+    draw(tint, 0);
+    const [red, green, blue] = this.assets.tileColor(tile).map((value) => value + (1 - value) * GLOW_LIGHT) as unknown as Color;
+    draw([red, green, blue, tint[3] * flash], 1);
   }
 
   private tile(tile: number, x: number, y: number, cell: number, tint: Color, isFlat = false): void {

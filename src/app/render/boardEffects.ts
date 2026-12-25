@@ -1,7 +1,8 @@
 import type { BoardView, PlacedTile } from "../../core/boardView";
 import type { MatchEvent } from "../../core/events";
-import { clearFrames, SWAP_FRAMES } from "../../core/panel/panelRules";
+import { clearFrames } from "../../core/panel/panelRules";
 import { isPanel } from "../../core/panel/panelCells";
+import { Tile } from "../../core/tiles";
 import { CLEAR_FRAMES as TETRA_CLEAR_FRAMES } from "../../core/tetra/tetraRules";
 import { isColoredBlob } from "../../core/blob/blobCells";
 
@@ -27,7 +28,7 @@ export interface TileLook {
   up: number;
   width: number;
   height: number;
-  /** 0 as usual, 1 all white. */
+  /** 0 as usual, 1 all white, or for a Capsule tile all in its own color. */
   white: number;
   alpha: number;
   /** How far the bridges to its equal neighbors have grown, up to 1. */
@@ -64,8 +65,8 @@ export interface BoardEffects {
   looks: ReadonlyMap<number, TileLook>;
   gone: readonly GoneTile[];
   drop: DropTrail | null;
-  /** How far the board is from its place, in cells, to the right and down. */
-  shake: { x: number; y: number };
+  /** How far the board is below its place, in cells. */
+  shake: number;
 }
 
 /** How a board is shown. */
@@ -78,7 +79,7 @@ export interface EffectOptions {
   isHere: boolean;
 }
 
-export const NO_EFFECTS: BoardEffects = { crushed: [], returned: [], looks: new Map(), gone: [], drop: null, shake: { x: 0, y: 0 } };
+export const NO_EFFECTS: BoardEffects = { crushed: [], returned: [], looks: new Map(), gone: [], drop: null, shake: 0 };
 
 const CRUSH_FRAMES = 20;
 /** Shorter than the board's pause before it clears anything, so that everything has arrived by then. */
@@ -98,8 +99,8 @@ const PANEL_SPRING = 0.17;
 /** Bridges between blobs begin this long after the landing, and grow for so long. */
 const JOIN_LEAD = 2;
 const JOIN_FRAMES = 7;
-/** On the first frame after a swap both panels have moved already, and on the last of its frames they are in place. */
-const SLIDE_FRAMES = SWAP_FRAMES - 1;
+/** For so many frames after a swap both panels are still on their way. The rules hold them for a little longer. */
+const SLIDE_FRAMES = 2;
 
 /** An opponent's board online can be a little late with a clear. Meanwhile it keeps its last look. */
 const LATE_FRAMES = 15;
@@ -116,18 +117,18 @@ const SHRINK_FRAMES = 7;
 const ROWS_DROP_FRAMES = 4;
 const ROWS_WHITE_FRAMES = 6;
 
-const PANEL_FLASH_FRAMES = 10;
-/** The first panel of a clear pops now, and each next one so much later, or sooner if there are many. */
-const PANEL_POP_START = 20;
-const PANEL_POP_GAP = 8;
-const PANEL_POP_FRAMES = 6;
+const PANEL_FLASH_FRAMES = 8;
+/** The first panel of a clear pops now, and each next one so much later. The rules' wait grows as much per panel, so all are gone before it is over. */
+const PANEL_POP_START = 16;
+const PANEL_POP_GAP = 4;
+const PANEL_POP_FRAMES = 5;
 
 const TRAIL_FRAMES = 10;
 const TRAIL_ROWS = 4;
 const LINE_FRAMES = 8;
-const SHAKE_FRAMES = 12;
-const SHAKE_DOWN = 1 / 6;
-const SHAKE_ACROSS = 1 / 9;
+const SHAKE_FRAMES = 6;
+/** Only a nudge: one or two pixels at the usual sizes. */
+const SHAKE_DOWN = 1 / 20;
 
 /** Nothing takes longer. A clear of a whole Panel board would take the most. */
 const LONGEST = 320;
@@ -176,6 +177,8 @@ interface Drop {
   columns: { x: number; top: number }[];
   rows: number;
   bottom: number;
+  /** Only a Tetra piece leaves a trail and a line. */
+  isTetra: boolean;
 }
 
 /** Everything that goes on on one board. */
@@ -232,7 +235,7 @@ class BoardTimeline {
         break;
       case "hardDropped": {
         const columns = [...Map.groupBy(event.cells, ({ x }) => x)].map(([x, cells]) => ({ x, top: Math.max(...cells.map(({ y }) => y)) + 1 }));
-        this.drop = { frame, columns, rows: event.rows, bottom: Math.min(...event.cells.map(({ y }) => y)) };
+        this.drop = { frame, columns, rows: event.rows, bottom: Math.min(...event.cells.map(({ y }) => y)), isTetra: event.cells.some(({ tile }) => tile >= Tile.TetraI && tile <= Tile.TetraZ) };
         break;
       }
       case "stackMovedUp":
@@ -324,7 +327,7 @@ class BoardTimeline {
         const size = 1 - (frame - from) / SHRINK_FRAMES;
         return size > 0 ? cells.map((cell) => ({ ...cell, size, white: isReduced ? REDUCED_WHITE : 1 })) : [];
       }),
-      drop: this.drop && !isReduced && frame - this.drop.frame < TRAIL_FRAMES ? dropTrail(this.drop, frame) : null,
+      drop: this.drop?.isTetra && !isReduced && frame - this.drop.frame < TRAIL_FRAMES ? dropTrail(this.drop, frame) : null,
       shake: options.isHere && !isReduced ? shake(this.drop, frame) : NO_EFFECTS.shake,
     };
   }
@@ -353,12 +356,11 @@ class BoardTimeline {
       /** The newest clear of a cell counts. */
       const latest = new Map<number, [cell: PlacedTile, look: Partial<TileLook>]>();
       for (const { frame: from, cells } of this.panelClears) {
-        const frames = clearFrames(cells.length);
-        const age = ageWithin(frame - from, frames);
+        const age = ageWithin(frame - from, clearFrames(cells.length));
         if (age === null) continue;
         cells.forEach((cell, i) => {
           const key = keyOf(cell.x, cell.y);
-          if (clearing.has(key)) latest.set(key, [cell, panelClearLook(age, popStart(i, cells.length, frames), isReduced)]);
+          if (clearing.has(key)) latest.set(key, [cell, panelClearLook(age, PANEL_POP_START + i * PANEL_POP_GAP, isReduced)]);
         });
       }
       for (const [cell, look] of latest.values()) change(cell, look);
@@ -397,7 +399,7 @@ const lastLanding = (fall: Fall, view: BoardView) => (fall.longest === 0 ? 0 : (
 /** Null once it lies still. */
 function motionLook({ tile, frame: from, rows, fall, across, landed }: Motion, frame: number, view: BoardView, isReduced: boolean): Partial<TileLook> | null {
   const age = frame - from;
-  const slide = across === 0 ? 0 : across * (1 - part((age + 1) / SWAP_FRAMES));
+  const slide = across === 0 ? 0 : across * (1 - part((age + 1) / (SLIDE_FRAMES + 1))) ** 2;
   const short = fall ? haste(fall, view) : 1;
   const lands = rows === 0 || !fall ? 0 : wait(fall, view) + rows;
   const up = Math.max(0, Math.min(rows, lands - age / short));
@@ -434,11 +436,6 @@ function rowLooks(age: number, view: BoardView, isReduced: boolean, change: (cel
   });
 }
 
-/** When the panel with this place in the order pops. The last one is gone when the clear is over. */
-function popStart(place: number, count: number, frames: number): number {
-  return PANEL_POP_START + place * Math.min(PANEL_POP_GAP, (frames - PANEL_POP_FRAMES - PANEL_POP_START) / Math.max(1, count - 1));
-}
-
 function panelClearLook(age: number, popsAt: number, isReduced: boolean): Partial<TileLook> {
   const size = part(1 - (age - popsAt) / PANEL_POP_FRAMES);
   const full = age < PANEL_FLASH_FRAMES ? Math.max(0.2, 0.9 * (1 - age / PANEL_FLASH_FRAMES)) : age > popsAt ? FLASH_WHITE : 0.2;
@@ -451,12 +448,8 @@ function dropTrail({ frame: from, columns, rows, bottom }: Drop, frame: number):
   return { columns, bottom, rows: Math.min(TRAIL_ROWS, rows), trail: 1 - age / TRAIL_FRAMES, line: part(1 - age / LINE_FRAMES) };
 }
 
-function shake(drop: Drop | null, frame: number): { x: number; y: number } {
-  const age = drop ? frame - drop.frame : Infinity;
-  if (age >= SHAKE_FRAMES) return NO_EFFECTS.shake;
-  const strength = 1 - age / SHAKE_FRAMES;
-  return { x: Math.sin(age * 2.4) * SHAKE_ACROSS * strength, y: Math.cos(age * 2) * SHAKE_DOWN * strength };
-}
+/** The board gives way and comes back. */
+const shake = (drop: Drop | null, frame: number) => (drop ? SHAKE_DOWN * part(1 - (frame - drop.frame) / SHAKE_FRAMES) : 0);
 
 /**
  * Turns events into short animations. They only follow what the rules have already done, and end with the board as its
