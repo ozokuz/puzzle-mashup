@@ -283,6 +283,7 @@ export class App {
     Object.assign(this.settings, changes);
     if (changes.profiles || changes.localPlayers) this.onlineRoom?.sendHandling();
     this.updateLook();
+    this.screens.changedOnTop();
     void window.desktop.saveSettings(changes);
   }
 }

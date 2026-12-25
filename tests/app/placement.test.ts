@@ -67,8 +67,7 @@ test("three players tie for the lead, two settle it in a tiebreak round while th
   await app.choose("Host");
   await app.screen("lobby");
   expect(await detailOf("Scoring")).toBe("Automatic: First-to");
-  await app.focus("Add a CPU");
-  await app.press("ArrowLeft", "ArrowLeft", "Enter");
+  await app.addCpus(1, 1);
   expect(await detailOf("Scoring")).toBe("Automatic: Placement");
   expect(await detailOf("Points")).toBe("Automatic: Player count");
   expect(await detailOf("Tie for the lead")).toBe("Tiebreak round");

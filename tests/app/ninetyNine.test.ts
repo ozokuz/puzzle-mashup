@@ -2,9 +2,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
-const HOST = "Player 1 (host)";
-const PLAYERS = "Players";
-
 let userData: ReturnType<typeof temporaryUserData>;
 let app: DesktopApp;
 
@@ -55,7 +52,7 @@ const seen = () =>
 test("a host fills the room in a few steps, finds who isn't ready, and plays a round with 99 players", async () => {
   await app.choose("Host");
   await app.screen("lobby");
-  await app.choose("CPU players");
+  await app.choose("All CPUs");
   await app.screen("cpus");
   expect(await detailOf("How many")).toBe("0 of 97");
   await turnTo("Level of all", "5 of 5");
@@ -74,11 +71,12 @@ test("a host fills the room in a few steps, finds who isn't ready, and plays a r
   await app.screenshotSizes("99-cpus");
   await app.press("Escape");
 
-  expect(await detailOf("CPU players")).toBe("97 · Level 5");
-  expect(await detailOf("Readiness", "Match")).toBe("97 of 99 ready · Show who isn't");
+  expect(await app.playerCount()).toBe("99 of 99 · 2 of 8 here");
+  expect((await app.playerRow(99)).controls).toBe("CPU · Level 5");
+  expect(await detailOf("Readiness", "Start")).toBe("97 of 99 ready · Waiting for Player 1 and Player 2");
   await app.screenshotSizes("99-lobby");
   await app.press("Enter");
-  expect(await app.focusedItem()).toBe(HOST);
+  expect(await app.focusedItem()).toBe("Player 1");
   await app.press("ArrowRight");
   await app.choose("Readiness");
   expect(await app.focusedItem()).toBe("Player 2");
@@ -88,7 +86,9 @@ test("a host fills the room in a few steps, finds who isn't ready, and plays a r
   // The list scrolls all the way.
   await app.focus("Match type");
   await app.press("ArrowUp");
-  expect(await app.focusedItem()).toBe("Player 99");
+  expect(await app.focusedItem()).toBe("Start");
+  await app.press("ArrowUp");
+  expect(await app.focusedItem()).toBe("CPU 99");
   await app.screenshotSizes("99-lobby-end");
   await app.focus("Start");
 

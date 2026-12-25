@@ -807,7 +807,7 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Names (**provisional**) | By place in the list, so they move up when someone above is removed. Devices and profiles stay with their person. | `named` |
 | What is shared when "Same for everyone" is turned on? | The last shared choice. In a setup saved before this, it is the first seat's. | `LobbySetup.shared` |
 | Device of a third or later local player | The first connected controller that nobody holds, or else the keyboard, with the first profile. Remembered from then on. | `shared/localPlayers.ts`, `withLocalPlayer` |
-| How does the list stay readable? (**provisional**) | Up to 4 seats show everything. With more, each has one row with its state, and selecting it opens a card. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts`, `OPEN_SEATS` |
+| How does the list stay readable? | One row per player at every count, since [Issue 99](#issue-99-the-lobby-in-two-halves-and-side-panels). Selecting it opens a side panel. In that row, left and right change readiness or a CPU's level. | `ui/screens/lobbyScreen.ts` |
 | Several overlaps at once | The warning names the pairs, three at most, instead of the inputs | `ui/overlaps.ts` |
 | Garbage percentages with many games | Up to 9 are listed. More are counted, and "Match tuning" has them all. | `ui/tuning.ts`, `MATCHUPS_SHOWN` |
 | When can a friend join online? | Whenever the room is open to guests, since [Issue 33](#issue-33-online-with-several-guests) | `lobbyScreen.ts`, `GUESTS_ITEM` |
@@ -1014,7 +1014,7 @@ Choices marked **(provisional)** wait for the owner.
 | Question | Choice | Where |
 | --- | --- | --- |
 | How does somebody join as a spectator? | "Join as: Player / Spectator" on the join screen. Player is the default. | `joinScreen.ts` |
-| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again. Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
+| How do guests switch in the lobby? | "Only watch" gives up all seats of their computer. "Add a player here" takes one again (called "Add a player" since [Issue 99](#issue-99-the-lobby-in-two-halves-and-side-panels)). Removing the last player does the same as "Only watch". | `lobbyScreen.ts` |
 | **Do spectators who joined during a match get a seat by themselves? (provisional)** | Yes, when the lobby opens after the match, if there is one and they joined as a player. Whoever joined as a spectator goes on watching. | `net/hostRoom.ts`, `seatWaiting` |
 | **A rematch while somebody waits for a seat (provisional)** | Opens the match setup instead, and both sides are told so beforehand. GDD 5.1 lets newcomers watch only "until the next one starts", and nobody may start without having been ready. | `hostRoom.ts`, `handle` |
 | **Joining a lobby with 99 players (provisional)** | Refused as before for a player, with the hint that a spectator may still get in. Nobody is made a spectator without asking for it. | `greet` |
@@ -1052,11 +1052,11 @@ The GDD leaves these open. Choices marked **provisional** wait for the owner's w
 | Which search does a thread do first? | The one whose CPU acts first. On a swap 99 CPUs ask at once, and in the order of their seats the most urgent ones came too late. | `core/cpu/cpuThreads.ts` |
 | How many threads think? | Up to 8, and one fewer than half of the machine's threads if that is less, but at least one | `app/sim/cpuThreads.ts` |
 | When does a round start while the threads warm up? | Once they are ready, or after 1.5 seconds. They start when a CPU gets a seat, so normally nobody waits. The same goes for an online host. | `app/sim/cpuThreads.ts`, `warmedUp` |
-| Adding CPUs in bulk (**provisional**) | A card "CPU players": how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
+| Adding CPUs in bulk (**provisional**) | A side panel "CPU players", from "All CPUs" in the lobby: how many, add or remove 10, fill the room, remove all, and one level and game for all | `ui/screens/cpusScreen.ts` |
 | Which CPUs go first? | The last ones in the list. People keep their seats. | `lobby.ts`, `setCpuCount` |
 | "A mix of all" games | CPUs take turns over every game and preset, or in Fusion over every combination | `cpusScreen.ts` |
-| Order of a long lobby (**provisional**) | With more than 4 seats, "Match" with readiness and start comes before the players, so that nobody scrolls past 99 rows to start | `ui/screens/lobbyScreen.ts` |
-| How does the host find who isn't ready? | "Readiness" counts them, and selecting it goes to the next one who isn't. "Start" names three. | `lobbyScreen.ts` |
+| How does nobody scroll past 99 rows to start? | "Start" is always in view under the list, and one press of Tab or RB away from it, since [Issue 99](#issue-99-the-lobby-in-two-halves-and-side-panels) | `ui/screens/lobbyScreen.ts` |
+| How does the host find who isn't ready? | The text beside "Start" counts who is and names up to three who aren't. Selecting it goes to the next one who isn't. | `lobbyScreen.ts` |
 | When does a board become an outline? | Below 4 pixels per cell. The falling piece stays visible. | `render/boardRenderer.ts`, `OUTLINE_CELL` |
 | Who may change CPUs in bulk online? | Only the host. Guests' readiness is taken back, as after any change of the setup. | `net/lobbyActions.ts` |
 | Do older versions play along? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
@@ -1394,3 +1394,18 @@ Blob → Capsule (33%), Capsule → Tetra (200%) and Tetra → Tetra (100%) stay
 | Whose boards are large? | Those of the players who were at this computer. Whoever only watched has everyone alike. | `ReplayPlayer.isOwn` |
 | Music and sounds | As in play and at normal pitch, whatever the speed. Music waits while the replay does. | `replayScreen.ts` |
 | Do older versions play along online? | No, `PROTOCOL_VERSION` was raised | `net/protocol.ts` |
+
+## Issue 99: The lobby in two halves, and side panels
+
+| Question | Choice | Where |
+| --- | --- | --- |
+| **How do up and down move with two halves? (provisional)** | Through everything, as one ring: setup, the buttons that add players, the players, then "Start". So every device reaches every item without knowing about halves. | `lobbyScreen.ts`, `PARTS` |
+| **How does one get across? (provisional)** | Tab and Shift+Tab, or LB and RB, go from part to part. Left and right also cross, on items that have no value to change. | `Menu.nextPart`, `onAcross` |
+| Where does focus land in another part? | On the item that was focused there last. The buttons are the exception: always "Add a player" above the list and "Start" below it. | `MenuItem.landing` |
+| Whom does focus follow when seats move up? | The player. People are known by their computer. CPUs are all alike, so the third CPU stays the third. | `ui/seatIds.ts` |
+| What happens to a player's open panel? | It moves with them, takes their new name, and closes once they are gone | `seatScreen` |
+| **Which level does a new CPU get? (provisional)** | The last CPU's in the list, or level 3 for the first. "Add a CPU" is a button now, where left and right go to the buttons beside it, so it can't have a level of its own. | `newLevel` |
+| Where is the room code? | At the bottom of the match setup, for the host only, as before | `invitationText` |
+| What does a guest see beside "Start"? | The same count, and "The host starts the match" once everyone is ready | `readinessText` |
+| Which screens are side panels? | Everything that opens over the lobby or a match, except the results, which stay cards until they are redesigned | `styles.css` |
+| Is the list of players shown behind a panel? | Yes, dimmed and up to date, so a change in the panel can be seen in the row | `ScreenStack.changedOnTop` |

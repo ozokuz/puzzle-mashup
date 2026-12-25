@@ -15,6 +15,20 @@ const PAD = {
   A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Start: 9, DpadUp: 12, DpadDown: 13, DpadLeft: 14, DpadRight: 15,
 } as const;
 
+interface Buttons {
+  up: string;
+  down: string;
+  left: string;
+  right: string;
+  confirm: string;
+  back: string;
+}
+const KEYS: Buttons = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", confirm: "Enter", back: "Escape" };
+const PAD_KEYS = { up: "DpadUp", down: "DpadDown", left: "DpadLeft", right: "DpadRight", confirm: "A", back: "B" } as const satisfies Buttons;
+
+/** The number of a player's seat. Only that counts, because "Player 3" becomes "CPU 3" and tests may add "(host)". */
+const seatNumber = (name = ""): number => Number(/^(?:Player|CPU) (\d+)(?: \(|$)/.exec(name)?.[1] ?? 0);
+
 export function temporaryUserData(): { folder: string; remove(): void } {
   const folder = mkdtempSync(join(tmpdir(), "puzzle-mashup-test-"));
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
@@ -295,47 +309,97 @@ export class DesktopApp {
 
   /** The focused menu item's text on the top screen. There must be exactly one, inside the window. */
   async focusedItem(): Promise<string> {
-    return this.page.evaluate(() => {
-      const items = [...document.querySelectorAll(".screen:last-child .focused")];
+    return this.page.evaluate(async () => {
+      // A side panel may still be on its way in.
+      const isSliding = (animation: Animation) => (animation as CSSAnimation).animationName === "slide-in";
+      await Promise.all(document.getAnimations().filter(isSliding).map(({ finished }) => finished.catch(() => {})));
+      const items = [...document.querySelectorAll<HTMLElement>(".screen:last-child .focused")];
       if (items.length !== 1) throw new Error(`${items.length} focused items`);
       const box = items[0]!.getBoundingClientRect();
       if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth || box.height === 0) {
         throw new Error("The focused item is off screen");
       }
       const list = items[0]!.closest(".menu")?.getBoundingClientRect();
-      if (list && (box.top < list.top || box.bottom > list.bottom)) throw new Error("The focused item is scrolled out of its list");
-      return items[0]!.firstChild!.textContent!;
+      if (list && (box.top < list.top || box.bottom > list.bottom)) throw new Error(`The focused item (${box.top} to ${box.bottom}) is scrolled out of its list (${list.top} to ${list.bottom})`);
+      // Some items have a longer text instead of a label.
+      return items[0]!.firstChild!.textContent! || items[0]!.dataset.key!;
     });
   }
 
-  /** Whether an item is so far down the top menu that going up is quicker. */
-  private async isFarDown(label: string, group?: string): Promise<boolean> {
-    return this.page.locator(".screen:last-child .menu-item:not([hidden])").evaluateAll((items, [name, heading]) => {
+  /** How many steps an item of the top menu is after the focused one, and whether both stand in one row of buttons. Null if there is none. */
+  private async distanceTo(label: string, group?: string): Promise<{ steps: number; isBeside: boolean; count: number } | null> {
+    return this.page.locator(".screen:last-child .menu-item:not([hidden])").evaluateAll((items, [name, heading, seat]) => {
       const from = items.findIndex((item) => item.classList.contains("focused"));
-      const down = items.findIndex((_, i) => {
-        const item = items[(from + i) % items.length] as HTMLElement;
-        return item.firstChild!.textContent === name && (heading === undefined || item.dataset.group === heading);
-      });
-      return down > 40 && items.length - down < down;
-    }, [label, group] as const);
+      const isWanted = (item: HTMLElement) => {
+        const text = item.firstChild!.textContent!;
+        if (seat > 0) return Number(/^(?:Player|CPU) (\d+)$/.exec(text)?.[1]) === seat;
+        return (text === name || item.dataset.key === name) && (heading === undefined || item.dataset.group === heading);
+      };
+      if (isWanted(items[from] as HTMLElement)) return { steps: 0, isBeside: false, count: items.length };
+      const to = items.findIndex((item) => isWanted(item as HTMLElement));
+      if (to < 0) return null;
+      const row = items[from]!.closest(".buttons");
+      return { steps: to - from, isBeside: row !== null && row === items[to]!.closest(".buttons"), count: items.length };
+    }, [label, group, (await this.topScreen()) === "lobby" ? seatNumber(label) : 0] as const);
   }
 
-  /** Moves down the top menu to an item, or up if that is much shorter. `group` is the heading it stands under. */
-  async focus(label: string, group?: string): Promise<void> {
-    const towards = (await this.isFarDown(label, group)) ? "ArrowUp" : "ArrowDown";
-    for (let i = 0; i < 60; i++) {
-      const heading = await this.page.locator(".screen:last-child .focused").getAttribute("data-group");
-      if ((await this.focusedItem()) === label && (group === undefined || heading === group)) return;
-      // Some items stand two to a row.
-      const isPaired = await this.page.locator(".screen:last-child .focused.paired").count();
-      if (isPaired > 0) {
-        await this.press("ArrowRight");
-        if ((await this.focusedItem()) === label) return;
-        await this.press("ArrowLeft");
+  /**
+   * Moves through the top menu to an item, down or whichever way is much shorter. `group` is the heading it stands under. In
+   * the lobby it can also be a player, whose settings are in a side panel. From such a panel, this goes back to what isn't in it.
+   */
+  private async go(buttons: Buttons, press: (button: string) => Promise<void>, label: string, group?: string): Promise<void> {
+    if ((await this.topScreen()) === "seat") {
+      const title = await this.page.locator(".screen:last-child h2").textContent();
+      const isHere = group === undefined ? (await this.distanceTo(label)) !== null : seatNumber(group) === seatNumber(title!);
+      if (!isHere) {
+        await press(buttons.back);
+        await this.screenOnTop("lobby");
       }
-      await this.press(towards);
+    }
+    if ((await this.topScreen()) === "lobby" && seatNumber(group) > 0) {
+      await this.go(buttons, press, group!);
+      await press(buttons.confirm);
+      await this.screenOnTop("seat");
+    }
+    const heading = seatNumber(group) > 0 ? undefined : group;
+    let column = 0;
+    for (let i = 0; i < 70; i++) {
+      await this.focusedItem();
+      const distance = await this.distanceTo(label, heading);
+      if (distance?.steps === 0) return;
+      if (distance?.isBeside) {
+        await press(distance.steps > 0 ? buttons.right : buttons.left);
+        continue;
+      }
+      // On the title, some stand two to a row.
+      const isPair = (await this.page.locator(".screen:last-child .focused.paired").count()) > 0 && (await this.page.locator(".screen:last-child .buttons").count()) === 0;
+      if (isPair && column++ % 2 === 0) {
+        await press(buttons.right);
+        continue;
+      }
+      const down = ((distance?.steps ?? 0) + (distance?.count ?? 0)) % (distance?.count ?? 1);
+      await press(distance && down > 40 && distance.count - down < down ? buttons.up : buttons.down);
     }
     throw new Error(`No menu item ${group ?? ""} ${label}`);
+  }
+
+  private async screenOnTop(name: string): Promise<void> {
+    await this.page.waitForFunction((name) => document.querySelector<HTMLElement>(".screen:last-child")?.dataset.screen === name, name, { timeout: 5000 });
+  }
+
+  /** Moves to an item with the keyboard. */
+  async focus(label: string, group?: string): Promise<void> {
+    await this.go(KEYS, (key) => this.press(key), label, group);
+  }
+
+  /** The same with the pretend controller. */
+  async focusWithPad(label: string, group?: string): Promise<void> {
+    await this.go(PAD_KEYS, (button) => this.pressPad(button as keyof typeof PAD), label, group);
+  }
+
+  async chooseWithPad(label: string, group?: string): Promise<void> {
+    await this.focusWithPad(label, group);
+    await this.pressPad("A");
   }
 
   /** Selects an item of the top menu by its label. */
@@ -344,9 +408,51 @@ export class DesktopApp {
     await this.press("Enter");
   }
 
-  /** The text beside the focused item. */
+  /** The text beside the focused item. For "Start" in the lobby, that is who is ready. */
   async focusedDetail(): Promise<string> {
-    return (await this.page.locator(".screen:last-child .focused small").textContent()) ?? "";
+    const own = await this.page.locator(".screen:last-child .focused small").textContent();
+    if (own || (await this.topScreen()) !== "lobby" || (await this.focusedItem()) !== "Start") return own ?? "";
+    return (await this.page.locator('.lobby [data-key="Readiness"] small').textContent())!;
+  }
+
+  /** A player's row in the lobby: what stands in each of its columns. */
+  async playerRow(player: number): Promise<{ name: string; role: string; games: string[]; game: string; controls: string; state: string }> {
+    const rows = await this.page.locator(".lobby .seats .menu-item").evaluateAll((all) =>
+      all.map((row) => {
+        const text = (selector: string) => row.querySelector(selector)!.textContent!;
+        const games = [...row.querySelectorAll<HTMLElement>("canvas")].map((icon) => icon.dataset.game!);
+        return { name: row.firstChild!.textContent!, role: text(".role"), games, game: text(".game"), controls: text(".controls"), state: text("small") };
+      }),
+    );
+    return rows[player - 1]!;
+  }
+
+  /** How many players the lobby says there are. */
+  async playerCount(): Promise<string> {
+    return (await this.page.locator(".lobby .count").textContent())!;
+  }
+
+  /** Adds CPUs of one level in the lobby. Another CPU is like the last one, so only the first has its level set. */
+  async addCpus(count: number, level = 3): Promise<void> {
+    const players = async () => parseInt(await this.playerCount());
+    const until = async (isTrue: () => Promise<boolean>) => {
+      for (let i = 0; i < 100 && !(await isTrue()); i++) await this.page.waitForTimeout(20);
+      if (!(await isTrue())) throw new Error("The lobby didn't change");
+    };
+    for (let i = 0; i < count; i++) {
+      const before = await players();
+      await this.choose("Add a CPU");
+      await until(async () => (await players()) === before + 1);
+      if (i > 0) continue;
+      const own = async () => (await this.playerRow(before + 1)).controls;
+      const levelNow = async () => Number(/\d+/.exec(await own())![0]);
+      while ((await levelNow()) !== level) {
+        await this.focus(`CPU ${before + 1}`);
+        const now = await own();
+        await this.press((await levelNow()) > level ? "ArrowLeft" : "ArrowRight");
+        await until(async () => (await own()) !== now);
+      }
+    }
   }
 
   /** The screen that gets input. */

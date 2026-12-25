@@ -14,14 +14,6 @@ const STEP = 10;
 /** What all CPUs have in common, or null if they differ. */
 const common = <T>(values: readonly T[]): T | null => (new Set(values).size === 1 ? values[0]! : null);
 
-/** What the CPUs of a lobby are, in a few words. */
-export function cpusText({ lobby }: Room): string {
-  const levels = cpuLevels(lobby.setup).filter((level) => level !== null);
-  if (levels.length === 0) return "None";
-  const level = common(levels);
-  return `${levels.length} · ${level === null ? "Different levels" : `Level ${level}`}`;
-}
-
 /** Adds, changes and removes many CPUs at once. */
 export function cpusScreen(app: App, room: Room): Screen {
   const cpus = () => cpuLevels(room.lobby.setup).flatMap((level, seat) => (level === null ? [] : [{ level, seat }]));

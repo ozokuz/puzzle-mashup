@@ -121,7 +121,7 @@ test("Panel and Capsule play a whole match online", async () => {
   await shows(host, "Game", "Player 2", "Capsule Modern");
   await guest.choose("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([host.screen("play"), guest.screen("play")]);
   for (let i = 0; i < 4; i++) {

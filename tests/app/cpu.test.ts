@@ -45,7 +45,7 @@ test("a player beats nobody by waiting: a CPU opponent wins the round, and is re
   await setGame("Blob Modern", GUEST);
   await setLevel(5, GUEST);
   await app.choose("Ready", HOST);
-  expect(await detailOf("Start", "Match")).toBe("");
+  expect(await detailOf("Start", "Start")).toBe("Everyone is ready");
   await app.focus("CPU level", GUEST);
   await app.screenshotSizes("lobby-cpu");
   // A fixed round of 28 seconds that the CPU wins. It wins with every seed from 1 to 300, within 90 seconds.

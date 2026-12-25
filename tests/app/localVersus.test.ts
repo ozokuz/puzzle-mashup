@@ -48,14 +48,14 @@ test("two players set up a match, play it at one keyboard, and choose a rematch"
   await app.choose("Start");
   expect(await app.topScreen()).toBe("lobby");
   await readyUp();
-  expect(await detailOf("Start")).toBe("");
+  expect(await detailOf("Start")).toBe("Everyone is ready");
   await app.focus("First to");
   await app.press("ArrowLeft");
   expect(await app.focusedDetail()).toBe("2 wins");
   await app.screenshotSizes("lobby");
   expect(await detailOf("Ready", HOST)).toBe("✔ Ready");
   expect(await detailOf("Ready", GUEST)).toBe("Not ready");
-  expect(await detailOf("Start")).toBe("Waiting for Player 2");
+  expect(await detailOf("Start")).toBe("1 of 2 ready · Waiting for Player 2");
   await app.choose("Ready", GUEST);
   await app.choose("Start");
 
@@ -133,14 +133,7 @@ test("the last match setup survives a restart, and only the host pauses when the
 
 test("the lobby can be completed with a controller alone", async () => {
   await app.connectController();
-  const go = async (label: string, group?: string) => {
-    for (let i = 0; i < 40; i++) {
-      const at = await app.page.locator(".screen:last-child .focused").getAttribute("data-group");
-      if ((await app.focusedItem()) === label && (!group || at === group)) return;
-      await app.pressPad("DpadDown");
-    }
-    throw new Error(`Never reached ${label}`);
-  };
+  const go = (label: string, group?: string) => app.focusWithPad(label, group);
   await go("Host");
   await app.pressPad("A");
   await app.screen("lobby");

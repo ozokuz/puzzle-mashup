@@ -14,7 +14,7 @@ export interface Screen {
   /** What is held on some device changed. */
   onHeldChanged?(): void;
   onSettingsChanged?(): void;
-  /** Someone changed the lobby on another computer. Screens below the top one hear it too. */
+  /** The lobby changed, on another computer or through a screen above this one. Screens below the top one hear it too. */
   onRoomChanged?(): void;
   /** Called when the screen appears, after any screen it replaces has closed. Start things here, not while building. */
   onOpen?(): void;
@@ -86,6 +86,11 @@ export class ScreenStack {
 
   roomChanged(): void {
     for (const screen of this.stack) screen.onRoomChanged?.();
+  }
+
+  /** The top screen changed the lobby or how someone plays. What stays in view behind it has to show that. */
+  changedOnTop(): void {
+    for (const screen of this.stack.slice(0, -1)) screen.onRoomChanged?.();
   }
 
   private removeTop(): void {

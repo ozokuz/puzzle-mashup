@@ -1,7 +1,7 @@
 // GDD 5.1 and 5.5: watching a room without a seat, and joining while a match is on.
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { DesktopApp } from "../support/desktopApp";
-import { detail, heading, HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top } from "../support/twoApps";
+import { heading, HOST_SEAT, joinRoom, launchTwo, openRoom, shows, top } from "../support/twoApps";
 
 let host: DesktopApp;
 let guest: DesktopApp;
@@ -24,16 +24,11 @@ async function expectMoves(app: DesktopApp): Promise<void> {
 }
 
 async function start(cpus: number): Promise<void> {
-  await host.focus("Add a CPU");
-  for (let i = 0; i < cpus; i++) await host.press("Enter");
-  await expect.poll(() => host.focusedDetail()).toBe(`Level 3 · ${cpus + 1} of 99 players`);
-  if (cpus < 4) await host.choose("Ready", HOST_SEAT);
-  else {
-    // In a long list each player has one row.
-    await host.focus(HOST_SEAT);
-    await host.press("ArrowRight");
-  }
-  await shows(host, "Start", undefined, "");
+  await host.addCpus(cpus);
+  expect(await host.playerCount()).toBe(`${cpus + 1} of 99 · 1 of 8 here`);
+  await host.focus(HOST_SEAT);
+  await host.press("ArrowRight");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await top(host, "play");
 }
@@ -84,15 +79,15 @@ test("somebody joins during a round of two, watches it to its end, and gets a se
 test("a spectator switches between watching and playing in the lobby, follows many boards, and is missed by nobody", async () => {
   const invitation = await openRoom(host);
   await joinRoom(guest, invitation, "Spectator");
-  expect(await detail(guest, "Add a player here")).toBe("You are watching · Select to play");
+  expect(await guest.playerCount()).toBe("1 of 99 · You are watching");
   await shows(host, "Guests", undefined, "Open · Select to close it and send 1 spectator away");
   await guest.screenshotSizes("spectator-lobby-guest");
-  await guest.choose("Add a player here");
+  await guest.choose("Add a player");
   await shows(guest, "Ready", "Player 2 (you)", "Not ready");
   await shows(host, "Guests", undefined, "Open · Select to close it and send 1 player away");
   await guest.screenshotSizes("spectator-lobby-plays");
   await guest.choose("Only watch");
-  await shows(guest, "Add a player here", undefined, "You are watching · Select to play");
+  await expect.poll(() => guest.playerCount(), { timeout: 5000 }).toBe("1 of 99 · You are watching");
   await shows(host, "Guests", undefined, "Open · Select to close it and send 1 spectator away");
   await host.screenshotSizes("spectator-lobby-host");
 

@@ -63,7 +63,7 @@ test("a friend joins from another copy of the game, and they play, pause, finish
   await guest.press("Escape");
   await shows(guest, "Ready", "Player 1 (host)", "✔ Ready");
   await guest.choose("Ready", "Player 2 (you)");
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.screenshotSizes("online-lobby-host");
   await guest.screenshotSizes("online-lobby-guest");
   await host.choose("Start");

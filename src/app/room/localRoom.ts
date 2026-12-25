@@ -98,6 +98,7 @@ export class LocalRoom implements Room {
     const changed = lobby.setup !== this.current.setup;
     this.current = lobby;
     if (changed) this.app.saveSettings({ lobbySetup: lobby.setup });
+    this.app.screens.changedOnTop();
     this.prepareCpus();
   }
 

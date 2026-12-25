@@ -39,7 +39,7 @@ test("a guest picks their own games, sees the host's interval, and is sent back 
 
   await host.choose("Game choice");
   await top(guest, "lobby");
-  await shows(guest, "Games", "", "Tetra Modern → Blob Modern");
+  await shows(guest, "Games", "Match setup", "Tetra Modern → Blob Modern");
   await guest.press("Enter");
   expect(await guest.topScreen()).toBe("lobby");
   await guest.screenshotSizes("swap-guest-lobby");
@@ -52,10 +52,9 @@ test("somebody who only watches comes in after a swap, and sees both players' bo
   await host.press("ArrowRight");
   await host.focus("Swap every");
   await host.press("ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft");
-  await host.focus("Add a CPU");
-  await host.press("ArrowLeft", "ArrowLeft", "Enter");
+  await host.addCpus(1, 1);
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await top(host, "play");
   await host.page.waitForTimeout(10_500);
@@ -92,7 +91,7 @@ test("two people play a Swap round over the network, each with their own games, 
   await shows(host, "Games", "Player 2", "Tetra Modern → Panel Modern → Capsule Modern");
   await guest.choose("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
 

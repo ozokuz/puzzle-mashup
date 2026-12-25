@@ -99,15 +99,14 @@ test("the numbers of eight players at one computer can be read, also with 22 CPU
   await app.choose("Host");
   await app.screen("lobby");
   for (const count of [8, 30]) {
-    const label = count === 8 ? "Add a player here" : "Add a CPU";
+    const label = count === 8 ? "Add a player" : "Add a CPU";
     for (let i = 0; i < 40; i++) {
-      await app.focus(label);
-      if ((await app.focusedDetail()).startsWith(count === 8 ? "8 of" : "Level 3 · 30")) break;
-      await app.press("Enter");
+      if (parseInt(await app.playerCount()) === count) break;
+      await app.choose(label);
     }
     for (let player = 1; player <= 8; player++) {
-      await app.focus(player === 1 ? "Player 1 (host)" : `Player ${player}`, "Players");
-      if ((await app.focusedDetail()).includes("Not ready")) await app.press("ArrowRight");
+      await app.focus(`Player ${player}`);
+      if ((await app.playerRow(player)).state === "Not ready") await app.press("ArrowRight");
     }
     await app.prepare(...Array.from({ length: count }, () => EMPTY));
     await app.choose("Start");

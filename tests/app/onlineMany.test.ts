@@ -29,8 +29,8 @@ test("two players at one computer join a host, and the three play a match to its
   expect(await openPorts(host)).toBe(1);
   await joinRoom(guest, invitation);
 
-  await guest.choose("Add a player here");
-  await expect.poll(() => guest.focusedDetail()).toBe("2 of 8 at this computer");
+  await guest.choose("Add a player");
+  await expect.poll(() => guest.playerCount()).toBe("3 of 99 · 2 of 8 here");
   await shows(host, "Played by", "Player 3", "On another computer");
   await host.focus("Guests");
   await expect.poll(() => host.focusedDetail()).toBe("Open · Select to close it and send 2 players away");
@@ -45,7 +45,7 @@ test("two players at one computer join a host, and the three play a match to its
   await guest.choose("Ready", FIRST);
   await guest.choose("Ready", SECOND);
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.focus("Guests");
   await guest.focus("Remove", SECOND);
   await Promise.all([host.screenshotSizes("online-many-lobby-host"), guest.screenshotSizes("online-many-lobby-guest")]);

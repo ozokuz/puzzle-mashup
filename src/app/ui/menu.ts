@@ -17,8 +17,16 @@ export interface MenuItem {
   hidden?(): boolean;
   /** Dimmed, because selecting it does nothing for now. */
   dimmed?(): boolean;
-  /** Stands to the right of the item before it. Left and right go between the two. */
+  /** Stands to the right of the item before it. Left and right go between those of a row. */
   beside?: boolean;
+  /** Which part of a screen it stands in, for a screen that shows one list in several places. See `Menu.part`. */
+  part?: string;
+  /** Where the focus lands when it comes to this row from another one. */
+  landing?: boolean;
+  /** More about the item, each in a place of its own between the label and the detail. Read again after every change. */
+  columns?: readonly { name: string; text(): string }[];
+  /** What the detail means, for its color. Read again after every change. */
+  tone?(): "good" | "warning" | null;
   /** Names the item in lists that change by themselves, so that focus stays on it. */
   key?: string;
   /** Left and right change a value. */
@@ -45,11 +53,17 @@ export class Menu {
   readonly element = el("ul", { class: "menu", role: "menu" });
   /** For what a screen shows beside the list. Runs whenever the details are read again. */
   onRefresh?: () => void;
+  /** Left or right on an item without a value and with nothing beside it there. */
+  onAcross?: (direction: -1 | 1) => void;
   private focused = 0;
-  /** Which side of a pair was focused last, so that moving up and down stays in one column. */
-  private rightSide = false;
+  /** Which place in a row was focused last, so that moving up and down stays in one column. */
+  private column = 0;
   private items: readonly MenuItem[] = [];
-  private rows: { row: HTMLElement; detail: HTMLElement; icons: HTMLElement | null }[] = [];
+  private rows: { row: HTMLElement; detail: HTMLElement; icons: HTMLElement | null; columns: HTMLElement[] }[] = [];
+  private readonly parts = new Map<string, HTMLUListElement>();
+  /** The item that was focused last in each part. */
+  private readonly lastIn = new Map<string, string>();
+  private readonly resized = new ResizeObserver(() => this.showFocused());
 
   constructor(
     private readonly sounds: SoundPlayer,
@@ -58,7 +72,37 @@ export class Menu {
   ) {
     this.setItems(items);
     // The list gets shorter when the window does, or when something appears beside it.
-    new ResizeObserver(() => this.showFocused()).observe(this.element);
+    this.resized.observe(this.element);
+  }
+
+  /** The list of the items of one part, to put wherever the screen wants it. Up and down go on from one part to the next. */
+  part(name: string): HTMLUListElement {
+    let list = this.parts.get(name);
+    if (!list) {
+      list = el("ul", { class: "menu", role: "menu" });
+      this.parts.set(name, list);
+      this.resized.observe(list);
+    }
+    return list;
+  }
+
+  /** Goes to a part: always to its landing if it has one, or else to the item that was focused there last, or the first. */
+  goTo(part: string): void {
+    const shown = this.items.flatMap((item, i) => (item.part === part && !this.rows[i]!.row.hidden ? [i] : []));
+    const last = this.lastIn.get(part);
+    const index = shown.find((i) => this.items[i]!.landing) ?? shown.find((i) => this.nameOf(i) === last) ?? shown[0];
+    if (index !== undefined) this.focus(index);
+  }
+
+  /** Goes to the next part that shows anything, in the order of the list. */
+  nextPart(direction: -1 | 1): void {
+    const parts = [...new Set(this.items.flatMap(({ part }, i) => (part && !this.rows[i]!.row.hidden ? [part] : [])))];
+    const at = parts.indexOf(this.items[this.focused]!.part ?? "");
+    if (parts.length > 0) this.goTo(cycle(parts, at, direction));
+  }
+
+  get focusedPart(): string {
+    return this.items[this.focused]!.part ?? "";
   }
 
   /** Replaces the whole list. Focus stays on the item with the same key, or else at the same place. */
@@ -67,25 +111,29 @@ export class Menu {
     const kept = key === undefined ? -1 : items.findIndex((item) => item.key === key);
     if (kept >= 0) this.focused = kept;
     this.items = items;
-    this.element.replaceChildren();
+    for (const list of [this.element, ...this.parts.values()]) list.replaceChildren();
     this.rows = items.map((item, i) => {
       const detail = el("small");
       const icons = item.games ? el("span", { class: "game-icons" }) : null;
-      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), detail);
+      const columns = (item.columns ?? []).map(({ name }) => el("span", { class: name }));
+      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), ...columns, detail);
+      if (item.key !== undefined) row.dataset.key = item.key;
       onPointerMoved(row, () => {
-        if (this.partnerOf(i) !== null) this.rightSide = item.beside ?? false;
+        this.keepColumn(i);
         this.focus(i);
       });
       row.addEventListener("click", () => this.select(item));
-      return { row, detail, icons };
+      return { row, detail, icons, columns };
     });
     let group = "";
-    items.forEach(({ heading }, i) => {
-      if (heading) this.element.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
+    let list = this.element;
+    items.forEach(({ heading, part }, i) => {
+      if (part !== undefined && list !== this.part(part)) [list, group] = [this.part(part), part];
+      if (heading) list.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
       const { row } = this.rows[i]!;
       row.dataset.group = group;
-      if (this.partnerOf(i) !== null) row.classList.add("paired");
-      this.element.append(row);
+      if (this.rowAt(i).length > 1) row.classList.add("paired");
+      list.append(row);
     });
     this.refresh();
     this.focused = Math.min(this.focused, items.length - 1);
@@ -95,7 +143,8 @@ export class Menu {
 
   /** Replaces the list and stays on the same item, wherever it is now. Without it, focus stays at the same place. */
   replaceItems(items: readonly MenuItem[]): void {
-    const { label } = this.items[this.focused]!;
+    const { label, key } = this.items[this.focused]!;
+    if (key !== undefined && items.some((item) => item.key === key)) return this.setItems(items);
     const { group } = this.rows[this.focused]!.row.dataset;
     this.setItems(items);
     this.focusItem(label, group ?? "");
@@ -103,24 +152,34 @@ export class Menu {
 
   onNav(command: NavCommand): void {
     const item = this.items[this.focused]!;
-    const partner = this.partnerOf(this.focused);
     if (command === "up") this.focus(this.nextRow(-1));
     else if (command === "down") this.focus(this.nextRow(1));
     else if (command === "confirm") this.select(item);
     else if (command === "back") this.onBack?.();
-    else if (partner !== null) {
-      this.rightSide = partner > this.focused;
-      this.focus(partner);
-    } else if (item.adjust) {
-      item.adjust(command === "left" ? -1 : 1);
+    else this.sideways(item, command === "left" ? -1 : 1);
+  }
+
+  private sideways(item: MenuItem, direction: -1 | 1): void {
+    const row = this.shownBeside(this.focused);
+    const next = row.indexOf(this.focused) + direction;
+    // Where there is something across, a row has two ends. Elsewhere it goes around.
+    const beside = this.onAcross ? row[next] : cycle(row, row.indexOf(this.focused), direction);
+    if (row.length > 1 && beside !== undefined) {
+      this.keepColumn(beside);
+      this.focus(beside);
+    } else if (row.length === 1 && item.adjust) {
+      item.adjust(direction);
       this.changed();
-    }
+    } else this.onAcross?.(direction);
   }
 
   /** Reads every detail again, and which items are shown. */
   refresh(): void {
-    this.items.forEach(({ detail, hidden, dimmed, games }, i) => {
-      const { row, detail: text, icons } = this.rows[i]!;
+    this.items.forEach(({ detail, hidden, dimmed, games, columns = [], tone }, i) => {
+      const { row, detail: text, icons, columns: texts } = this.rows[i]!;
+      columns.forEach(({ text: read }, at) => (texts[at]!.textContent = read()));
+      const meant = tone?.();
+      text.className = meant ? `tone-${meant}` : "";
       text.textContent = (typeof detail === "function" ? detail() : detail) ?? "";
       const shown = games?.() ?? [];
       if (icons && icons.dataset.games !== shown.join(" ")) {
@@ -141,22 +200,45 @@ export class Menu {
     if (index >= 0) this.focus(index);
   }
 
-  /** The other item of a pair. */
-  private partnerOf(index: number): number | null {
-    if (this.items[index]!.beside) return index - 1;
-    return this.items[index + 1]?.beside ? index + 1 : null;
+  /** Focuses an item by its key. */
+  focusKey(key: string): void {
+    const index = this.items.findIndex((item) => item.key === key);
+    if (index >= 0) this.focus(index);
+  }
+
+  private nameOf(index: number): string {
+    return this.items[index]!.key ?? this.items[index]!.label;
+  }
+
+  /** All items that stand in one row with this one. */
+  private rowAt(index: number): number[] {
+    let start = index;
+    while (this.items[start]!.beside) start--;
+    let end = index + 1;
+    while (this.items[end]?.beside) end++;
+    return Array.from({ length: end - start }, (_, i) => start + i);
+  }
+
+  private shownBeside(index: number): number[] {
+    return this.rowAt(index).filter((i) => !this.rows[i]!.row.hidden);
+  }
+
+  private keepColumn(index: number): void {
+    const row = this.shownBeside(index);
+    if (row.length > 1) this.column = row.indexOf(index);
   }
 
   private nextRow(direction: -1 | 1): number {
     const from = this.focused;
-    let index = this.nextShown(direction);
-    if (index === this.partnerOf(from)) {
+    const own = this.rowAt(from);
+    let index = from;
+    do {
       this.focused = index;
       index = this.nextShown(direction);
-      this.focused = from;
-    }
-    const partner = this.partnerOf(index);
-    return partner !== null && (this.items[index]!.beside ?? false) !== this.rightSide ? partner : index;
+    } while (own.includes(index) && index !== from);
+    this.focused = from;
+    const row = this.shownBeside(index);
+    return row.find((i) => this.items[i]!.landing) ?? row[Math.min(this.column, row.length - 1)]!;
   }
 
   private nextShown(direction: -1 | 1): number {
@@ -182,6 +264,8 @@ export class Menu {
   private focus(index: number): void {
     if (index !== this.focused) this.sounds.play("menuMove");
     this.focused = index;
+    const { part } = this.items[index]!;
+    if (part !== undefined) this.lastIn.set(part, this.nameOf(index));
     this.rows.forEach(({ row }, i) => row.classList.toggle("focused", i === index));
     this.showFocused();
   }

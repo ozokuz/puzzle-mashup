@@ -47,7 +47,7 @@ test("host and guest both save the match and see it end as it did", async () => 
   await joinRoom(guest, invitation);
   await guest.choose("Ready", "Player 2 (you)");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
   for (let i = 0; i < 3; i++) await guest.press("KeyA", "KeyX", "Space");
@@ -70,7 +70,7 @@ test("somebody who only watched has the match too, although the host closes the 
   await host.choose("Add a CPU");
   await joinRoom(guest, invitation, "Spectator");
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
   await pileUp(host);

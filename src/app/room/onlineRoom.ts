@@ -18,7 +18,7 @@ import { reconnectScreen } from "../ui/screens/reconnectScreen";
 import { roundResultScreen } from "../ui/screens/roundResultScreen";
 import type { Screen } from "../ui/screen";
 import { randomSeed } from "./randomSeed";
-import type { Room, SeatChoice } from "./room";
+import type { Invitation, Room, SeatChoice } from "./room";
 import { roundSeats } from "./roundSeats";
 
 /** How many names of a guest's players a notice has room for. */
@@ -40,7 +40,7 @@ export function randomCode(): string {
  * shows the screens that go with it, and passes on what people do.
  */
 export class OnlineRoom implements Room {
-  readonly online: { invitation: string | null; name: string; warning: string } = { invitation: null, name: "", warning: "" };
+  readonly online: { invitation: Invitation | null; name: string; warning: string } = { invitation: null, name: "", warning: "" };
   private readonly worker = new Worker("roomWorker.js", { type: "module" });
   private state: RoomState | null = null;
   private readonly forecast = new LobbyForecast();
@@ -74,13 +74,12 @@ export class OnlineRoom implements Room {
   /** Opens the room at once. Friends can connect when the computer is listening. */
   async host(setup: LobbySetup): Promise<void> {
     const code = randomCode();
-    this.online.invitation = "Opening the room…";
+    this.online.invitation = { address: "Opening the room…", code: "" };
     this.send({ type: "host", setup, code });
     const result = await window.desktop.hostRoom();
     if (this.closed) return;
     if (result.ok) {
-      const where = result.addresses.length > 0 ? result.addresses.join("  or  ") : "no network found";
-      this.online.invitation = `Address  ${where}\nRoom code  ${code}`;
+      this.online.invitation = { address: result.addresses.length > 0 ? result.addresses.join("  or  ") : "no network found", code };
       this.online.name = result.name;
     } else {
       this.online.invitation = null;
@@ -118,6 +117,7 @@ export class OnlineRoom implements Room {
 
   private act(action: RoomAction): void {
     this.send({ type: "act", action: this.forecast.act(action, this.state) });
+    this.app.screens.changedOnTop();
   }
 
   private show(state: RoomState): void {

@@ -6,7 +6,6 @@ import { DesktopApp, temporaryUserData } from "../support/desktopApp";
 
 const HOST = "Player 1 (host)";
 const GUEST = "Player 2";
-const PLAYERS = "Players";
 /** A lying I fits into the gap where it falls, so every hard drop clears a line. */
 const LINES: PreparedBoard = { rows: Array.from({ length: 14 }, () => "ZZZ....ZZZ"), pieces: "IIIIIIIIIIIIII" };
 /** Every pair that falls straight down pops with the two under it. */
@@ -71,7 +70,7 @@ test("two players set up Swap with the keyboard, extend a combo across a swap, a
   expect(await detailOf("Second")).toBe("Tetra Modern");
   await app.screenshotSizes("swap-games");
   await app.press("Escape");
-  await onTop("lobby");
+  await onTop("seat");
   expect(await app.focusedDetail()).toBe("Blob Modern → Tetra Modern → Capsule Classic → Panel Modern");
   await app.screenshotSizes("swap-lobby");
   await app.choose("Ready", HOST);
@@ -116,14 +115,7 @@ test("two players set up Swap with the keyboard, extend a combo across a swap, a
 
 test("a controller alone sets up shared games and plays Swap, and the setup is found again", { timeout: 180_000 }, async () => {
   await app.connectController();
-  const go = async (label: string, group?: string) => {
-    for (let i = 0; i < 60; i++) {
-      const at = await app.page.locator(".screen:last-child .focused").getAttribute("data-group");
-      if ((await app.focusedItem()) === label && (group === undefined || at === group)) return;
-      await app.pressPad("DpadDown");
-    }
-    throw new Error(`Never reached ${label}`);
-  };
+  const go = (label: string, group?: string) => app.focusWithPad(label, group);
   const right = () => app.pressPad("DpadRight");
   await go("Host");
   await app.pressPad("A");
@@ -132,7 +124,7 @@ test("a controller alone sets up shared games and plays Swap, and the setup is f
   await turnTo("Swap", right);
   await go("Game choice");
   await app.pressPad("A");
-  await go("Games", "");
+  await go("Games", "Match setup");
   await app.pressPad("A");
   await app.screen("swap-boards");
   await go("First");
@@ -186,7 +178,7 @@ test("a controller alone sets up shared games and plays Swap, and the setup is f
   await app.screen("lobby");
   expect(await detailOf("Match type")).toBe("Swap");
   expect(await detailOf("Swap every")).toBe("10 seconds");
-  expect(await detailOf("Games", "")).toBe("Capsule Modern → Panel Classic → Blob Modern");
+  expect(await detailOf("Games", "Match setup")).toBe("Capsule Modern → Panel Classic → Blob Modern");
   expect(app.errors).toEqual([]);
 });
 
@@ -205,13 +197,13 @@ async function openSwapLobby(): Promise<void> {
   await app.press("Escape");
 }
 
-/** Adds CPUs up to this many players. More than four have a row each, where right makes a person ready. */
+/** Adds CPUs up to this many players, and makes everyone ready. */
 async function fillUp(count: number): Promise<void> {
   await app.focus("Add a CPU");
-  while (!(await app.focusedDetail()).includes(`${count} of 99`)) await app.press("Enter");
-  for (const player of [HOST, GUEST]) {
+  while (parseInt(await app.playerCount()) < count) await app.press("Enter");
+  for (const [i, player] of [HOST, GUEST].entries()) {
     await app.focus(player);
-    if ((await app.focusedDetail()).includes("Not ready")) await app.press("ArrowRight");
+    if ((await app.playerRow(i + 1)).state === "Not ready") await app.press("ArrowRight");
   }
 }
 
@@ -221,9 +213,7 @@ async function fillUp(count: number): Promise<void> {
  */
 async function look(name: string, wait = () => app.page.waitForTimeout(1500)): Promise<number[]> {
   await app.fixSeed(1);
-  // Up from the top of the list is much nearer than past everyone.
-  while ((await app.focusedItem()) !== "Start") await app.press("ArrowUp");
-  await app.press("Enter");
+  await app.choose("Start");
   await app.screen("play");
   await app.page.waitForTimeout(2500);
   await app.screenshotSizes(`${name}-1`);
@@ -242,8 +232,8 @@ async function look(name: string, wait = () => app.page.waitForTimeout(1500)): P
 
 test("four players here see their own boards, and among eight an opponent's combo shows too", { timeout: 180_000 }, async () => {
   await openSwapLobby();
-  await app.choose("Add a player here", PLAYERS);
-  await app.choose("Add a player here", PLAYERS);
+  await app.choose("Add a player");
+  await app.choose("Add a player");
   for (const player of ["Player 2", "Player 3", "Player 4"]) await app.choose("Ready", player);
   await app.choose("Ready", HOST);
   expect(await look("swap-4-here")).toEqual([3, 1, 1, 1]);

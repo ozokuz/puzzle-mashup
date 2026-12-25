@@ -29,7 +29,7 @@ async function join(players: 1 | 2): Promise<Cable> {
   line = await layCable(Number(address.split(":")[1] ?? 47600));
   await joinRoom(guest, { address: `127.0.0.1:${line.port}`, code });
   if (players === 2) {
-    await guest.choose("Add a player here");
+    await guest.choose("Add a player");
     await shows(host, "Played by", "Player 3", "On another computer");
   }
   return line;
@@ -39,7 +39,7 @@ async function startMatch(players: 1 | 2): Promise<void> {
   await guest.choose("Ready", FIRST);
   if (players === 2) await guest.choose("Ready", SECOND);
   await host.choose("Ready", HOST_SEAT);
-  await shows(host, "Start", undefined, "");
+  await shows(host, "Start", undefined, "Everyone is ready");
   await host.choose("Start");
   await Promise.all([top(host, "play"), top(guest, "play")]);
 }
@@ -82,9 +82,8 @@ test("the host kicks both players of a lost computer, wins the match, and they c
 
 test("a kicked guest who comes back watches the rest of the match, with a menu and a way out", async () => {
   const cable = await join(1);
-  await host.focus("Add a CPU");
-  await host.press("Enter");
-  await shows(host, "Add a CPU", undefined, "Level 3 · 3 of 99 players");
+  await host.addCpus(1);
+  expect(await host.playerCount()).toBe("3 of 99 · 1 of 8 here");
   await startMatch(1);
   cable.cut();
   await Promise.all([top(host, "pause", 2000), top(guest, "reconnect", 2000)]);
