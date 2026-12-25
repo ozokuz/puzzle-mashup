@@ -178,8 +178,8 @@ test("only the 50 newest are kept, and files that can't be played say why and hi
   const put = (ago: number, content: string) => writeFileSync(join(folder(), `${time - ago * 60_000}-0000000${ago % 10}.json`), content);
   mkdirSync(folder(), { recursive: true });
   put(1, "not a replay");
-  put(2, text.replace('"rules":1', '"rules":999'));
-  put(3, text.replace('"rules":1', '"rules":0'));
+  put(2, text.replace(/"rules":\d+/, '"rules":999'));
+  put(3, text.replace(/"rules":\d+/, '"rules":0'));
   put(4, text.slice(0, -300));
   put(5, "");
   for (let ago = 6; ago < 50; ago++) put(ago, text);
