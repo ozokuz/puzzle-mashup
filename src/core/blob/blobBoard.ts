@@ -1,9 +1,8 @@
 import type { BoardContext, GameModule, GameBoardSetup } from "../board";
 import type { PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fall, fallsFirst, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fallOrLock, isAtRest, moveInPlay, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import type { RulePreset } from "../gameModes";
-import { moveSideways } from "../handling";
 import { createStream, nextInt, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
@@ -190,21 +189,17 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
   if (isAtRest(state, context, PAIR)) return;
 
   const startedGrounded = !canFall(state);
-  let acted = false;
   let turn = (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0);
   if (rules.halfTurn && pressed & Button.Rotate180) turn += 2;
-  if ((turn & 3) !== 0 && tryTurn(state, turn & 3)) {
-    acted = true;
-    context.emit({ type: "pieceRotated" });
-  }
+  const turned = (turn & 3) !== 0 && tryTurn(state, turn & 3);
+  if (turned) context.emit({ type: "pieceRotated" });
   const { falling } = state;
-  const tryFall = () => tryPlace(state, falling.x, falling.y - 1, falling.rotation);
-  const fellFirst = fallsFirst(buttons, rules, context, !canFall(state));
-  if (fellFirst) fall(state, buttons, rules, context, tryFall);
-  if (moveSideways(context.handling, dx, (cells) => tryPlace(state, falling.x + cells, falling.y, falling.rotation))) {
-    acted = true;
-    context.emit({ type: "pieceMoved" });
-  }
+  const piece = {
+    tryMove: (columns: number, rows: number) => tryPlace(state, falling.x + columns, falling.y + rows, falling.rotation),
+    canFall: () => canFall(state),
+    lowestRow: () => lowestRow(state),
+  };
+  const { fellFirst, moved } = moveInPlay(state, buttons, dx, rules, context, piece);
 
   if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     // The halves can land at different heights. The one that falls less far counts.
@@ -215,16 +210,7 @@ function step(state: BlobState, buttons: number, context: BoardContext): void {
     return;
   }
 
-  const grounded = !canFall(state);
-  if (grounded) state.fallProgress = 0;
-  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: lowestRow(state),
-    wasGrounded: startedGrounded || (grounded && !fellFirst),
-    acted,
-    grounded: !canFall(state),
-  });
-  if (over) lock(state, context);
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: turned || moved })) lock(state, context);
 }
 
 function lock(state: BlobState, context: BoardContext): void {

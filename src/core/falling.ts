@@ -1,6 +1,7 @@
 /** Falling and locking, shared by the games whose pieces lock after some frames on the ground. */
 import type { BoardContext } from "./board";
 import { Button } from "./buttons";
+import { moveSideways } from "./handling";
 
 /** Progress towards the next row, in tenths of a frame. */
 export interface FallClock {
@@ -23,7 +24,7 @@ export interface FallRules {
 }
 
 /** One frame of falling, by `tryFall`, which moves the piece down a row if it can. False if it was due to fall and had no room. */
-export function fall(clock: FallClock, buttons: number, { gravity, softDrop }: FallRules, { speed, handling, emit }: BoardContext, tryFall: () => boolean): boolean {
+function fall(clock: FallClock, buttons: number, { gravity, softDrop }: FallRules, { speed, handling, emit }: BoardContext, tryFall: () => boolean): boolean {
   const softDropping = (buttons & Button.SoftDrop) !== 0;
   if (!softDropping || !handling) {
     if (!fallDue(clock, softDropping ? softDrop : gravity, speed)) return true;
@@ -50,7 +51,7 @@ export function fall(clock: FallClock, buttons: number, { gravity, softDrop }: F
 }
 
 /** Whether the piece falls before it moves on this frame. One on the ground can always move first. */
-export function fallsFirst(buttons: number, { gravity }: FallRules, { speed, handling }: BoardContext, grounded: boolean): boolean {
+function fallsFirst(buttons: number, { gravity }: FallRules, { speed, handling }: BoardContext, grounded: boolean): boolean {
   return !grounded && (buttons & Button.SoftDrop) !== 0 && (handling?.dropsFirst(gravity, speed) ?? false);
 }
 
@@ -73,7 +74,7 @@ export function newLockDelay(lowestRow: number): LockDelay {
 }
 
 /** What a piece did during a frame. */
-export interface FrameOnGround {
+interface FrameOnGround {
   /** Its lowest row now. */
   row: number;
   /** It was on the ground at the start of the frame or after its moves. */
@@ -88,7 +89,7 @@ export interface FrameOnGround {
  * True means the piece locks. Counts grounded frames, but not the one the piece landed on or one that
  * reset the count. A piece that a kick lifts still pays for the frame, so kicks can't keep it up forever.
  */
-export function lockDelayOver(delay: LockDelay, { groundedFrames, maxResets }: LockLimits, frame: FrameOnGround): boolean {
+function lockDelayOver(delay: LockDelay, { groundedFrames, maxResets }: LockLimits, frame: FrameOnGround): boolean {
   if (frame.row < delay.lowestRow) {
     Object.assign(delay, newLockDelay(frame.row));
   } else if (frame.acted && delay.touched && delay.resets < maxResets) {
@@ -99,6 +100,54 @@ export function lockDelayOver(delay: LockDelay, { groundedFrames, maxResets }: L
   }
   delay.touched ||= frame.grounded;
   return frame.grounded && delay.frames >= groundedFrames;
+}
+
+/** The piece in play, as the shared part of its frame needs it. */
+export interface MovingPiece {
+  /** By this many columns and rows. False if it has no room there, and stays. */
+  tryMove(columns: number, rows: number): boolean;
+  canFall(): boolean;
+  lowestRow(): number;
+}
+
+/** What has happened to the piece on this frame before `fallOrLock`. */
+export interface Moves {
+  /** It has had its fall already. */
+  fellFirst: boolean;
+  /** It moved sideways. */
+  moved: boolean;
+}
+
+/** Moves the piece sideways, after its fall if that comes first. `dx` is for players without their own handling. */
+export function moveInPlay(clock: FallClock, buttons: number, dx: number, rules: FallRules, context: BoardContext, piece: MovingPiece): Moves {
+  const fellFirst = fallsFirst(buttons, rules, context, !piece.canFall());
+  if (fellFirst) fall(clock, buttons, rules, context, () => piece.tryMove(0, -1));
+  const moved = moveSideways(context.handling, dx, (columns) => piece.tryMove(columns, 0));
+  if (moved) context.emit({ type: "pieceMoved" });
+  return { fellFirst, moved };
+}
+
+/** The rest of the frame, after moves, turns and hard drops. True means the piece locks. */
+export function fallOrLock(
+  state: FallClock & { lockDelay: LockDelay },
+  buttons: number,
+  /** Without limits, a piece locks on the first step down that fails. */
+  rules: FallRules & { lock: LockLimits | null },
+  context: BoardContext,
+  piece: MovingPiece,
+  { fellFirst, startedGrounded, acted }: { fellFirst: boolean; startedGrounded: boolean; acted: boolean },
+): boolean {
+  const tryFall = () => piece.tryMove(0, -1);
+  if (!rules.lock) return !fellFirst && !fall(state, buttons, rules, context, tryFall);
+  const grounded = !piece.canFall();
+  if (grounded) state.fallProgress = 0;
+  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
+  return lockDelayOver(state.lockDelay, rules.lock, {
+    row: piece.lowestRow(),
+    wasGrounded: startedGrounded || (grounded && !fellFirst),
+    acted,
+    grounded: !piece.canFall(),
+  });
 }
 
 /** The part of the state of a board that settles after every piece, as Blob's and Capsule's do. */

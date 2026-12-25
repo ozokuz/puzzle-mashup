@@ -1,10 +1,9 @@
 import type { BoardContext, GameModule, GameBoardSetup, IncomingPiece } from "../board";
 import type { PiecePreview, PlacedTile } from "../boardView";
 import { Button } from "../buttons";
-import { fall, fallsFirst, isAtRest, lockDelayOver, newLockDelay, nextPiece, type LockDelay } from "../falling";
+import { fallOrLock, isAtRest, moveInPlay, newLockDelay, nextPiece, type LockDelay } from "../falling";
 import { GARBAGE_SHAPES, takeGarbage, type WaitingGarbage } from "../garbage";
 import type { RulePreset } from "../gameModes";
-import { moveSideways } from "../handling";
 import { createStream, mixSeed, nextInt, type BoardSeeds, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { rowsUsed, Tile } from "../tiles";
@@ -232,16 +231,17 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     falling.colors.reverse();
     context.emit({ type: "pieceRotated" });
   }
-  const tryMove = (columns: number, rows: number) => {
-    if (!fits(state, falling.x + columns, falling.y + rows, falling.upright)) return false;
-    falling.x += columns;
-    falling.y += rows;
-    return true;
+  const piece = {
+    tryMove(columns: number, rows: number) {
+      if (!fits(state, falling.x + columns, falling.y + rows, falling.upright)) return false;
+      falling.x += columns;
+      falling.y += rows;
+      return true;
+    },
+    canFall: () => canFall(state),
+    lowestRow: () => falling.y,
   };
-  const tryFall = () => tryMove(0, -1);
-  const fellFirst = fallsFirst(buttons, rules, context, !canFall(state));
-  if (fellFirst) fall(state, buttons, rules, context, tryFall);
-  if (moveSideways(context.handling, dx, (cells) => tryMove(cells, 0))) context.emit({ type: "pieceMoved" });
+  const { fellFirst } = moveInPlay(state, buttons, dx, rules, context, piece);
 
   if (rules.ghostHardDrop && pressed & Button.HardDrop && !context.handling?.blocksHardDrop) {
     const { y } = landing(state);
@@ -251,20 +251,8 @@ function step(state: CapsuleState, buttons: number, context: BoardContext): void
     return;
   }
 
-  const grounded = !canFall(state);
-  if (!rules.lock) {
-    if (!fellFirst && !fall(state, buttons, rules, context, tryFall)) lock(state, context);
-    return;
-  }
-  if (grounded) state.fallProgress = 0;
-  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: falling.y,
-    wasGrounded: startedGrounded || (grounded && !fellFirst),
-    acted: false, // moving and turning buy no time
-    grounded: !canFall(state),
-  });
-  if (over) lock(state, context);
+  // Moving and turning buy no time.
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: false })) lock(state, context);
 }
 
 /** GDD 2.3, "Stall protection". */

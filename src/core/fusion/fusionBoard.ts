@@ -4,9 +4,8 @@ import { LINK_FRAMES, SETTLE_FRAMES } from "../blob/blobRules";
 import { Button } from "../buttons";
 import { Form } from "../capsule/capsuleCells";
 import { RAISE_WAIT } from "../capsule/capsuleRules";
-import { fall, fallsFirst, lockDelayOver, newLockDelay, type LockDelay } from "../falling";
+import { fallOrLock, moveInPlay, newLockDelay, type LockDelay } from "../falling";
 import type { GameMode } from "../gameModes";
-import { moveSideways } from "../handling";
 import { createStream, mixSeed, shuffledColumns, type RandomStream } from "../random";
 import { stepSideways, type SidewaysRepeat } from "../repeat";
 import { TETRA_LETTERS } from "../tetra/tetraPieces";
@@ -319,11 +318,8 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   }
 
   const startedGrounded = !fits(state, 0, -1);
-  let acted = false;
-  if (pressed & Button.ChangeShifter && tryShift(state)) {
-    acted = true;
-    context.emit({ type: "pieceShifted" });
-  }
+  const shiftedShape = (pressed & Button.ChangeShifter) !== 0 && tryShift(state);
+  if (shiftedShape) context.emit({ type: "pieceShifted" });
   // With an empty meter, buttons meant for the cursor do nothing until Swap is let go.
   const aimsAtCursor = state.swap !== null && (buttons & Button.FreezePiece) !== 0;
   const { turns } = kindOf(state.falling.piece);
@@ -331,17 +327,10 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
   const half = pressed & Button.Rotate180 ? Math.ceil(turns / 2) : 0;
   const turn = aimsAtCursor ? 0 : (pressed & Button.RotateCw ? 1 : 0) - (pressed & Button.RotateCcw ? 1 : 0) + half;
   // Together they can make a full circle, which leaves the piece as it is.
-  if (turn % turns !== 0 && tryTurn(state, turn)) {
-    acted = true;
-    context.emit({ type: "pieceRotated" });
-  }
-  const tryFall = () => tryMove(state, 0, -1);
-  const fellFirst = fallsFirst(buttons, rules, context, !fits(state, 0, -1));
-  if (fellFirst) fall(state, buttons, rules, context, tryFall);
-  if (moveSideways(context.handling, dx, (cells) => tryMove(state, cells, 0))) {
-    acted = true;
-    context.emit({ type: "pieceMoved" });
-  }
+  const turned = turn % turns !== 0 && tryTurn(state, turn);
+  if (turned) context.emit({ type: "pieceRotated" });
+  const piece = { tryMove: (columns: number, rows: number) => tryMove(state, columns, rows), canFall: () => fits(state, 0, -1), lowestRow: () => lowestRow(state) };
+  const { fellFirst, moved } = moveInPlay(state, buttons, dx, rules, context, piece);
 
   if (pressed & Button.HardDrop && !aimsAtCursor && !context.handling?.blocksHardDrop) {
     let rows = 0;
@@ -351,16 +340,7 @@ function step(state: FusionState, buttons: number, context: BoardContext): void 
     return;
   }
 
-  const grounded = !fits(state, 0, -1);
-  if (grounded) state.fallProgress = 0;
-  else if (!fellFirst) fall(state, buttons, rules, context, tryFall);
-  const over = lockDelayOver(state.lockDelay, rules.lock, {
-    row: lowestRow(state),
-    wasGrounded: startedGrounded || (grounded && !fellFirst),
-    acted,
-    grounded: !fits(state, 0, -1),
-  });
-  if (over) lock(state, context, false);
+  if (fallOrLock(state, buttons, rules, context, piece, { fellFirst, startedGrounded, acted: shiftedShape || turned || moved })) lock(state, context, false);
 }
 
 function endChainIfOver(state: FusionState): void {
