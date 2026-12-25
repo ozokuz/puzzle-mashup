@@ -275,10 +275,10 @@ describe.each(PRESETS)("%s attack", (preset) => {
     new CapsuleDriver(preset, rows, pieces).tap(Button.RotateCcw).place().of("attack").map(({ units, sameGame }) => ({ units, sameGame }));
 
   test.each([
-    ["2 lines", TWO_LINES, 4, 2],
-    ["3 lines", THREE_LINES, 8, 3],
-    ["4 lines", FOUR_LINES, 12, 4],
-    ["5 lines", FIVE_LINES, 12, 4],
+    ["2 lines", TWO_LINES, 4, 4],
+    ["3 lines", THREE_LINES, 8, 8],
+    ["4 lines", FOUR_LINES, 12, 12],
+    ["5 lines", FIVE_LINES, 12, 12],
   ] as const)("%s, cascades counted together", (_, rows, units, pieces) => {
     expect(attacks([...rows])).toEqual([{ units, sameGame: [pieces] }]);
   });
@@ -287,19 +287,19 @@ describe.each(PRESETS)("%s attack", (preset) => {
     expect(attacks(ONE_LINE)).toEqual([]);
   });
 
-  test("each virus adds 2 units or 1 piece, even with one line", () => {
-    expect(attacks(["RRr....B"])).toEqual([{ units: 4, sameGame: [2] }]);
-    expect(attacks(["bbb.....", "Rrr....Y"])).toEqual([{ units: 6, sameGame: [3] }]);
+  test("each virus adds 2 units or 3 pieces, even with one line", () => {
+    expect(attacks(["RRr....B"])).toEqual([{ units: 4, sameGame: [6] }]);
+    expect(attacks(["bbb.....", "Rrr....Y"])).toEqual([{ units: 6, sameGame: [7] }]);
   });
 
-  test("emptying the bottle adds 12 units or 4 pieces, leaves the board alone and doesn't end the round", () => {
+  test("emptying the bottle adds 12 units or pieces, leaves the board alone and doesn't end the round", () => {
     const d = new CapsuleDriver(preset, ["Rrr...y."], "RB").tap(Button.RotateCcw).place();
-    expect(d.of("attack")).toMatchObject([{ units: 2 + 12, sameGame: [1 + 4] }]);
+    expect(d.of("attack")).toMatchObject([{ units: 2 + 12, sameGame: [3 + 12] }]);
     expect(d.of("capsulesCleared").map((e) => e.emptied)).toEqual([true]);
     expect(d.stack).toEqual(["...b..y."]);
     expect(d.match.phase).toBe("playing");
     // Without viruses, clearing on isn't emptying it again.
-    expect(attacks(TWO_LINES)).toEqual([{ units: 4, sameGame: [2] }]);
+    expect(attacks(TWO_LINES)).toEqual([{ units: 4, sameGame: [4] }]);
   });
 });
 
@@ -519,25 +519,25 @@ describe("against other games", () => {
     return [d.waiting[1]!, d.of("garbageSent", 0)[0]!.units];
   }
 
-  test("Modern Tetra gets 200% of the units and Blob 90%, and Capsule 200% of the pieces", () => {
-    expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([24, 24]); // of 12 units
+  test("Modern Tetra gets 415% of the units and Blob 90%, and Capsule all of the pieces", () => {
+    expect(sent(FOUR_LINES, EMPTY_TETRA)).toEqual([49, 49]); // of 12 units
     expect(sent(FOUR_LINES, EMPTY_BLOB)).toEqual([10, 10]);
-    expect(sent(FOUR_LINES, EMPTY)).toEqual([8, 8]); // of 4 pieces
-    expect(sent(["Rrr....."], EMPTY)).toEqual([10, 10]); // of 5 pieces
+    expect(sent(FOUR_LINES, EMPTY)).toEqual([12, 12]); // of 12 pieces
+    expect(sent(["Rrr....."], EMPTY)).toEqual([15, 15]); // of 15 pieces
     expect(sent(["Rrr....."], EMPTY_BLOB)).toEqual([12, 12]); // of 14 units
   });
 
-  test("Classic Tetra gets 175% of the units and Blob 45%, and Capsule 240% of the pieces", () => {
-    expect(sent(FOUR_LINES, classic(EMPTY_TETRA))).toEqual([21, 21]); // of 12 units
-    expect(sent(FOUR_LINES, classic(EMPTY_BLOB))).toEqual([5, 5]);
-    expect(sent(FOUR_LINES, classic(EMPTY))).toEqual([9, 9]); // of 4 pieces
-    expect(sent(["Rrr....."], classic(EMPTY))).toEqual([12, 12]); // of 5 pieces
-    expect(sent(["Rrr....."], classic(EMPTY_BLOB))).toEqual([6, 6]); // of 14 units
+  test("Classic Tetra gets 200% of the units and Blob 52%, and Capsule all of the pieces", () => {
+    expect(sent(FOUR_LINES, classic(EMPTY_TETRA))).toEqual([24, 24]); // of 12 units
+    expect(sent(FOUR_LINES, classic(EMPTY_BLOB))).toEqual([6, 6]);
+    expect(sent(FOUR_LINES, classic(EMPTY))).toEqual([12, 12]); // of 12 pieces
+    expect(sent(["Rrr....."], classic(EMPTY))).toEqual([15, 15]); // of 15 pieces
+    expect(sent(["Rrr....."], classic(EMPTY_BLOB))).toEqual([7, 7]); // of 14 units
   });
 
   test.each([
-    ["Modern", EMPTY, 6, 1], // 25% of 24 and 33% of 5
-    ["Classic", classic(EMPTY), 18, 2], // 75% and 45%
+    ["Modern", EMPTY, 6, 1], // 25% of 24 and 35% of 5
+    ["Classic", classic(EMPTY), 16, 2], // 68% and 45%
   ] as const)("a Tetra quad and a Blob chain reach %s Capsule at their percentages", (_preset, board, fromTetra, fromBlob) => {
     expect(new VersusDriver(QUAD, board).drop(0).waiting).toEqual([0, fromTetra]);
     const blob = new VersusDriver(TWO_CHAIN, board).drop(0);
@@ -550,7 +550,7 @@ describe("against other games", () => {
     d.frames(1, Button.RotateCcw).frames(1).frames(1, Button.HardDrop);
     d.until(() => d.of("attack", 0).length > 0);
     expect(d.view(0).waitingGarbage).toBe(0);
-    expect(d.waiting[1]).toBe(8); // 275% of 4 pieces is 11
+    expect(d.waiting[1]).toBe(30); // 275% of 12 pieces is 33
   });
 
   test("a clear cancels waiting garbage before any of it lands", () => {

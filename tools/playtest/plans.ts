@@ -5,6 +5,7 @@ import type { MatchSetup } from "../../src/core/match";
 import { SWAP_SECONDS } from "../../src/core/swap";
 import type { LinkQuality } from "../../src/net/simulatedLink";
 import { wholeNumber } from "../wholeNumber";
+import { BALANCED_LEVEL } from "./balance";
 import type { PlaytestCase, Pressure } from "./playRound";
 import { describeSeat, type PlayerSpec } from "./players";
 import { describeInterval } from "./report";
@@ -108,21 +109,17 @@ function fusionStepRounds(board: FusionBoardSetup, higher: CpuLevel): number {
 }
 
 /** Not used by any other plan, nor for tuning. See docs/reports/versus-balance. */
-const BALANCE_SEED = 6_850_001;
-/** Modern Tetra has its own, because its CPU changed after the others had played. */
-const MODERN_TETRA_SEED = 6_860_001;
-/** Per matchup, preset and level. Levels 4 to 6 together make 600. */
+const BALANCE_SEED = 9_350_001;
+/** Per matchup and preset. */
 const BALANCE_ROUNDS = 200;
 
-/** Two CPUs of the same level on the same preset. Different games play half of the rounds in each seat order. */
-function balanced(a: BoardSetup, b: BoardSetup, level: CpuLevel): PlaytestCase[] {
-  const isModernTetra = [a, b].some((board) => board.gameMode === "tetra" && board.rulePreset === "modern");
-  const seed = isModernTetra ? MODERN_TETRA_SEED : BALANCE_SEED;
-  if (a === b) return [{ ...evenly(a, b, level, BALANCE_ROUNDS), firstSeed: seed }];
+/** Two CPUs of the level that Versus is balanced at. Different games play half of the rounds in each seat order. */
+function balanced(a: BoardSetup, b: BoardSetup): PlaytestCase[] {
+  if (a === b) return [{ ...evenly(a, b, BALANCED_LEVEL, BALANCE_ROUNDS), firstSeed: BALANCE_SEED }];
   const half = BALANCE_ROUNDS / 2;
   return [
-    { ...evenly(a, b, level, half), firstSeed: seed },
-    { ...evenly(b, a, level, half), firstSeed: seed + half },
+    { ...evenly(a, b, BALANCED_LEVEL, half), firstSeed: BALANCE_SEED },
+    { ...evenly(b, a, BALANCED_LEVEL, half), firstSeed: BALANCE_SEED + half },
   ];
 }
 
@@ -178,13 +175,9 @@ export const PLANS: Record<string, () => PlaytestCase[]> = {
       ...against(a, b, "poor link", { kind: "cpu", level: 4 }, 2), link: LINKS.poor,
     })),
   ],
-  /** Versus between equal CPUs on the same preset. The report judges it against the targets of #25. */
+  /** Versus between CPUs of the top level on the same preset. The report judges it against the targets of #93. */
   balance: () =>
-    RULE_PRESETS.flatMap((preset) =>
-      pairings(builtBoards().filter((board) => board.rulePreset === preset)).flatMap(([a, b]) =>
-        CPU_LEVELS.flatMap((level) => balanced(a, b, level)),
-      ),
-    ),
+    RULE_PRESETS.flatMap((preset) => pairings(builtBoards().filter((board) => board.rulePreset === preset)).flatMap(([a, b]) => balanced(a, b))),
   /** A quick look at Swap: every set of games at every level, in another order for each player. */
   swap: () => [
     ...gameSets().flatMap((games) => {

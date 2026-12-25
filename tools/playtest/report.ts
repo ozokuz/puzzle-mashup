@@ -68,7 +68,7 @@ export interface PlaytestReport {
   passed: boolean;
   /** Only in plans where CPU levels play each other. */
   levels?: LevelStep[];
-  /** Only with enough rounds between equal CPUs. Missing a target doesn't fail a playtest. */
+  /** Only with enough rounds between CPUs of the top level. Missing a target doesn't fail a playtest. */
   matchups?: MatchupResult[];
   /** Only in plans where equal CPUs play the same Fusion. Missing the aim doesn't fail a playtest. */
   fusion?: { lengths: LengthResult[]; play: PlayResult[] };
