@@ -461,7 +461,8 @@ A match keeps the handling it started with. What a rule preset leaves out, such 
 ## 7. Screens
 
 ```
-Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─ Rematch
+Title ─┬─ Play alone ──► game and rule preset ──► Round
+       ├─ Host ──► Lobby ──► Match ──► Results ─┬─ Rematch
        ├─ Join ──► address + room code,         └─ Match setup
        │           or LAN search ──► Lobby
        ├─ Replays ──► Replay
@@ -469,10 +470,14 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
        └─ Quit
 ```
 
-- **Lobby:** match type at the top, then players, game and preset choices, match tuning, and ready/start. At large sizes, the player list scrolls, readiness is summarized and CPUs can be added in bulk.
+- **Title:** the menu stays on the left. What Play alone, Join, Replays and Options open appears to its right. Host goes straight to the lobby.
+- **Lobby:** the match setup is on the left, and the players are on the right with one row each. Selecting a player opens their settings in a side panel. At large sizes, the player list scrolls, readiness is summarized and CPUs can be added in bulk.
+- **Side panels:** pause, match tuning, CPU players, a player's settings, and Options outside the title open in a panel at the right edge.
 - **Match:** local players get the large area. Opponents sit in a grid and shrink to simple stack outlines as the count grows. **Every opponent stays visible, even at 99.** The current target and attackers are shown larger.
-- **Beside each local board:** next pieces, hold and active streaks. Waiting garbage appears in the shape it will arrive in and in landing order, with different colors for "on the way" and "about to land". This display will be judged once it can be seen in play.
-- **Under each local board:** the round's numbers so far. Opponents have none.
+- **Board heights:** in each group, the local players' boards and the opponents' grid, the visible part of every board is equally high, whatever its game. Floors are level. Cells are whole pixels, so heights may differ by a few pixels. Only the enlarged target and attackers stand out.
+- **Beside each local board:** hold and active streaks on the left, next pieces on the right.
+- **Waiting garbage:** a vertical bar at the board's left edge, as high as the rows it will fill. What lands first is at the bottom, with a gap between attacks. Orange lands at the next chance, and blue is on the way. A bar taller than the board stops at the top and shows the remaining rows as a number. Opponents have the bar too while their boards show details. It doesn't show the garbage's exact shape.
+- **At the lower left of each local board,** beside the garbage bar: the round's numbers so far. Opponents have none.
 
   | Number | Shown | Meaning |
   | --- | --- | --- |
@@ -480,6 +485,8 @@ Title ─┬─ Host ──► Lobby ──► Match ──► Results ─┬─
   | Score | Alone | See below |
   | APM | Against others | Tetra rows of garbage sent per minute, after cancelling and the matchup percentage |
   | VS Score | Against others | Rows of garbage sent and removed per 100 pieces, or per 100 swaps in Panel. Cancelled garbage counts as removed. |
+- **After a round,** a side panel shows the score for a few seconds, over the boards. In a large match it has the leaders and the players here.
+- **After a match,** the results take the whole screen: the winner's name, all standings and what to do next.
 - **Options** can be opened from the title, lobby, pause and results screens without leaving the room.
 - F11 toggles fullscreen, and the choice is remembered.
 
@@ -511,6 +518,14 @@ A round played alone has a score. It decides nothing.
 
 ## 8. Art and audio
 
+**The interface stays out of the player's way:** dark and quiet, with color kept for pieces and for what matters in play.
+
+- **Themes:** Darker ocean (the default), Violet, Graphite, Pine and Plum. A theme colors the menus and what is around the boards. Pieces, board backgrounds, game frames, and the garbage, target and attacker colors are the same in all of them. The choice belongs to the computer, not to a player profile.
+- **Color meanings:** the theme's accent color only marks the focused item. Yellow marks a player's own row, round wins and the first local player's target.
+- **Type:** Barlow Semi Condensed, bundled with the game.
+- **Size:** the interface scales with the window. It is designed for 1920 × 1080, looks right at 1280 × 800 and stays usable at 960 × 600. Text is never smaller than 13 pixels.
+- **Falling pieces:** pale pieces of all four games fall slowly behind the title, what opens from it, and the match results. The title's menu lies over them on a see-through, slightly blurred background. The lobby and matches have none.
+- **Motion in menus:** panels slide in within 150 ms, focus moves at once, and match results appear within a second. Input always works meanwhile. The system's setting for reduced motion turns all of it off and stops the falling pieces.
 - Bright, flat shapes with a distinct style for each game, drawn in code at first.
 - Viruses are original creatures. Linked capsule halves are visibly joined.
 - Clear notices are outlined text on the board, without a background box.

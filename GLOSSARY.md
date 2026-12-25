@@ -170,3 +170,8 @@ _Avoid_: rule preset; controls, which are the bindings
 
 **Song list**: the tracks that a round's music is picked from: Calm, Battle or Random, which has all of them.
 _Avoid_: playlist
+
+## Interface
+
+**Theme**: one of the ready-made sets of colors for everything around the boards. It never changes the pieces.
+_Avoid_: preset, which is a rule preset; look, which is how pieces are drawn, as in the color-blind look
