@@ -77,6 +77,9 @@ const OTHER_SHAPES = 0.4;
 /** Between those shapes, in their own cells. */
 const SHAPE_GAP = 1;
 
+/** The effects of one of a player's boards, drawn with cells of this size. */
+type EffectsOfPlayer = (board: number, view: BoardView, cell: number) => BoardEffects;
+
 /** Of the trail of a hard drop: its slices per row, how strong it is where the piece landed, and the line there. */
 const TRAIL_SLICES = 2.5;
 const TRAIL_ALPHA = 0.45;
@@ -107,7 +110,7 @@ export class BoardRenderer {
   /** Every board in its place. `isReduced` is Options → Effects. */
   draw({ views, notices, effects, places, marks }: BoardScene, isReduced = false): void {
     this.isReduced = isReduced;
-    const effectsOf = (seat: number) => (board: number, view: BoardView, cell: number) => effects?.(seat, board, view, { isReduced, isSmall: cell < DETAIL_CELL }) ?? NO_EFFECTS;
+    const effectsOf = (seat: number): EffectsOfPlayer => (board, view, cell) => effects?.(seat, board, view, { isReduced, isSmall: cell < DETAIL_CELL }) ?? NO_EFFECTS;
     this.batch.begin(this.assets.colors.background);
     views.forEach((view, seat) => {
       const place = places[seat];
@@ -118,7 +121,7 @@ export class BoardRenderer {
   }
 
   /** A board and all that belongs beside and over it. `marksOut` dims it once its player is out. */
-  private drawPlayer(view: BoardView, notice: Notice | null, effectsOf: (board: number, view: BoardView, cell: number) => BoardEffects, place: BoardPlace, marksOut: boolean): void {
+  private drawPlayer(view: BoardView, notice: Notice | null, effectsOf: EffectsOfPlayer, place: BoardPlace, marksOut: boolean): void {
     const { x, y, cell, sides, bar, swap } = place;
     const effects = effectsOf(view.swap?.active ?? 0, view, cell);
     // Only the board shakes, and not what stands beside or over it.
@@ -140,7 +143,7 @@ export class BoardRenderer {
   }
 
   /** The time to the next swap, the combo, and the boards that the player isn't on. */
-  private drawSwap(swap: SwapView, { clock, combo, others }: SwapPlace, effectsOf: (board: number, view: BoardView, cell: number) => BoardEffects): void {
+  private drawSwap(swap: SwapView, { clock, combo, others }: SwapPlace, effectsOf: EffectsOfPlayer): void {
     const { colors, font } = this.assets;
     const { framesLeft, interval } = swap;
     const color = framesLeft <= SWAP_WARNING_FRAMES ? colors.garbageReady : colors.garbageOnTheWay;
@@ -317,7 +320,7 @@ export class BoardRenderer {
   }
 
   /** Where a hard drop came down and what it hit, inside the board. */
-  private drawTrail({ columns, rows, bottom: row, trail, line }: DropTrail, view: BoardView, x: number, bottom: number, cell: number): void {
+  private drawTrail({ columns, rows, bottom: lowest, trail, line }: DropTrail, view: BoardView, x: number, bottom: number, cell: number): void {
     const slices = Math.floor(rows * TRAIL_SLICES);
     for (const column of columns) {
       for (let i = 0; i < slices; i++) {
@@ -331,7 +334,7 @@ export class BoardRenderer {
     const from = Math.max(0, Math.min(...columns.map((column) => column.x)) - grown);
     const to = Math.min(view.width, Math.max(...columns.map((column) => column.x)) + 1 + grown);
     const height = Math.max(1, cell * LINE_HEIGHT);
-    this.batch.rect(x + from * cell, bottom - row * cell - height, (to - from) * cell, height, [1, 1, 1, line]);
+    this.batch.rect(x + from * cell, bottom - lowest * cell - height, (to - from) * cell, height, [1, 1, 1, line]);
   }
 
   /** Its rows, and a stud outside each corner. */

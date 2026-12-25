@@ -9,7 +9,7 @@ import { colorOf, isCapsuleTile } from "../../src/core/capsule/capsuleCells";
 import { createSeatCpu } from "../../src/core/cpu/cpuPlayer";
 import type { MatchEvent } from "../../src/core/events";
 import { createMatch, type MatchSetup } from "../../src/core/match";
-import { isPanelGarbage } from "../../src/core/panel/panelCells";
+import { isPanel, isPanelGarbage } from "../../src/core/panel/panelCells";
 import { createStream, nextInt } from "../../src/core/random";
 import { ALL_GAMES, Animated, FULL, REDUCED } from "../support/animated";
 import { Button } from "../support/drive";
@@ -30,15 +30,24 @@ const KINDS: [name: string, setup: MatchSetup][] = [
   }],
 ];
 
-/** Random presses and garbage. `check` gets the board before each frame. */
-function playRandomly(setup: MatchSetup, seed: number, check: (d: Animated, before: BoardView, events: MatchEvent[]) => void): Animated {
-  const d = new Animated(structuredClone(setup), seed);
+/** Random presses and garbage, frame by frame. */
+function randomInputs(seed: number): () => { pressed: number; units: number } {
   const random = createStream(seed);
   const buttons = [Button.Left, Button.Right, Button.RotateCw, Button.HardDrop, Button.SoftDrop, Button.Swap, Button.Up, Button.FreezePiece | Button.Swap, Button.Raise, Button.FreezePiece | Button.Left];
+  return () => ({
+    pressed: nextInt(random, 3) === 0 ? buttons[nextInt(random, buttons.length)]! : 0,
+    units: nextInt(random, 150) === 0 ? 1 + nextInt(random, 18) : 0,
+  });
+}
+
+/** `check` gets the board before each frame. */
+function playRandomly(setup: MatchSetup, seed: number, check: (d: Animated, before: BoardView, events: MatchEvent[]) => void): Animated {
+  const d = new Animated(structuredClone(setup), seed);
+  const next = randomInputs(seed);
   while (d.match.phase === "playing" && d.match.roundFrame < 2500) {
     const before = d.view;
-    const pressed = nextInt(random, 3) === 0 ? buttons[nextInt(random, buttons.length)]! : 0;
-    check(d, before, d.step([pressed], nextInt(random, 150) === 0 ? 1 + nextInt(random, 18) : 0));
+    const { pressed, units } = next();
+    check(d, before, d.step([pressed], units));
   }
   return d;
 }
@@ -170,7 +179,7 @@ describe.each(KINDS)("play in %s", (name, setup) => {
           if (look.clears) white.set(at, look.white);
           else expect([look.width, look.height, look.white, look.alpha]).toEqual([1, 1, 0, 1]);
           // As long as the same tiles clear, they only get brighter, until Tetra's rows are gone.
-          if (look.clears && look.alpha > 0 && now === cells && d.view.gameMode !== "fusion") expect(look.white).toBeGreaterThanOrEqual(last.get(at) ?? 0);
+          if (look.clears && look.alpha > 0 && now === cells) expect(look.white).toBeGreaterThanOrEqual(last.get(at) ?? 0);
         }
         [last, cells] = [white, now];
       });
@@ -185,13 +194,35 @@ describe.each(KINDS)("play in %s", (name, setup) => {
       d.effects();
     });
     const plain = createMatch(structuredClone(setup), 5);
-    const random = createStream(5);
-    const buttons = [Button.Left, Button.Right, Button.RotateCw, Button.HardDrop, Button.SoftDrop, Button.Swap, Button.Up, Button.FreezePiece | Button.Swap, Button.Raise, Button.FreezePiece | Button.Left];
+    const next = randomInputs(5);
     while (plain.phase === "playing" && plain.roundFrame < 2500) {
-      const pressed = nextInt(random, 3) === 0 ? buttons[nextInt(random, buttons.length)]! : 0;
-      const units = nextInt(random, 150) === 0 ? 1 + nextInt(random, 18) : 0;
+      const { pressed, units } = next();
       plain.step([pressed], units > 0 ? [{ seat: 0, units, frame: plain.roundFrame }] : []);
     }
     expect(plain.checksum()).toBe(d.match.checksum());
   });
+});
+
+test("only panels that have fallen are squashed, and not those that garbage turned into where they stand", () => {
+  const [, setup] = KINDS.find(([name]) => name.includes("panel"))!;
+  let [landed, turned] = [0, 0];
+  for (const seed of [1, 2, 3, 4]) {
+    let earlier: BoardView[] = [];
+    playWell(setup, seed, (d, before, events) => {
+      earlier = events.some(({ type }) => type === "stackMovedUp") ? [] : [before, ...earlier].slice(0, 3);
+      turned += before.cells.filter((tile, at) => isPanelGarbage(tile) && isPanel(d.view.cells[at]!)).length;
+      if (earlier.length < 3) return;
+      for (const event of events) {
+        if (event.type !== "panelsLanded") continue;
+        for (const { x, y } of event.cells) {
+          // A stack that falls has a hole somewhere below.
+          const hadHole = ({ cells, width }: BoardView) => Array.from({ length: y + 1 }, (_, row) => cells[row * width + x]).includes(0);
+          expect(earlier.some(hadHole), `seed ${seed}, frame ${d.match.roundFrame}, ${x},${y}`).toBe(true);
+          landed++;
+        }
+      }
+    });
+  }
+  expect(landed).toBeGreaterThan(50);
+  expect(turned).toBeGreaterThan(10);
 });

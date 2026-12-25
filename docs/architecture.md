@@ -54,6 +54,7 @@ Push a tag like `v1.2.3` from `main`. `.github/workflows/release.yaml` runs the 
 | `replay/` | Rounds as inputs, and whole matches as files. See [Replays](#replays) |
 | `random.ts`, `plainData.ts` | Separate seeded streams; generic clone and checksum |
 | `falling.ts` | A frame of a piece in play, for any game with falling pieces: `moveInPlay` moves it sideways and `fallOrLock` ends the frame, with the fall clock and the lock delay with its resets. Also dealing the next piece and coming to rest, for boards that settle after every piece |
+| `falls.ts` | `fallsBetween` tells which tiles fell from where between two moments of a board, for the events that animations need |
 | `tetra/` | Tetra's pieces, kicks, T-spin check, rules as data, attack scoring and board |
 | `capsule/` | Capsule's rules as data with the attack table, board, and virus placement. `capsuleCells.ts` has the tiles, falling and lines on bare cells, for players that plan ahead |
 | `blob/` | Blob's rules as data, scoring and board. `blobCells.ts` has settling, groups and pops on bare cells, for players that plan ahead |
@@ -430,7 +431,7 @@ Only the reference machine with a real GPU can give "met" or "missed"; anything 
 1. Write `src/core/<game>/` with a `GameModule`, and its rules as data. Its type asks for what Swap needs: `activity`, and `heldBefore` and `sideways` in the state.
 2. Register it in `BOARDS` (`board.ts`), check its entry in `GARBAGE_SHAPES` (`garbage.ts`), and give its tiles a range in `tiles.ts`.
 3. Add its tile looks to `assets/drawn/`, with its board in `palette.ts` and `boards.ts`, and its default keys to `input/bindings.ts`. The ready-made second profile must rebind all its actions (`SECOND_KEYBOARD` in `shared/profiles.ts`); a test checks this.
-4. Say what its own events mean to the player: what they add to VS Score and score in `removedUnits` and `pointsFor` (`core/roundStats.ts`), clear notices in `ui/notices.ts`, sounds in `sound/matchSounds.ts`, what a round adds up in `RoundSummary` (`ui/screens/playScreen.ts`), and the rows shown after playing alone in `ui/screens/soloResultsScreen.ts`. Nothing fails if one is missing.
+4. Say what its own events mean to the player: what they add to VS Score and score in `removedUnits` and `pointsFor` (`core/roundStats.ts`), clear notices in `ui/notices.ts`, sounds in `sound/matchSounds.ts`, what a round adds up in `RoundSummary` (`ui/screens/playScreen.ts`), the rows shown after playing alone in `ui/screens/soloResultsScreen.ts`, and how its clears look in `clearingLooks` (`render/boardEffects.ts`). For its other animations it emits `tilesSettled`, `stackMovedUp` and `hardDropped`, see [App](#app). Nothing fails if one is missing.
 5. Give it a frame check in `tools/playtest/invariants.ts`, counters in `stats.ts`, and a scripted player if one helps. Without a scripted player the benchmark presses random buttons, and those boards top out early.
 
 It then appears on the title screen, in the lobby and in the randomized and determinism tests, which cover everything `builtBoards()` lists. Extend `BoardView` if the game shows something new. A new rule preset only needs its rules and an entry in the module's `rulePresets`.

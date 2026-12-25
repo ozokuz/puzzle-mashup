@@ -494,14 +494,19 @@ function rain(state: FusionState, { crushed }: Sinker, context: BoardContext): v
 function settleStep(state: FusionState, settling: Settling, context: BoardContext): void {
   if (--settling.frames > 0) return;
   if (settling.sinker) {
-    if (sinkRow(state, settling.sinker, context) && canSink(state, settling.sinker)) {
+    const { sinker } = settling;
+    const moved = sinkRow(state, sinker, context);
+    // What lies on the piece only comes along with it.
+    const fell = moved?.filter(({ x }) => !pieceCells(sinker).some((cell) => cell.x === x)) ?? [];
+    if (moved && canSink(state, sinker)) {
       settling.frames = FUSION_RULES.sinkFrames;
+      if (fell.length > 0) tellSettled(state, 0, context, fell);
       return;
     }
-    rain(state, settling.sinker, context);
+    rain(state, sinker, context);
     settling.sinker = null;
     settling.frames = SETTLE_FRAMES;
-    tellSettled(state, settling.frames, context, []);
+    tellSettled(state, settling.frames, context, fell);
     return;
   }
   if (!settling.garbageLanded) {

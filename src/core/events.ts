@@ -96,7 +96,8 @@ export type BoardEvent =
   | { type: "panelsLanded"; cells: PlacedTile[] }
   /**
    * What is loose has come to rest, which the rules do at once. Only in Blob, Capsule and Fusion. `frames` is how long the board
-   * now waits before it does anything else, or 0 if it doesn't. `clears` says whether something clears then. `gone` has just cleared.
+   * now waits before it does anything else, or 0 if it doesn't or if a Tetra piece
+   * sinks on first. `clears` says whether something clears then. `gone` has just cleared.
    */
   | { type: "tilesSettled"; frames: number; clears: boolean; fell: FallenTile[]; gone: PlacedTile[] }
   /** Rows came in at the bottom, and everything on the board moved up. */

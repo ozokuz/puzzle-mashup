@@ -1,17 +1,12 @@
 // The animations of #106 at exact frames of prepared boards. animationsInPlay.test.ts has them in whole rounds.
 import { describe, expect, test } from "vitest";
-import { EffectTimeline } from "../../src/app/render/boardEffects";
-import type { BoardSetup } from "../../src/core/board";
+import { EffectTimeline, type EffectOptions } from "../../src/app/render/boardEffects";
 import type { MatchEvent } from "../../src/core/events";
-import type { GameMode } from "../../src/core/gameModes";
-import { ALL_GAMES, Animated, FULL, REDUCED } from "../support/animated";
+import { Animated, FULL, fusionBoard, fusionSwap, modernBoard, panelAtBottom, REDUCED } from "../support/animated";
 import { Button } from "../support/drive";
 
-const board = (gameMode: GameMode, rows: string[], pieces: string): BoardSetup => ({ gameMode, rulePreset: "modern", start: { rows, pieces } });
-const fusion = (rows: string[], pieces: string, games: GameMode[] = ALL_GAMES): BoardSetup => ({ gameMode: "fusion", games, start: { rows, pieces } });
-
 describe("Tetra", () => {
-  const clear = () => new Animated(board("tetra", ["J.........", "LLL....LLL"], "IO")).frames(1, Button.HardDrop);
+  const clear = () => new Animated(modernBoard("tetra", ["J.........", "LLL....LLL"], "IO")).frames(1, Button.HardDrop);
 
   test("full rows are white for 16 frames, then what is above drops in the last 4", () => {
     const d = clear();
@@ -33,7 +28,7 @@ describe("Tetra", () => {
   });
 
   test("a hard drop leaves a trail and a line, and shakes only boards of players here", () => {
-    const d = new Animated(board("tetra", [], "OI")).frames(1, Button.HardDrop);
+    const d = new Animated(modernBoard("tetra", [], "OI")).frames(1, Button.HardDrop);
     expect(d.effects().drop).toMatchObject({ columns: [{ x: 4, top: 2 }, { x: 5, top: 2 }], bottom: 0, trail: 1, line: 1 });
     expect(d.effects().shake.y).toBeCloseTo(1 / 6);
     expect(d.effects({ ...FULL, isHere: false })).toMatchObject({ shake: { x: 0, y: 0 }, drop: { trail: 1 } });
@@ -43,7 +38,7 @@ describe("Tetra", () => {
   });
 
   test("garbage that lands with the piece takes the trail up with the stack", () => {
-    const d = new Animated(board("tetra", [], "OI")).frames(1, 0, 12).frames(1, Button.HardDrop);
+    const d = new Animated(modernBoard("tetra", [], "OI")).frames(1, 0, 12).frames(1, Button.HardDrop);
     expect(d.view.cells.slice(0, 20).filter((tile) => tile !== 0)).toHaveLength(18);
     expect(d.effects().drop).toMatchObject({ bottom: 2, columns: [{ x: 4, top: 4 }, { x: 5, top: 4 }] });
   });
@@ -52,7 +47,7 @@ describe("Tetra", () => {
 describe("Blob", () => {
   test("a loose half falls one row per frame, springs within its cell, and then grows together with its neighbor", () => {
     // The satellite lies over a gap of 3 rows beside the pivot.
-    const d = new Animated(board("blob", ["..G...", "..B...", "..R..."], "BGRG")).tap(Button.RotateCw).frames(1, Button.HardDrop);
+    const d = new Animated(modernBoard("blob", ["..G...", "..B...", "..R..."], "BGRG")).tap(Button.RotateCw).frames(1, Button.HardDrop);
     const satellite = d.view.falling.length === 0 && d.events.findLast((event) => event.type === "tilesSettled")!.fell.find(({ y, from }) => from > y)!;
     expect(satellite).toMatchObject({ x: 3, y: 0, from: 3 });
     const heights = Array.from({ length: 4 }, () => {
@@ -70,7 +65,7 @@ describe("Blob", () => {
   });
 
   test("bridges to equal neighbors grow after the landing", () => {
-    const d = new Animated(board("blob", ["R....."], "RGBY")).tap(Button.Left).frames(1, Button.HardDrop);
+    const d = new Animated(modernBoard("blob", ["R....."], "RGBY")).tap(Button.Left).frames(1, Button.HardDrop);
     const grown = Array.from({ length: 10 }, () => {
       const joined = d.look(1, 0)!.joined;
       d.frames(1);
@@ -81,7 +76,7 @@ describe("Blob", () => {
     expect(grown[9]).toBe(1);
   });
 
-  const pop = () => new Animated(board("blob", ["RRR..."], "RGBY")).tap(Button.Right).frames(1, Button.HardDrop);
+  const pop = () => new Animated(modernBoard("blob", ["RRR..."], "RGBY")).tap(Button.Right).frames(1, Button.HardDrop);
 
   test("what pops flashes 5 times within the 42 frames, and shrinks away afterwards", () => {
     const d = pop();
@@ -102,7 +97,7 @@ describe("Blob", () => {
 
 describe("Capsule", () => {
   test("after a clear, loose halves hover for 9 frames and then fall one row per frame", () => {
-    const d = new Animated(board("capsule", ["bbb.....", "RRR....."], "RYRY")).frames(1);
+    const d = new Animated(modernBoard("capsule", ["bbb.....", "RRR....."], "RYRY")).frames(1);
     d.tap(Button.HardDrop).until("capsulesCleared");
     const settled = d.events.findLast((event) => event.type === "tilesSettled")!;
     expect(settled.gone).toHaveLength(4);
@@ -118,7 +113,7 @@ describe("Capsule", () => {
   });
 
   test("garbage falls in from above at once", () => {
-    const d = new Animated(board("capsule", [], "RYRY")).frames(1, 0, 2).frames(1, Button.HardDrop).until("garbageLanded");
+    const d = new Animated(modernBoard("capsule", [], "RYRY")).frames(1, 0, 2).frames(1, Button.HardDrop).until("garbageLanded");
     const garbage = d.events.findLast((event) => event.type === "tilesSettled")!.fell[0]!;
     expect(garbage.from).toBe(d.view.height);
     const heights = Array.from({ length: 18 }, () => {
@@ -133,8 +128,7 @@ describe("Capsule", () => {
 
 describe("Panel", () => {
   test("swapped panels slide past each other in 4 frames", () => {
-    const d = new Animated(board("panel", ["RG....", "GR...."], "RGBYRG".repeat(8))).tap(Button.Left, Button.Left);
-    for (let i = 0; i < 8 && d.view.cursor!.y !== 0; i++) d.tap(Button.SoftDrop);
+    const d = panelAtBottom(["RG....", "GR...."]);
     d.frames(1, Button.Swap);
     const slides = Array.from({ length: 4 }, () => {
       const [left, right] = [d.look(0, 0)?.across ?? 0, d.look(1, 0)?.across ?? 0];
@@ -146,8 +140,7 @@ describe("Panel", () => {
   });
 
   test("a clear flashes once, then its panels pop one by one, the last at the end of the clear", () => {
-    const d = new Animated(board("panel", ["R.....", "R.....", "GRB..."], "RGBYRG".repeat(8))).tap(Button.Left, Button.Left);
-    for (let i = 0; i < 8 && d.view.cursor!.y !== 0; i++) d.tap(Button.SoftDrop);
+    const d = panelAtBottom(["R.....", "R.....", "GRB..."]);
     d.frames(1, Button.Swap).until("panelsCleared");
     const popped: number[][] = [[], [], []];
     const white: number[] = [];
@@ -165,21 +158,66 @@ describe("Panel", () => {
 
 describe("Fusion", () => {
   test("a swap slides for 4 frames, and what has no support falls after that", () => {
-    const d = new Animated(fusion(["1.......", "I......."], "O O O O O")).frames(1);
-    const swap = Button.FreezePiece;
-    for (let i = 0; i < 20 && (d.view.cursor?.x ?? 9) !== 0; i++) d.frames(1, swap | Button.Left).frames(1, swap);
-    d.frames(1, swap | Button.Swap);
+    const d = fusionSwap();
     expect(d.events.at(-1)).toMatchObject({ type: "tilesSettled", frames: 0, fell: [{ x: 1, y: 0, from: 1 }] });
     const way = Array.from({ length: 5 }, () => {
       const look = d.look(1, 0)!;
-      d.frames(1, swap);
+      d.frames(1, Button.FreezePiece);
       return [look.across, look.up];
     });
     expect(way).toEqual([[-0.75, 1], [-0.5, 1], [-0.25, 1], [-0, 1], [0, 0]].map(([across, up]) => [expect.closeTo(across!), up]));
   });
 
+  test("another swap while something is about to clear goes on with its flashes", () => {
+    const swap = Button.FreezePiece;
+    const play = (options: EffectOptions) => {
+      // A swap in the lower left corner makes three hearts in a column. Another one further right changes nothing.
+      const d = new Animated(fusionBoard(["1.......", "1.......", "21....34"], "O O O O O")).frames(1);
+      const to = (x: number) => {
+        for (let i = 0; i < 30 && (d.view.cursor?.y !== 0 || d.view.cursor.x !== x); i++) {
+          const { cursor } = d.view;
+          const move = !cursor ? 0 : cursor.x > x ? Button.Left : cursor.x < x ? Button.Right : Button.SoftDrop;
+          d.frames(1, swap | move).frames(1, swap);
+        }
+      };
+      to(0);
+      d.frames(1, swap | Button.Swap);
+      expect(d.view.clearing).toHaveLength(3);
+      const white = [d.look(0, 0, options)!.white];
+      const watch = (buttons: number) => {
+        d.frames(1, buttons);
+        const look = d.look(0, 0, options);
+        if (look?.clears) white.push(look.white);
+      };
+      for (let x = 0; x < 5; x++) [swap | Button.Right, swap].forEach(watch);
+      watch(swap | Button.Swap);
+      expect(d.events.filter(({ type }) => type === "panelsSwapped")).toHaveLength(2);
+      while (d.view.clearing.length > 0) watch(swap);
+      return white;
+    };
+    const reduced = play(REDUCED);
+    expect(reduced.length).toBeGreaterThan(25);
+    expect(reduced).toEqual([...reduced].sort((a, b) => a - b));
+    const full = play(FULL);
+    expect(full.filter((white, i) => white > 0 && !full[i - 1])).toHaveLength(2);
+  });
+
+  test("what falls while a Tetra piece sinks is seen falling", () => {
+    // The capsule's left half lies over a gap of three rows, and the O crushes the right one.
+    const d = new Animated(fusionBoard(["...b....", "...g....", "...b...."], "uv O O O")).tap(Button.Left).frames(1, Button.HardDrop).frames(40);
+    let fell = false;
+    for (let i = 0; i < 400 && !fell; i++) {
+      const [event] = d.step([Button.SoftDrop]).filter((own) => own.type === "tilesSettled" && own.fell.some(({ x, y, from }) => x === 2 && from - y > 1));
+      fell = event !== undefined;
+    }
+    expect(fell).toBe(true);
+    expect(d.look(2, 0)!.up).toBe(3);
+    d.frames(1);
+    expect(d.look(2, 0)!.up).toBe(2);
+  });
+
   test("a hard drop's trail ends where a Tetra piece has sunk to", () => {
-    const d = new Animated(fusion(["...rr...", "...gg..."], "O O O O O")).frames(1, Button.HardDrop);
+    const d = new Animated(fusionBoard(["...rr...", "...gg..."], "O O O O O")).frames(1, Button.HardDrop);
     const { drop, crushed } = d.effects();
     expect(crushed).toHaveLength(4);
     expect(drop).toMatchObject({ bottom: 0, columns: [{ x: 3, top: 2 }, { x: 4, top: 2 }] });
@@ -188,7 +226,7 @@ describe("Fusion", () => {
 
 test("nothing is animated any more once a player or the round is out", () => {
   const timeline = new EffectTimeline();
-  const { view } = new Animated(board("tetra", [], "OI"));
+  const { view } = new Animated(modernBoard("tetra", [], "OI"));
   const drop = (seat: number): MatchEvent => ({ type: "hardDropped", rows: 3, cells: [{ x: 0, y: 0, tile: 1 }], seat });
   timeline.add([drop(0), drop(1), { type: "toppedOut", seat: 0 }], 10);
   expect([0, 1].map((seat) => timeline.at(10, seat, 0, view, FULL).drop !== null)).toEqual([false, true]);

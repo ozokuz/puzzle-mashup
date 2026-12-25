@@ -1449,6 +1449,8 @@ The looks come from the prototype on `prototype/issue-86-animations`. The owner 
 | **Whose board shakes in a replay?** | The boards of those who played at this computer | `playScreen.ts`, `effectsAt` |
 | How fast is a long fall in Fusion? | One row per frame, or as fast as it takes to leave 8 frames for the flashes | `haste` |
 | Crushed tiles that rain back and then clear | Fall in 10 frames instead of 14, for the same reason | `returnFrames` |
+| **Another swap in Fusion while something is about to clear** | The rules begin the wait anew. The flashes go on from where they were, so there are never more than two and Reduced never gets darker. | `clearProgress` |
+| What falls beside a sinking Tetra piece | Falls too. What lies on the piece only comes along with it. | `fusionBoard.ts`, `settleStep` |
 | Something falls after a swap in Fusion | It slides for the 4 frames first | `wait` |
 | **Tiles above a clear in Blob and Fusion** | Fall while the cleared ones still shrink, as in the prototype | `BoardTimeline.at` |
 | A clear that wasn't seen from its start, after a jump or a repair | Has the plain marks from before | `clearingLooks` |

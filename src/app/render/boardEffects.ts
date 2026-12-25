@@ -149,6 +149,8 @@ interface Fall {
   afterSwap: boolean;
   /** In rows. */
   longest: number;
+  /** The wait to clear that this one took over from before it was done, as after another swap in Fusion. Its flashes go on. */
+  earlier: Fall | null;
 }
 
 /** A tile on its way to its cell, or springing there. */
@@ -179,7 +181,8 @@ interface Drop {
 /** Everything that goes on on one board. */
 class BoardTimeline {
   private crushed: { frame: number; cells: PlacedTile[] }[] = [];
-  private returned: { frame: number; cells: PlacedTile[]; clears: boolean }[] = [];
+  /** `clearsIn` is the wait to clear that begins with it. */
+  private returned: { frame: number; cells: PlacedTile[]; clearsIn: number | null }[] = [];
   private motions = new Map<number, Motion>();
   /** The latest wait of a board that settles. */
   private fall: Fall | null = null;
@@ -206,7 +209,7 @@ class BoardTimeline {
         this.crushed.push({ frame, cells: event.cells });
         break;
       case "piecesReturned":
-        this.returned.push({ frame, cells: event.cells, clears: false });
+        this.returned.push({ frame, cells: event.cells, clearsIn: null });
         break;
       case "tilesSettled":
         this.settle(event, frame);
@@ -246,12 +249,26 @@ class BoardTimeline {
     const before = fell.map(({ x, from }) => this.motions.get(keyOf(x, from)));
     const across = before.map((motion) => (motion?.frame === frame ? motion.across : 0));
     const longest = Math.max(0, ...fell.map(({ y, from }) => from - y));
-    const fall: Fall = { frame, frames, clears, afterClear: gone.length > 0, afterSwap: across.some((columns) => columns !== 0), longest };
+    const earlier = this.fall?.clears && gone.length === 0 && frame - this.fall.frame < this.fall.frames ? this.fall : null;
+    const fall: Fall = { frame, frames, clears, afterClear: gone.length > 0, afterSwap: across.some((columns) => columns !== 0), longest, earlier };
     for (const { x, from } of fell) this.motions.delete(keyOf(x, from));
     fell.forEach(({ x, y, tile, from }, i) => this.move({ x, y, tile, frame, rows: from - y, fall, across: across[i]!, landed: true }));
+    if (clears) this.takeAlong(fall);
     this.fall = fall;
     if (gone.length > 0) this.gone.push({ frame, cells: gone });
-    for (const own of this.returned) if (own.frame === frame) own.clears = clears;
+    for (const own of this.returned) if (own.frame === frame) own.clearsIn = clears ? frames : null;
+  }
+
+  /** What still falls from before has to be there in time as well. */
+  private takeAlong(fall: Fall): void {
+    for (const motion of [...this.motions.values()]) {
+      const { fall: own, rows, frame } = motion;
+      if (!own || own === fall || own.frames > 0) continue;
+      const left = Math.min(rows, (own.afterSwap ? SLIDE_FRAMES : 0) + rows - (fall.frame - frame));
+      if (left <= 0) continue;
+      this.move({ ...motion, frame: fall.frame, rows: left, fall, across: 0 });
+      fall.longest = Math.max(fall.longest, left);
+    }
   }
 
   private moveUp(rows: number): void {
@@ -270,9 +287,9 @@ class BoardTimeline {
   at(frame: number, view: BoardView, options: EffectOptions): BoardEffects {
     const crushed = this.crushed.flatMap(({ cells, frame: from }) =>
       frame - from < CRUSH_FRAMES ? cells.map((cell) => ({ ...cell, progress: part((frame - from) / CRUSH_FRAMES) })) : []);
-    const returned = this.returned.flatMap(({ cells, frame: from, clears }) => {
+    const returned = this.returned.flatMap(({ cells, frame: from, clearsIn }) => {
       const age = frame - from;
-      const fallFrames = this.returnFrames(clears && !options.isSmall);
+      const fallFrames = returnFrames(options.isSmall ? null : clearsIn);
       if (age >= fallFrames + MARK_FRAMES) return [];
       return cells.map((cell) => ({
         ...cell,
@@ -294,7 +311,11 @@ class BoardTimeline {
       const look = motionLook(motion, frame, view, isReduced);
       if (look) change(motion, look);
     }
-    this.clearingLooks(frame, view, isReduced, (cell, changes) => change(cell, { ...changes, clears: true }));
+    const isOnItsWay = ({ x, y }: PlacedTile) => {
+      const look = looks.get(y * view.width + x);
+      return look !== undefined && (look.up > 0 || look.across !== 0);
+    };
+    this.clearingLooks(frame, view, isReduced, isOnItsWay, (cell, changes) => change(cell, { ...changes, clears: true }));
     return {
       crushed,
       returned,
@@ -308,12 +329,18 @@ class BoardTimeline {
     };
   }
 
-  private returnFrames(clears: boolean): number {
-    return clears && this.fall ? Math.min(RETURN_FRAMES, this.fall.frames - LEAST_FLASH_FRAMES) : RETURN_FRAMES;
+  /** How far a clear is with its flashes, up to 1. Those of a wait that this one took over from count. Null before the first. */
+  private clearProgress(fall: Fall, age: number, view: BoardView): number | null {
+    const returned = this.returned.find((own) => own.frame === fall.frame);
+    const landed = Math.max(returned ? returnFrames(returned.clearsIn) : 0, lastLanding(fall, view));
+    const from = Math.min(landed + (view.gameMode === "capsule" ? 0 : SPRING_LEAD), fall.frames - LEAST_FLASH_FRAMES);
+    const before = fall.earlier ? this.clearProgress(fall.earlier, fall.frame - fall.earlier.frame, view) : null;
+    if (age < from) return before;
+    return (before ?? 0) + (1 - (before ?? 0)) * ((age - from) / (fall.frames - from));
   }
 
   /** The view says what clears. This says since when, and so how it looks now. */
-  private clearingLooks(frame: number, view: BoardView, isReduced: boolean, change: (cell: PlacedTile, changes: Partial<TileLook>) => void): void {
+  private clearingLooks(frame: number, view: BoardView, isReduced: boolean, isOnItsWay: (cell: PlacedTile) => boolean, change: (cell: PlacedTile, changes: Partial<TileLook>) => void): void {
     if (view.clearing.length === 0) return;
     const { gameMode } = view;
     if (gameMode === "tetra") {
@@ -340,13 +367,14 @@ class BoardTimeline {
     const { fall } = this;
     const age = fall?.clears ? ageWithin(frame - fall.frame, fall.frames) : null;
     if (!fall || age === null) return;
-    const returns = this.returned.some((own) => own.frame === fall.frame) ? this.returnFrames(true) : 0;
-    const from = Math.min(Math.max(returns, lastLanding(fall, view)) + (gameMode === "capsule" ? 0 : SPRING_LEAD), fall.frames - LEAST_FLASH_FRAMES);
-    const progress = (age - from) / (fall.frames - from);
-    const look = progress < 0 ? {} : isReduced ? { white: REDUCED_WHITE * progress } : flash(progress, gameMode === "blob" ? BLOB_FLASHES : FLASHES);
-    for (const cell of view.clearing) change(cell, look);
+    const progress = this.clearProgress(fall, age, view);
+    const look = progress === null ? {} : isReduced ? { white: REDUCED_WHITE * progress } : flash(progress, gameMode === "blob" ? BLOB_FLASHES : FLASHES);
+    for (const cell of view.clearing) change(cell, isOnItsWay(cell) ? {} : look);
   }
 }
+
+/** How long crushed tiles take to come back in, if the board clears something `clearsIn` frames later. */
+const returnFrames = (clearsIn: number | null) => (clearsIn === null ? RETURN_FRAMES : Math.min(RETURN_FRAMES, clearsIn - LEAST_FLASH_FRAMES));
 
 /** Half of each flash is bright, and in the other half the tile is nearly gone. */
 function flash(progress: number, times: number): Partial<TileLook> {

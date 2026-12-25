@@ -1,5 +1,6 @@
 import { EffectTimeline, type BoardEffects, type EffectOptions, type TileLook } from "../../src/app/render/boardEffects";
 import type { BoardSetup } from "../../src/core/board";
+import { Button } from "../../src/core/buttons";
 import type { BoardView } from "../../src/core/boardView";
 import type { MatchEvent } from "../../src/core/events";
 import type { GameMode } from "../../src/core/gameModes";
@@ -60,4 +61,22 @@ export class Animated {
   look(x: number, y: number, options?: EffectOptions): TileLook | undefined {
     return this.effects(options).looks.get(y * this.view.width + x);
   }
+}
+
+export const modernBoard = (gameMode: GameMode, rows: string[], pieces: string): BoardSetup => ({ gameMode, rulePreset: "modern", start: { rows, pieces } });
+export const fusionBoard = (rows: string[], pieces: string): BoardSetup => ({ gameMode: "fusion", games: ALL_GAMES, start: { rows, pieces } });
+
+/** Panel, with the cursor in the lower left corner. */
+export function panelAtBottom(rows: string[]): Animated {
+  const d = new Animated(modernBoard("panel", rows, "RGBYRG".repeat(8))).tap(Button.Left, Button.Left);
+  for (let i = 0; i < 8 && d.view.cursor!.y !== 0; i++) d.tap(Button.SoftDrop);
+  return d;
+}
+
+/** Fusion, on the frame after a panel at the left edge was swapped into the open. */
+export function fusionSwap(): Animated {
+  const swap = Button.FreezePiece;
+  const d = new Animated(fusionBoard(["1.......", "I......."], "O O O O O")).frames(1);
+  for (let i = 0; i < 20 && (d.view.cursor?.x ?? 9) !== 0; i++) d.frames(1, swap | Button.Left).frames(1, swap);
+  return d.frames(1, swap | Button.Swap);
 }

@@ -318,11 +318,12 @@ function dropBlock(state: PanelState, block: GarbageBlock, left: number[], conte
   for (const x of columns) left[x] = block.y + block.height;
 }
 
-/** Adds a panel that comes to rest to `landed`. */
+/** Adds a panel that has fallen and comes to rest to `landed`. */
 function stepCell(state: PanelState, x: number, y: number, left: number[], landed: PlacedTile[]): void {
   const { tiles, phases, timers, chaining } = state;
   const at = cellAt(x, y);
   const tile = tiles[at]!;
+  const hasFallen = phases[at] === Phase.Falling;
   if (phases[at] === Phase.Swapping && --timers[at]! === 0) phases[at] = Phase.Still;
   if (!isPanel(tile) || phases[at] === Phase.Swapping || phases[at] === Phase.Clearing) return;
   if (phases[at] === Phase.Hovering) {
@@ -337,7 +338,7 @@ function stepCell(state: PanelState, x: number, y: number, left: number[], lande
       phases[at] = Phase.Hovering;
       timers[at] = timers[below]!;
     } else {
-      if (phases[at] === Phase.Falling) landed.push({ x, y, tile });
+      if (hasFallen) landed.push({ x, y, tile });
       phases[at] = Phase.Still;
     }
     return;
