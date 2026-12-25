@@ -700,7 +700,7 @@ Nobody has judged how the music sounds. Tests only measure that it plays, loops,
 | A track that can't be loaded | The game goes on without it, and the error is logged | `musicPlayer.ts` |
 | **Does a board that was left count for danger?** (**provisional**) | No, only the active board. GDD 8 and #49 speak of the player's danger without saying which board, and by GDD 4.2 a board that was left can't lose the round until it is back. The alternative is to count all of a player's boards, or the next one during the warning, so that a high board is heard coming. That is one line in `dangerOf` and its test. | `musicDanger.ts` |
 | Sound of a swap (**provisional**) | A quick rise, once per computer, however many people play there. Opponents' swaps are silent, also for people who only watch. | `sound/matchSounds.ts`, `playSwapSounds` |
-| Sound of the warning (**provisional**) | One tick at 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. The alternative is a single tone at 3 seconds. | `playSwapSounds` |
+| Sound of the warning (**provisional**) | One tick at 5, 4, 3, 2 and 1 seconds, each half a step higher, together with the numbers on the board. It began at 3 seconds until the owner asked for 5 (see [Swap's display](#swaps-display)). | `playSwapSounds` |
 | Volume of these sounds | Like all sounds. Options has a volume for music only. | `synthSounds.ts` |
 
 ## Issue 87: Song lists
