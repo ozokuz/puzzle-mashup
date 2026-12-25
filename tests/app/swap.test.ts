@@ -90,6 +90,13 @@ test("two players set up Swap with the keyboard, extend a combo across a swap, a
   // Pausing holds the swap back.
   await app.press("KeyP");
   await onTop("pause");
+  // The panel leaves the clock at the top center free: 210 pixels wide in a window of 1280×800, and in proportion in others.
+  for (const [width, height] of [[960, 600], [1920, 1080], [1280, 800]] as const) {
+    await app.resize(width, height);
+    await app.screenshot(`swap-pause-${width}x${height}`);
+    const panel = (await app.page.locator('[data-screen="pause"] > .card').boundingBox())!;
+    expect(panel.x).toBeGreaterThan(width / 2 + 105 * Math.min(width / 1280, height / 800));
+  }
   // The last frame from before the pause may still be on its way to the screen.
   await app.page.waitForTimeout(300);
   const before = await framesToSwap();

@@ -91,6 +91,17 @@ describe("after a swap, garbage that comes to less than a unit on the new board"
       ["rect", x, expect.any(Number), width, 3, drawnAssets.colors.garbageOnTheWay],
     );
   });
+  test.each([false, true])("shows from the first frame of the boards' way to their new places (Reduced: %s)", (isReduced) => {
+    const d = to("blob", 2);
+    const view = d.view();
+    const [place] = placeBoards({ width: 1280, height: 800, boards: [{ ...view, others: view.swap!.others }], local: [0], captions: false });
+    const { x, width } = place!.bar!.box;
+    const renderer = new BoardRenderer({} as HTMLCanvasElement, drawnAssets);
+    for (const progress of [0.05, 0.5, 1]) {
+      expect(drawnByScene(renderer, { views: [view], notices: [], places: [place!], swapProgress: () => progress }, isReduced), `${progress}`)
+        .toContainEqual(["rect", x, expect.any(Number), width, 3, drawnAssets.colors.garbageOnTheWay]);
+    }
+  });
   test("is gone once the player is out, and wasn't there without an attack", () => {
     expect(garbageRows(to("blob", 0).view())).toEqual([]);
     const d = to("blob", 2);

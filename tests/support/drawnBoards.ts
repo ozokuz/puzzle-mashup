@@ -10,6 +10,9 @@ export const batchThatRecords = () => ({
   SpriteBatch: class {
     begin() {}
     end() {}
+    scaled(_x: number, _y: number, _scale: number, draw: () => void) {
+      draw();
+    }
     text(...text: unknown[]) {
       drawn.push(["text", ...text]);
     }
@@ -32,9 +35,9 @@ export function drawnBy(renderer: BoardRenderer, view: BoardView, effects?: Boar
 }
 
 /** Whole players, with what stands beside their boards. */
-export function drawnByScene(renderer: BoardRenderer, scene: BoardScene): unknown[][] {
+export function drawnByScene(renderer: BoardRenderer, scene: BoardScene, isReduced = false): unknown[][] {
   vi.stubGlobal("window", { devicePixelRatio: 1 });
   drawn.length = 0;
-  renderer.draw(scene);
+  renderer.draw(scene, isReduced);
   return [...drawn];
 }
