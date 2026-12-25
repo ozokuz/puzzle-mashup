@@ -42,6 +42,13 @@ export interface MatchSetup {
 
 export type MatchPhase = "playing" | "finished";
 
+/** Garbage sent to a seat on `frame` that takes effect there on the later frame `arrives`, instead of on the next one. */
+export interface LateGarbage {
+  seat: number;
+  frame: number;
+  arrives: number;
+}
+
 /** Plain integer data: safe to clone, send as JSON and checksum. */
 export interface MatchState {
   phase: MatchPhase;
@@ -125,9 +132,16 @@ export class Match {
    * Plays one frame. `buttons` holds one mask per seat. `garbage` from outside the
    * match may be stamped for this frame or a later one, never for a frame already played.
    * `targeting` has what players chose on this frame, at most once each. `eliminations` are
-   * those who fall on this frame by order. They don't play it.
+   * those who fall on this frame by order. They don't play it. `late` is for playing an online round again, where a
+   * receiver could have played on before garbage reached them.
    */
-  step(buttons: readonly number[], garbage: readonly GarbageDelivery[] = [], targeting: readonly TargetingInput[] = [], eliminations: readonly OrderedElimination[] = []): MatchEvent[] {
+  step(
+    buttons: readonly number[],
+    garbage: readonly GarbageDelivery[] = [],
+    targeting: readonly TargetingInput[] = [],
+    eliminations: readonly OrderedElimination[] = [],
+    late: readonly LateGarbage[] = [],
+  ): MatchEvent[] {
     if (this.state.phase !== "playing") return [];
     const { round } = this.state;
     const events: MatchEvent[] = [];
@@ -143,7 +157,7 @@ export class Match {
       if (eliminations.some((order) => order.seat === i)) return eliminateSeat(seat, round.frame, emit);
       return stepSeat(seat, this.rules[i]!, round.frame, (buttons[i] ?? 0) & ALL_BUTTONS, emit);
     });
-    const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports, undefined, choices);
+    const { deliveries, sent, winners } = judgeFrame(round.referee, this.setup, round.frame, reports, (seat) => late.find((own) => own.seat === seat)?.arrives ?? round.frame + 1, choices);
     round.frame++;
     this.accept(deliveries);
     for (const attack of sent) events.push({ type: "garbageSent", ...attack });

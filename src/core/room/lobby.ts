@@ -410,7 +410,8 @@ function readChoices(raw: unknown): BoardChoices {
   };
 }
 
-function readFusionBoard(raw: unknown): FusionChoice | undefined {
+/** Undefined for anything that can't be played, from untrusted JSON. */
+export function readFusionBoard(raw: unknown): FusionChoice | undefined {
   const { games } = fields(raw);
   return fusionBoards().find((built) => Array.isArray(games) && built.games.length === games.length && built.games.every((game, i) => game === games[i]));
 }
