@@ -33,6 +33,10 @@ export interface MenuItem {
   adjust?(direction: -1 | 1): void;
   /** It has a value that others can change, so left and right do nothing instead of going across. */
   locked?: boolean;
+  /** Stands under the label and the detail, over the whole width of the item. */
+  below?: HTMLElement;
+  /** Where the item and its heading go, for a menu that isn't one list. They are added after what is there. */
+  into?: HTMLElement;
 }
 
 /** The value after or before this one, going around. */
@@ -71,6 +75,8 @@ export class Menu {
     private readonly sounds: SoundPlayer,
     items: readonly MenuItem[],
     private readonly onBack?: () => void,
+    /** Asked before the mouse moves the focus: a menu that stays on show under another screen can only be clicked. */
+    private readonly takesFocus: () => boolean = () => true,
   ) {
     this.setItems(items);
     // The list gets shorter when the window does, or when something appears beside it.
@@ -118,9 +124,10 @@ export class Menu {
       const detail = el("small");
       const icons = item.games ? el("span", { class: "game-icons" }) : null;
       const columns = (item.columns ?? []).map(({ name }) => el("span", { class: name }));
-      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), ...columns, detail);
+      const row = el("li", { class: "menu-item", role: "menuitem" }, item.label, ...(icons ? [icons] : []), ...columns, detail, ...(item.below ? [item.below] : []));
       if (item.key !== undefined) row.dataset.key = item.key;
       onPointerMoved(row, () => {
+        if (!this.takesFocus()) return;
         this.keepColumn(i);
         this.focus(i);
       });
@@ -129,13 +136,14 @@ export class Menu {
     });
     let group = "";
     let list = this.element;
-    items.forEach(({ heading, part }, i) => {
+    items.forEach(({ heading, part, into }, i) => {
       if (part !== undefined && list !== this.part(part)) [list, group] = [this.part(part), part];
-      if (heading) list.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
+      const home = into ?? list;
+      if (heading) home.append(el("li", { class: "menu-heading", role: "presentation" }, (group = heading)));
       const { row } = this.rows[i]!;
       row.dataset.group = group;
       if (this.rowAt(i).length > 1) row.classList.add("paired");
-      list.append(row);
+      home.append(row);
     });
     this.refresh();
     this.focused = Math.min(this.focused, items.length - 1);
@@ -150,6 +158,11 @@ export class Menu {
     const { group } = this.rows[this.focused]!.row.dataset;
     this.setItems(items);
     this.focusItem(label, group ?? "");
+  }
+
+  /** Its place among the items. */
+  get focusedIndex(): number {
+    return this.focused;
   }
 
   onNav(command: NavCommand): void {

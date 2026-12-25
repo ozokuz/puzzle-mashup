@@ -48,7 +48,7 @@ html {
   --type-large: 1.35rem;
   --type-number: 1.8rem;
   --type-title: 2.25rem;
-  --type-name: 5rem;
+  --type-name: 3.5rem;
   --radius: 0.2rem;
   font-family: "Barlow Semi Condensed", "Puzzle Mashup Symbols", sans-serif;
   color: var(--text);
@@ -91,8 +91,8 @@ body > canvas,
   padding: 2rem;
 }
 
-/* Only the top menu shows. The boards or the lobby under it stay. */
-.screen:not(.play, .lobby, :last-child) {
+/* Only the top menu shows. The boards or the lobby under it stay, and so does the title's menu. */
+.screen:not(.play, .lobby, .title, :last-child) {
   visibility: hidden;
 }
 
@@ -122,11 +122,11 @@ body > canvas,
   border-radius: var(--radius);
 }
 
-/* The game's name in plain type, as high as the logo before it. */
+/* The game's name in plain type. */
 h1 {
   font-size: var(--type-name);
   font-weight: 600;
-  line-height: 10rem;
+  line-height: 0.95;
 }
 
 h2 {
@@ -577,46 +577,282 @@ dd {
   border-radius: var(--radius);
 }
 
-/* Games stand two to a row. */
-.title .menu {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 30rem;
+/* The title: a menu on the left that stays, over falling pieces. ScreenStack gives what opens from it the class "beside". */
+.title {
+  --rail: 27.8rem;
+  display: block;
+  padding: 0;
 }
 
-.title .menu > :not(.paired) {
+/* A replay plays over it. Without a box, nothing falls. */
+.title:has(~ .play) {
+  display: none;
+}
+
+.screen.beside {
+  --rail: 27.8rem;
+  left: var(--rail);
+  width: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: min(4.2rem, 5vh) 2.8rem 2rem;
+  background: none;
+  pointer-events: none;
+}
+
+.screen.beside > * {
+  pointer-events: auto;
+  animation: open 0.14s ease-out;
+}
+
+@keyframes open {
+  from {
+    transform: translateX(-2rem);
+  }
+}
+
+/* Over the menu too, so that nothing there can be clicked. */
+.beside.modal {
+  left: 0;
+  padding-left: calc(var(--rail) + 2.8rem);
+  pointer-events: auto;
+}
+
+.falling {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.falling-piece {
+  position: absolute;
+  top: 0;
+  opacity: 0.2;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  from {
+    transform: translateY(-12rem);
+  }
+
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Each stands where it would have begun. */
+  .falling-piece {
+    animation-play-state: paused;
+  }
+
+  .screen.beside > * {
+    animation: none;
+  }
+}
+
+.rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail);
+  padding: 3.2rem 0 1.8rem;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-right: 0.1rem solid var(--line);
+  backdrop-filter: blur(0.28rem);
+}
+
+.rail h1 {
+  padding: 0 2.8rem;
+}
+
+.rail .warning {
+  margin: 1rem 2.8rem 0;
+}
+
+.rail .menu {
+  gap: 0;
+  width: 100%;
+  margin: 3rem 0;
+  padding: 0;
+}
+
+.rail .menu-item {
+  padding: 0.75rem 3.1rem;
+  font-size: var(--type-number);
+  font-weight: 500;
+  line-height: 1.3;
+  background: none;
+  border-radius: 0;
+}
+
+:root .rail .focused {
+  background: var(--accent-soft);
+}
+
+.rail .hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.7rem;
+  margin-top: auto;
+  padding: 0 1rem 0 2.8rem;
+}
+
+kbd {
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+}
+
+/* What is open belongs to this item, but the focus is there. */
+:root .title:not(:last-child) .focused {
+  background: none;
+  box-shadow: inset 0.35rem 0 var(--line);
+}
+
+.title:not(:last-child) .menu-item:hover {
+  background: var(--raised);
+}
+
+/* The content stands on a card with solid ground, in the same place for every step. */
+.screen.beside > .card {
+  align-items: stretch;
+  gap: 1rem;
+  width: 100%;
+  max-width: 53rem;
+  padding: 1.6rem 1.8rem;
+}
+
+.screen.beside .menu {
+  gap: 0;
+  width: 100%;
+  padding: 0.25rem 0;
+}
+
+.screen.beside .card > h2,
+.screen.beside .card > .message {
+  max-width: none;
+  text-align: left;
+}
+
+.screen.beside .card > .menu > .menu-item {
+  padding: 0.55rem 1.4rem;
+  font-weight: 400;
+  background: none;
+  border-top: 1px solid var(--thin);
+  border-radius: 0;
+}
+
+.screen.beside .card > .menu > .focused {
+  background: var(--accent-soft);
+}
+
+.beside.compact .card > .menu > .menu-item {
+  padding: 0.4rem 1.4rem;
+}
+
+.screen.beside .menu-heading {
+  margin-top: 1rem;
+  padding-bottom: 0.3rem;
+}
+
+/* A card per game, all in one row. */
+.beside.play-alone {
+  flex-direction: row;
+  gap: 0.9rem;
+  padding-top: 16vh;
+}
+
+.beside.play-alone > .game {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 0.4rem;
+  max-width: 13.5rem;
+  padding: 1.1rem 0.9rem;
+  list-style: none;
+}
+
+.game > :not(.menu-item) {
   grid-column: 1 / -1;
 }
 
-.title .menu-item.paired {
-  justify-content: flex-start;
-  align-items: center;
-}
-
-/* Two to a row, so the icon stands before the name. */
-.title .paired .game-icons {
+.beside.play-alone .menu-heading {
   order: -1;
-  margin-left: 0;
-}
-
-.title .menu-heading {
-  margin-top: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--type-number);
+  color: var(--text);
   text-align: center;
 }
 
-/* The title and every item have to fit. */
-.title {
-  gap: 1rem;
-  padding: 1rem;
+.game-preview {
+  display: block;
+  width: 78%;
+  margin: auto;
 }
 
-.title .menu {
-  gap: 0.4rem;
+.game small {
+  display: none;
 }
 
-.title .menu-item {
-  padding: 0.25rem 1rem;
-  font-size: var(--type-item);
+.game .menu-item {
+  justify-content: center;
+  padding: 0.6rem 0;
+  font-weight: 400;
+  border-radius: 0;
+}
+
+/* Beside each other, so the bar is below. */
+:root .game .focused {
+  box-shadow: inset 0 -0.25rem var(--accent);
+}
+
+/* The themes to choose from. Their names need some room. */
+.menu-item:has(> .swatches) {
+  flex-wrap: wrap;
+}
+
+.swatches {
+  display: flex;
+  flex-basis: 100%;
+  gap: 0.7rem;
+  container-type: inline-size;
+}
+
+.swatch {
+  flex: 1;
+  padding: 0.5rem;
+  font-size: var(--type-body);
+  background: var(--raised);
+  border: 0.12rem solid transparent;
+}
+
+.swatch.chosen {
+  border-color: var(--text);
+}
+
+.swatch i {
+  display: block;
+  height: 2.6rem;
+  border-bottom: 0.5rem solid;
+}
+
+.swatch span {
+  display: none;
+}
+
+@container (min-width: 32rem) {
+  .swatch span {
+    display: block;
+    margin-top: 0.4rem;
+  }
 }
 
 /* Everyone fits in the window at once: the more rows and columns, the smaller the text. A column takes 12em with its name. */

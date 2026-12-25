@@ -7,6 +7,7 @@
 // long as its button is held. The 28 random pairings with Panel were taken again. The rounds without Panel stayed the same.
 // The 26 rounds and 39 random pairings whose results changed with #105, where clears take longer in Tetra, Blob and Capsule,
 // were taken again. CPUs of levels 4 and 5 played those rounds anew. The rounds of Fusion, and of Panel alone, stayed the same.
+// The 2 rounds of Modern Capsule against itself changed with #93, where Capsule players send each other more. CPUs of levels 4 and 5 played them anew.
 // All of them play with the percentages of that time, which are written out, so that new defaults change nothing here.
 import { expect, test } from "vitest";
 import { goldenPairings, goldenRounds, randomPairings, startGolden, sumUp, unpackButtons } from "../support/goldenRounds";

@@ -49,8 +49,7 @@ test("Modern Blob plays from title to results by keyboard, with a chain on the w
 
 test("Classic Blob plays to the results with a controller", async () => {
   await app.connectController();
-  while ((await app.focusedItem()) !== "Blob Classic") await app.pressPad("DpadDown");
-  await app.pressPad("A");
+  await app.playAloneByPad("Blob", "Classic");
   await app.screen("play");
   await app.pressPad("B", "DpadLeft", "DpadLeft");
   await app.setPadButton("DpadDown", true);

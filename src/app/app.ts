@@ -23,7 +23,7 @@ import type { Theme } from "./shared/themes";
 import { SimClient } from "./sim/simClient";
 import { MusicPlayer } from "./sound/musicPlayer";
 import { SoundPlayer } from "./sound/soundPlayer";
-import { useIconsOf } from "./ui/gameArt";
+import { useArtOf } from "./ui/gameArt";
 import { ScreenStack } from "./ui/screen";
 import { joinScreen, type JoinScreen } from "./ui/screens/joinScreen";
 import type { LobbyFocus } from "./ui/screens/lobbyScreen";
@@ -113,7 +113,8 @@ export class App {
     this.screens.show(titleScreen(this, message));
   }
 
-  private leaveOnlineRoom(): void {
+  /** Also gives up joining one. */
+  leaveOnlineRoom(): void {
     this.onlineRoom?.leave();
     this.onlineRoom = null;
   }
@@ -192,8 +193,9 @@ export class App {
     void this.onlineRoom.host(this.settings.lobbySetup);
   }
 
+  /** Opens over the title. */
   openJoin(): void {
-    this.screens.show(joinScreen(this));
+    this.screens.push(joinScreen(this));
   }
 
   /** The address of the room that this computer has joined. */
@@ -276,7 +278,7 @@ export class App {
     const assets = withTheme(look, theme);
     applyTheme(theme);
     this.renderer.use(assets);
-    useIconsOf(assets);
+    useArtOf(assets);
   }
 
   saveSettings(changes: Partial<Settings>): void {

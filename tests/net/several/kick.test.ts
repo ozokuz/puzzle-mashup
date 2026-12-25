@@ -5,6 +5,7 @@ import { DEFAULT_LOBBY_SETUP } from "../../../src/core/room/lobby";
 import { seatsInMatch } from "../../../src/net/room";
 import { RoomTable } from "../../support/online";
 import { expectAlike, fellOn, lastFinish, midMatch } from "../../support/midMatch";
+import { RECORDED_TUNING } from "../../support/oldDefaults";
 import { GOOD, POOR } from "../../support/severalGuests";
 import { playRound, roundCpus, run, start } from "../../support/severalRooms";
 
@@ -260,7 +261,7 @@ test("between rounds, and the next one doesn't wait for them", () => {
 });
 
 test("in a tiebreak round, someone who only watches it and then one who plays it", () => {
-  const { table, first, second } = midMatch({ scoring: { ...DEFAULT_SCORING, rounds: 2 } });
+  const { table, first, second } = midMatch({ scoring: { ...DEFAULT_SCORING, rounds: 2 }, tuning: RECORDED_TUNING });
   endRound(table, [2, 1, 3]);
   table.host.act({ type: "nextRound" });
   run(table, 20);

@@ -320,12 +320,6 @@ export class DesktopApp {
       await Promise.all(document.getAnimations().filter(isSliding).map(({ finished }) => finished.catch(() => {})));
       const items = [...document.querySelectorAll<HTMLElement>(".screen:last-child .focused")];
       if (items.length !== 1) throw new Error(`${items.length} focused items`);
-      // After a resize the list scrolls as the next frame is drawn, so until then nobody sees where the item was.
-      const isInView = () => {
-        const [own, around] = [items[0]!.getBoundingClientRect(), items[0]!.closest(".menu")?.getBoundingClientRect()];
-        return own.bottom <= innerHeight && own.right <= innerWidth && (!around || (own.top >= around.top && own.bottom <= around.bottom));
-      };
-      if (!isInView()) await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
       const box = items[0]!.getBoundingClientRect();
       if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth || box.height === 0) {
         throw new Error("The focused item is off screen");
@@ -354,11 +348,38 @@ export class DesktopApp {
     }, [label, group, (await this.topScreen()) === "lobby" ? seatNumber(label) : 0] as const);
   }
 
+  /** On the title, the games are a step further, on cards beside each other. "Host" and "Join" are short for what the menu says. */
+  private async focusOnTitle(label: string): Promise<void> {
+    const [, game, preset] = /^(Tetra|Blob|Capsule|Panel) (Classic|Modern)$/.exec(label)!;
+    await this.choose("Play alone");
+    await this.screen("play-alone");
+    for (let i = 0; i < 8; i++) {
+      const isGame = (await this.page.locator(".screen:last-child .focused").getAttribute("data-group")) === game;
+      if (isGame && (await this.focusedItem()) === preset) return;
+      await this.press("ArrowRight");
+    }
+    throw new Error(`No card for ${label}`);
+  }
+
+  /** The same with a controller, from the title to the start of the round. */
+  async playAloneByPad(game: string, preset: "Classic" | "Modern"): Promise<void> {
+    while ((await this.focusedItem()) !== "Play alone") await this.pressPad("DpadUp");
+    await this.pressPad("A");
+    await this.screen("play-alone");
+    const focused = this.page.locator(".screen:last-child .focused");
+    for (let i = 0; i < 8 && ((await focused.getAttribute("data-group")) !== game || (await this.focusedItem()) !== preset); i++) await this.pressPad("DpadRight");
+    await this.pressPad("A");
+  }
+
   /**
    * Moves through the top menu to an item, down or whichever way is much shorter. `group` is the heading it stands under. In
    * the lobby it can also be a player, whose settings are in a side panel. From such a panel, this goes back to what isn't in it.
    */
   private async go(buttons: Buttons, press: (button: string) => Promise<void>, label: string, group?: string): Promise<void> {
+    if ((await this.topScreen()) === "title") {
+      if (/ (Classic|Modern)$/.test(label)) return this.focusOnTitle(label);
+      if (label === "Host" || label === "Join") label += " a room";
+    }
     if ((await this.topScreen()) === "seat") {
       const title = await this.page.locator(".screen:last-child h2").textContent();
       const isHere = group === undefined ? (await this.distanceTo(label)) !== null : seatNumber(group) === seatNumber(title!);
@@ -382,7 +403,7 @@ export class DesktopApp {
         await press(distance.steps > 0 ? buttons.right : buttons.left);
         continue;
       }
-      // On the title, some stand two to a row.
+      // On the cards of Play alone, two stand in a row.
       const isPair = (await this.page.locator(".screen:last-child .focused.paired").count()) > 0 && (await this.page.locator(".screen:last-child .buttons").count()) === 0;
       if (isPair && column++ % 2 === 0) {
         await press(buttons.right);
@@ -495,11 +516,16 @@ export class DesktopApp {
     );
   }
 
+  /** Changes the window's size and waits until it is drawn: only then has a menu scrolled to its focused item again. */
+  async resize(width: number, height: number): Promise<void> {
+    await this.page.setViewportSize({ width, height });
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+
   /** The same screen in a new window's size and in the smallest one, whatever the desktop made of the real window. */
   async screenshotSizes(name: string): Promise<void> {
     for (const [width, height] of [[960, 600], [1280, 800]] as const) {
-      await this.page.setViewportSize({ width, height });
-      await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await this.resize(width, height);
       await this.screenshot(`${name}-${width}x${height}`);
     }
   }

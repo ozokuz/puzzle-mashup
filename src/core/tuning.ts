@@ -29,16 +29,16 @@ export const DEFAULT_TUNING: MatchTuning = {
   multiplierPercent: 100,
   matchups: {
     classic: {
-      tetra: { tetra: 100, blob: 35, capsule: 75, panel: 120 },
-      blob: { tetra: 50, blob: 15, capsule: 45, panel: 20 },
-      capsule: { tetra: 175, blob: 45, capsule: 240, panel: 150 },
-      panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
+      tetra: { tetra: 100, blob: 30, capsule: 68, panel: 130 },
+      blob: { tetra: 60, blob: 100, capsule: 45, panel: 55 },
+      capsule: { tetra: 200, blob: 52, capsule: 100, panel: 205 },
+      panel: { tetra: 80, blob: 14, capsule: 34, panel: 100 },
     },
     modern: {
       tetra: { tetra: 100, blob: 15, capsule: 25, panel: 40 },
-      blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
-      capsule: { tetra: 200, blob: 90, capsule: 200, panel: 170 },
-      panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
+      blob: { tetra: 85, blob: 100, capsule: 35, panel: 50 },
+      capsule: { tetra: 415, blob: 90, capsule: 100, panel: 200 },
+      panel: { tetra: 160, blob: 33, capsule: 48, panel: 100 },
     },
   },
   fusionPercent: 100,
@@ -74,13 +74,31 @@ const OLD_DEFAULTS: readonly MatchTuning[] = [
     capsule: { tetra: 200, blob: 60, capsule: 275, panel: 40 },
     panel: { tetra: 100, blob: 40, capsule: 60, panel: 50 },
   }),
+  // From #68 until #93.
+  {
+    ...OLD_REST,
+    matchups: {
+      classic: {
+        tetra: { tetra: 100, blob: 35, capsule: 75, panel: 120 },
+        blob: { tetra: 50, blob: 15, capsule: 45, panel: 20 },
+        capsule: { tetra: 175, blob: 45, capsule: 240, panel: 150 },
+        panel: { tetra: 90, blob: 10, capsule: 45, panel: 70 },
+      },
+      modern: {
+        tetra: { tetra: 100, blob: 15, capsule: 25, panel: 40 },
+        blob: { tetra: 30, blob: 12, capsule: 33, panel: 25 },
+        capsule: { tetra: 200, blob: 90, capsule: 200, panel: 170 },
+        panel: { tetra: 120, blob: 35, capsule: 50, panel: 70 },
+      },
+    },
+  },
 ];
 
 /**
  * Raise it when a default changes. Settings are saved with it, so that only a tuning from before the change
  * can move to the new defaults, and not one that the host has set to old values since.
  */
-export const DEFAULTS_VERSION = 4;
+export const DEFAULTS_VERSION = 5;
 
 /** For tuning saved with another `DEFAULTS_VERSION`: the new defaults if it equals any earlier ones. */
 export function renewTuning(saved: MatchTuning): MatchTuning {

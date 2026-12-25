@@ -26,7 +26,7 @@ async function pileUp(): Promise<void> {
 }
 
 test("Classic Tetra can be played from title to results and again, by keyboard alone", async () => {
-  expect(await app.focusedItem()).toBe("Host");
+  expect(await app.focusedItem()).toBe("Play alone");
   await app.screenshot("title");
   await app.press("ArrowUp");
   expect(await app.focusedItem()).toBe("Quit");
@@ -64,7 +64,7 @@ test("Classic Tetra can be played from title to results and again, by keyboard a
   await app.page.waitForTimeout(500);
   await app.press("ArrowDown", "ArrowDown", "Enter");
   await app.screen("title");
-  expect(await app.focusedItem()).toBe("Host");
+  expect(await app.focusedItem()).toBe("Play alone");
   expect(app.errors).toEqual([]);
 });
 

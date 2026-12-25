@@ -2,19 +2,37 @@ import type { App } from "../../app";
 import { el } from "../dom";
 import { MAX_MUSIC_VOLUME } from "../../shared/settings";
 import { SONG_LISTS, type SongList } from "../../shared/songLists";
-import { THEME_NAMES, THEMES } from "../../shared/themes";
+import { cssColor } from "../../assets/assets";
+import { THEME_NAMES, themeColors, THEMES, type Theme } from "../../shared/themes";
 import { choice, cycle, Menu } from "../menu";
 import type { Screen } from "../screen";
 import { profilesScreen } from "./profilesScreen";
 
 const SONG_LIST_NAMES: Record<SongList, string> = { calm: "Calm", battle: "Battle", random: "Random" };
 
+/** A theme's colors and name. A click chooses it, instead of going on to the next one. */
+function swatch(theme: Theme, choose: () => void): HTMLElement {
+  const { surface, accent } = themeColors(theme);
+  const colors = el("i");
+  Object.assign(colors.style, { background: cssColor(surface), borderColor: cssColor(accent) });
+  const element = el("span", { class: "swatch" }, colors, el("span", {}, THEME_NAMES[theme]));
+  element.addEventListener("click", (event) => {
+    event.stopPropagation();
+    choose();
+  });
+  return element;
+}
+
 /** Opens over any screen and returns to it. */
 export function optionsScreen(app: App): Screen {
   const close = () => app.screens.pop();
   const toggleFullscreen = () => void app.toggleFullscreen();
   const toggleLook = () => app.setColorBlindLook(!app.colorBlindLook);
-  const menu = new Menu(
+  const swatches = el("span", { class: "swatches" }, ...THEMES.map((theme) => swatch(theme, () => {
+    app.saveSettings({ theme });
+    menu.refresh();
+  })));
+  const menu: Menu = new Menu(
     app.sounds,
     [
       {
@@ -36,11 +54,6 @@ export function optionsScreen(app: App): Screen {
         // Counts from the next round on.
         (direction) => app.saveSettings({ songList: cycle(SONG_LISTS, SONG_LISTS.indexOf(app.settings.songList), direction) }),
       ),
-      choice(
-        "Theme",
-        () => THEME_NAMES[app.settings.theme],
-        (direction) => app.saveSettings({ theme: cycle(THEMES, THEMES.indexOf(app.settings.theme), direction) }),
-      ),
       {
         label: "Color-blind look",
         detail: () => (app.colorBlindLook ? "On" : "Off"),
@@ -48,15 +61,25 @@ export function optionsScreen(app: App): Screen {
         adjust: toggleLook,
       },
       { label: "Player profiles", detail: "Controls and handling", run: () => app.screens.push(profilesScreen(app)) },
+      {
+        ...choice(
+          "Theme",
+          () => THEME_NAMES[app.settings.theme],
+          (direction) => app.saveSettings({ theme: cycle(THEMES, THEMES.indexOf(app.settings.theme), direction) }),
+        ),
+        below: swatches,
+      },
       { label: "Back", run: close },
     ],
     close,
   );
+  menu.onRefresh = () => [...swatches.children].forEach((one, i) => one.classList.toggle("chosen", THEMES[i] === app.settings.theme));
+  menu.refresh();
   return {
     element: el(
       "section",
       { class: "screen overlay", "data-screen": "options" },
-      el("div", { class: "card" }, el("h2", {}, "Options"), menu.element, el("p", { class: "hint" }, "← → change")),
+      el("div", { class: "card" }, el("h2", {}, "Options"), menu.element, el("p", { class: "hint" }, "← → change · F11 fullscreen at any time")),
     ),
     onNav: (command) => menu.onNav(command),
     onSettingsChanged: () => menu.refresh(),

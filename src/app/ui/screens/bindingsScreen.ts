@@ -103,7 +103,7 @@ function listenScreen(app: App, name: string, device: DeviceKind, takesMouse: bo
   return {
     element: el(
       "section",
-      { class: "screen overlay", "data-screen": "listen" },
+      { class: "screen overlay modal", "data-screen": "listen" },
       el("div", { class: "card" }, el("h2", {}, name), el("p", {}, device === "controller" ? "Press a controller button" : takesMouse ? "Press a key or click" : "Press a key"), count),
     ),
     onNav: () => {},

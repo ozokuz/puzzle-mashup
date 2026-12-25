@@ -47,7 +47,7 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   await chooseGame(HOST, "Tetra Modern");
   await chooseGame(GUEST, "Blob Modern");
   expect(await summary()).toContain("Tetra → Blob 15%");
-  expect(await summary()).toContain("Blob → Tetra 30%");
+  expect(await summary()).toContain("Blob → Tetra 85%");
   await app.choose("Ready", GUEST);
 
   await app.choose("Match tuning");
@@ -58,10 +58,10 @@ test("the host tunes the garbage where everyone sees it, and Tetra and Blob atta
   await adjust("Tetra → Blob", "40%");
   await adjust("To Blob", "30");
   // The default isn't a multiple of 5, and can be picked again after leaving it.
-  await app.focus("Blob → Blob");
-  expect(await app.focusedDetail()).toBe("12%");
-  await adjust("Blob → Blob", "15%");
-  await adjust("Blob → Blob", "12%", "ArrowLeft");
+  await app.focus("Panel → Blob");
+  expect(await app.focusedDetail()).toBe("33%");
+  await adjust("Panel → Blob", "35%");
+  await adjust("Panel → Blob", "33%", "ArrowLeft");
   await app.screenshotSizes("tuning");
   await app.choose("Restore defaults");
   await adjust("Travel time", "120 frames");

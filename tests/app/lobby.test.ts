@@ -114,7 +114,7 @@ test("Swap and Fusion with all their rows fit or scroll with the focus in view",
   await app.press("Escape");
   await app.choose("Add a player");
   await app.choose("Game choice");
-  await app.page.setViewportSize({ width: 960, height: 600 });
+  await app.resize(960, 600);
   for (const type of ["Swap", "Fusion"]) {
     await app.focus("Match type");
     while ((await app.focusedDetail()) !== type) await app.press("ArrowRight");
@@ -127,7 +127,7 @@ test("Swap and Fusion with all their rows fit or scroll with the focus in view",
     }
     await app.focus("Match tuning");
     await look(type.toLowerCase());
-    await app.page.setViewportSize({ width: 960, height: 600 });
+    await app.resize(960, 600);
   }
   // Every player with a choice of their own.
   await app.choose("Game choice");

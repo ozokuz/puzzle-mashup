@@ -23,6 +23,8 @@ export function joinScreen(app: App): JoinScreen {
   let connecting = false;
   const warning = el("p", { class: "warning", role: "status" });
 
+  // The title also leaves a room that hasn't answered yet.
+  const close = () => app.screens.pop();
   const change = (run: () => void) => () => {
     warning.textContent = "";
     run();
@@ -79,9 +81,9 @@ export function joinScreen(app: App): JoinScreen {
           ),
         ),
       },
-      { label: "Back", run: () => app.showTitle() },
+      { label: "Back", run: close },
     ],
-    () => app.showTitle(),
+    close,
   );
   return {
     element: el(
@@ -90,7 +92,7 @@ export function joinScreen(app: App): JoinScreen {
       el(
         "div",
         { class: "card" },
-        el("h2", {}, "Join a friend"),
+        el("h2", {}, "Join a room"),
         warning,
         menu.element,
         el("p", { class: "hint" }, "The host sees both in the lobby once the room is open to guests"),

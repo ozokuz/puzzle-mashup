@@ -121,7 +121,7 @@ test("a controller alone sets up shared games and plays Swap, and the setup is f
   await app.connectController();
   const go = (label: string, group?: string) => app.focusWithPad(label, group);
   const right = () => app.pressPad("DpadRight");
-  await go("Host");
+  await go("Host a room");
   await app.pressPad("A");
   await app.screen("lobby");
   await go("Match type");

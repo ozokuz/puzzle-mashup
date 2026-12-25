@@ -29,8 +29,7 @@ const badTexts = (app: DesktopApp) =>
 /** Checks and pictures the lobby or the panel over it at every size, and leaves the window at 1280 × 800. */
 export async function lookAtLobby(app: DesktopApp, name: string): Promise<void> {
   for (const [width, height] of [...SIZES, SIZES[1]] as const) {
-    await app.page.setViewportSize({ width, height });
-    await app.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await app.resize(width, height);
     await app.focusedItem();
     expect(await badTexts(app), `${name} at ${width} × ${height}`).toEqual([]);
     expect(await unreadableTexts(app), `${name} at ${width} × ${height}`).toEqual([]);
